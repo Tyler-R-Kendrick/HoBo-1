@@ -72,6 +72,8 @@ type EsbuildBuildOptions = {
 	target: string;
 	outfile: string;
 	allowOverwrite: boolean;
+	minify: boolean;
+	treeShaking: boolean;
 	sourcemap: boolean;
 	legalComments: "none";
 	logLevel: "info";
@@ -261,6 +263,8 @@ export async function buildAgentPlugin(
 		target: "node22",
 		outfile: targetOutfile,
 		allowOverwrite: true,
+		minify: true,
+		treeShaking: true,
 		sourcemap: false,
 		legalComments: "none",
 		logLevel: "info",
