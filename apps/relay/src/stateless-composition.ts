@@ -818,10 +818,7 @@ export async function composeStatelessRelay(
 				return sandboxQuota
 					? sandboxQuota(request)
 					: new Response(null, { status: 503 });
-			if (
-				pathname === "/v8/artifacts" ||
-				pathname.startsWith("/v8/artifacts/")
-			)
+			if (pathname === "/v8/artifacts" || pathname.startsWith("/v8/artifacts/"))
 				return artifactCacheHandler(request);
 			const deniedEgress = denyDirectSandboxEgress(request);
 			if (deniedEgress) return deniedEgress;

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -51,8 +57,14 @@ describe("cache-sync", () => {
 	});
 
 	it("applies bounded completion bonuses for warm host and remote caches", () => {
-		assert.equal(warmCacheCompletionBonus({ hasSharedHostCache: true }, 100), 65);
-		assert.equal(warmCacheCompletionBonus({ hasWarmRemoteCache: true }, 100), 80);
+		assert.equal(
+			warmCacheCompletionBonus({ hasSharedHostCache: true }, 100),
+			65,
+		);
+		assert.equal(
+			warmCacheCompletionBonus({ hasWarmRemoteCache: true }, 100),
+			80,
+		);
 		assert.equal(warmCacheCompletionBonus({}, 100), 100);
 		assert.equal(warmCacheCompletionBonus({ hasSharedHostCache: true }, 0), 0);
 	});

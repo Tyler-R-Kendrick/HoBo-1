@@ -209,7 +209,9 @@ export function createHttpArtifactBackend(
 			});
 			if (response.status === 404) return undefined;
 			if (!response.ok) {
-				throw new Error(`http artifact backend ${options.id} read ${response.status}`);
+				throw new Error(
+					`http artifact backend ${options.id} read ${response.status}`,
+				);
 			}
 			const buffer = await response.arrayBuffer();
 			const durationMs = parseDurationHeader(
@@ -240,7 +242,9 @@ export function createHttpArtifactBackend(
 				signal: AbortSignal.timeout(timeoutMs),
 			});
 			if (!response.ok) {
-				throw new Error(`http artifact backend ${options.id} write ${response.status}`);
+				throw new Error(
+					`http artifact backend ${options.id} write ${response.status}`,
+				);
 			}
 		},
 	};
@@ -301,7 +305,10 @@ export function createArtifactCacheRouter(
 						return true;
 					}
 				} catch (error) {
-					recordFailure(backend.id, error instanceof Error ? error : new Error(String(error)));
+					recordFailure(
+						backend.id,
+						error instanceof Error ? error : new Error(String(error)),
+					);
 				}
 			}
 			return false;
@@ -325,13 +332,19 @@ export function createArtifactCacheRouter(
 									if (primaryStats) primaryStats.writes += 1;
 								})
 								.catch((error) => {
-									recordFailure(primary.id, error instanceof Error ? error : new Error(String(error)));
+									recordFailure(
+										primary.id,
+										error instanceof Error ? error : new Error(String(error)),
+									);
 								}),
 						);
 					}
 					return found;
 				} catch (error) {
-					recordFailure(backend.id, error instanceof Error ? error : new Error(String(error)));
+					recordFailure(
+						backend.id,
+						error instanceof Error ? error : new Error(String(error)),
+					);
 				}
 			}
 			return undefined;
@@ -355,7 +368,10 @@ export function createArtifactCacheRouter(
 					if (entry) entry.writes += 1;
 					break;
 				} catch (error) {
-					recordFailure(candidate.id, error instanceof Error ? error : new Error(String(error)));
+					recordFailure(
+						candidate.id,
+						error instanceof Error ? error : new Error(String(error)),
+					);
 				}
 			}
 			if (!writtenPrimary) {
@@ -375,7 +391,10 @@ export function createArtifactCacheRouter(
 								const entry = stats.get(secondary.id);
 								if (entry) entry.writes += 1;
 							} catch (error) {
-								recordFailure(secondary.id, error instanceof Error ? error : new Error(String(error)));
+								recordFailure(
+									secondary.id,
+									error instanceof Error ? error : new Error(String(error)),
+								);
 							}
 						}),
 					).then(() => undefined),
@@ -492,7 +511,9 @@ export function createArtifactCacheHandler(
 			return Response.json({ error: "invalid artifact hash" }, { status: 400 });
 		}
 		const rawTeam =
-			url.searchParams.get("teamId") ?? url.searchParams.get("slug") ?? "default";
+			url.searchParams.get("teamId") ??
+			url.searchParams.get("slug") ??
+			"default";
 		if (!SAFE_SEGMENT.test(rawTeam)) {
 			return Response.json({ error: "invalid team" }, { status: 400 });
 		}

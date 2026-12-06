@@ -358,7 +358,11 @@ describe("state-machine-scope", () => {
 		assert.deepEqual(single.skills, ["verify-a"]);
 		assert.deepEqual(single.shards, [0]);
 
-		const none = stateMachineSkillPlan(["packages/site/src/a.ts"], multiTree, 4);
+		const none = stateMachineSkillPlan(
+			["packages/site/src/a.ts"],
+			multiTree,
+			4,
+		);
 		assert.equal(none.needed, false);
 		assert.deepEqual(none.skills, []);
 		assert.deepEqual(none.shards, []);

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { defaultRequiredGateJobs, decidePhaseReuse } from "../ci/phase-reuse.mts";
+import {
+	decidePhaseReuse,
+	defaultRequiredGateJobs,
+} from "../ci/phase-reuse.mts";
 
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -56,7 +62,11 @@ describe("scripts-test-scope", () => {
 				'import { a } from "../ci/a.mts";\nconsole.log(a);\n',
 			);
 		}
-		const plan = planScriptsTestScope([".github/workflows/hobo-ci.yml"], root, 4);
+		const plan = planScriptsTestScope(
+			[".github/workflows/hobo-ci.yml"],
+			root,
+			4,
+		);
 		assert.equal(plan.needed, true);
 		assert.deepEqual(plan.shards, [0, 1, 2, 3]);
 		assert.equal(plan.files.length, 37);

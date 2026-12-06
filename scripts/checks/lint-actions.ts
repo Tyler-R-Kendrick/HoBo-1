@@ -497,7 +497,9 @@ function isAlwaysHostedJob(
 		return (
 			runsOn === HOSTED_RUNS_ON &&
 			block.some((line) =>
-				/^\s*-?\s*uses:\s*(?:\$\/|\.\/)\.github\/actions\/pnpm-store$/.test(line),
+				/^\s*-?\s*uses:\s*(?:\$\/|\.\/)\.github\/actions\/pnpm-store$/.test(
+					line,
+				),
 			)
 		);
 	if (/^ {2}pr_gate_plan:$/.test(jobLine))

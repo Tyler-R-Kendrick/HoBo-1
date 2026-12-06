@@ -225,7 +225,9 @@ function asBoolean(value: JsonValue | undefined): boolean | undefined {
 		: undefined;
 }
 
-function asList(value: JsonValue | undefined): readonly JsonValue[] | undefined {
+function asList(
+	value: JsonValue | undefined,
+): readonly JsonValue[] | undefined {
 	return Array.isArray(value) ? value : undefined;
 }
 
@@ -396,10 +398,9 @@ async function runCli(): Promise<void> {
 		write({ reuse: false, reason: "repository, token, or target SHA missing" });
 		return;
 	}
-	const apiUrl = (process.env.GITHUB_API_URL ?? "https://api.github.com").replace(
-		/\/+$/u,
-		"",
-	);
+	const apiUrl = (
+		process.env.GITHUB_API_URL ?? "https://api.github.com"
+	).replace(/\/+$/u, "");
 	const targetTree =
 		process.env.TARGET_TREE?.trim() ||
 		(await resolveCommitTreeFromApi(apiUrl, repository, token, targetSha)) ||

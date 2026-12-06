@@ -35,14 +35,17 @@ describe("artifact cache router", () => {
 				throw new Error("replica write failed");
 			},
 		};
-		const router = createArtifactCacheRouter([primary, replica, brokenReplica], {
-			waitUntil: (task) => {
-				tasks.push(task);
+		const router = createArtifactCacheRouter(
+			[primary, replica, brokenReplica],
+			{
+				waitUntil: (task) => {
+					tasks.push(task);
+				},
+				onReplicationError: (backendId) => {
+					errors.push(backendId);
+				},
 			},
-			onReplicationError: (backendId) => {
-				errors.push(backendId);
-			},
-		});
+		);
 
 		const bytes = new TextEncoder().encode("turbo-artifact-payload");
 		const result = await router.put("hobo", "hash1234", bytes, {
@@ -111,40 +114,52 @@ describe("artifact cache router", () => {
 		expect(unauth.status).toBe(401);
 
 		const badToken = await handler(
-			new Request("https://relay.example.com/v8/artifacts/hash9999?teamId=hobo", {
-				method: "GET",
-				headers: { authorization: "Bearer wrong" },
-			}),
+			new Request(
+				"https://relay.example.com/v8/artifacts/hash9999?teamId=hobo",
+				{
+					method: "GET",
+					headers: { authorization: "Bearer wrong" },
+				},
+			),
 		);
 		expect(badToken.status).toBe(401);
 
 		const putRes = await handler(
-			new Request("https://relay.example.com/v8/artifacts/hash9999?teamId=hobo", {
-				method: "PUT",
-				headers: {
-					authorization: "Bearer oidc-token",
-					"x-artifact-duration": "850",
-					"x-artifact-tag": "test",
+			new Request(
+				"https://relay.example.com/v8/artifacts/hash9999?teamId=hobo",
+				{
+					method: "PUT",
+					headers: {
+						authorization: "Bearer oidc-token",
+						"x-artifact-duration": "850",
+						"x-artifact-tag": "test",
+					},
+					body: new TextEncoder().encode("compiled-bytes"),
 				},
-				body: new TextEncoder().encode("compiled-bytes"),
-			}),
+			),
 		);
 		expect(putRes.status).toBe(200);
 		await Promise.all(pending);
 
 		const headRes = await handler(
-			new Request("https://relay.example.com/v8/artifacts/hash9999?teamId=hobo", {
-				method: "HEAD",
-				headers: { authorization: "Bearer oidc-token" },
-			}),
+			new Request(
+				"https://relay.example.com/v8/artifacts/hash9999?teamId=hobo",
+				{
+					method: "HEAD",
+					headers: { authorization: "Bearer oidc-token" },
+				},
+			),
 		);
 		expect(headRes.status).toBe(200);
 
 		const getRes = await handler(
-			new Request("https://relay.example.com/v8/artifacts/hash9999?teamId=hobo", {
-				method: "GET",
-				headers: { authorization: "Bearer oidc-token" },
-			}),
+			new Request(
+				"https://relay.example.com/v8/artifacts/hash9999?teamId=hobo",
+				{
+					method: "GET",
+					headers: { authorization: "Bearer oidc-token" },
+				},
+			),
 		);
 		expect(getRes.status).toBe(200);
 		expect(getRes.headers.get("x-artifact-duration")).toBe("850");

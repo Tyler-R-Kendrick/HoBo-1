@@ -20,6 +20,7 @@ describe("TLC process bounds", () => {
 		);
 		assert.equal(result.status, 0);
 		assert.deepEqual(JSON.parse(result.stdout), [
+			`-Djava.io.tmpdir=${cwd}`,
 			"-XX:+UseParallelGC",
 			"-Xmx512m",
 			"-cp",

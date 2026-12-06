@@ -45,9 +45,8 @@ export function computeJobMemoryConfig(input: {
 		targetTurboSlots > 1
 			? Math.max(2048, heapBudgetMb - turboReserveMb)
 			: heapBudgetMb;
-	const balancedWorkers = input.limitMb >= 12_288
-		? Math.max(2, Math.floor(input.cpuCount / 2))
-		: 2;
+	const balancedWorkers =
+		input.limitMb >= 12_288 ? Math.max(2, Math.floor(input.cpuCount / 2)) : 2;
 	const vitestMaxWorkers =
 		targetTurboSlots > 1
 			? Math.max(

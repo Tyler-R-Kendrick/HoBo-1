@@ -70,7 +70,10 @@ describe("merge-group required gate", () => {
 			/needs: \[route, ci-runner-image, pr_gate_plan\]/u,
 		);
 		assert.match(verification, /matrix:/u);
-		assert.match(verification, /--shard=\$\{SM_SHARD_INDEX\}\/\$\{SM_SHARD_TOTAL\}/u);
+		assert.match(
+			verification,
+			/--shard=\$\{SM_SHARD_INDEX\}\/\$\{SM_SHARD_TOTAL\}/u,
+		);
 		assert.match(verification, /--jobs=\$\(nproc\)/u);
 		assert.match(verification, /--skills=\$\{SM_SKILLS\}/u);
 		assert.match(verification, /\.hobo-cache\/state-machines/u);
@@ -103,7 +106,9 @@ describe("merge-group required gate", () => {
 			condition,
 		);
 		assert.ok(
-			condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
+			condition.endsWith(
+				"&& needs.route.outputs.phase-reuse-green != 'true' }}",
+			),
 			condition,
 		);
 		assert.doesNotMatch(condition, /attested/u);
@@ -605,7 +610,9 @@ describe("merge-group required gate", () => {
 				id,
 			);
 			assert.ok(
-				condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
+				condition.endsWith(
+					"&& needs.route.outputs.phase-reuse-green != 'true' }}",
+				),
 				id,
 			);
 		}
@@ -628,7 +635,9 @@ describe("merge-group required gate", () => {
 				id,
 			);
 			assert.ok(
-				condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
+				condition.endsWith(
+					"&& needs.route.outputs.phase-reuse-green != 'true' }}",
+				),
 				id,
 			);
 		}

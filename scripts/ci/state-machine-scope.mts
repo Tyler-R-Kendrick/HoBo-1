@@ -231,9 +231,13 @@ export function stateMachineSkillPlan(
 		};
 	}
 	const input = changed.find((path) =>
-		[...WORKFLOW_INPUTS, ...ROOT_INPUTS, ...DRIVERS.map((d) => new RegExp(`^${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`))].some(
-			(pattern) => pattern.test(path),
-		),
+		[
+			...WORKFLOW_INPUTS,
+			...ROOT_INPUTS,
+			...DRIVERS.map(
+				(d) => new RegExp(`^${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+			),
+		].some((pattern) => pattern.test(path)),
 	);
 	if (input) {
 		return {

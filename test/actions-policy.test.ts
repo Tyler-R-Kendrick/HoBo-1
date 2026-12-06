@@ -734,7 +734,10 @@ test("every trunk-capable CI and release job requests the trunk label by default
 				);
 				continue;
 			}
-			if (file === "hobo-ci.yml" && (lines[start] ?? "") === "  pr_gate_plan:") {
+			if (
+				file === "hobo-ci.yml" &&
+				(lines[start] ?? "") === "  pr_gate_plan:"
+			) {
 				assert.equal(runsOn, "ubuntu-slim", `${file}: pr_gate_plan`);
 				assert.match(
 					block,
@@ -749,7 +752,10 @@ test("every trunk-capable CI and release job requests the trunk label by default
 				const usesMatches = [...block.matchAll(/uses:\s*([^\s]+)/g)].map(
 					(match) => match[1] ?? "",
 				);
-				assert.ok(usesMatches.length > 0, `${file}: pr_gate_plan must checkout`);
+				assert.ok(
+					usesMatches.length > 0,
+					`${file}: pr_gate_plan must checkout`,
+				);
 				for (const target of usesMatches) {
 					assert.match(
 						target,
@@ -759,7 +765,10 @@ test("every trunk-capable CI and release job requests the trunk label by default
 				}
 				continue;
 			}
-			if (file === "release-hobo-pr.yml" && (lines[start] ?? "") === "  scope:") {
+			if (
+				file === "release-hobo-pr.yml" &&
+				(lines[start] ?? "") === "  scope:"
+			) {
 				assert.equal(runsOn, "ubuntu-slim", `${file}: scope`);
 				assert.doesNotMatch(
 					block,
