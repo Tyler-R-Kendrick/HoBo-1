@@ -517,6 +517,6 @@ description: d
 		expect(owned).toContain("hobo-setup");
 		expect(owned).toContain("hobo-deploy");
 		expect(owned).toContain("design-md");
-		expect(owned).toContain("unity-cli");
+		expect(owned).toContain("sdlc");
 	});
 });
