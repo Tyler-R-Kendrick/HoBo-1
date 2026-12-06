@@ -1,10 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -148,11 +143,7 @@ export function materializeWitness(
 	};
 }
 
-function requireText(
-	obj: JsonObject,
-	key: string,
-	context: string,
-): string {
+function requireText(obj: JsonObject, key: string, context: string): string {
 	const text = asText(obj[key]);
 	if (text === undefined || text.length === 0) {
 		throw new Error(`${context}: missing non-empty string field "${key}"`);

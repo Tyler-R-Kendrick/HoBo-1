@@ -10,8 +10,8 @@ import {
 	applyTextEdit,
 	materializeMutation,
 	materializeWitness,
-	parseSpecsManifest,
 	PINNED_TLC_SHA256,
+	parseSpecsManifest,
 } from "../lib/tla-model-runner.mts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -44,8 +44,10 @@ describe("TLA+ model runner", () => {
 	});
 
 	it("materializes mutations with cfgEdits and witness configs", () => {
-		const origTla = "---- MODULE Example ----\nGuard == valid\nInvariant == guard\n====";
-		const origCfg = "SPECIFICATION Spec\nINVARIANT Extra\nINVARIANT Invariant\n";
+		const origTla =
+			"---- MODULE Example ----\nGuard == valid\nInvariant == guard\n====";
+		const origCfg =
+			"SPECIFICATION Spec\nINVARIANT Extra\nINVARIANT Invariant\n";
 		const mutated = materializeMutation(origTla, origCfg, "Example", {
 			label: "MissingGuard",
 			invariant: "Invariant",
@@ -58,7 +60,12 @@ describe("TLA+ model runner", () => {
 		);
 		assert.equal(mutated.cfg, "SPECIFICATION Spec\nINVARIANT Invariant\n");
 
-		const witness = materializeWitness(origTla, origCfg, "Example", "NeverDone");
+		const witness = materializeWitness(
+			origTla,
+			origCfg,
+			"Example",
+			"NeverDone",
+		);
 		assert.equal(witness.label, "WitnessNeverDone");
 		assert.match(witness.tla, /---- MODULE WitnessNeverDone ----/u);
 		assert.equal(witness.cfg, `${origCfg}\nINVARIANT NeverDone\n`);
@@ -125,7 +132,11 @@ describe("TLA+ model runner", () => {
 	it("lists every consolidated spec from specs/specs.json", () => {
 		const result = spawnSync(
 			process.execPath,
-			["--experimental-strip-types", "scripts/checks/run-tla-suite.mts", "--list"],
+			[
+				"--experimental-strip-types",
+				"scripts/checks/run-tla-suite.mts",
+				"--list",
+			],
 			{ cwd: repoRoot, encoding: "utf8" },
 		);
 		assert.equal(result.status, 0, result.stderr);
@@ -155,8 +166,14 @@ describe("TLA+ model runner", () => {
 		const sampleTla =
 			"---- MODULE Sample ----\nSafe == TRUE\nWitness == FALSE\n====\n";
 		const sampleCfg = "SPECIFICATION Spec\nINVARIANT Safe\n";
-		writeFileSync(join(dir, "packages/core/sample/model/Sample.tla"), sampleTla);
-		writeFileSync(join(dir, "packages/core/sample/model/Sample.cfg"), sampleCfg);
+		writeFileSync(
+			join(dir, "packages/core/sample/model/Sample.tla"),
+			sampleTla,
+		);
+		writeFileSync(
+			join(dir, "packages/core/sample/model/Sample.cfg"),
+			sampleCfg,
+		);
 		writeFileSync(
 			join(dir, "packages/core/sample/model/Orphan.tla"),
 			"---- MODULE Orphan ----\n====\n",
@@ -192,10 +209,15 @@ describe("TLA+ model runner", () => {
 		spawnSync("git", ["add", "-A"], { cwd: dir, env });
 
 		const issues = checkSpecsDrift(dir);
-		assert.equal(issues.some((msg) => msg.includes("PassMutation")), false);
+		assert.equal(
+			issues.some((msg) => msg.includes("PassMutation")),
+			false,
+		);
 		assert.ok(issues.some((msg) => msg.includes("MissingInv is not defined")));
 		assert.ok(issues.some((msg) => msg.includes("did not match uniquely")));
-		assert.ok(issues.some((msg) => msg.includes("UndefinedWitness is not defined")));
+		assert.ok(
+			issues.some((msg) => msg.includes("UndefinedWitness is not defined")),
+		);
 		assert.ok(issues.some((msg) => msg.includes("Orphan.tla")));
 	});
 });

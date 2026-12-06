@@ -15,12 +15,16 @@ function escapeRegExp(text: string): string {
 }
 
 function definesOperator(tlaSource: string, name: string): boolean {
-	return new RegExp(`^\\s*${escapeRegExp(name)}\\s*(?:\\([^)]*\\))?\\s*==`, "mu").test(
-		tlaSource,
-	);
+	return new RegExp(
+		`^\\s*${escapeRegExp(name)}\\s*(?:\\([^)]*\\))?\\s*==`,
+		"mu",
+	).test(tlaSource);
 }
 
-function listTrackedFiles(repoRoot: string, pattern: string): readonly string[] {
+function listTrackedFiles(
+	repoRoot: string,
+	pattern: string,
+): readonly string[] {
 	const output = execFileSync("git", ["ls-files", pattern], {
 		cwd: repoRoot,
 		encoding: "utf8",
@@ -32,7 +36,10 @@ function listTrackedFiles(repoRoot: string, pattern: string): readonly string[] 
 		.filter(Boolean);
 }
 
-function referencedTlaModules(repoRoot: string, scriptPath: string): ReadonlySet<string> {
+function referencedTlaModules(
+	repoRoot: string,
+	scriptPath: string,
+): ReadonlySet<string> {
 	const full = join(repoRoot, scriptPath);
 	if (!existsSync(full)) return new Set();
 	const source = readFileSync(full, "utf8");
@@ -90,7 +97,9 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 			"mu",
 		);
 		if (!moduleHeader.test(origTla)) {
-			issues.push(`${spec.id}: ${spec.tla} does not declare MODULE ${spec.module}`);
+			issues.push(
+				`${spec.id}: ${spec.tla} does not declare MODULE ${spec.module}`,
+			);
 		}
 
 		for (const mutation of spec.mutations) {
@@ -144,7 +153,10 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 		}
 	}
 
-	const iacRefs = referencedTlaModules(repoRoot, "scripts/checks/iac-models.ts");
+	const iacRefs = referencedTlaModules(
+		repoRoot,
+		"scripts/checks/iac-models.ts",
+	);
 	const topicRefs = referencedTlaModules(
 		repoRoot,
 		"scripts/checks/durable-topic-model.ts",

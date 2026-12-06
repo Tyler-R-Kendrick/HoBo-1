@@ -79,7 +79,11 @@ function runSpecWorker(
 	scriptPath: string,
 	repoRoot: string,
 	spec: TlaSpecEntry,
-): Promise<{ readonly id: string; readonly status: number; readonly output: string }> {
+): Promise<{
+	readonly id: string;
+	readonly status: number;
+	readonly output: string;
+}> {
 	return new Promise((resolvePromise) => {
 		const child = spawn(
 			process.execPath,
@@ -116,11 +120,14 @@ async function runParallel(
 	specs: readonly TlaSpecEntry[],
 	concurrency: number,
 ): Promise<void> {
-	const results = Array.from<{
-		readonly id: string;
-		readonly status: number;
-		readonly output: string;
-	} | undefined>({ length: specs.length });
+	const results = Array.from<
+		| {
+				readonly id: string;
+				readonly status: number;
+				readonly output: string;
+		  }
+		| undefined
+	>({ length: specs.length });
 	let nextIndex = 0;
 
 	async function worker(): Promise<void> {
