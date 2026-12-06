@@ -472,6 +472,10 @@ function stageSite(
  */
 const DEPLOY_CONTEXT_NOISE = [
 	"app/**/*.map",
+	"app/**/dist/**/*.d.ts",
+	"app/**/dist/**/*.d.mts",
+	"app/**/dist/**/*.d.cts",
+	"app/**/*.tsbuildinfo",
 	"app/**/test/**",
 	"app/**/__tests__/**",
 	"app/**/README.md",

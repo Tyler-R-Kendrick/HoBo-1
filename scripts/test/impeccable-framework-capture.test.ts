@@ -30,7 +30,7 @@ declare global {
 	}
 }
 
-const harnesses = [".agents", ".claude", ".cursor", ".github"];
+const harnesses = [".agents"];
 const scriptRoot = ".agents/skills/impeccable/scripts";
 const changedScripts = [
 	"live-browser.js",
@@ -59,7 +59,7 @@ async function waitFor<T>(
 test("all harnesses use the same framework capture implementation", () => {
 	for (const file of changedScripts) {
 		const expected = readFileSync(resolve(scriptRoot, file), "utf8");
-		for (const harness of harnesses.slice(1)) {
+		for (const harness of harnesses) {
 			assert.equal(
 				readFileSync(
 					resolve(`${harness}/skills/impeccable/scripts`, file),

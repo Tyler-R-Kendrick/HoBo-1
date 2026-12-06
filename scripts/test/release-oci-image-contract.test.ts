@@ -81,6 +81,17 @@ describe("release OCI image contract (manifest)", () => {
 				: [];
 			expect([...declared].sort()).toEqual([...(image.volumes ?? [])].sort());
 		});
+
+		it(`${image.id} decouples its final runtime stage from hobo-ci-worker`, () => {
+			const dockerfile = readFileSync(join(root, image.dockerfile), "utf8");
+			const fromStages = [...dockerfile.matchAll(/^FROM\s+([^\s]+)/gmu)].map(
+				(match) => match[1] ?? "",
+			);
+			const runtimeBase = fromStages.at(-1) ?? "";
+			expect(runtimeBase.length).toBeGreaterThan(0);
+			expect(runtimeBase).not.toContain("HOBO_TOOLCHAIN_IMAGE");
+			expect(runtimeBase).not.toContain("hobo-ci-worker");
+		});
 	}
 
 	it("server images declare health checks and ports", () => {

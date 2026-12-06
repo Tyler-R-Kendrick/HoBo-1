@@ -336,6 +336,10 @@ describe("release OCI app staging", () => {
 				"!app/bin/",
 				"!app/bin/**",
 				"app/**/*.map",
+				"app/**/dist/**/*.d.ts",
+				"app/**/dist/**/*.d.mts",
+				"app/**/dist/**/*.d.cts",
+				"app/**/*.tsbuildinfo",
 				"app/**/test/**",
 				"app/**/__tests__/**",
 				"app/**/README.md",
@@ -459,6 +463,11 @@ describe("release OCI app staging", () => {
 		const rules = releaseOciDockerignore(RELEASE_OCI_STAGE_SPECS["hobo-cli"]);
 		for (const noise of [
 			"app/dist/index.js.map",
+			"app/dist/index.d.ts",
+			"app/node_modules/@hobo/core/dist/index.d.ts",
+			"app/node_modules/@hobo/core/tsconfig.tsbuildinfo",
+			"app/node_modules/zod/dist/v4/index.d.mts",
+			"app/node_modules/zod/dist/v4/index.d.cts",
 			"app/node_modules/zod/v4/index.d.cts.map",
 			"app/node_modules/resolve/test/core.js",
 			"app/node_modules/.pnpm/qs@6.0.0/node_modules/qs/test/parse.js",

@@ -22,14 +22,14 @@ RUN case "${TARGETARCH:-$(uname -m)}" in \
     curl -fsSL -o /tmp/iroh-relay.tar.gz \
       "https://github.com/n0-computer/iroh/releases/download/v${IROH_RELAY_VERSION}/iroh-relay-v${IROH_RELAY_VERSION}-${target}.tar.gz"; \
     echo "${sum}  /tmp/iroh-relay.tar.gz" | sha256sum -c -; \
-    mkdir -p /out; \
+    mkdir -p /out/etc/hobo-fleet-relay; \
+    chown 1000:1000 /out/etc/hobo-fleet-relay; \
     tar -xzf /tmp/iroh-relay.tar.gz -C /out ./iroh-relay; \
     chmod 0755 /out/iroh-relay
 
-FROM ${HOBO_TOOLCHAIN_IMAGE}
-USER root
-RUN mkdir -p /etc/hobo-fleet-relay
+FROM scratch
 COPY --from=fetch /out/iroh-relay /usr/local/bin/iroh-relay
+COPY --from=fetch --chown=1000:1000 /out/etc/hobo-fleet-relay /etc/hobo-fleet-relay
 WORKDIR /etc/hobo-fleet-relay
 EXPOSE 8443 8080 7842/udp
 USER 1000:1000
