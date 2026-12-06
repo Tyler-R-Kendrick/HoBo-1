@@ -1,0 +1,205 @@
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+	loadSpecsManifest,
+	runSpecEntry,
+	type TlaSpecEntry,
+	verifyTlcJar,
+} from "../lib/tla-model-runner.mts";
+
+interface SuiteCliOptions {
+	readonly list: boolean;
+	readonly specId: string | undefined;
+	readonly filter: string | undefined;
+	readonly concurrency: number;
+}
+
+function parseCliArgs(argv: readonly string[]): SuiteCliOptions {
+	let list = false;
+	let specId: string | undefined;
+	let filter: string | undefined;
+	let concurrency = 1;
+	for (let index = 0; index < argv.length; index++) {
+		const arg = argv[index] ?? "";
+		if (arg === "--list") {
+			list = true;
+			continue;
+		}
+		if (arg === "--spec") {
+			const next = argv[index + 1];
+			if (!next) throw new Error("--spec requires an id argument");
+			specId = next;
+			index++;
+			continue;
+		}
+		if (arg.startsWith("--spec=")) {
+			specId = arg.slice("--spec=".length);
+			if (!specId) throw new Error("--spec requires an id argument");
+			continue;
+		}
+		if (arg === "--filter") {
+			const next = argv[index + 1];
+			if (!next) throw new Error("--filter requires a substring argument");
+			filter = next;
+			index++;
+			continue;
+		}
+		if (arg.startsWith("--filter=")) {
+			filter = arg.slice("--filter=".length);
+			if (!filter) throw new Error("--filter requires a substring argument");
+			continue;
+		}
+		if (arg === "--concurrency") {
+			const next = argv[index + 1];
+			if (!next) throw new Error("--concurrency requires a positive integer");
+			const parsed = Number.parseInt(next, 10);
+			if (!Number.isSafeInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --concurrency value: ${next}`);
+			}
+			concurrency = parsed;
+			index++;
+			continue;
+		}
+		if (arg.startsWith("--concurrency=")) {
+			const raw = arg.slice("--concurrency=".length);
+			const parsed = Number.parseInt(raw, 10);
+			if (!Number.isSafeInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --concurrency value: ${raw}`);
+			}
+			concurrency = parsed;
+			continue;
+		}
+		throw new Error(`Unknown option: ${arg}`);
+	}
+	return { list, specId, filter, concurrency };
+}
+
+function runSpecWorker(
+	scriptPath: string,
+	repoRoot: string,
+	spec: TlaSpecEntry,
+): Promise<{ readonly id: string; readonly status: number; readonly output: string }> {
+	return new Promise((resolvePromise) => {
+		const child = spawn(
+			process.execPath,
+			["--experimental-strip-types", scriptPath, "--spec", spec.id],
+			{ cwd: repoRoot, env: process.env },
+		);
+		let output = "";
+		child.stdout.on("data", (chunk: Buffer) => {
+			output += chunk.toString("utf8");
+		});
+		child.stderr.on("data", (chunk: Buffer) => {
+			output += chunk.toString("utf8");
+		});
+		child.on("error", (err) => {
+			resolvePromise({
+				id: spec.id,
+				status: 1,
+				output: `${output}\n${err.message}`,
+			});
+		});
+		child.on("close", (code) => {
+			resolvePromise({
+				id: spec.id,
+				status: code ?? 1,
+				output,
+			});
+		});
+	});
+}
+
+async function runParallel(
+	scriptPath: string,
+	repoRoot: string,
+	specs: readonly TlaSpecEntry[],
+	concurrency: number,
+): Promise<void> {
+	const results = Array.from<{
+		readonly id: string;
+		readonly status: number;
+		readonly output: string;
+	} | undefined>({ length: specs.length });
+	let nextIndex = 0;
+
+	async function worker(): Promise<void> {
+		while (nextIndex < specs.length) {
+			const current = nextIndex;
+			nextIndex++;
+			const spec = specs[current];
+			if (!spec) return;
+			results[current] = await runSpecWorker(scriptPath, repoRoot, spec);
+		}
+	}
+
+	const workerCount = Math.min(concurrency, specs.length);
+	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+	const failures: string[] = [];
+	for (const result of results) {
+		if (!result) continue;
+		if (result.output.length > 0) {
+			process.stdout.write(result.output);
+			if (!result.output.endsWith("\n")) process.stdout.write("\n");
+		}
+		if (result.status !== 0) {
+			failures.push(result.id);
+		}
+	}
+	if (failures.length > 0) {
+		throw new Error(`Failed TLA+ specs: ${failures.join(", ")}`);
+	}
+}
+
+async function main(): Promise<void> {
+	const scriptPath = fileURLToPath(import.meta.url);
+	const repoRoot = join(dirname(scriptPath), "..", "..");
+	const options = parseCliArgs(process.argv.slice(2));
+	const manifest = loadSpecsManifest(repoRoot);
+
+	if (options.list) {
+		for (const spec of manifest.specs) {
+			process.stdout.write(`${spec.id}\n`);
+		}
+		return;
+	}
+
+	const configuredJar = process.env.HOBO_TLA_TOOLS;
+	if (!configuredJar) {
+		throw new Error("Set HOBO_TLA_TOOLS to tla2tools 1.7.4");
+	}
+	const jar = verifyTlcJar(configuredJar);
+
+	if (options.specId !== undefined) {
+		const spec = manifest.specs.find((entry) => entry.id === options.specId);
+		if (!spec) {
+			throw new Error(`Unknown TLA+ spec id: ${options.specId}`);
+		}
+		runSpecEntry(repoRoot, jar, spec);
+		return;
+	}
+
+	const selected = options.filter
+		? manifest.specs.filter(
+				(entry) =>
+					entry.id.includes(options.filter ?? "") ||
+					entry.module.includes(options.filter ?? "") ||
+					entry.tla.includes(options.filter ?? ""),
+			)
+		: manifest.specs;
+
+	if (options.concurrency === 1 || selected.length <= 1) {
+		for (const spec of selected) {
+			runSpecEntry(repoRoot, jar, spec);
+		}
+		return;
+	}
+
+	await runParallel(scriptPath, repoRoot, selected, options.concurrency);
+}
+
+main().catch((err) => {
+	process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+	process.exit(1);
+});

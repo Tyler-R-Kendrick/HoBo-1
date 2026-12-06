@@ -1,0 +1,3105 @@
+{
+	"version": 1,
+	"tlcSha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+	"specs": [
+		{
+			"id": "atomic-document-engine",
+			"module": "AtomicDocumentEngine",
+			"tla": "packages/data/core/model/AtomicDocumentEngine.tla",
+			"cfg": "packages/data/core/model/AtomicDocumentEngine.cfg",
+			"mutations": [
+				{
+					"label": "AtomicDocumentMutation0",
+					"invariant": "AtomicBatch",
+					"edits": [
+						{
+							"find": "            /\\ stored' = <<captured, captured>> /\\ dispatched' = TRUE",
+							"replace": "            /\\ stored' = <<captured, 0>> /\\ dispatched' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "AtomicDocumentMutation1",
+					"invariant": "CapturedBatch",
+					"edits": [
+						{
+							"find": "            /\\ stored' = <<captured, captured>> /\\ dispatched' = TRUE",
+							"replace": "            /\\ stored' = <<input, input>> /\\ dispatched' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "AtomicDocumentMutation2",
+					"invariant": "CommittedWasDispatched",
+					"edits": [
+						{
+							"find": "Respond == /\\ state = \"pending\" /\\ dispatched /\\ state' = \"committed\"",
+							"replace": "Respond == /\\ state = \"pending\" /\\ state' = \"committed\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessUnknownBefore",
+				"WitnessUnknownAfter"
+			]
+		},
+		{
+			"id": "atomic-queue-cas",
+			"module": "AtomicQueueCas",
+			"tla": "packages/core/kernel/model/AtomicQueueCas.tla",
+			"cfg": "packages/core/kernel/model/AtomicQueueCas.cfg",
+			"mutations": [
+				{
+					"label": "CasMutation0",
+					"invariant": "OneEffect",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"writing\" /\\ snapshot[c] = revision",
+							"replace": "  /\\ phase[c] = \"writing\""
+						}
+					]
+				},
+				{
+					"label": "CasMutation1",
+					"invariant": "BoundResult",
+					"edits": [
+						{
+							"find": "             /\\ response' = [response EXCEPT ![c] = IF binding = payload[c] THEN \"committed\" ELSE \"conflict\"]",
+							"replace": "             /\\ response' = [response EXCEPT ![c] = IF binding = payload[c] THEN \"committed\" ELSE \"committed\"]"
+						}
+					]
+				},
+				{
+					"label": "CasMutation2",
+					"invariant": "ConflictIsDifferent",
+					"edits": [
+						{
+							"find": "             /\\ response' = [response EXCEPT ![c] = IF binding = payload[c] THEN \"committed\" ELSE \"conflict\"]",
+							"replace": "             /\\ response' = [response EXCEPT ![c] = IF binding = payload[c] THEN \"conflict\" ELSE \"conflict\"]"
+						}
+					]
+				},
+				{
+					"label": "CasMutation3",
+					"invariant": "PendingRetainsSlot",
+					"edits": [
+						{
+							"find": "  /\\ response' = [response EXCEPT ![c] = \"unknown\"]\n  /\\ UNCHANGED <<payload, phase, snapshot, slot, attempts, revision,",
+							"replace": "  /\\ response' = [response EXCEPT ![c] = \"unknown\"] /\\ slot' = [slot EXCEPT ![c] = FALSE]\n  /\\ UNCHANGED <<payload, phase, snapshot, attempts, revision,"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverLate",
+				"NeverRecovered",
+				"NeverConflict",
+				"NeverExpiredAfterEffect"
+			]
+		},
+		{
+			"id": "atomic-topic-dead-letter",
+			"module": "AtomicTopicDeadLetter",
+			"tla": "packages/runtime/core/model/AtomicTopicDeadLetter.tla",
+			"cfg": "packages/runtime/core/model/AtomicTopicDeadLetter.cfg",
+			"mutations": [
+				{
+					"label": "AtomicTopicDeadLetterMutation0",
+					"invariant": "AtomicTransfer",
+					"edits": [
+						{
+							"find": "          /\\ source' = \"settled\" /\\ dead' = dead + 1 /\\ receipt' = TRUE /\\ phase' = \"committed\"",
+							"replace": "          /\\ source' = \"settled\" /\\ dead' = dead /\\ receipt' = TRUE /\\ phase' = \"committed\""
+						}
+					]
+				},
+				{
+					"label": "AtomicTopicDeadLetterMutation1",
+					"invariant": "AtomicTransfer",
+					"edits": [
+						{
+							"find": "          /\\ source' = \"settled\" /\\ dead' = dead + 1 /\\ receipt' = TRUE /\\ phase' = \"committed\"",
+							"replace": "          /\\ source' = \"settled\" /\\ dead' = dead + 1 /\\ receipt' = FALSE /\\ phase' = \"committed\""
+						}
+					]
+				},
+				{
+					"label": "AtomicTopicDeadLetterMutation2",
+					"invariant": "AuthorizedDisclosure",
+					"edits": [
+						{
+							"find": "Disclose == /\\ phase = \"committed\" /\\ authorized",
+							"replace": "Disclose == /\\ phase = \"committed\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessUnknown",
+				"WitnessRecovered"
+			]
+		},
+		{
+			"id": "atomic-topic-journal",
+			"module": "AtomicTopicJournal",
+			"tla": "packages/runtime/core/model/AtomicTopicJournal.tla",
+			"cfg": "packages/runtime/core/model/AtomicTopicJournal.cfg",
+			"mutations": [
+				{
+					"label": "AtomicTopicJournalNoCas",
+					"invariant": "AcknowledgedRetained",
+					"edits": [
+						{
+							"find": "  /\\ phase[p] = \"read\" /\\ readRevision[p] = revision",
+							"replace": "  /\\ phase[p] = \"read\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoUnknownCommitted",
+				"NoUnknownUncommitted",
+				"NoConcurrentRead"
+			]
+		},
+		{
+			"id": "aws-batch-job-source",
+			"module": "AwsBatchJobSource",
+			"tla": "packages/providers/iac/alchemy/model/AwsBatchJobSource.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsBatchJobSource.cfg",
+			"mutations": [
+				{
+					"label": "AwsBatchJobSourceMutation",
+					"invariant": "VerifiedDeployment",
+					"edits": [
+						{
+							"find": "Deploy == /\\ phase = \"bound\" /\\ imageMatches /\\ fence /\\ phase' = \"deployed\"",
+							"replace": "Deploy == /\\ phase = \"bound\" /\\ phase' = \"deployed\""
+						}
+					]
+				},
+				{
+					"label": "AwsBatchJobInputMutation",
+					"invariant": "ValidInputOnly",
+					"edits": [
+						{
+							"find": "Start == /\\ phase = \"deployed\" /\\ inputValid /\\ phase' = \"running\" /\\ runs' = runs + 1",
+							"replace": "Start == /\\ phase = \"deployed\" /\\ phase' = \"running\" /\\ runs' = runs + 1"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessCompleted",
+				"WitnessFailed",
+				"WitnessInvalid"
+			]
+		},
+		{
+			"id": "aws-batch-job-sources",
+			"module": "AwsBatchJobSources",
+			"tla": "packages/providers/iac/alchemy/model/AwsBatchJobSources.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsBatchJobSources.cfg",
+			"mutations": [
+				{
+					"label": "AwsBatchJobSourcesMutation",
+					"invariant": "ExactBinding",
+					"edits": [
+						{
+							"find": "Bind == /\\ phase = \"unbound\" /\\ Exact /\\ phase' = \"bound\"",
+							"replace": "Bind == /\\ phase = \"unbound\" /\\ phase' = \"bound\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessBound"
+			]
+		},
+		{
+			"id": "aws-crypto-operation",
+			"module": "AwsCryptoOperation",
+			"tla": "packages/providers/iac/alchemy/model/AwsCryptoOperation.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsCryptoOperation.cfg",
+			"mutations": [
+				{
+					"label": "AwsCryptoMutation0",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ authorized /\\ ~physical",
+							"replace": "  /\\ phase = \"new\" /\\ ~physical"
+						}
+					]
+				},
+				{
+					"label": "AwsCryptoMutation1",
+					"invariant": "CompletedAfterProcessing",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"pending\" /\\ processed /\\ authorized /\\ physical",
+							"replace": "  /\\ phase = \"pending\" /\\ authorized /\\ physical"
+						}
+					]
+				},
+				{
+					"label": "AwsCryptoMutation2",
+					"invariant": "DisclosureAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"pending\" /\\ processed /\\ authorized /\\ physical",
+							"replace": "  /\\ phase = \"pending\" /\\ processed /\\ physical"
+						}
+					]
+				},
+				{
+					"label": "AwsCryptoMutation3",
+					"invariant": "RejectedBeforeDispatch",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ ~physical",
+							"replace": "  /\\ phase = \"pending\" /\\ physical"
+						}
+					]
+				},
+				{
+					"label": "AwsCryptoMutation4",
+					"invariant": "TimeoutKeepsCapacity",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"unknown\"\n  /\\ UNCHANGED <<authorized, physical, processed, dispatchAuthorized,",
+							"replace": "  /\\ phase' = \"unknown\" /\\ physical' = FALSE\n  /\\ UNCHANGED <<authorized, processed, dispatchAuthorized,"
+						}
+					]
+				},
+				{
+					"label": "AwsCryptoMutation5",
+					"invariant": "SecondRequiresFreeCapacity",
+					"edits": [
+						{
+							"find": "  /\\ second = \"new\" /\\ phase \\in {\"unknown\", \"completed\", \"rejected\"} /\\ ~physical",
+							"replace": "  /\\ second = \"new\" /\\ phase \\in {\"unknown\", \"completed\", \"rejected\"}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoUnknownBeforeProcessing",
+				"NoUnknownAfterProcessing",
+				"NoCapacityRejectionAfterTimeout",
+				"NoRecoveryAfterTimeout"
+			]
+		},
+		{
+			"id": "aws-document-retry",
+			"module": "AwsDocumentRetry",
+			"tla": "packages/providers/iac/alchemy/model/AwsDocumentRetry.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsDocumentRetry.cfg",
+			"mutations": [
+				{
+					"label": "AwsDocumentRetryMutation0",
+					"invariant": "NoReapply",
+					"edits": [
+						{
+							"find": "                 THEN /\\ value' = value /\\ tokenSeen' = TRUE",
+							"replace": "                 THEN /\\ value' = 1 /\\ tokenSeen' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "AwsDocumentRetryMutation1",
+					"invariant": "SuccessWasApplied",
+					"edits": [
+						{
+							"find": "                         THEN /\\ value' = 1 /\\ tokenSeen' = TRUE",
+							"replace": "                         THEN /\\ value' = 1 /\\ tokenSeen' = FALSE"
+						}
+					]
+				},
+				{
+					"label": "AwsDocumentRetryMutation2",
+					"invariant": "ExistsWasNotApplied",
+					"edits": [
+						{
+							"find": "           /\\ IF tokenSeen",
+							"replace": "           /\\ IF FALSE"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessUnknownApplied",
+				"WitnessConcurrentRetry",
+				"WitnessExists"
+			]
+		},
+		{
+			"id": "aws-graph-capture",
+			"module": "AwsGraphCapture",
+			"tla": "packages/providers/iac/alchemy/model/AwsGraphCapture.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsGraphCapture.cfg",
+			"mutations": [
+				{
+					"label": "AwsGraphMutation0",
+					"invariant": "UiOperationsNotGranted",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"captured\"\n  /\\ (appKind # \"ui\" \\/ uiOp = \"none\")\n  /\\ Distinct(capturedEdges)",
+							"replace": "  /\\ phase = \"captured\"\n  /\\ TRUE\n  /\\ Distinct(capturedEdges)"
+						}
+					]
+				},
+				{
+					"label": "AwsGraphMutation1",
+					"invariant": "NoDuplicateBindings",
+					"edits": [
+						{
+							"find": "  /\\ Distinct(capturedEdges)",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "AwsGraphMutation2",
+					"invariant": "BindingsMatchDeclarations",
+					"edits": [
+						{
+							"find": "  /\\ Len(capturedEdges) = Len(capturedDeclared)\n  /\\ CountsMatch(capturedEdges, capturedDeclared)\n  /\\ phase' = \"accepted\" /\\ bound' = capturedEdges",
+							"replace": "  /\\ Len(capturedEdges) = Len(capturedDeclared)\n  /\\ TRUE\n  /\\ phase' = \"accepted\" /\\ bound' = capturedEdges"
+						}
+					]
+				},
+				{
+					"label": "AwsGraphMutation3",
+					"invariant": "BindingsMatchSnapshot",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"accepted\" /\\ bound' = capturedEdges",
+							"replace": "  /\\ phase' = \"accepted\" /\\ bound' = <<capturedEdges[2], capturedEdges[1]>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoUiAccepted",
+				"NoUiOperationRejected",
+				"NoAcceptedAfterMethodChange",
+				"NoRejectedGraph",
+				"NoSameKindAccepted",
+				"NoInputChangeBeforeAcceptance"
+			]
+		},
+		{
+			"id": "aws-http-document-binding",
+			"module": "AwsHttpDocumentBinding",
+			"tla": "packages/providers/iac/alchemy/model/AwsHttpDocumentBinding.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsHttpDocumentBinding.cfg",
+			"mutations": [
+				{
+					"label": "AwsHttpDocumentMutation0",
+					"invariant": "BoundAndGranted",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ granted /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ granted /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpDocumentMutation1",
+					"invariant": "BoundAndGranted",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ granted /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpDocumentMutation2",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Complete == /\\ state = \"pending\" /\\ authorized /\\ active",
+							"replace": "Complete == /\\ state = \"pending\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessSuccess",
+				"WitnessUnknownWrite",
+				"WitnessUnavailableRead"
+			]
+		},
+		{
+			"id": "aws-http-job-binding",
+			"module": "AwsHttpJobBinding",
+			"tla": "packages/providers/iac/alchemy/model/AwsHttpJobBinding.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsHttpJobBinding.cfg",
+			"mutations": [
+				{
+					"label": "AwsHttpJobMutation0",
+					"invariant": "ExactBoundDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ queue = \"mapped\" /\\ definition = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ definition = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpJobMutation1",
+					"invariant": "ExactBoundDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ queue = \"mapped\" /\\ definition = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ queue = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpJobResponseMutation",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ queue = \"mapped\" /\\ definition = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\""
+						}
+					]
+				},
+				{
+					"label": "AwsHttpJobResponseIdentityMutation0",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ queue = \"mapped\" /\\ definition = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\" /\\ definition = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpJobResponseIdentityMutation1",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ queue = \"mapped\" /\\ definition = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\" /\\ queue = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessAccepted",
+				"WitnessUnknown"
+			]
+		},
+		{
+			"id": "aws-http-topic-binding",
+			"module": "AwsHttpTopicBinding",
+			"tla": "packages/providers/iac/alchemy/model/AwsHttpTopicBinding.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsHttpTopicBinding.cfg",
+			"mutations": [
+				{
+					"label": "AwsHttpTopicMutation0",
+					"invariant": "ExactBoundDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ topic = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ topic = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpTopicMutation1",
+					"invariant": "ExactBoundDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ topic = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\" /\\ table = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpTopicResponseMutation",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ table = \"mapped\" /\\ topic = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\""
+						}
+					]
+				},
+				{
+					"label": "AwsHttpTopicResponseIdentityMutation0",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ table = \"mapped\" /\\ topic = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\" /\\ topic = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsHttpTopicResponseIdentityMutation1",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ table = \"mapped\" /\\ topic = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Accept == /\\ state = \"pending\" /\\ table = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessCommitted",
+				"WitnessUnknown"
+			]
+		},
+		{
+			"id": "aws-job-dependency",
+			"module": "AwsJobDependency",
+			"tla": "packages/providers/iac/alchemy/model/AwsJobDependency.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsJobDependency.cfg",
+			"mutations": [
+				{
+					"label": "AwsJobDependencyDispatchMutation",
+					"invariant": "ExactDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ phase = \"idle\" /\\ identity = \"mapped\" /\\ authorized /\\ roleValid /\\ active",
+							"replace": "Dispatch == /\\ phase = \"idle\" /\\ authorized /\\ roleValid /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsJobDependencyRoleMutation",
+					"invariant": "ExactDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ phase = \"idle\" /\\ identity = \"mapped\" /\\ authorized /\\ roleValid /\\ active",
+							"replace": "Dispatch == /\\ phase = \"idle\" /\\ identity = \"mapped\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsJobDependencyIdentityMutation",
+					"invariant": "NoStaleDisclosure",
+					"edits": [
+						{
+							"find": "Complete == /\\ phase = \"pending\" /\\ identity = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Complete == /\\ phase = \"pending\" /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsJobDependencyAuthorizationMutation",
+					"invariant": "NoStaleDisclosure",
+					"edits": [
+						{
+							"find": "Complete == /\\ phase = \"pending\" /\\ identity = \"mapped\" /\\ authorized /\\ active",
+							"replace": "Complete == /\\ phase = \"pending\" /\\ identity = \"mapped\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessCompleted",
+				"WitnessUnknown"
+			]
+		},
+		{
+			"id": "aws-shared-topic-binding",
+			"module": "AwsSharedTopicBinding",
+			"tla": "packages/providers/iac/alchemy/model/AwsSharedTopicBinding.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsSharedTopicBinding.cfg",
+			"mutations": [
+				{
+					"label": "AwsSharedTopicMutation0",
+					"invariant": "ExactSharedBus",
+					"edits": [
+						{
+							"find": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch",
+							"replace": "Bind == /\\ ~bound /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch"
+						}
+					]
+				},
+				{
+					"label": "AwsSharedTopicMutation1",
+					"invariant": "ExactSharedBus",
+					"edits": [
+						{
+							"find": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch",
+							"replace": "Bind == /\\ ~bound /\\ tableMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch"
+						}
+					]
+				},
+				{
+					"label": "AwsSharedTopicMutation2",
+					"invariant": "ExactSharedBus",
+					"edits": [
+						{
+							"find": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch",
+							"replace": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ membersMatch /\\ topicsMatch"
+						}
+					]
+				},
+				{
+					"label": "AwsSharedTopicMutation3",
+					"invariant": "ExactSharedBus",
+					"edits": [
+						{
+							"find": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch",
+							"replace": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ topicsMatch"
+						}
+					]
+				},
+				{
+					"label": "AwsSharedTopicMutation4",
+					"invariant": "ExactSharedBus",
+					"edits": [
+						{
+							"find": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch /\\ topicsMatch",
+							"replace": "Bind == /\\ ~bound /\\ tableMatch /\\ semanticsMatch /\\ epochsMatch /\\ membersMatch"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessBound"
+			]
+		},
+		{
+			"id": "aws-source-revalidation",
+			"module": "AwsSourceRevalidation",
+			"tla": "packages/providers/iac/alchemy/model/AwsSourceRevalidation.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsSourceRevalidation.cfg",
+			"mutations": [
+				{
+					"label": "AwsSourceMutation0",
+					"invariant": "StartedWithMatchingSource",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"verifying\" /\\ source = \"expected\" /\\ authorized",
+							"replace": "  /\\ phase = \"verifying\" /\\ authorized"
+						}
+					]
+				},
+				{
+					"label": "AwsSourceMutation1",
+					"invariant": "StartedAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"verifying\" /\\ source = \"expected\" /\\ authorized",
+							"replace": "  /\\ phase = \"verifying\" /\\ source = \"expected\""
+						}
+					]
+				},
+				{
+					"label": "AwsSourceMutation2",
+					"invariant": "RejectedWithoutDispatch",
+					"edits": [
+						{
+							"find": "  /\\ phase \\in {\"idle\", \"verifying\", \"inflight\"} /\\ ~dispatched",
+							"replace": "  /\\ phase = \"inflight\" /\\ dispatched"
+						}
+					]
+				},
+				{
+					"label": "AwsSourceMutation3",
+					"invariant": "ReturnedAfterDispatch",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"inflight\" /\\ dispatched /\\ source = \"expected\" /\\ authorized",
+							"replace": "  /\\ phase = \"inflight\" /\\ source = \"expected\" /\\ authorized"
+						}
+					]
+				},
+				{
+					"label": "AwsSourceMutation4",
+					"invariant": "ReturnedWithMatchingSource",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"inflight\" /\\ dispatched /\\ source = \"expected\" /\\ authorized",
+							"replace": "  /\\ phase = \"inflight\" /\\ dispatched /\\ authorized"
+						}
+					]
+				},
+				{
+					"label": "AwsSourceMutation5",
+					"invariant": "ReturnedAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"inflight\" /\\ dispatched /\\ source = \"expected\" /\\ authorized",
+							"replace": "  /\\ phase = \"inflight\" /\\ dispatched /\\ source = \"expected\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoChangedSourceDispatch",
+				"NoUnknownAfterDispatch",
+				"NoUnknownBeforeDispatch",
+				"NoRejectedOperation",
+				"NoReturnedOperation"
+			]
+		},
+		{
+			"id": "aws-static-schedule",
+			"module": "AwsStaticSchedule",
+			"tla": "packages/providers/iac/alchemy/model/AwsStaticSchedule.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsStaticSchedule.cfg",
+			"mutations": [
+				{
+					"label": "MissingTargetValidation",
+					"invariant": "ValidMapping",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ Valid",
+							"replace": "  /\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "MissingCoverage",
+					"invariant": "BudgetCoversInventory",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ pricing = \"supplied\" /\\ covered = inventory",
+							"replace": "  /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ pricing = \"supplied\""
+						}
+					]
+				},
+				{
+					"label": "MissingUnpricedPolicy",
+					"invariant": "UnpricedRequiresPolicy",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ pricing = \"missing\" /\\ policy",
+							"replace": "  /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ pricing = \"missing\""
+						}
+					]
+				},
+				{
+					"label": "IncompletePricingFallback",
+					"invariant": "NoIncompleteAsUnpriced",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ pricing = \"missing\" /\\ policy",
+							"replace": "  /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ policy"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT UnpricedRequiresPolicy\nINVARIANT UnpricedRequiresMissingModel\nINVARIANT BudgetRequiresModel",
+							"replace": "INVARIANT UnpricedRequiresPolicy\nINVARIANT BudgetRequiresModel"
+						}
+					]
+				},
+				{
+					"label": "MissingBudgetModel",
+					"invariant": "BudgetRequiresModel",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ pricing = \"supplied\" /\\ covered = inventory",
+							"replace": "  /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ covered = inventory"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverUnpriced",
+				"NeverBudget",
+				"NeverRejected",
+				"NeverIncompleteRejected",
+				"NeverUnpricedPolicyRejected"
+			]
+		},
+		{
+			"id": "aws-topic-subscription-binding",
+			"module": "AwsTopicSubscriptionBinding",
+			"tla": "packages/providers/iac/alchemy/model/AwsTopicSubscriptionBinding.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsTopicSubscriptionBinding.cfg",
+			"mutations": [
+				{
+					"label": "AwsTopicSubscriptionDispatch0",
+					"invariant": "AuthorizedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Dispatch == /\\ state = \"captured\" /\\ authorized /\\ active /\\ capturedGroup = \"granted\""
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionDispatch1",
+					"invariant": "AuthorizedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ active /\\ capturedGroup = \"granted\""
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionDispatch2",
+					"invariant": "AuthorizedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ capturedGroup = \"granted\""
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionDispatch3",
+					"invariant": "AuthorizedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active"
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionSnapshotMutation",
+					"invariant": "AuthorizedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Dispatch == /\\ state = \"captured\" /\\ allowed /\\ authorized /\\ active /\\ inputGroup = \"granted\""
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionAccept0",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Accept == /\\ state = \"pending\" /\\ allowed /\\ active /\\ capturedGroup = \"granted\""
+						}
+					]
+				},
+				{
+					"label": "AwsTopicSubscriptionAccept1",
+					"invariant": "NoDisclosureAfterRevocation",
+					"edits": [
+						{
+							"find": "Accept == /\\ state = \"pending\" /\\ allowed /\\ authorized /\\ active /\\ capturedGroup = \"granted\"",
+							"replace": "Accept == /\\ state = \"pending\" /\\ allowed /\\ authorized /\\ capturedGroup = \"granted\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessCommitted",
+				"WitnessUnknown",
+				"WitnessCapturedEdit"
+			]
+		},
+		{
+			"id": "aws-vite-mapping",
+			"module": "AwsViteMapping",
+			"tla": "packages/providers/iac/alchemy/model/AwsViteMapping.tla",
+			"cfg": "packages/providers/iac/alchemy/model/AwsViteMapping.cfg",
+			"mutations": [
+				{
+					"label": "MissingInventoryCheck",
+					"invariant": "ExactLiveMapping",
+					"edits": [
+						{
+							"find": "InventoryOK == inventory = Expected /\\ liveMode",
+							"replace": "InventoryOK == TRUE"
+						}
+					]
+				},
+				{
+					"label": "MissingLiveMode",
+					"invariant": "ExactLiveMapping",
+					"edits": [
+						{
+							"find": "InventoryOK == inventory = Expected /\\ liveMode",
+							"replace": "InventoryOK == inventory = Expected"
+						}
+					]
+				},
+				{
+					"label": "MissingPlanVerification",
+					"invariant": "SourceVerifiedAtPlan",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ SourceOK",
+							"replace": "  /\\ phase = \"mapped\""
+						}
+					]
+				},
+				{
+					"label": "MissingStartVerification",
+					"invariant": "SourceVerifiedAtStart",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"planned\" /\\ SourceOK",
+							"replace": "  /\\ phase = \"planned\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverStarted"
+			]
+		},
+		{
+			"id": "bindle-document-grants",
+			"module": "BindleDocumentGrants",
+			"tla": "packages/data/core/model/BindleDocumentGrants.tla",
+			"cfg": "packages/data/core/model/BindleDocumentGrants.cfg",
+			"mutations": [
+				{
+					"label": "BindleDocumentMutation0",
+					"invariant": "SnapshotAgrees",
+					"edits": [
+						{
+							"find": "Init == /\\ declared \\in [Resources -> SUBSET Verbs] /\\ snapshot = declared",
+							"replace": "Init == /\\ declared \\in [Resources -> SUBSET Verbs] /\\ snapshot \\in [Resources -> SUBSET Verbs]"
+						}
+					]
+				},
+				{
+					"label": "BindleDocumentMutation1",
+					"invariant": "BoundDispatch",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ \\A r \\in selected: binding[r] = r",
+							"replace": "Map == /\\ ~mapped"
+						}
+					]
+				},
+				{
+					"label": "BindleDocumentMutation2",
+					"invariant": "GrantedDispatch",
+					"edits": [
+						{
+							"find": "                   /\\ r \\in selected /\\ op \\in snapshot[r]",
+							"replace": "                   /\\ r \\in selected"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessRead",
+				"WitnessWrite"
+			]
+		},
+		{
+			"id": "bindle-messaging-mapping",
+			"module": "BindleMessagingMapping",
+			"tla": "packages/providers/iac/alchemy-rivet/model/BindleMessagingMapping.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/BindleMessagingMapping.cfg",
+			"mutations": [
+				{
+					"label": "BindleMessagingMutation0",
+					"invariant": "GrantAgreement",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ declared = actual /\\ registryMatches /\\ graphMatches",
+							"replace": "Map == /\\ ~mapped /\\ registryMatches /\\ graphMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleMessagingMutation1",
+					"invariant": "RegistryAgreement",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ declared = actual /\\ registryMatches /\\ graphMatches",
+							"replace": "Map == /\\ ~mapped /\\ declared = actual /\\ graphMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleMessagingMutation2",
+					"invariant": "GraphAgreement",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ declared = actual /\\ registryMatches /\\ graphMatches",
+							"replace": "Map == /\\ ~mapped /\\ declared = actual /\\ registryMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleMessagingMutation3",
+					"invariant": "OnePhysicalResource",
+					"edits": [
+						{
+							"find": "       /\\ mapped' = TRUE /\\ physical' = 1 /\\ bound' = {\"application\", \"topic\", \"queue\"}",
+							"replace": "       /\\ mapped' = TRUE /\\ physical' = 0 /\\ bound' = {\"application\", \"topic\", \"queue\"}"
+						}
+					]
+				},
+				{
+					"label": "BindleMessagingMutation4",
+					"invariant": "CompleteBindings",
+					"edits": [
+						{
+							"find": "       /\\ mapped' = TRUE /\\ physical' = 1 /\\ bound' = {\"application\", \"topic\", \"queue\"}",
+							"replace": "       /\\ mapped' = TRUE /\\ physical' = 1 /\\ bound' = {\"application\", \"topic\"}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessMapped"
+			]
+		},
+		{
+			"id": "bindle-queue-host",
+			"module": "BindleQueueHost",
+			"tla": "packages/runtime/core/model/BindleQueueHost.tla",
+			"cfg": "packages/runtime/core/model/BindleQueueHost.cfg",
+			"mutations": [
+				{
+					"label": "BindleQueueHostMutation0",
+					"invariant": "BoundDispatch",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ \\A q \\in Queues: binding[q] = q",
+							"replace": "Map == /\\ ~mapped"
+						}
+					]
+				},
+				{
+					"label": "BindleQueueHostMutation1",
+					"invariant": "GrantedDispatch",
+					"edits": [
+						{
+							"find": "                   /\\ Verb(op) \\in grants[q]",
+							"replace": "                   /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "BindleQueueHostMutation2",
+					"invariant": "DisclosureHasDispatch",
+					"edits": [
+						{
+							"find": "Disclose == /\\ active /\\ dispatched # <<\"none\", \"none\">> /\\ ~disclosed",
+							"replace": "Disclose == /\\ active /\\ ~disclosed"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessDispatch",
+				"WitnessDisclosure"
+			]
+		},
+		{
+			"id": "bindle-topic-client",
+			"module": "BindleTopicClient",
+			"tla": "packages/runtime/core/model/BindleTopicClient.tla",
+			"cfg": "packages/runtime/core/model/BindleTopicClient.cfg",
+			"mutations": [
+				{
+					"label": "CallerChoosesTopic",
+					"invariant": "CorrectTopic",
+					"edits": [
+						{
+							"find": "  /\\ topic' = IF requested \\in Resources THEN Physical[requested] ELSE suppliedTopic",
+							"replace": "  /\\ topic' = suppliedTopic"
+						}
+					]
+				},
+				{
+					"label": "CallerChoosesDestination",
+					"invariant": "CorrectDestination",
+					"edits": [
+						{
+							"find": "  /\\ deadLetter' = IF method = \"subscribe\" THEN (IF requested \\in Resources THEN Destination[requested] ELSE suppliedDead) ELSE \"none\"",
+							"replace": "  /\\ deadLetter' = IF method = \"subscribe\" THEN (suppliedDead) ELSE \"none\""
+						}
+					]
+				},
+				{
+					"label": "CallerChoosesGroup",
+					"invariant": "CorrectGroup",
+					"edits": [
+						{
+							"find": "  /\\ (method = \"publish\" \\/ group = \"workers\")",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "MissingResourceBinding",
+					"invariant": "NoUnknownResource",
+					"edits": [
+						{
+							"find": "  /\\ ~dispatched /\\ requested \\in Resources",
+							"replace": "  /\\ ~dispatched"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverDispatched"
+			]
+		},
+		{
+			"id": "bindle-topic-grants",
+			"module": "BindleTopicGrants",
+			"tla": "packages/runtime/core/model/BindleTopicGrants.tla",
+			"cfg": "packages/runtime/core/model/BindleTopicGrants.cfg",
+			"mutations": [
+				{
+					"label": "MissingEdges",
+					"invariant": "NoUndeclaredGrant",
+					"edits": [
+						{
+							"find": "Valid == edges = bindings /\\ DistinctNames",
+							"replace": "Valid == DistinctNames"
+						}
+					]
+				},
+				{
+					"label": "MissingAliasCheck",
+					"invariant": "NoAliasedTopics",
+					"edits": [
+						{
+							"find": "Valid == edges = bindings /\\ DistinctNames",
+							"replace": "Valid == edges = bindings"
+						}
+					]
+				},
+				{
+					"label": "ExtraVerbs",
+					"invariant": "NoUndeclaredVerbs",
+					"edits": [
+						{
+							"find": "  /\\ grantedVerbs' = [r \\in Resources |-> IF r \\in bindings THEN permissions[r] ELSE {}]",
+							"replace": "  /\\ grantedVerbs' = [r \\in Resources |-> IF r \\in bindings THEN {\"publish\", \"subscribe\"} ELSE {}]"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverGranted"
+			]
+		},
+		{
+			"id": "bindle-topic-mapping",
+			"module": "BindleTopicMapping",
+			"tla": "packages/providers/iac/alchemy-rivet/model/BindleTopicMapping.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/BindleTopicMapping.cfg",
+			"mutations": [
+				{
+					"label": "MissingUiValidation",
+					"invariant": "UiOperationsNotMapped",
+					"edits": [
+						{
+							"find": "  /\\ (appKind # \"ui\" \\/ uiOp = \"none\")",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "MissingGraphValidation",
+					"invariant": "OnlyMatchingGraphMapped",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ graphValid /\\ scopeValid",
+							"replace": "  /\\ phase = \"new\" /\\ scopeValid"
+						}
+					]
+				},
+				{
+					"label": "DoubleCount",
+					"invariant": "OnePhysicalResource",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"mapped\" /\\ graphApproved' = graphValid /\\ physicalCount' = 1",
+							"replace": "  /\\ phase' = \"mapped\" /\\ graphApproved' = graphValid /\\ physicalCount' = 2"
+						}
+					]
+				},
+				{
+					"label": "StartAfterRevocation",
+					"invariant": "OnlyPreparedApplicationStarts",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"ready\" /\\ scopeValid",
+							"replace": "  /\\ phase = \"ready\""
+						}
+					]
+				},
+				{
+					"label": "SkipProvisioning",
+					"invariant": "OnlyPreparedApplicationStarts",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"mapped\" /\\ phase' = \"provisioning\"",
+							"replace": "  /\\ phase = \"mapped\" /\\ phase' = \"ready\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverUiStarted",
+				"NeverStarted"
+			]
+		},
+		{
+			"id": "cloudflare-grant",
+			"module": "CloudflareGrant",
+			"tla": "packages/providers/iac/alchemy/model/CloudflareGrant.tla",
+			"cfg": "packages/providers/iac/alchemy/model/CloudflareGrant.cfg",
+			"mutations": [
+				{
+					"label": "GrantMutation0",
+					"invariant": "MappedNeedsRuntime",
+					"edits": [
+						{
+							"find": "Eligible ==\n  /\\ runtimeSupported\n  /\\ sourceAttested",
+							"replace": "Eligible ==\n  /\\ TRUE\n  /\\ sourceAttested"
+						}
+					]
+				},
+				{
+					"label": "GrantMutation1",
+					"invariant": "MappedNeedsSource",
+					"edits": [
+						{
+							"find": "  /\\ runtimeSupported\n  /\\ sourceAttested\n  /\\ resourceAttested",
+							"replace": "  /\\ runtimeSupported\n  /\\ TRUE\n  /\\ resourceAttested"
+						}
+					]
+				},
+				{
+					"label": "GrantMutation2",
+					"invariant": "MappedNeedsResource",
+					"edits": [
+						{
+							"find": "  /\\ sourceAttested\n  /\\ resourceAttested\n  /\\ grantAttested",
+							"replace": "  /\\ sourceAttested\n  /\\ TRUE\n  /\\ grantAttested"
+						}
+					]
+				},
+				{
+					"label": "GrantMutation3",
+					"invariant": "MappedNeedsGrant",
+					"edits": [
+						{
+							"find": "  /\\ resourceAttested\n  /\\ grantAttested\n  /\\ operationAllowed",
+							"replace": "  /\\ resourceAttested\n  /\\ TRUE\n  /\\ operationAllowed"
+						}
+					]
+				},
+				{
+					"label": "GrantMutation4",
+					"invariant": "MappedNeedsOperation",
+					"edits": [
+						{
+							"find": "  /\\ grantAttested\n  /\\ operationAllowed\n",
+							"replace": "  /\\ grantAttested\n  /\\ TRUE\n"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoMapping",
+				"NoRefusal"
+			]
+		},
+		{
+			"id": "cloudflare-secret",
+			"module": "CloudflareSecret",
+			"tla": "packages/providers/iac/alchemy/model/CloudflareSecret.tla",
+			"cfg": "packages/providers/iac/alchemy/model/CloudflareSecret.cfg",
+			"mutations": [
+				{
+					"label": "SecretMutation0",
+					"invariant": "MappedNeedsStore",
+					"edits": [
+						{
+							"find": "CanMap ==\n  /\\ storeKnown\n  /\\ valueRedacted",
+							"replace": "CanMap ==\n  /\\ TRUE\n  /\\ valueRedacted"
+						}
+					]
+				},
+				{
+					"label": "SecretMutation1",
+					"invariant": "MappedNeedsRedaction",
+					"edits": [
+						{
+							"find": "  /\\ storeKnown\n  /\\ valueRedacted\n  /\\ uniqueIdentity",
+							"replace": "  /\\ storeKnown\n  /\\ TRUE\n  /\\ uniqueIdentity"
+						}
+					]
+				},
+				{
+					"label": "SecretMutation2",
+					"invariant": "MappedNeedsUniqueIdentity",
+					"edits": [
+						{
+							"find": "  /\\ valueRedacted\n  /\\ uniqueIdentity\n  /\\ ~runtimeRequested",
+							"replace": "  /\\ valueRedacted\n  /\\ TRUE\n  /\\ ~runtimeRequested"
+						}
+					]
+				},
+				{
+					"label": "SecretMutation3",
+					"invariant": "MappedRejectsRuntime",
+					"edits": [
+						{
+							"find": "  /\\ ~runtimeRequested",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "SecretMutation4",
+					"invariant": "PreviewNeedsEvidence",
+					"edits": [
+						{
+							"find": "  /\\ phase' = IF fingerprintVerified /\\ inventoryMatches",
+							"replace": "  /\\ phase' = IF TRUE"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoMapping",
+				"NoPreview",
+				"NoRefusal"
+			]
+		},
+		{
+			"id": "dependency-groups",
+			"module": "DependencyGroups",
+			"tla": "packages/providers/iac/alchemy/model/DependencyGroups.tla",
+			"cfg": "packages/providers/iac/alchemy/model/DependencyGroups.cfg",
+			"mutations": [
+				{
+					"label": "DependencyGroupsMutation",
+					"invariant": "DeclaredOnly",
+					"edits": [
+						{
+							"find": "Deliver == /\\ state = \"idle\" /\\ declared",
+							"replace": "Deliver == /\\ state = \"idle\""
+						}
+					]
+				},
+				{
+					"label": "DependencyGroupsAliasMutation",
+					"invariant": "AliasOnlyPrimary",
+					"edits": [
+						{
+							"find": "                            [] target = \"alias\" -> {\"primary\"}",
+							"replace": "                            [] target = \"alias\" -> {\"primary\", \"companion\"}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessOwner",
+				"WitnessAlias",
+				"WitnessOther"
+			]
+		},
+		{
+			"id": "document-record-scope",
+			"module": "DocumentRecordScope",
+			"tla": "packages/data/core/model/DocumentRecordScope.tla",
+			"cfg": "packages/data/core/model/DocumentRecordScope.cfg",
+			"mutations": [
+				{
+					"label": "DocumentRecordScopeMutation0",
+					"invariant": "NoDeniedDispatch",
+					"edits": [
+						{
+							"find": "Dispatch == /\\ state = \"idle\" /\\ allowed /\\ verified /\\ active",
+							"replace": "Dispatch == /\\ state = \"idle\""
+						}
+					]
+				},
+				{
+					"label": "DocumentRecordScopeMutation1",
+					"invariant": "NoDeniedDisclosure",
+					"edits": [
+						{
+							"find": "Disclose == /\\ state = \"pending\" /\\ allowed /\\ verified /\\ active",
+							"replace": "Disclose == /\\ state = \"pending\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessRevokedPending",
+				"WitnessKnown"
+			]
+		},
+		{
+			"id": "durable-queue",
+			"module": "DurableQueue",
+			"tla": "packages/core/kernel/model/DurableQueue.tla",
+			"cfg": "packages/core/kernel/model/DurableQueue.cfg",
+			"mutations": [
+				{
+					"label": "QueueMutation0",
+					"invariant": "OneDispatch",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"idle\" /\\ dispatches = 0 /\\ clock = \"open\" /\\ p \\in Payloads",
+							"replace": "  /\\ phase \\in {\"idle\", \"pending\"} /\\ dispatches < 2 /\\ clock = \"open\" /\\ p \\in Payloads"
+						}
+					]
+				},
+				{
+					"label": "QueueMutation1",
+					"invariant": "PendingRetainsCapacity",
+					"edits": [
+						{
+							"find": "  /\\ response' = \"unknown\" /\\ request' = pinned\n  /\\ UNCHANGED <<phase, clock, pinned, value, slot, dispatches, generation,",
+							"replace": "  /\\ response' = \"unknown\" /\\ request' = pinned /\\ slot' = FALSE\n  /\\ UNCHANGED <<phase, clock, pinned, value, dispatches, generation,"
+						}
+					]
+				},
+				{
+					"label": "QueueMutation2",
+					"invariant": "CommittedMatchesRequest",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"done\" /\\ value' = pinned /\\ slot' = FALSE",
+							"replace": "  /\\ phase' = \"done\" /\\ value' = (IF pinned = \"a\" THEN \"b\" ELSE \"a\") /\\ slot' = FALSE"
+						}
+					]
+				},
+				{
+					"label": "QueueMutation3",
+					"invariant": "ConflictDidNotCommit",
+					"edits": [
+						{
+							"find": "  /\\ response' = \"conflict\" /\\ request' = p",
+							"replace": "  /\\ response' = \"conflict\" /\\ request' = pinned"
+						}
+					]
+				},
+				{
+					"label": "QueueMutation4",
+					"invariant": "CurrentLeaseOnly",
+					"edits": [
+						{
+							"find": "  /\\ ~completed /\\ g = lease /\\ g \\in 1..2",
+							"replace": "  /\\ ~completed /\\ g < lease /\\ g \\in 1..2"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverUnknownAfterCommit",
+				"NeverExpiredAfterCommit",
+				"NeverReplay",
+				"NeverReplacement",
+				"NeverStaleRejection"
+			]
+		},
+		{
+			"id": "http-ui-mapping",
+			"module": "HttpUiMapping",
+			"tla": "packages/providers/iac/alchemy/model/HttpUiMapping.tla",
+			"cfg": "packages/providers/iac/alchemy/model/HttpUiMapping.cfg",
+			"mutations": [
+				{
+					"label": "HttpUiMutation0",
+					"invariant": "UiOperationsNotMapped",
+					"edits": [
+						{
+							"find": "  /\\ (kind # \"ui\" \\/ operation = \"none\")",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "HttpUiMutation1",
+					"invariant": "MappingNeedsSource",
+					"edits": [
+						{
+							"find": "Eligible ==\n  /\\ sourceAttested\n  /\\ ~replayEnabled",
+							"replace": "Eligible ==\n  /\\ TRUE\n  /\\ ~replayEnabled"
+						}
+					]
+				},
+				{
+					"label": "HttpUiMutation2",
+					"invariant": "MappingDisablesReplay",
+					"edits": [
+						{
+							"find": "  /\\ ~replayEnabled",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoAwsUi",
+				"NoRivetUi",
+				"NoCloudflareUi",
+				"NoUiRejection"
+			]
+		},
+		{
+			"id": "job-submission",
+			"module": "JobSubmission",
+			"tla": "packages/core/kernel/model/JobSubmission.tla",
+			"cfg": "packages/core/kernel/model/JobSubmission.cfg",
+			"mutations": [
+				{
+					"label": "JobSubmissionMutation",
+					"invariant": "AcceptedMeansProviderAccepted",
+					"edits": [
+						{
+							"find": "Acknowledge == /\\ state = \"pending\" /\\ providerAccepted /\\ authorized /\\ active",
+							"replace": "Acknowledge == /\\ state = \"pending\" /\\ authorized /\\ active"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessAccepted",
+				"WitnessRejected",
+				"WitnessUnknownAccepted",
+				"WitnessUnknownNotAccepted"
+			]
+		},
+		{
+			"id": "messaging-exhaustion",
+			"module": "MessagingExhaustion",
+			"tla": "packages/core/kernel/model/MessagingExhaustion.tla",
+			"cfg": "packages/core/kernel/model/MessagingExhaustion.cfg",
+			"mutations": [
+				{
+					"label": "ExhaustionMutation0",
+					"invariant": "NoImplicitDrop",
+					"edits": [
+						{
+							"find": "  /\\ phase' = [phase EXCEPT ![m] = IF attempts[m] = MaxAttempts THEN \"exhausted\" ELSE \"ready\"]",
+							"replace": "  /\\ phase' = [phase EXCEPT ![m] = IF attempts[m] = MaxAttempts THEN \"acked\" ELSE \"ready\"]"
+						}
+					]
+				},
+				{
+					"label": "ExhaustionMutation1",
+					"invariant": "NoExcessProcessing",
+					"edits": [
+						{
+							"find": "Fail(m) ==\n  /\\ phase[m] = \"leased\" /\\ attempts[m] <= MaxAttempts\n  /\\ handled' = [handled EXCEPT ![m] = @ + 1]",
+							"replace": "Fail(m) ==\n  /\\ phase[m] = \"leased\" /\\ attempts[m] <= MaxAttempts + 1\n  /\\ handled' = [handled EXCEPT ![m] = @ + 1]"
+						}
+					]
+				},
+				{
+					"label": "ExhaustionMutation2",
+					"invariant": "NoFalseDeadLetter",
+					"edits": [
+						{
+							"find": "  /\\ UNCHANGED <<attempts, success, manual, deadLetterClaim>>",
+							"replace": "  /\\ deadLetterClaim' = deadLetterClaim \\cup {m}\n  /\\ UNCHANGED <<attempts, success, manual>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoExhaustion",
+				"NoManualAck",
+				"NoOverLimit"
+			]
+		},
+		{
+			"id": "messaging-settlement",
+			"module": "MessagingSettlement",
+			"tla": "packages/core/kernel/model/MessagingSettlement.tla",
+			"cfg": "packages/core/kernel/model/MessagingSettlement.cfg",
+			"mutations": [
+				{
+					"label": "SettlementMutation0",
+					"invariant": "ActiveNotForgotten",
+					"edits": [
+						{
+							"find": "  /\\ phase \\in {\"empty\", \"ready\", \"settled\"}",
+							"replace": "  /\\ phase \\in {\"empty\", \"ready\", \"settled\", \"pending\"}"
+						}
+					]
+				},
+				{
+					"label": "SettlementMutation1",
+					"invariant": "QuarantineHolds",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"ready\"\n  /\\ g = lease /\\ g \\in 1..2 /\\ g \\notin sent",
+							"replace": "  /\\ phase \\in {\"ready\", \"unknown\"}\n  /\\ g = lease /\\ g \\in 1..2"
+						}
+					]
+				},
+				{
+					"label": "SettlementMutation2",
+					"invariant": "CurrentGenerationOnly",
+					"edits": [
+						{
+							"find": "  /\\ g = lease /\\ g \\in 1..2 /\\ g \\notin sent",
+							"replace": "  /\\ g <= lease /\\ g \\in 1..2 /\\ g \\notin sent"
+						}
+					]
+				},
+				{
+					"label": "SettlementMutation3",
+					"invariant": "NoDuplicateDispatch",
+					"edits": [
+						{
+							"find": "  /\\ sent' = sent \\cup {g}",
+							"replace": "  /\\ sent' = sent"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoPending",
+				"NoUnknown",
+				"NoReplacement"
+			]
+		},
+		{
+			"id": "notification-submission",
+			"module": "NotificationSubmission",
+			"tla": "packages/core/kernel/model/NotificationSubmission.tla",
+			"cfg": "packages/core/kernel/model/NotificationSubmission.cfg",
+			"mutations": [
+				{
+					"label": "NotificationMutation0",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ authorized",
+							"replace": "  /\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "NotificationMutation1",
+					"invariant": "AcceptedAfterCommit",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"pending\" /\\ committed /\\ authorized",
+							"replace": "  /\\ phase = \"pending\" /\\ authorized"
+						}
+					]
+				},
+				{
+					"label": "NotificationMutation2",
+					"invariant": "DisclosureAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"pending\" /\\ committed /\\ authorized",
+							"replace": "  /\\ phase = \"pending\" /\\ committed"
+						}
+					]
+				},
+				{
+					"label": "NotificationMutation3",
+					"invariant": "RejectedBeforeDispatch",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ ~dispatched",
+							"replace": "  /\\ phase = \"pending\" /\\ dispatched"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoUnknownBeforeCommit",
+				"NoUnknownAfterCommit"
+			]
+		},
+		{
+			"id": "queue-actor-capacity",
+			"module": "QueueActorCapacity",
+			"tla": "packages/runtime/core/model/QueueActorCapacity.tla",
+			"cfg": "packages/runtime/core/model/QueueActorCapacity.cfg",
+			"mutations": [
+				{
+					"label": "QueueActorMutation0",
+					"invariant": "Bounded",
+					"edits": [
+						{
+							"find": "  /\\ state[c] = \"idle\" /\\ Cardinality({x \\in Calls : slot[x]}) < Limit",
+							"replace": "  /\\ state[c] = \"idle\""
+						}
+					]
+				},
+				{
+					"label": "QueueActorMutation1",
+					"invariant": "PendingRetainsSlot",
+					"edits": [
+						{
+							"find": "  /\\ slot' = [slot EXCEPT ![c] = pending[c]]",
+							"replace": "  /\\ slot' = [slot EXCEPT ![c] = FALSE]"
+						}
+					]
+				},
+				{
+					"label": "QueueActorMutation2",
+					"invariant": "NoLateStart",
+					"edits": [
+						{
+							"find": "  /\\ state[c] = \"active\" /\\ ~returned[c] /\\ ~pending[c]",
+							"replace": "  /\\ state[c] \\in {\"active\", \"done\"} /\\ ~pending[c]"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessTimeoutPending",
+				"WitnessCapacityFull"
+			]
+		},
+		{
+			"id": "queue-compaction",
+			"module": "QueueCompaction",
+			"tla": "packages/core/kernel/model/QueueCompaction.tla",
+			"cfg": "packages/core/kernel/model/QueueCompaction.cfg",
+			"mutations": [
+				{
+					"label": "CompactionMutation0",
+					"invariant": "OneEffect",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"writing\" /\\ snapshot[c] = revision /\\ revision < 4",
+							"replace": "  /\\ phase[c] = \"writing\" /\\ revision < 4"
+						}
+					]
+				},
+				{
+					"label": "CompactionMutation1",
+					"invariant": "LiveReceipt",
+					"edits": [
+						{
+							"find": "  /\\ receipts' = receipts \\ expired",
+							"replace": "  /\\ receipts' = {}"
+						}
+					]
+				},
+				{
+					"label": "CompactionMutation2",
+					"invariant": "OneEffect",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"idle\" /\\ o \\in Operations /\\ o \\notin expired /\\ o \\notin receipts",
+							"replace": "  /\\ phase[c] = \"idle\" /\\ o \\in Operations /\\ o \\notin receipts"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverReplay",
+				"NeverPruned",
+				"NeverFenced",
+				"NeverLate"
+			]
+		},
+		{
+			"id": "queue-export",
+			"module": "QueueExport",
+			"tla": "packages/core/kernel/model/QueueExport.tla",
+			"cfg": "packages/core/kernel/model/QueueExport.cfg",
+			"mutations": [
+				{
+					"label": "ExportMutation0",
+					"invariant": "NoPrematureCompletion",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"observed\" /\\ sink = \"committed\" /\\ revision = snapshot",
+							"replace": "  /\\ phase = \"observed\" /\\ revision = snapshot"
+						}
+					]
+				},
+				{
+					"label": "ExportMutation1",
+					"invariant": "NoStaleCompletion",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"observed\" /\\ sink = \"committed\" /\\ revision = snapshot",
+							"replace": "  /\\ phase = \"observed\" /\\ sink = \"committed\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverCompleted",
+				"NeverUnknown"
+			]
+		},
+		{
+			"id": "queue-grant-mapping",
+			"module": "QueueGrantMapping",
+			"tla": "packages/runtime/core/model/QueueGrantMapping.tla",
+			"cfg": "packages/runtime/core/model/QueueGrantMapping.cfg",
+			"mutations": [
+				{
+					"label": "QueueGrantMutation0",
+					"invariant": "ReportingAgrees",
+					"edits": [
+						{
+							"find": "        /\\ reported = allowed /\\ mapped = FALSE /\\ dispatched = \"none\"",
+							"replace": "        /\\ reported = Verbs /\\ mapped = FALSE /\\ dispatched = \"none\""
+						}
+					]
+				},
+				{
+					"label": "QueueGrantMutation1",
+					"invariant": "MappingAgrees",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ Unique(declared) /\\ AsSet(declared) = allowed",
+							"replace": "Map == /\\ ~mapped /\\ AsSet(declared) = allowed"
+						}
+					]
+				},
+				{
+					"label": "QueueGrantMutation2",
+					"invariant": "MappingAgrees",
+					"edits": [
+						{
+							"find": "Map == /\\ ~mapped /\\ Unique(declared) /\\ AsSet(declared) = allowed",
+							"replace": "Map == /\\ ~mapped /\\ Unique(declared)"
+						}
+					]
+				},
+				{
+					"label": "QueueGrantMutation3",
+					"invariant": "DispatchAllowed",
+					"edits": [
+						{
+							"find": "Dispatch(op) == /\\ mapped /\\ dispatched = \"none\" /\\ op \\in Ops /\\ Verb(op) \\in allowed",
+							"replace": "Dispatch(op) == /\\ mapped /\\ dispatched = \"none\" /\\ op \\in Ops"
+						}
+					]
+				},
+				{
+					"label": "QueueGrantMutation4",
+					"invariant": "SettlementRequiresDequeue",
+					"edits": [
+						{
+							"find": "Verb(op) == IF op = \"enqueue\" THEN \"enqueue\" ELSE \"dequeue\"",
+							"replace": "Verb(op) == IF op \\in {\"enqueue\", \"complete\"} THEN \"enqueue\" ELSE \"dequeue\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessEnqueue",
+				"WitnessSettlement"
+			]
+		},
+		{
+			"id": "queue-inspection",
+			"module": "QueueInspection",
+			"tla": "packages/core/kernel/model/QueueInspection.tla",
+			"cfg": "packages/core/kernel/model/QueueInspection.cfg",
+			"mutations": [
+				{
+					"label": "InspectionMutation0",
+					"invariant": "NoUnauthorizedDisclosure",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"reading\" /\\ authorized /\\ revision = snapshot",
+							"replace": "  /\\ phase = \"reading\" /\\ revision = snapshot"
+						}
+					]
+				},
+				{
+					"label": "InspectionMutation1",
+					"invariant": "NoStaleDisclosure",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"reading\" /\\ authorized /\\ revision = snapshot",
+							"replace": "  /\\ phase = \"reading\" /\\ authorized"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverAvailable",
+				"NeverUnknown"
+			]
+		},
+		{
+			"id": "queue-pagination",
+			"module": "QueuePagination",
+			"tla": "packages/core/kernel/model/QueuePagination.tla",
+			"cfg": "packages/core/kernel/model/QueuePagination.cfg",
+			"mutations": [
+				{
+					"label": "PaginationMutation0",
+					"invariant": "NoSkipped",
+					"edits": [
+						{
+							"find": "  /\\ LET next == CHOOSE m \\in Candidates : \\A n \\in Candidates: m <= n",
+							"replace": "  /\\ LET next == CHOOSE m \\in Candidates : \\A n \\in Candidates: m >= n"
+						}
+					]
+				},
+				{
+					"label": "PaginationMutation1",
+					"invariant": "NoStaleRead",
+					"edits": [
+						{
+							"find": "  /\\ revision = base /\\ Candidates # {}",
+							"replace": "  /\\ Candidates # {}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverRead",
+				"NeverRestart",
+				"NeverFinished"
+			]
+		},
+		{
+			"id": "queue-reclamation",
+			"module": "QueueReclamation",
+			"tla": "packages/core/kernel/model/QueueReclamation.tla",
+			"cfg": "packages/core/kernel/model/QueueReclamation.cfg",
+			"mutations": [
+				{
+					"label": "ReclamationMutation0",
+					"invariant": "LiveReferences",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"pending\" /\\ reclaimRevision = revision /\\ revision < 6",
+							"replace": "  /\\ phase = \"pending\" /\\ revision < 6"
+						}
+					]
+				},
+				{
+					"label": "ReclamationMutation1",
+					"invariant": "LiveReferences",
+					"edits": [
+						{
+							"find": "  /\\ reclaimSet' = completed \\ live",
+							"replace": "  /\\ reclaimSet' = completed"
+						}
+					]
+				},
+				{
+					"label": "ReclamationMutation2",
+					"invariant": "UniqueSequence",
+					"edits": [
+						{
+							"find": "  /\\ UNCHANGED <<live, nextId, reclaimRevision, reclaimSet, replayed, fenced>>",
+							"replace": "  /\\ nextId' = 1 /\\ UNCHANGED <<live, reclaimRevision, reclaimSet, replayed, fenced>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverReclaimed",
+				"NeverReplayed",
+				"NeverFenced"
+			]
+		},
+		{
+			"id": "queue-redrive",
+			"module": "QueueRedrive",
+			"tla": "packages/core/kernel/model/QueueRedrive.tla",
+			"cfg": "packages/core/kernel/model/QueueRedrive.cfg",
+			"mutations": [
+				{
+					"label": "RedriveMutation0",
+					"invariant": "OneRedrive",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"pending\" /\\ snapshot[c] = revision /\\ revision < 4",
+							"replace": "  /\\ phase[c] = \"pending\" /\\ revision < 4"
+						}
+					]
+				},
+				{
+					"label": "RedriveMutation1",
+					"invariant": "SafeRedrive",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"idle\" /\\ ~receipt /\\ attempt = 1 /\\ ~lease /\\ ~live",
+							"replace": "  /\\ phase[c] = \"idle\" /\\ ~receipt /\\ attempt = 1 /\\ ~live"
+						}
+					]
+				},
+				{
+					"label": "RedriveMutation2",
+					"invariant": "SafeRedrive",
+					"edits": [
+						{
+							"find": "  /\\ phase[c] = \"idle\" /\\ ~receipt /\\ attempt = 1 /\\ ~lease /\\ ~live",
+							"replace": "  /\\ phase[c] = \"idle\" /\\ ~receipt /\\ attempt = 1 /\\ ~lease"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverRedriven",
+				"NeverRetried",
+				"NeverFenced"
+			]
+		},
+		{
+			"id": "queue-snapshot-time",
+			"module": "QueueSnapshotTime",
+			"tla": "packages/core/kernel/model/QueueSnapshotTime.tla",
+			"cfg": "packages/core/kernel/model/QueueSnapshotTime.cfg",
+			"mutations": [
+				{
+					"label": "SnapshotTimeMutation0",
+					"invariant": "SnapshotOnly",
+					"edits": [
+						{
+							"find": "Eligible == {m \\in Ids : Expires[m] <= snapshot /\\ m > cursor}",
+							"replace": "Eligible == {m \\in Ids : Expires[m] <= clock /\\ m > cursor}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverAdvance",
+				"NeverRead"
+			]
+		},
+		{
+			"id": "rivet-http-kv",
+			"module": "RivetHttpKv",
+			"tla": "packages/providers/iac/alchemy/model/RivetHttpKv.tla",
+			"cfg": "packages/providers/iac/alchemy/model/RivetHttpKv.cfg",
+			"baseLabel": "HttpKv",
+			"mutations": [
+				{
+					"label": "PreAuthorizationWithoutStart",
+					"invariant": "PreAuthorizationRequiresStarted",
+					"edits": [
+						{
+							"find": "PreAuthorize ==\n  /\\ phase = \"idle\" /\\ preDecision = \"pending\" /\\ httpAuthorityPending\n  /\\ preauthorized' = (scope /\\ principal) /\\ httpAuthorityPending' = FALSE",
+							"replace": "PreAuthorize ==\n  /\\ phase = \"idle\"\n  /\\ preauthorized' = (scope /\\ principal) /\\ httpAuthorityPending' = FALSE"
+						}
+					]
+				},
+				{
+					"label": "PreAuthorizationWithoutApproval",
+					"invariant": "PreAuthorizationRequiresStarted",
+					"edits": [
+						{
+							"find": "  /\\ preDecision' = IF ~scope THEN \"unavailable\" ELSE IF ~principal THEN \"denied\" ELSE \"allowed\"",
+							"replace": "  /\\ preDecision' = IF ~scope THEN \"unavailable\" ELSE IF ~principal THEN \"denied\" ELSE \"denied\""
+						}
+					]
+				},
+				{
+					"label": "PreApprovalWithoutCompletion",
+					"invariant": "PreAuthorizationRequiresStarted",
+					"edits": [
+						{
+							"find": "  /\\ preauthorized' = (scope /\\ principal) /\\ httpAuthorityPending' = FALSE",
+							"replace": "  /\\ preauthorized' = (scope /\\ principal) /\\ httpAuthorityPending' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "PostAuthorizationWithoutStart",
+					"invariant": "PostApprovalRequiresCompleted",
+					"edits": [
+						{
+							"find": "PostAuthorize ==\n  /\\ phase = \"result\" /\\ postDecision = \"pending\" /\\ httpAuthorityPending\n  /\\ scope /\\ principal /\\ postCheckAvailable /\\ ~fenced /\\ ~scopeFenced",
+							"replace": "PostAuthorize ==\n  /\\ phase = \"result\"\n  /\\ scope /\\ principal /\\ postCheckAvailable /\\ ~fenced /\\ ~scopeFenced"
+						}
+					]
+				},
+				{
+					"label": "PostApprovalWithoutCompletion",
+					"invariant": "PostApprovalRequiresCompleted",
+					"edits": [
+						{
+							"find": "  /\\ postDecision' = \"allowed\" /\\ httpAuthorityPending' = FALSE",
+							"replace": "  /\\ postDecision' = \"allowed\" /\\ httpAuthorityPending' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "DisclosureWithoutApproval",
+					"invariant": "DisclosureRequiresAuthorization",
+					"edits": [
+						{
+							"find": "  /\\ response' = IF postDecision = \"allowed\" /\\ scope /\\ principal /\\ postCheckAvailable THEN \"disclosed\" ELSE \"suppressed\"",
+							"replace": "  /\\ response' = IF scope /\\ principal /\\ postCheckAvailable THEN \"disclosed\" ELSE \"suppressed\""
+						}
+					]
+				},
+				{
+					"label": "MissingJournal",
+					"invariant": "DispatchedUnknownHasJournal",
+					"edits": [
+						{
+							"find": "  /\\ journal /\\ dispatchGrant /\\ verifierPending",
+							"replace": "  /\\ dispatchGrant /\\ verifierPending"
+						}
+					]
+				},
+				{
+					"label": "MissingDispatchGrant",
+					"invariant": "DispatchRequiresGrant",
+					"edits": [
+						{
+							"find": "  /\\ journal /\\ dispatchGrant /\\ verifierPending",
+							"replace": "  /\\ journal /\\ verifierPending"
+						}
+					]
+				},
+				{
+					"label": "MissingReference",
+					"invariant": "UnknownHasReference",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"running\" /\\ reference' = TRUE /\\ verifierPending' = TRUE",
+							"replace": "  /\\ phase' = \"running\" /\\ reference' = FALSE /\\ verifierPending' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "MissingDeliveryAuthorization",
+					"invariant": "OkHasDeliveryAuthorization",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"running\" /\\ sent = 1 /\\ effect /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"allowed\"\n  /\\ outcome' = \"ok\" /\\ phase' = \"result\"",
+							"replace": "  /\\ phase = \"running\" /\\ sent = 1 /\\ effect /\\ outcome = \"none\"\n  /\\ outcome' = \"ok\" /\\ phase' = \"result\""
+						}
+					]
+				},
+				{
+					"label": "DisguisedDeliveryDenial",
+					"invariant": "RejectedDeliveryIsUnknown",
+					"edits": [
+						{
+							"find": "  /\\ deliveryCheck' = \"denied\" /\\ deliveryPending' = FALSE\n  /\\ outcome' = \"unknown\" /\\ phase' = \"result\"\n  /\\ UNCHANGED <<scope, principal, dispatchGrant, preauthorized, reference, sent,",
+							"replace": "  /\\ deliveryCheck' = \"denied\" /\\ deliveryPending' = FALSE\n  /\\ outcome' = \"denied\" /\\ phase' = \"result\"\n  /\\ UNCHANGED <<scope, principal, dispatchGrant, preauthorized, reference, sent,"
+						}
+					]
+				},
+				{
+					"label": "UnverifiedSuccess",
+					"invariant": "OkHasEffect",
+					"edits": [
+						{
+							"find": "StartDelivery ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ effect /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"pending\" /\\ ~deliveryPending",
+							"replace": "StartDelivery ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"pending\" /\\ ~deliveryPending"
+						},
+						{
+							"find": "AuthorizeDelivery ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ effect /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"checking\" /\\ deliveryPending",
+							"replace": "AuthorizeDelivery ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"checking\" /\\ deliveryPending"
+						},
+						{
+							"find": "AuthenticatedReceipt ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ effect /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"allowed\"",
+							"replace": "AuthenticatedReceipt ==\n  /\\ phase = \"running\" /\\ sent = 1 /\\ outcome = \"none\"\n  /\\ deliveryCheck = \"allowed\""
+						}
+					]
+				},
+				{
+					"label": "UnretiredDenial",
+					"invariant": "KvDenialHasNoEffect",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"running\" /\\ sent = 1 /\\ writePending /\\ ~effect /\\ outcome = \"none\"\n  /\\ outcome' = \"denied\" /\\ phase' = \"result\" /\\ writePending' = FALSE\n  /\\ UNCHANGED <<scope, principal, dispatchGrant, preauthorized, reference, sent,",
+							"replace": "  /\\ phase = \"running\" /\\ sent = 1 /\\ writePending /\\ ~effect /\\ outcome = \"none\"\n  /\\ outcome' = \"denied\" /\\ phase' = \"result\" /\\ writePending' = TRUE\n  /\\ UNCHANGED <<scope, principal, dispatchGrant, preauthorized, reference, sent,"
+						}
+					]
+				},
+				{
+					"label": "MissingPostCheck",
+					"invariant": "DisclosureRequiresAuthorization",
+					"edits": [
+						{
+							"find": "  /\\ response' = IF postDecision = \"allowed\" /\\ scope /\\ principal /\\ postCheckAvailable THEN \"disclosed\" ELSE \"suppressed\"",
+							"replace": "  /\\ response' = IF postDecision = \"allowed\" THEN \"disclosed\" ELSE \"suppressed\""
+						}
+					]
+				},
+				{
+					"label": "AutomaticRetry",
+					"invariant": "AtMostOneDispatch",
+					"edits": [
+						{
+							"find": "        \\/ Disclose \\/ MarkUnknownRetirementReady",
+							"replace": "        \\/ Disclose \\/ MarkUnknownRetirementReady \\/ RetryUnknown"
+						}
+					]
+				},
+				{
+					"label": "MissingFence",
+					"invariant": "NoEffectAfterFence",
+					"edits": [
+						{
+							"find": "  /\\ sent = 1 /\\ writePending /\\ ~fenced /\\ ~scopeFenced /\\ ~effect",
+							"replace": "  /\\ sent = 1 /\\ writePending /\\ ~effect"
+						}
+					]
+				},
+				{
+					"label": "HttpAuthorityAfterFence",
+					"invariant": "NoHttpAuthorityAfterFence",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"result\" /\\ response = \"none\" /\\ postDecision = \"not-started\" /\\ ~httpAuthorityPending\n  /\\ scope /\\ principal /\\ postCheckAvailable /\\ ~fenced /\\ ~scopeFenced\n  /\\ httpAuthorityPending' = TRUE /\\ postDecision' = \"pending\" /\\ postStarted' = TRUE",
+							"replace": "  /\\ phase = \"result\" /\\ response = \"none\" /\\ postDecision = \"not-started\" /\\ ~httpAuthorityPending\n  /\\ scope /\\ principal /\\ postCheckAvailable\n  /\\ httpAuthorityPending' = TRUE /\\ postDecision' = \"pending\" /\\ postStarted' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "UnfencedRetirement",
+					"invariant": "UnknownRetirementRequiresFenceAndDrain",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending\n  /\\ (scopeFenced \\/ (mappingAuthenticated /\\ fenced))",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "UnretiredDelivery",
+					"invariant": "UnknownRetirementRequiresFenceAndDrain",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending",
+							"replace": "  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending"
+						}
+					]
+				},
+				{
+					"label": "UnretiredActor",
+					"invariant": "UnknownRetirementRequiresFenceAndDrain",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending",
+							"replace": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~httpAuthorityPending"
+						}
+					]
+				},
+				{
+					"label": "ReconcileWithPendingHttpAuthority",
+					"invariant": "SuppressedReconciliationRequiresDrain",
+					"edits": [
+						{
+							"find": "  /\\ IF outcome = \"unknown\" THEN (scopeFenced \\/ (mappingAuthenticated /\\ fenced)) ELSE scopeFenced\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending /\\ ~httpAuthorityPending\n  /\\ suppressedReconciled' = TRUE",
+							"replace": "  /\\ IF outcome = \"unknown\" THEN (scopeFenced \\/ (mappingAuthenticated /\\ fenced)) ELSE scopeFenced\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending\n  /\\ suppressedReconciled' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "StaleMapping",
+					"invariant": "UnknownRetirementRequiresFenceAndDrain",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending\n  /\\ (scopeFenced \\/ (mappingAuthenticated /\\ fenced))\n  /\\ phase' = \"retirement-ready\"",
+							"replace": "  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending\n  /\\ (scopeFenced \\/ ((mappingAuthenticated \\/ mappingWasRevoked) /\\ fenced))\n  /\\ phase' = \"retirement-ready\""
+						}
+					]
+				},
+				{
+					"label": "UnretiredDeniedActor",
+					"invariant": "DeniedRetirementRequiresCleanup",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending /\\ (~journal \\/ journalHandled)",
+							"replace": "  /\\ ~writePending /\\ ~verifierPending /\\ ~httpAuthorityPending /\\ (~journal \\/ journalHandled)"
+						}
+					]
+				},
+				{
+					"label": "UnreconciledDeniedJournal",
+					"invariant": "DeniedRetirementRequiresCleanup",
+					"edits": [
+						{
+							"find": "  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending /\\ (~journal \\/ journalHandled)",
+							"replace": "  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending"
+						}
+					]
+				},
+				{
+					"label": "UnreconciledSuppressedOk",
+					"invariant": "SuppressedOkRetirementRequiresReconciliation",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"done\" /\\ response = \"suppressed\" /\\ outcome = \"ok\"\n  /\\ suppressedReconciled /\\ scopeFenced\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending /\\ ~httpAuthorityPending",
+							"replace": "  /\\ phase = \"done\" /\\ response = \"suppressed\" /\\ outcome = \"ok\"\n  /\\ scopeFenced\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending /\\ ~httpAuthorityPending"
+						}
+					]
+				},
+				{
+					"label": "UnreconciledSuppressedUnknown",
+					"invariant": "UnknownRetirementRequiresFenceAndDrain",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"done\" /\\ outcome = \"unknown\"\n  /\\ (response # \"suppressed\" \\/ suppressedReconciled)\n  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending",
+							"replace": "  /\\ phase = \"done\" /\\ outcome = \"unknown\"\n  /\\ ~writePending /\\ ~verifierPending /\\ ~deliveryPending /\\ ~actorPending /\\ ~httpAuthorityPending"
+						}
+					]
+				},
+				{
+					"label": "UnreconciledSuppressedDenial",
+					"invariant": "DeniedRetirementRequiresCleanup",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"done\" /\\ outcome = \"denied\"\n  /\\ (response # \"suppressed\" \\/ (suppressedReconciled /\\ scopeFenced))\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending /\\ (~journal \\/ journalHandled)",
+							"replace": "  /\\ phase = \"done\" /\\ outcome = \"denied\"\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~httpAuthorityPending /\\ (~journal \\/ journalHandled)"
+						}
+					]
+				},
+				{
+					"label": "SuppressedDenialWithoutScopeFence",
+					"invariant": "DeniedRetirementRequiresCleanup",
+					"edits": [
+						{
+							"find": "  /\\ (response # \"suppressed\" \\/ (suppressedReconciled /\\ scopeFenced))",
+							"replace": "  /\\ (response # \"suppressed\" \\/ suppressedReconciled)"
+						},
+						{
+							"find": "  /\\ IF outcome = \"unknown\" THEN (scopeFenced \\/ (mappingAuthenticated /\\ fenced)) ELSE scopeFenced",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "UnretiredPreflightAuthority",
+					"invariant": "PreflightRetirementRequiresCleanup",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"done\" /\\ outcome = \"none\" /\\ response \\in {\"unavailable\", \"denied\"}\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending /\\ ~httpAuthorityPending\n  /\\ phase' = \"retirement-ready-preflight\"",
+							"replace": "  /\\ phase = \"done\" /\\ outcome = \"none\" /\\ response \\in {\"unavailable\", \"denied\"}\n  /\\ ~writePending /\\ ~verifierPending /\\ ~actorPending /\\ ~deliveryPending\n  /\\ phase' = \"retirement-ready-preflight\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoDelayedEffect",
+				"NeverSuccessful",
+				"NeverRejectedDelivery",
+				"NeverPreUnavailableBeforeStart",
+				"NeverSuppressedOkReadyAfterDrain",
+				"NeverSuppressedDeniedReadyAfterDrain",
+				"NeverPreDenied",
+				"NeverPostDenied",
+				"NeverPostApprovedDisclosure",
+				"NeverPendingPreflightAuthority",
+				"NeverPendingSuppressedAuthority",
+				"NeverDrainedPreflightAuthority",
+				"NeverDeniedActorPending",
+				"NeverUnknownActorPending",
+				"NeverDeliveryTimeoutPending",
+				"NeverLateDeliverySettlement",
+				"NeverDrainedDelivery",
+				"NeverSuppressedAfterEffect",
+				"NeverUnknownWithoutJournal",
+				"NeverEnrolledWithoutDispatch",
+				"NeverActorDenial",
+				"NeverUnknownReadyWithoutJournal",
+				"NeverLateEnrollmentAfterDenial",
+				"NeverLateEnrollmentAfterUnknown",
+				"NeverScopeReadyWithJournal",
+				"NeverScopeFallbackForAuthenticated",
+				"NeverScopeFallbackAfterMappingRevoked",
+				"NeverDeniedReadyAfterLateEnrollment",
+				"NeverCommitAfterGrantRevoked",
+				"NeverUnavailableAfterEffect"
+			]
+		},
+		{
+			"id": "rivet-http-queue",
+			"module": "RivetHttpQueue",
+			"tla": "packages/providers/iac/alchemy/model/RivetHttpQueue.tla",
+			"cfg": "packages/providers/iac/alchemy/model/RivetHttpQueue.cfg",
+			"baseLabel": "HttpQueue",
+			"mutations": [
+				{
+					"label": "QueueRetry",
+					"invariant": "AtMostOneDispatch",
+					"edits": [
+						{
+							"find": "  /\\ s.sent = 0 /\\ s.sent < 2",
+							"replace": "  /\\ s.sent < 2"
+						}
+					]
+				},
+				{
+					"label": "QueueDispatchWithoutAdmission",
+					"invariant": "DispatchRequiresAdmission",
+					"edits": [
+						{
+							"find": "             !.phase = IF decision = \"allow\" THEN \"running\" ELSE \"done\",",
+							"replace": "             !.phase = \"running\","
+						},
+						{
+							"find": "  /\\ s.phase = \"running\" /\\ s.pre = \"allow\" /\\ s.scope",
+							"replace": "  /\\ s.phase = \"running\" /\\ s.scope"
+						}
+					]
+				},
+				{
+					"label": "QueueLostReceiptAsSuccess",
+					"invariant": "SuccessRequiresReceipt",
+					"edits": [
+						{
+							"find": "                    !.outcome = \"unknown\", !.phase = \"result\"]",
+							"replace": "                    !.outcome = \"ok\", !.phase = \"result\"]"
+						}
+					]
+				},
+				{
+					"label": "QueueDisclosureWithoutAuthority",
+					"invariant": "DisclosureRequiresAuthorization",
+					"edits": [
+						{
+							"find": "  /\\ s.phase = \"post\" /\\ s.post = \"pending\"\n  /\\ \\E decision \\in {\"allow\", \"deny\", \"unavailable\"}:\n       /\\ decision = \"allow\" => (s.scope /\\ s.principal)\n       /\\ s' = [s EXCEPT\n             !.post = decision,",
+							"replace": "  /\\ s.phase = \"post\" /\\ s.post = \"pending\"\n  /\\ \\E decision \\in {\"allow\", \"deny\", \"unavailable\"}:\n       /\\ TRUE\n       /\\ s' = [s EXCEPT\n             !.post = decision,"
+						}
+					]
+				},
+				{
+					"label": "QueueEffectAfterFence",
+					"invariant": "NoEffectAfterFence",
+					"edits": [
+						{
+							"find": "CommitEnqueue ==\n  /\\ s.inFlight /\\ ~s.fenced\n  /\\ s' = [s EXCEPT",
+							"replace": "CommitEnqueue ==\n  /\\ s.inFlight\n  /\\ s' = [s EXCEPT"
+						}
+					]
+				},
+				{
+					"label": "QueueRetireWithoutFence",
+					"invariant": "UnknownRetirementRequiresFence",
+					"edits": [
+						{
+							"find": "  /\\ ((s.outcome # \"unknown\" /\\ s.response \\notin {\"denied-after\", \"unavailable-after\"}) \\/ (s.fenced /\\ s.drained))",
+							"replace": "  /\\ TRUE"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT UnknownRetirementRequiresFence\nINVARIANT SuppressedRetirementRequiresFence\nINVARIANT RetirementRequiresNoPendingWork",
+							"replace": "INVARIANT UnknownRetirementRequiresFence\nINVARIANT RetirementRequiresNoPendingWork"
+						}
+					]
+				},
+				{
+					"label": "QueueRetireSuppressedWithoutFence",
+					"invariant": "SuppressedRetirementRequiresFence",
+					"edits": [
+						{
+							"find": "  /\\ ((s.outcome # \"unknown\" /\\ s.response \\notin {\"denied-after\", \"unavailable-after\"}) \\/ (s.fenced /\\ s.drained))",
+							"replace": "  /\\ TRUE"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT NoEffectAfterFence\nINVARIANT UnknownRetirementRequiresFence\nINVARIANT SuppressedRetirementRequiresFence",
+							"replace": "INVARIANT NoEffectAfterFence\nINVARIANT SuppressedRetirementRequiresFence"
+						}
+					]
+				},
+				{
+					"label": "QueueRetirePendingCallback",
+					"invariant": "RetirementRequiresNoPendingWork",
+					"edits": [
+						{
+							"find": "  /\\ ~s.inFlight /\\ ~s.prePending /\\ ~s.postPending /\\ ~s.verifierPending",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverUnknownBeforeDispatch",
+				"NeverUnknownAfterCommit",
+				"NeverLateCommit",
+				"NeverDeniedAfterCommit",
+				"NeverRetiredUnknown"
+			]
+		},
+		{
+			"id": "rivet-http-topic-bus",
+			"module": "RivetHttpTopicBus",
+			"tla": "packages/providers/iac/alchemy-rivet/model/RivetHttpTopicBus.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/RivetHttpTopicBus.cfg",
+			"mutations": [
+				{
+					"label": "MissingAdmissionAuth",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ authorized /\\ scopeValid /\\ ~dispatched",
+							"replace": "  /\\ scopeValid /\\ ~dispatched"
+						}
+					]
+				},
+				{
+					"label": "MissingAdmissionScope",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ authorized /\\ scopeValid /\\ ~dispatched",
+							"replace": "  /\\ authorized /\\ ~dispatched"
+						}
+					]
+				},
+				{
+					"label": "UnboundEffect",
+					"invariant": "EffectWasDispatched",
+					"edits": [
+						{
+							"find": "  /\\ dispatched /\\ ~effect",
+							"replace": "  /\\ ~effect"
+						}
+					]
+				},
+				{
+					"label": "MissingDisclosureAuth",
+					"invariant": "DisclosureAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ authorized /\\ scopeValid /\\ effect /\\ ~disclosed /\\ ~unknown",
+							"replace": "  /\\ scopeValid /\\ effect /\\ ~disclosed /\\ ~unknown"
+						}
+					]
+				},
+				{
+					"label": "MissingDisclosureScope",
+					"invariant": "DisclosureAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ authorized /\\ scopeValid /\\ effect /\\ ~disclosed /\\ ~unknown",
+							"replace": "  /\\ authorized /\\ effect /\\ ~disclosed /\\ ~unknown"
+						}
+					]
+				},
+				{
+					"label": "DisclosureAfterTimeout",
+					"invariant": "NoAmbiguousDisclosure",
+					"edits": [
+						{
+							"find": "  /\\ authorized /\\ scopeValid /\\ effect /\\ ~disclosed /\\ ~unknown",
+							"replace": "  /\\ authorized /\\ scopeValid /\\ effect /\\ ~disclosed"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverDisclosed",
+				"NeverUnknown",
+				"NeverLateEffect"
+			]
+		},
+		{
+			"id": "rivet-kv",
+			"module": "RivetKv",
+			"tla": "packages/providers/iac/alchemy/model/RivetKv.tla",
+			"cfg": "packages/providers/iac/alchemy/model/RivetKv.cfg",
+			"baseLabel": "Kv",
+			"mutations": [
+				{
+					"label": "KvRetry",
+					"invariant": "AtMostOneDispatch",
+					"edits": [
+						{
+							"find": "  /\\ FALSE",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "KvFalseSuccess",
+					"invariant": "SuccessRequiresReceipt",
+					"edits": [
+						{
+							"find": "        !.phase = \"done\", !.outcome = \"unknown\"]",
+							"replace": "        !.phase = \"done\", !.outcome = \"success\"]"
+						}
+					]
+				},
+				{
+					"label": "KvEffectAfterFence",
+					"invariant": "NoEffectAfterFence",
+					"edits": [
+						{
+							"find": "Commit ==\n  /\\ s.inFlight /\\ ~s.fenced\n  /\\ s' = [s EXCEPT !.inFlight = FALSE, !.commits = @ + 1,",
+							"replace": "Commit ==\n  /\\ s.inFlight\n  /\\ s' = [s EXCEPT !.inFlight = FALSE, !.commits = @ + 1,"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverLateCommit",
+				"NeverLostCommittedReceipt",
+				"NeverRetiredUnknown"
+			]
+		},
+		{
+			"id": "rivet-messaging-budget",
+			"module": "RivetMessagingBudget",
+			"tla": "packages/providers/iac/alchemy-rivet/model/RivetMessagingBudget.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/RivetMessagingBudget.cfg",
+			"mutations": [
+				{
+					"label": "RivetBudgetMutation0",
+					"invariant": "MappingRequiresAttestation",
+					"edits": [
+						{
+							"find": "Map == /\\ phase = \"new\" /\\ Valid",
+							"replace": "Map == /\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "RivetBudgetMutation1",
+					"invariant": "BudgetRequiresCompleteModel",
+					"edits": [
+						{
+							"find": "AdmitBudget == /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ supplied /\\ covered",
+							"replace": "AdmitBudget == /\\ phase = \"mapped\" /\\ mode = \"budget\" /\\ supplied"
+						}
+					]
+				},
+				{
+					"label": "RivetBudgetMutation2",
+					"invariant": "UnpricedRequiresPolicyAndNoModel",
+					"edits": [
+						{
+							"find": "AdmitUnpriced == /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ ~supplied /\\ policy",
+							"replace": "AdmitUnpriced == /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ policy"
+						}
+					]
+				},
+				{
+					"label": "RivetBudgetMutation3",
+					"invariant": "UnpricedRequiresPolicyAndNoModel",
+					"edits": [
+						{
+							"find": "AdmitUnpriced == /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ ~supplied /\\ policy",
+							"replace": "AdmitUnpriced == /\\ phase = \"mapped\" /\\ mode = \"unpriced\" /\\ ~supplied"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessBudget",
+				"WitnessUnpriced",
+				"WitnessIncompleteRejection"
+			]
+		},
+		{
+			"id": "rivet-namespace",
+			"module": "RivetNamespace",
+			"tla": "packages/providers/iac/alchemy/model/RivetNamespace.tla",
+			"cfg": "packages/providers/iac/alchemy/model/RivetNamespace.cfg",
+			"mutations": [
+				{
+					"label": "NamespaceMutation0",
+					"invariant": "MappedNeedsSettings",
+					"edits": [
+						{
+							"find": "CanMap ==\n  /\\ configured\n  /\\ tokenRedacted",
+							"replace": "CanMap ==\n  /\\ TRUE\n  /\\ tokenRedacted"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation1",
+					"invariant": "MappedNeedsToken",
+					"edits": [
+						{
+							"find": "  /\\ configured\n  /\\ tokenRedacted\n  /\\ uniqueIdentity",
+							"replace": "  /\\ configured\n  /\\ TRUE\n  /\\ uniqueIdentity"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation2",
+					"invariant": "MappedNeedsUniqueIdentity",
+					"edits": [
+						{
+							"find": "  /\\ tokenRedacted\n  /\\ uniqueIdentity\n  /\\ ~dependencies",
+							"replace": "  /\\ tokenRedacted\n  /\\ TRUE\n  /\\ ~dependencies"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation3",
+					"invariant": "MappedRejectsDependencies",
+					"edits": [
+						{
+							"find": "  /\\ ~dependencies",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation4",
+					"invariant": "ApprovedRetainsNamespace",
+					"edits": [
+						{
+							"find": "       THEN ~destroy /\\ (action = \"noop\" \\/ (action = \"create\" /\\ ~priorState)) /\\ ~renamed",
+							"replace": "       THEN TRUE"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation5",
+					"invariant": "ApprovedRetainsNamespace",
+					"edits": [
+						{
+							"find": "       THEN ~destroy /\\ (action = \"noop\" \\/ (action = \"create\" /\\ ~priorState)) /\\ ~renamed",
+							"replace": "       THEN ~destroy /\\ (action = \"noop\" \\/ action = \"create\") /\\ ~renamed"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation6",
+					"invariant": "ApprovedRetainsNamespace",
+					"edits": [
+						{
+							"find": "       THEN ~destroy /\\ (action = \"noop\" \\/ (action = \"create\" /\\ ~priorState)) /\\ ~renamed",
+							"replace": "       THEN TRUE /\\ (action = \"noop\" \\/ (action = \"create\" /\\ ~priorState)) /\\ ~renamed"
+						}
+					]
+				},
+				{
+					"label": "NamespaceMutation7",
+					"invariant": "ApprovedKeepsPriorType",
+					"edits": [
+						{
+							"find": "  /\\ ~priorNamespace \\/ currentNamespace",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoMapping",
+				"NoApproval",
+				"NoRefusal",
+				"NoDeleteRefusal",
+				"NoAliasRefusal",
+				"NoUncertainCreateRefusal",
+				"NoDestroyNoopRefusal"
+			]
+		},
+		{
+			"id": "rivet-queue",
+			"module": "RivetQueue",
+			"tla": "packages/providers/iac/alchemy/model/RivetQueue.tla",
+			"cfg": "packages/providers/iac/alchemy/model/RivetQueue.cfg",
+			"baseLabel": "Queue",
+			"mutations": [
+				{
+					"label": "QueueStaleLease",
+					"invariant": "NoStaleMutation",
+					"edits": [
+						{
+							"find": "  /\\ token = s.lease /\\ s.now < s.expires",
+							"replace": "  /\\ TRUE"
+						}
+					]
+				},
+				{
+					"label": "QueueFalseDeduplication",
+					"invariant": "AcceptedPayloadMatches",
+					"edits": [
+						{
+							"find": "                             !.reply = IF value = s.payload THEN \"enqueued\" ELSE \"conflict\"]",
+							"replace": "                             !.reply = \"enqueued\"]"
+						}
+					]
+				},
+				{
+					"label": "QueueRepeatedCompletion",
+					"invariant": "CompletionOnce",
+					"edits": [
+						{
+							"find": "  /\\ s' = [s EXCEPT !.reply = \"completed\", !.replayed = TRUE]",
+							"replace": "  /\\ s' = [s EXCEPT !.reply = \"completed\", !.replayed = TRUE, !.completions = @ + 1]"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverLostCompletion",
+				"NeverRedelivered",
+				"NeverReplayedCompletion"
+			]
+		},
+		{
+			"id": "sqlite-authority-capacity",
+			"module": "SqliteAuthorityCapacity",
+			"tla": "packages/data/sqlite/model/SqliteAuthorityCapacity.tla",
+			"cfg": "packages/data/sqlite/model/SqliteAuthorityCapacity.cfg",
+			"mutations": [
+				{
+					"label": "SqliteAuthorityMutation0",
+					"invariant": "TypeOK",
+					"edits": [
+						{
+							"find": "Start == /\\ occupied < Limit /\\ occupied' = occupied + 1 /\\ callbacks' = callbacks + 1",
+							"replace": "Start == /\\ occupied <= Limit /\\ occupied' = occupied + 1 /\\ callbacks' = callbacks + 1"
+						}
+					]
+				},
+				{
+					"label": "SqliteAuthorityMutation1",
+					"invariant": "Accounting",
+					"edits": [
+						{
+							"find": "                 /\\ UNCHANGED <<occupied, providers>>",
+							"replace": "                 /\\ occupied' = occupied - 1 /\\ UNCHANGED <<providers>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessPending",
+				"WitnessSaturation",
+				"WitnessPendingSaturation"
+			]
+		},
+		{
+			"id": "sqlite-document-executor",
+			"module": "SqliteDocumentExecutor",
+			"tla": "packages/data/sqlite/model/SqliteDocumentExecutor.tla",
+			"cfg": "packages/data/sqlite/model/SqliteDocumentExecutor.cfg",
+			"mutations": [
+				{
+					"label": "SqliteDocumentMutation0",
+					"invariant": "EffectRequiresAuthorization",
+					"edits": [
+						{
+							"find": "Start(c) == /\\ outcome[c] = \"none\" /\\ ~active[c] /\\ authorized /\\ ~expired[c]",
+							"replace": "Start(c) == /\\ outcome[c] = \"none\" /\\ ~active[c] /\\ ~expired[c]"
+						}
+					]
+				},
+				{
+					"label": "SqliteDocumentMutation1",
+					"invariant": "Bounded",
+					"edits": [
+						{
+							"find": "            /\\ Cardinality({x \\in Calls : slot[x]}) < Limit",
+							"replace": "            /\\ Cardinality({x \\in Calls : slot[x]}) <= Limit"
+						}
+					]
+				},
+				{
+					"label": "SqliteDocumentMutation2",
+					"invariant": "DisclosureRequiresCommitAndAuthorization",
+					"edits": [
+						{
+							"find": "                              ELSE IF committed[c] /\\ authorized /\\ ~expired[c] THEN \"ok\" ELSE \"unknown\"]",
+							"replace": "                              ELSE IF committed[c] /\\ ~expired[c] THEN \"ok\" ELSE \"unknown\"]"
+						}
+					]
+				},
+				{
+					"label": "SqliteDocumentMutation3",
+					"invariant": "TimeoutKeepsSlot",
+					"edits": [
+						{
+							"find": "              /\\ UNCHANGED <<active, slot, committed, authorized, startedAuthorized, disclosedAuthorized,",
+							"replace": "              /\\ slot' = [slot EXCEPT ![c] = FALSE]\n              /\\ UNCHANGED <<active, committed, authorized, startedAuthorized, disclosedAuthorized,"
+						}
+					]
+				},
+				{
+					"label": "SqliteDocumentMutation4",
+					"invariant": "DispatchBeforeDeadline",
+					"edits": [
+						{
+							"find": "Start(c) == /\\ outcome[c] = \"none\" /\\ ~active[c] /\\ authorized /\\ ~expired[c]",
+							"replace": "Start(c) == /\\ outcome[c] = \"none\" /\\ ~active[c] /\\ authorized"
+						}
+					]
+				},
+				{
+					"label": "SqliteDocumentMutation5",
+					"invariant": "DisclosureBeforeDeadline",
+					"edits": [
+						{
+							"find": "                              ELSE IF committed[c] /\\ authorized /\\ ~expired[c] THEN \"ok\" ELSE \"unknown\"]",
+							"replace": "                              ELSE IF committed[c] /\\ authorized THEN \"ok\" ELSE \"unknown\"]"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessLateCommit",
+				"WitnessSuccess",
+				"WitnessRevoked",
+				"WitnessExpiredBeforeDispatch",
+				"WitnessExpiredWrite"
+			]
+		},
+		{
+			"id": "topic-journal",
+			"module": "TopicJournal",
+			"tla": "packages/runtime/core/model/TopicJournal.tla",
+			"cfg": "packages/runtime/core/model/TopicJournal.cfg",
+			"mutations": [
+				{
+					"label": "TopicJournalMutation0",
+					"invariant": "StartAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"idle\" /\\ attempts < 3 /\\ authority /\\ ~expired",
+							"replace": "  /\\ phase = \"idle\" /\\ attempts < 3 /\\ ~expired"
+						}
+					]
+				},
+				{
+					"label": "TopicJournalMutation1",
+					"invariant": "StartInTime",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"idle\" /\\ attempts < 3 /\\ authority /\\ ~expired",
+							"replace": "  /\\ phase = \"idle\" /\\ attempts < 3 /\\ authority"
+						}
+					]
+				},
+				{
+					"label": "TopicJournalMutation2",
+					"invariant": "NoDuplicateEffect",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"running\" /\\ ~receipt",
+							"replace": "  /\\ phase = \"running\""
+						}
+					]
+				},
+				{
+					"label": "TopicJournalMutation3",
+					"invariant": "DisclosureAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"committed\" /\\ authority",
+							"replace": "  /\\ phase = \"committed\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NoUnknownAfterEffect",
+				"NoUnknownWithoutEffect",
+				"NoExpiredAfterEffect",
+				"NoCommitAfterExpiry",
+				"NoDigestMismatch",
+				"NoUnknownRecovered"
+			]
+		},
+		{
+			"id": "topic-policy",
+			"module": "TopicPolicy",
+			"tla": "packages/runtime/core/model/TopicPolicy.tla",
+			"cfg": "packages/runtime/core/model/TopicPolicy.cfg",
+			"mutations": [
+				{
+					"label": "MissingTopic",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "Allowed == Expected",
+							"replace": "Allowed == /\\ method \\in {\"publish\", \"subscribe\"} /\\ (method # \"subscribe\" \\/ destination = \"dlq\")"
+						}
+					]
+				},
+				{
+					"label": "MissingMethod",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "Allowed == Expected",
+							"replace": "Allowed == /\\ topic = \"orders\" /\\ (method # \"subscribe\" \\/ destination = \"dlq\")"
+						}
+					]
+				},
+				{
+					"label": "MissingDestination",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "Allowed == Expected",
+							"replace": "Allowed == /\\ topic = \"orders\" /\\ method \\in {\"publish\", \"subscribe\"}"
+						}
+					]
+				},
+				{
+					"label": "MissingRevocation",
+					"invariant": "DispatchAuthorized",
+					"edits": [
+						{
+							"find": "  /\\ active /\\ verified /\\ Allowed /\\ ~dispatched",
+							"replace": "  /\\ verified /\\ Allowed /\\ ~dispatched"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverAllowedPublish",
+				"NeverAllowedSubscribe",
+				"NeverUnknownCommit"
+			]
+		},
+		{
+			"id": "topic-provisioning",
+			"module": "TopicProvisioning",
+			"tla": "packages/runtime/core/model/TopicProvisioning.tla",
+			"cfg": "packages/runtime/core/model/TopicProvisioning.cfg",
+			"mutations": [
+				{
+					"label": "MissingAuthorization",
+					"invariant": "OnlyAuthorizedStarts",
+					"edits": [
+						{
+							"find": "  /\\ phase = \"new\" /\\ allowed",
+							"replace": "  /\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "OvertakeUnknown",
+					"invariant": "NoOvertakeUnknown",
+					"edits": [
+						{
+							"find": "  /\\ phase' = \"uncertain\" /\\ unresolved' = cursor /\\ unknownEpoch' = operationEpoch",
+							"replace": "  /\\ phase' = \"running\" /\\ unresolved' = cursor /\\ unknownEpoch' = operationEpoch /\\ cursor' = cursor + 1"
+						},
+						{
+							"find": "  /\\ UNCHANGED <<cursor, confirmed, allowed, admitted, operationEpoch, retryStable>>",
+							"replace": "  /\\ UNCHANGED <<confirmed, allowed, admitted, operationEpoch, retryStable>>"
+						}
+					]
+				},
+				{
+					"label": "ChangeRetryOperation",
+					"invariant": "RetryUsesSameOperation",
+					"edits": [
+						{
+							"find": "  /\\ retryStable' = (operationEpoch = unknownEpoch)",
+							"replace": "  /\\ retryStable' = ((1 - operationEpoch) = unknownEpoch)"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"NeverCompleted"
+			]
+		}
+	]
+}

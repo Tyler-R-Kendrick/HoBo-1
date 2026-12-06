@@ -58,7 +58,7 @@ Each `pass` row is checked statically, without spawning another test runner. The
 | §10.8 | pass | packages/economics/pricing/test/adversarial-10.test.ts | 10.8 rejects observations that do not cover the quote horizon |
 | §10.9 | pass | packages/economics/pricing/test/adversarial-10.test.ts | 10.9 refuses to rank or sum mixed currencies |
 | §10.10 | pass | packages/economics/pricing/test/adversarial-10.test.ts | 10.10 prices joint non-additive actions once instead of summing independent deltas |
-| §10.11 | pass | packages/economics/dispatcher/test/quoted-dispatch-tiebreak.test.ts | 10.11 prefers sooner projected waste expiry among zero incremental ties |
+| §10.11 | pass | packages/economics/dispatcher/test/quoted-dispatch.test.ts | uses sooner projected waste expiry for zero-cost ties (§10.11) |
 | §12.0 | pass | packages/economics/pricing/test/section-13-invariants.test.ts | documents the offline provider-price rating boundary |
 | §12.1 | pass | packages/economics/pricing/test/golden-replay.test.ts | replays every pinned scenario to its exact quote and hash |
 | §12.2 | pass | packages/economics/pricing/contracts/consumer/quote-boundary.test.ts | meets the hand-authored QuoteVector expectation |
