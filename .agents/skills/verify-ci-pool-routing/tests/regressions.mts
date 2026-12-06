@@ -12,7 +12,7 @@ const PREFIX = 'routing-regression.';
 const SUFFIX = '.property.test.ts';
 const SUPPORT = path.join('support', 'routing-regressions.ts');
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-const CI_FILES = ['route-runner.mts', 'runner-routing.mts', 'pool-routing.mts', 'pick-job.mts'] as const;
+const CI_FILES = ['route-runner.mts', 'runner-routing.mts', 'pool-routing.mts', 'pick-job.mts', 'cache-sync.mts'] as const;
 
 export const REGRESSIONS: Regression[] = readdirSync(rowsDir)
   .filter((file) => file.endsWith('.json'))

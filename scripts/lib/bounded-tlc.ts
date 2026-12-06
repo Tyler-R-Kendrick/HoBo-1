@@ -32,6 +32,7 @@ export function runBoundedTlc(
 		testOptions.executable ?? "java",
 		[
 			...(testOptions.prefixArgs ?? []),
+			`-Djava.io.tmpdir=${cwd}`,
 			"-XX:+UseParallelGC",
 			"-Xmx512m",
 			"-cp",

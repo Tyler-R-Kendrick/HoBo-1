@@ -60,6 +60,7 @@ jobs:
           sparse-checkout: |
             .github/actions/route-runner
             scripts/ci/route-runner.mts
+            scripts/ci/cache-sync.mts
             packages/ci/core/src/fleet-overflow.ts
             packages/ci/core/src/pool-authorization.ts
             scripts/ci/pool-routing.mts

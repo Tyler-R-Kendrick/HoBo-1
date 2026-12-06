@@ -561,6 +561,7 @@ describe("the routing step without a decision", () => {
 			mkdirSync(actionPath, { recursive: true });
 			for (const path of [
 				"scripts/ci/route-runner.mts",
+				"scripts/ci/cache-sync.mts",
 				"scripts/ci/runner-routing.mts",
 				"scripts/ci/pool-routing.mts",
 				"packages/ci/core/src/pool-authorization.ts",
@@ -678,6 +679,7 @@ describe("the workflows that route", () => {
 		const needed = loadedBy("scripts/ci/route-runner.mts");
 		assert.deepEqual([...needed].sort(), [
 			"packages/ci/core/src/pool-authorization.ts",
+			"scripts/ci/cache-sync.mts",
 			"scripts/ci/pool-routing.mts",
 			"scripts/ci/route-runner.mts",
 			"scripts/ci/runner-routing.mts",

@@ -26,19 +26,40 @@ export function computeTurboConcurrency(input: {
 	return Math.max(1, 1 + Math.min(extra, maxExtra));
 }
 
+export const BALANCED_TURBO_MEMORY_FLOOR_MB = 8192;
+
 export function computeJobMemoryConfig(input: {
 	limitMb: number;
 	cpuCount: number;
 	recentPeakMb?: number;
 }): JobMemoryConfig {
 	const heapBudgetMb = input.limitMb - 768;
-	const vitestMaxWorkers = Math.max(
-		1,
-		Math.min(input.cpuCount, Math.floor(heapBudgetMb / 1280) - 1),
-	);
+	const targetTurboSlots =
+		input.limitMb >= BALANCED_TURBO_MEMORY_FLOOR_MB && input.cpuCount >= 4
+			? input.limitMb >= 12_288
+				? 4
+				: 3
+			: 1;
+	const turboReserveMb = (targetTurboSlots - 1) * TURBO_PARALLEL_SLOT_MB;
+	const workerBudgetMb =
+		targetTurboSlots > 1
+			? Math.max(2048, heapBudgetMb - turboReserveMb)
+			: heapBudgetMb;
+	const balancedWorkers =
+		input.limitMb >= 12_288 ? Math.max(2, Math.floor(input.cpuCount / 2)) : 2;
+	const vitestMaxWorkers =
+		targetTurboSlots > 1
+			? Math.max(
+					1,
+					Math.min(balancedWorkers, Math.floor(workerBudgetMb / 1792) - 1),
+				)
+			: Math.max(
+					1,
+					Math.min(input.cpuCount, Math.floor(heapBudgetMb / 1280) - 1),
+				);
 	const heapMb = Math.min(
 		3072,
-		Math.floor(heapBudgetMb / (vitestMaxWorkers + 1)),
+		Math.floor(workerBudgetMb / (vitestMaxWorkers + 1)),
 	);
 	const turboConcurrencyInput: Parameters<typeof computeTurboConcurrency>[0] = {
 		limitMb: input.limitMb,

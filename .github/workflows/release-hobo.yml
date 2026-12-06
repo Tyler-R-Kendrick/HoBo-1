@@ -89,6 +89,7 @@ on:
     branches: [main]
     types: [checks_requested]
     paths:
+      - "version.json"
       - "deploy/release/images/**"
       - "packages/providers/cloud/oci-registry/**"
       - "deploy/release/**"
@@ -253,6 +254,7 @@ jobs:
       # the jobs it covers are skipped. `false` and `[]` when there is none.
       attested: ${{ steps.route.outputs.attested }}
       attested-jobs: ${{ steps.route.outputs.attested-jobs }}
+      phase-reuse-green: ${{ steps.route.outputs.phase-reuse-green || 'false' }}
     steps:
       - id: routing-base
         shell: bash
@@ -279,6 +281,8 @@ jobs:
             .github/actions/route-runner
             .github/workflows/release-hobo.yml
             scripts/ci/route-runner.mts
+            scripts/ci/cache-sync.mts
+            scripts/ci/phase-reuse.mts
             packages/ci/core/src/pool-authorization.ts
             scripts/ci/runner-routing.mts
             scripts/ci/pool-routing.mts
@@ -296,6 +300,8 @@ jobs:
             .github/actions/route-runner
             .hobo/ci.json
             scripts/ci/route-runner.mts
+            scripts/ci/cache-sync.mts
+            scripts/ci/phase-reuse.mts
             packages/ci/core/src/pool-authorization.ts
             scripts/ci/runner-routing.mts
             scripts/ci/pool-routing.mts
@@ -382,6 +388,7 @@ jobs:
     # tree. A local run signs for this job only when no OCI image is affected.
     if: >-
       !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
+      needs.route.outputs.phase-reuse-green != 'true' &&
       !(
       needs.route.result == 'success' &&
       needs.route.outputs.attested == 'true' &&
@@ -466,6 +473,7 @@ jobs:
       - name: Turbo cache
         uses: $/.github/actions/turbo-cache
         with:
+          main-build: "true"
           turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}
           turbo-team: ${{ vars.TURBO_TEAM }}
           remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}
@@ -582,6 +590,7 @@ jobs:
     needs: route
     if: >-
       !cancelled() && needs.route.result == 'success' &&
+      needs.route.outputs.phase-reuse-green != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ${{ needs.route.outputs.runner }}
     timeout-minutes: 45
@@ -683,6 +692,7 @@ jobs:
     needs: route
     if: >-
       !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
+      needs.route.outputs.phase-reuse-green != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ${{ needs.route.outputs.runner }}
     timeout-minutes: 40
@@ -718,6 +728,7 @@ jobs:
       - name: Turbo cache
         uses: $/.github/actions/turbo-cache
         with:
+          main-build: "true"
           turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}
           turbo-team: ${{ vars.TURBO_TEAM }}
           remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}
@@ -839,6 +850,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: $/.github/actions/turbo-cache
         with:
+          main-build: "true"
           turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}
           turbo-team: ${{ vars.TURBO_TEAM }}
           remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}
@@ -2325,6 +2337,7 @@ jobs:
           ROUTE_RESULT: ${{ needs.route.result }}
           ATTESTED: ${{ needs.route.outputs.attested }}
           ATTESTED_JOBS: ${{ needs.route.outputs.attested-jobs }}
+          PHASE_REUSE: ${{ needs.route.outputs.phase-reuse-green }}
         run: |
           set -euo pipefail
           # A skipped job counts only when the route job itself succeeded and
@@ -2337,25 +2350,28 @@ jobs:
             esac
             return 1
           }
+          phase_reused() {
+            [ "${ROUTE_RESULT:-}" = "success" ] && [ "${PHASE_REUSE:-}" = "true" ]
+          }
           # A contract skipped because routing failed was never evaluated.
           if [ "${ROUTE_RESULT:-}" != "success" ]; then
             echo "::error::Runner routing did not succeed (result=${ROUTE_RESULT:-})"
             exit 1
           fi
-          # The realize proof has no local attestation: it must pass here.
-          if [ "${REALIZE_RESULT:-}" != "success" ]; then
+          # The realize proof has no local attestation: it must pass here unless reused by tree SHA.
+          if [ "${REALIZE_RESULT:-}" != "success" ] && { [ "${REALIZE_RESULT:-}" != "skipped" ] || ! phase_reused; }; then
             echo "::error::Release Freight realize proof must pass (result=${REALIZE_RESULT:-})"
             exit 1
           fi
-          if [ "${BROWSER_WIT_SMOKE_RESULT:-}" != "success" ]; then
+          if [ "${BROWSER_WIT_SMOKE_RESULT:-}" != "success" ] && { [ "${BROWSER_WIT_SMOKE_RESULT:-}" != "skipped" ] || ! phase_reused; }; then
             echo "::error::Pages browser-wit build on hobo runner must pass (result=${BROWSER_WIT_SMOKE_RESULT:-})"
             exit 1
           fi
           case "${CONTRACT_RESULT:-}" in
             success) exit 0 ;;
             skipped)
-              if attested release-contract; then
-                echo "release-contract skipped for a verified signed local run"
+              if attested release-contract || phase_reused; then
+                echo "release-contract skipped for verified reuse evidence"
                 exit 0
               fi
               echo "::error::Release contract was skipped without a verified signed local run"

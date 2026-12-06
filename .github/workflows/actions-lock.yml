@@ -79,7 +79,14 @@ jobs:
           echo "${GH_LINUX_AMD64_SHA256}  ${archive}" | sha256sum --check --status
           tar -xzf "$archive" -C "$dir" --strip-components=1
           echo "${dir}/bin" >> "$GITHUB_PATH"
+      - name: Cache gh actions-lock
+        id: actions-lock-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.local/share/gh/extensions/gh-actions-lock
+          key: gh-actions-lock-${{ runner.os }}-${{ runner.arch }}-${{ env.GH_ACTIONS_LOCK_VERSION }}
       - name: Install gh actions-lock
+        if: steps.actions-lock-cache.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -9,7 +9,6 @@ permissions:
   contents: read
 
 env:
-  HOBO_TURBO_CONCURRENCY: "2"
   HOBO_TEST_MAX_WORKERS: "1"
   TURBO_RUN_SUMMARY: "true"
   GIT_HTTP_LOW_SPEED_LIMIT: "1000"
@@ -40,30 +39,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  release-integration:
-    name: HoBo release integration shard
+  scope:
+    name: Release integration scope
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+      reused: ${{ steps.phase-reuse.outputs.reuse || 'false' }}
     steps:
-      - name: Bootstrap repo-local composite actions
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
           clean: false
-          fetch-depth: 1
-          filter: blob:none
-          sparse-checkout: .github/actions
-          sparse-checkout-cone-mode: true
-      - uses: $/.github/actions/hobo-checkout
-        with:
           fetch-depth: 2
-          sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
-          submodules: "false"
-      - uses: $/.github/actions/ci-runner-preflight
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/workflows/release-hobo-pr.yml
+            scripts/ci/job-scope.mts
+            scripts/ci/affected-lanes.mts
+            scripts/lib/read-stdin.mts
+            scripts/lib/workspace-packages.mts
+            scripts/ci/phase-reuse.mts
+            apps/cli/vitest.release-integration.config.ts
+            apps/cli/test/support/release-integration-test-files.ts
+            pnpm-workspace.yaml
+            **/package.json
       - name: Decide whether the diff reaches the slow integration suites
         id: scope
         env:
@@ -94,13 +98,44 @@ jobs:
               apps/cli/vitest.release-integration.config.ts \
               apps/cli/test/support/release-integration-test-files.ts \
               >> "$GITHUB_OUTPUT"
-      - name: Fetch pinned ts-autocode
+      - id: phase-reuse
         if: steps.scope.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+          TARGET_TREE: ${{ github.event.head_commit.tree_id }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: node --no-warnings scripts/ci/phase-reuse.mts || echo "reuse=false" >> "$GITHUB_OUTPUT"
+
+  release-integration:
+    name: HoBo release integration shard
+    needs: [scope]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.result == 'success' && needs.scope.outputs.run == 'true' && needs.scope.outputs.reused != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Bootstrap repo-local composite actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          clean: false
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+      - uses: $/.github/actions/hobo-checkout
+        with:
+          fetch-depth: 2
+          sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
+          submodules: "false"
+      - uses: $/.github/actions/ci-runner-preflight
+      - name: Fetch pinned ts-autocode
         run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
-        if: steps.scope.outputs.run == 'true'
       - name: Link deps layer or install
-        if: steps.scope.outputs.run == 'true'
         run: |
           set -euo pipefail
           if [ -n "${HOBO_CI_DEPS_LAYER:-}" ] \
@@ -111,14 +146,13 @@ jobs:
             pnpm install --frozen-lockfile --config.confirmModulesPurge=false
           fi
       - name: Turbo cache
-        if: steps.scope.outputs.run == 'true'
         uses: $/.github/actions/turbo-cache
         with:
+          main-build: "true"
           turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}
           turbo-team: ${{ vars.TURBO_TEAM }}
           remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}
       - name: Build HoBo integration dependencies
-        if: steps.scope.outputs.run == 'true'
         timeout-minutes: 12
         run: >-
           pnpm exec turbo run build --filter=@hobo/cli...
@@ -134,7 +168,6 @@ jobs:
           --filter=@hobo/cloud-webernetes...
           --output-logs=new-only --concurrency=${HOBO_TURBO_CONCURRENCY:-100%}
       - name: HoBo slow integration suites
-        if: steps.scope.outputs.run == 'true'
         timeout-minutes: 6
         env:
           SHARD_INDEX: ${{ matrix.shard }}
@@ -143,11 +176,11 @@ jobs:
           --shard="$((SHARD_INDEX + 1))/4"
       - name: Prune Turbo cache
         id: turbo-prune
-        if: always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && env.TURBO_TOKEN == ''
+        if: always() && matrix.shard == 0 && env.TURBO_TOKEN == ''
         continue-on-error: true
         run: node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts
       - name: Save Turbo cache
-        if: always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && steps.turbo-prune.outputs.save != 'false'
+        if: always() && matrix.shard == 0 && steps.turbo-prune.outputs.save != 'false'
         uses: $/.github/actions/turbo-cache
         with:
           mode: save
@@ -155,16 +188,25 @@ jobs:
   release-integration-gate:
     name: HoBo release integration PR gate
     if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false))
-    needs: [release-integration]
-    runs-on: ubuntu-24.04
+    needs: [scope, release-integration]
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Require successful release integration shards
         env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          SCOPE_RUN: ${{ needs.scope.outputs.run }}
+          SCOPE_REUSED: ${{ needs.scope.outputs.reused }}
           INTEGRATION_RESULT: ${{ needs.release-integration.result }}
         run: |
           set -euo pipefail
-          if [ "${INTEGRATION_RESULT:-}" != "success" ]; then
-            echo "::error::HoBo release integration shards must pass (result=${INTEGRATION_RESULT:-})"
-            exit 1
-          fi
+          case "${INTEGRATION_RESULT:-}" in
+            success) exit 0 ;;
+            skipped)
+              if [ "${SCOPE_RESULT:-}" = "success" ] && { [ "${SCOPE_RUN:-}" = "false" ] || [ "${SCOPE_REUSED:-}" = "true" ]; }; then
+                exit 0
+              fi
+              ;;
+          esac
+          echo "::error::HoBo release integration shards must pass (scope=${SCOPE_RESULT:-}, run=${SCOPE_RUN:-}, reused=${SCOPE_REUSED:-}, result=${INTEGRATION_RESULT:-})"
+          exit 1

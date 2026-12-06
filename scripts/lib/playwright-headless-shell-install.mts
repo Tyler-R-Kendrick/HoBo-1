@@ -25,7 +25,6 @@ export const HOSTED_PLAYWRIGHT_BROWSERS_ROOT = join(
 );
 
 export const PLAYWRIGHT_BROWSERS_CACHE_HASH_INPUTS = [
-	"pnpm-lock.yaml",
 	"scripts/lib/ci-runner-contract.mts",
 	"scripts/lib/playwright-headless-shell-install.mts",
 	"scripts/lib/playwright-headless-shell-archive.mts",

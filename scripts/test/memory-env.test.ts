@@ -124,11 +124,25 @@ describe("job memory environment", () => {
 			vitestMaxWorkers: 3,
 		},
 		{
+			limitMb: 8192,
+			cpuCount: 4,
+			heapMb: 1877,
+			turboConcurrency: 3,
+			vitestMaxWorkers: 2,
+		},
+		{
+			limitMb: 16_000,
+			cpuCount: 4,
+			heapMb: 3072,
+			turboConcurrency: 4,
+			vitestMaxWorkers: 2,
+		},
+		{
 			limitMb: 16_384,
 			cpuCount: 4,
 			heapMb: 3072,
-			turboConcurrency: 1,
-			vitestMaxWorkers: 4,
+			turboConcurrency: 4,
+			vitestMaxWorkers: 2,
 		},
 	])
 		it(`sizes a ${expected.limitMb} MiB job on ${expected.cpuCount} CPUs`, () => {

@@ -315,7 +315,7 @@ describe("as the release workflow runs it", () => {
 		).toContain("needs.release-publish.result == 'success'");
 		const realize = jobIf("release-realize").replace(/^if: >-\n/u, "");
 		expect(realize).toMatch(
-			/^\s*!cancelled\(\) && \(needs\.route\.result == 'success' \|\| needs\.route\.result == 'failure'\) &&\n\s*\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)\s*$/u,
+			/^\s*!cancelled\(\) && \(needs\.route\.result == 'success' \|\| needs\.route\.result == 'failure'\) &&\n\s*needs\.route\.outputs\.phase-reuse-green != 'true' &&\n\s*\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)\s*$/u,
 		);
 	});
 

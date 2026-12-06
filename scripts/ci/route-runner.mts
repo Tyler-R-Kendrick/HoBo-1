@@ -23,6 +23,11 @@ export {
 };
 
 import {
+	type CacheTierSelection,
+	selectBestCacheTier,
+	warmCacheCompletionBonus,
+} from "./cache-sync.mts";
+import {
 	judgeRoutingSlip,
 	type ParsedRoutingSlip,
 	parseJson,
@@ -1585,6 +1590,7 @@ export type SelfHostedPoolsInput = Readonly<{
 	admitOnDemand?: boolean | undefined;
 	batch?: BatchDemand | undefined;
 	sampleUnpickedIntegrations?: boolean | undefined;
+	hasWarmRemoteCache?: boolean | undefined;
 }>;
 
 export async function selfHostedLadder(
@@ -1718,6 +1724,13 @@ export async function observeSelfHostedPools(
 				explanation = `${reason}, ${claimed} claimed by waiting jobs`;
 			}
 		}
+		const completionSeconds = warmCacheCompletionBonus(
+			{
+				hasSharedHostCache: tier === "fleet" || tier === "local",
+				hasWarmRemoteCache: input.hasWarmRemoteCache === true,
+			},
+			300,
+		);
 		observations.push({
 			id,
 			label,
@@ -1726,6 +1739,7 @@ export async function observeSelfHostedPools(
 			reason: explanation,
 			...standing,
 			priceClass: tier === "fleet" || tier === "local" ? "free" : "prepaid",
+			completion: { seconds: completionSeconds, fresh: false },
 		});
 	};
 	if (input.fleetLabel) {
@@ -2737,8 +2751,27 @@ export async function main(
 		"eventPayload" in io ? io.eventPayload : readEventPayload(env);
 	if (mode === "local" && routeClass(event, eventPayload) === "fork")
 		throw new Error("a local runner pin cannot admit a fork pull request");
+	const parsedConfig = parseJson(config ?? "");
+	const committedCacheApi = asText(
+		asObject(asObject(parsedConfig)?.turboCache)?.api,
+	);
+	const defaultCacheSelection = selectBestCacheTier({
+		remoteApi: committedCacheApi,
+		fallback: "actions",
+	});
 	const publish = (decision: RouteDecision, environment: NodeJS.ProcessEnv) =>
-		report(decision, environment, mergeBatch ? "" : settings.boxRunner);
+		report(
+			decision,
+			environment,
+			mergeBatch ? "" : settings.boxRunner,
+			decision.tier === "fleet" || decision.tier === "local"
+				? selectBestCacheTier({
+						sharedHostDir: settings.labels.local,
+						remoteApi: committedCacheApi,
+						fallback: "actions",
+					})
+				: defaultCacheSelection,
+		);
 	const localEnrolled = settings.localRunner;
 	const now = io.now ?? Date.now;
 	const authorizePrepaid = (runner: string) =>
@@ -3309,6 +3342,9 @@ function report(
 	decision: RouteDecision,
 	env: NodeJS.ProcessEnv,
 	boxLabel: string,
+	cacheSelection: CacheTierSelection = selectBestCacheTier({
+		fallback: "actions",
+	}),
 ): RouteDecision {
 	const line = `runner: ${decision.runner} (${decision.tier}): ${decision.reason}`;
 	console.log(line);
@@ -3317,7 +3353,7 @@ function report(
 	if (env.GITHUB_OUTPUT)
 		appendFileSync(
 			env.GITHUB_OUTPUT,
-			`box_runner=${boxLabel}\nrunner=${decision.runner}\ntier=${decision.tier}\nshard_runner=${decision.runner}\n`,
+			`box_runner=${boxLabel}\nrunner=${decision.runner}\ntier=${decision.tier}\nshard_runner=${decision.runner}\ncache_tier=${cacheSelection.tier}\ncache_api=${cacheSelection.api}\n`,
 		);
 	if (env.GITHUB_STEP_SUMMARY)
 		appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`);

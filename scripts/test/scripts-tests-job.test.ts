@@ -612,7 +612,7 @@ describe("the scripts lane is a pull-request gate", () => {
 		assert.equal(workflow.includes("id: merge-group-boat"), false);
 		assert.equal(workflow.includes("merge-group-aux-runner"), false);
 		assert.equal(/\n\s+route: boat\n/u.test(workflow), false);
-		assert.equal(job("pr_gate_plan").runsOn, ROUTED);
+		assert.equal(job("pr_gate_plan").runsOn, "ubuntu-slim");
 		assert.equal(job("scripts-tests").runsOn, ROUTED);
 	});
 });
