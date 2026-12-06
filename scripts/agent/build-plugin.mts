@@ -64,6 +64,53 @@ async function withBuildLock(run: () => Promise<void>): Promise<void> {
 	process.exitCode = 1;
 }
 
+type EsbuildPluginData = {
+	readonly deduped?: boolean;
+};
+
+type EsbuildResolveArgs = {
+	readonly path: string;
+	readonly kind: string;
+	readonly pluginData?: EsbuildPluginData;
+};
+
+type EsbuildResolvedPath = {
+	readonly path: string;
+	readonly external: boolean;
+	readonly sideEffects: boolean;
+	readonly namespace: string;
+	readonly suffix: string;
+};
+
+type EsbuildResolveResult = EsbuildResolvedPath & {
+	readonly errors: readonly { readonly text?: string }[];
+};
+
+type EsbuildPluginBuild = {
+	resolve: (
+		path: string,
+		options?: {
+			readonly resolveDir?: string;
+			readonly kind?: string;
+			readonly pluginData?: EsbuildPluginData;
+		},
+	) => Promise<EsbuildResolveResult>;
+	onResolve: (
+		options: { readonly filter: RegExp },
+		callback: (
+			args: EsbuildResolveArgs,
+		) =>
+			| Promise<EsbuildResolvedPath | undefined>
+			| EsbuildResolvedPath
+			| undefined,
+	) => void;
+};
+
+type EsbuildPlugin = {
+	readonly name: string;
+	readonly setup: (build: EsbuildPluginBuild) => void;
+};
+
 type EsbuildBuildOptions = {
 	entryPoints: readonly string[];
 	bundle: boolean;
@@ -77,6 +124,7 @@ type EsbuildBuildOptions = {
 	sourcemap: boolean;
 	legalComments: "none";
 	logLevel: "info";
+	plugins?: readonly EsbuildPlugin[];
 	alias: Readonly<Record<string, string>>;
 	external: readonly string[];
 	banner: { readonly js: string };
@@ -253,6 +301,33 @@ export async function buildAgentPlugin(
 		process.exitCode = 1;
 		return;
 	}
+	const cliResolveDir = path.join(repoRoot, "apps/cli");
+	const dedupeBundlePackages: EsbuildPlugin = {
+		name: "dedupe-bundle-packages",
+		setup(build) {
+			build.onResolve(
+				{ filter: /^(zod|@bufbuild\/protobuf|alchemy)(\/.*)?$/ },
+				async (args) => {
+					if (args.pluginData?.deduped === true) return undefined;
+					const resolved = await build.resolve(args.path, {
+						resolveDir: cliResolveDir,
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (resolved.errors.length > 0 || resolved.path === "") {
+						return undefined;
+					}
+					return {
+						path: resolved.path,
+						external: resolved.external,
+						sideEffects: resolved.sideEffects,
+						namespace: resolved.namespace,
+						suffix: resolved.suffix,
+					};
+				},
+			);
+		},
+	};
 	removeStaleOutputs(targetPluginRoot, targetOutfile, targetFixtures);
 	mkdirSync(targetOutdir, { recursive: true });
 	const result = await esbuild.build({
@@ -268,6 +343,7 @@ export async function buildAgentPlugin(
 		sourcemap: false,
 		legalComments: "none",
 		logLevel: "info",
+		plugins: [dedupeBundlePackages],
 		alias: {
 			"@bitwarden/sdk-napi": path.join(
 				repoRoot,
@@ -283,6 +359,10 @@ export async function buildAgentPlugin(
 			"@effect/platform-bun/*",
 			"react-devtools-core",
 			"@hobo/ci-agent/relay-main",
+			"tsx",
+			"tsx/*",
+			"@pulumi/pulumi",
+			"@pulumi/pulumi/*",
 		],
 		banner: {
 			js: 'import { createRequire as __hoboCreateRequire } from "node:module";const require = __hoboCreateRequire(import.meta.url);',
