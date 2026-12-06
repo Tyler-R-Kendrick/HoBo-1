@@ -273,6 +273,10 @@ export async function buildAgentPlugin(
 				repoRoot,
 				"apps/agent-plugin/src/bitwarden-sdk-napi.mts",
 			),
+			"ts-autocode-training": path.join(
+				repoRoot,
+				"external/ts-autocode/packages/training/dist/source.js",
+			),
 		},
 		external: ["typescript", "@effect/platform-bun/*", "react-devtools-core"],
 		banner: {
