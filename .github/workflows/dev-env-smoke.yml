@@ -59,8 +59,6 @@ jobs:
       - name: Docker smoke (bootstrap-dev + install + core build)
         run: |
           set -euo pipefail
-          # hobo runners use the host engine (docker-out-of-docker); stream the checkout in
-          # instead of bind-mounting a path that only exists inside the runner container.
           tar -c --exclude=./.git . | docker run -i --rm \
             -e HOBO_SKIP_DOTFILES=1 \
             node:24-bookworm \
@@ -69,7 +67,6 @@ jobs:
               mkdir -p /workspace
               cd /workspace
               tar -x
-              # node:24-bookworm already ships git, curl and ca-certificates.
               bash scripts/dev/bootstrap.sh --project-only
               export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
               pnpm run install:check

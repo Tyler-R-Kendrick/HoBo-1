@@ -59,71 +59,65 @@ const baseRequest = {
 	spendEstimateUsd: 10,
 };
 
+const RAIL =
+	"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const makeBroker = (
+	extra: Parameters<typeof createBroker>[0] extends infer O
+		? Partial<O>
+		: never = {},
+) =>
+	createBroker({
+		trustCallerEstimates: true,
+		policies: basePolicies,
+		catalog,
+		stationId: "station:test",
+		railHash: RAIL,
+		...extra,
+	});
+
 describe("receipt integrity — Ed25519 over canonical JSON", () => {
-	it("signs resolutions when a key is configured and verification round-trips", async () => {
+	it("signs resolutions & rejections and rejects tampered or foreign signatures", async () => {
 		const key = generateResolutionSigningKey();
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: basePolicies,
-			catalog,
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			signingKey: key,
-		});
+		const broker = makeBroker({ signingKey: key });
 		const result = await broker.resolve(baseRequest);
 		expect(result.outcome).toBe("resolved");
 		expect(result.signature?.algorithm).toBe("ed25519");
 		expect(result.signature?.payloadDigest).toMatch(/^sha256:/);
 		expect(
-			result.events.some(
-				(event) => event.type === BROKER_EVENTS.ResolutionSigned,
-			),
+			result.events.some((e) => e.type === BROKER_EVENTS.ResolutionSigned),
 		).toBe(true);
 
 		const receipt = result.receipt as ResolutionReceipt;
 		const signature = result.signature;
 		if (signature === undefined) throw new Error("expected a signature");
 		expect(verifyResolution(receipt, signature, key.publicKeyPem)).toBe(true);
-
 		const tampered: ResolutionReceipt = {
 			...receipt,
-			placements: receipt.placements.map((placement) => ({
-				...placement,
+			placements: receipt.placements.map((p) => ({
+				...p,
 				marginalPrice: "0.00",
 			})),
 		};
 		expect(verifyResolution(tampered, signature, key.publicKeyPem)).toBe(false);
-	});
 
-	it("signs rejections too, and a foreign key does not verify", async () => {
-		const key = generateResolutionSigningKey();
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: basePolicies,
-			catalog,
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			signingKey: key,
-		});
-		const result = await broker.resolve({
+		const rejRes = await broker.resolve({
 			...baseRequest,
 			spendEstimateUsd: 500,
 		});
-		expect(result.outcome).toBe("rejected");
-		const rejection = result.rejection;
-		const signature = result.signature;
-		if (rejection === undefined || signature === undefined) {
+		expect(rejRes.outcome).toBe("rejected");
+		if (rejRes.rejection === undefined || rejRes.signature === undefined) {
 			throw new Error("expected a signed rejection");
 		}
-		expect(verifyResolution(rejection, signature, key.publicKeyPem)).toBe(true);
-
-		const foreign = signResolution(rejection, generateResolutionSigningKey());
-		expect(verifyResolution(rejection, signature, key.publicKeyPem)).toBe(true);
+		expect(
+			verifyResolution(rejRes.rejection, rejRes.signature, key.publicKeyPem),
+		).toBe(true);
+		const foreign = signResolution(
+			rejRes.rejection,
+			generateResolutionSigningKey(),
+		);
 		expect(
 			verifyResolution(
-				{ ...rejection, requestId: "req-forged" },
+				{ ...rejRes.rejection, requestId: "req-forged" },
 				foreign,
 				key.publicKeyPem,
 			),
@@ -139,25 +133,15 @@ describe("metered billing plane", () => {
 		{ type: METER_USAGE_RECORDED_EVENT, data: { costUsd: "bad" } },
 	];
 
-	it("folds meter.UsageRecorded facts into observed spend", () => {
+	it("folds meter usage and authorizes against metered remaining budget", async () => {
 		const fold = foldMeteredUsage(usage);
-		expect(fold.spentUsd).toBe(75.5);
-		expect(fold.sampleCount).toBe(2);
-		expect(fold.unknownSampleCount).toBe(1);
-	});
-
-	it("authorizes against the metered remaining budget", async () => {
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: basePolicies,
-			catalog,
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		expect([fold.spentUsd, fold.sampleCount, fold.unknownSampleCount]).toEqual([
+			75.5, 2, 1,
+		]);
+		const broker = makeBroker({
 			billingPlane: createMeteredBillingPlane(usage.slice(0, 3)),
 		});
-		const ok = await broker.resolve(baseRequest);
-		expect(ok.outcome).toBe("resolved");
+		expect((await broker.resolve(baseRequest)).outcome).toBe("resolved");
 		const over = await broker.resolve({
 			...baseRequest,
 			requestId: "req-2",
@@ -167,84 +151,59 @@ describe("metered billing plane", () => {
 		expect(over.rejection?.reasons[0]?.code).toBe("budget-exceeded");
 	});
 
-	it("does not release a prior successful reservation when a replay cannot place", async () => {
+	it("retains prior holds on failed replay and releases failed new holds", async () => {
 		let available = true;
-		const plane = createMeteredBillingPlane([]);
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: {
-				...basePolicies,
-				billing: { ...basePolicies.billing, budgetUsd: 10, spendCapUsd: 10 },
-			},
-			catalog: {
-				...catalog,
-				definitions: () => (available ? catalog.definitions() : []),
-			},
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			billingPlane: plane,
+		const capped = {
+			...basePolicies,
+			billing: { ...basePolicies.billing, budgetUsd: 10, spendCapUsd: 10 },
+		};
+		const dynCatalog = {
+			...catalog,
+			definitions: () => (available ? catalog.definitions() : []),
+		};
+		const b1 = makeBroker({
+			policies: capped,
+			catalog: dynCatalog,
+			billingPlane: createMeteredBillingPlane([]),
 		});
-		expect((await broker.resolve(baseRequest)).outcome).toBe("resolved");
+		expect((await b1.resolve(baseRequest)).outcome).toBe("resolved");
 		available = false;
-		const replay = await broker.resolve(baseRequest);
+		const replay = await b1.resolve(baseRequest);
 		expect(replay.outcome).toBe("rejected");
 		expect(replay.rejection?.reasons[0]?.code).toBe(
 			"reservation-replay-requires-reconciliation",
 		);
 		available = true;
-		const next = await broker.resolve({
+		const next = await b1.resolve({
 			...baseRequest,
 			requestId: "req-2",
 			spendEstimateUsd: 1,
 		});
 		expect(next.outcome).toBe("rejected");
 		expect(next.rejection?.reasons[0]?.code).toBe("budget-exceeded");
-	});
 
-	it("releases a newly created hold if placement fails before any receipt", async () => {
-		let available = false;
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: {
-				...basePolicies,
-				billing: { ...basePolicies.billing, budgetUsd: 10, spendCapUsd: 10 },
-			},
-			catalog: {
-				...catalog,
-				definitions: () => (available ? catalog.definitions() : []),
-			},
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		available = false;
+		const b2 = makeBroker({
+			policies: capped,
+			catalog: dynCatalog,
 			billingPlane: createMeteredBillingPlane([]),
 		});
-		expect((await broker.resolve(baseRequest)).outcome).toBe("rejected");
+		expect((await b2.resolve(baseRequest)).outcome).toBe("rejected");
 		available = true;
 		expect(
-			(await broker.resolve({ ...baseRequest, requestId: "req-2" })).outcome,
+			(await b2.resolve({ ...baseRequest, requestId: "req-2" })).outcome,
 		).toBe("resolved");
 	});
 });
 
 describe("rejection matrix", () => {
-	it("pins every code to a plane and a remediation", () => {
+	it("pins every code and covers emitted broker reject reasons", async () => {
 		for (const row of REJECTION_MATRIX) {
 			expect(row.code.length).toBeGreaterThan(0);
 			expect(row.remediation.length).toBeGreaterThan(0);
 			expect(rejectionMatrixRow(row.code)).toEqual(row);
 		}
-	});
-
-	it("covers every reason the broker's own reject paths emit", async () => {
-		const broker = createBroker({
-			trustCallerEstimates: true,
-			policies: basePolicies,
-			catalog,
-			stationId: "station:test",
-			railHash:
-				"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		});
+		const broker = makeBroker();
 		const rejections = [
 			await broker.resolve({ ...baseRequest, spendEstimateUsd: 500 }),
 			await broker.resolve({

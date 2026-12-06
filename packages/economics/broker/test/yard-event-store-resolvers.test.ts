@@ -1,18 +1,4 @@
 import { YARD_GENERATION_CONNECTORS } from "@hobo/cloud-catalog/broker";
-/**
- * Tests for the provider-owned Yard event-store fold resolvers.
- *
- * The module sat at 29.6% branch coverage. It is the seam that keeps the core
- * fold provider-neutral: every provider lowers its own control-plane signals to
- * `yard.*` facts, and everything downstream folds those facts without knowing
- * which cloud produced them. If a provider's normalization drifts, the fold
- * still succeeds — it just builds the wrong picture — so this is exactly the
- * kind of code where an untested branch produces a confident wrong answer.
- *
- * `foldAll` is the interesting surface: it accepts a mixed stream of raw
- * provider signals and already-normalized events, and assigns sequence numbers.
- * Those two behaviours together are what make replay deterministic.
- */
 
 import { describe, expect, it } from "vitest";
 import { isJsonObject, type JsonObject } from "../src/json.js";
@@ -37,7 +23,6 @@ const signal = (
 	payload: JsonObject = {},
 	providerId = "local",
 ): ProviderNativeSignal =>
-	// SAFETY: assertion required at this I/O or test boundary.
 	({ providerId, kind, payload, observedAt: AT }) as ProviderNativeSignal;
 
 describe("isProviderNativeSignal", () => {
@@ -61,8 +46,6 @@ describe("isProviderNativeSignal", () => {
 	});
 
 	it("accepts an array payload, since arrays are objects", () => {
-		// Documented as current behaviour rather than endorsed: the guard checks
-		// layout, and the normalizers only read named keys.
 		expect(
 			isProviderNativeSignal({ providerId: "p", kind: "k", payload: [] }),
 		).toBe(true);
@@ -114,7 +97,6 @@ describe("defaultNormalize", () => {
 	});
 
 	it("stamps a wall-clock time when the signal carries none", () => {
-		// SAFETY: assertion required at this I/O or test boundary.
 		const [event] = defaultNormalize({
 			providerId: "local",
 			kind: "yard.ready",
@@ -124,25 +106,26 @@ describe("defaultNormalize", () => {
 	});
 });
 
-describe("resolver descriptor", () => {
+describe("resolver descriptor & foldAll", () => {
 	const resolver = createYardEventStoreFoldResolver({
 		providerId: "acme",
 		resolverId: "acme.yard.event-store/v1",
 	});
+	const local = createLocalYardEventStoreFoldResolver();
 
-	it("is frozen, along with the resolver itself", () => {
-		expect(Object.isFrozen(resolver)).toBe(true);
-		expect(Object.isFrozen(resolver.descriptor)).toBe(true);
-	});
-
-	it("claims the event-store slot for the yard primitive", () => {
-		expect(resolver.descriptor.slot).toBe(EVENT_STORE_SLOT);
-		expect(resolver.descriptor.primitiveKind).toBe("yard");
-		expect(resolver.descriptor.providerId).toBe("acme");
-	});
-
-	it("defaults the version to 1 and honours an override", () => {
-		expect(resolver.descriptor.version).toBe("1");
+	it("builds a frozen descriptor with slot, version, and provider refs", () => {
+		expect([
+			Object.isFrozen(resolver),
+			Object.isFrozen(resolver.descriptor),
+		]).toEqual([true, true]);
+		expect(resolver.descriptor).toMatchObject({
+			slot: EVENT_STORE_SLOT,
+			primitiveKind: "yard",
+			providerId: "acme",
+			version: "1",
+			implementationRef: "acme/resolvers/event-store-fold",
+		});
+		expect(resolver.descriptor.remediation).toContain("acme");
 		expect(
 			createYardEventStoreFoldResolver({
 				providerId: "acme",
@@ -152,53 +135,28 @@ describe("resolver descriptor", () => {
 		).toBe("2");
 	});
 
-	it("derives implementationRef and remediation from the provider", () => {
-		expect(resolver.descriptor.implementationRef).toBe(
-			"acme/resolvers/event-store-fold",
+	it("folds empty, mixed signals/events, seq numbering, explicit seq, afterFold, and immutability", () => {
+		expect(local.foldAll("broker-1", [])).toEqual(
+			local.initialState("broker-1"),
 		);
-		expect(resolver.descriptor.remediation).toContain("acme");
-	});
-});
-
-describe("foldAll", () => {
-	const resolver = createLocalYardEventStoreFoldResolver();
-
-	it("starts from an empty state for the broker", () => {
-		expect(resolver.foldAll("broker-1", [])).toEqual(
-			resolver.initialState("broker-1"),
-		);
-	});
-
-	it("normalizes raw signals and folds already-normalized events alike", () => {
-		// A raw signal registers the yard; a pre-normalized event then folds on
-		// top of it without going through normalize() at all.
-		const mixed = resolver.foldAll("b", [
+		const mixed = local.foldAll("b", [
 			signal("componentHost.ready", { yardId: "y1" }),
-			// SAFETY: assertion required at this I/O or test boundary.
 			{ type: YARD_EVENTS.Ready, data: { yardId: "y1" } } as never,
 		]);
-		expect(Object.keys(mixed.yards)).toContain("y1");
 		expect(mixed.brokerId).toBe("b");
-	});
+		expect(Object.keys(mixed.yards)).toContain("y1");
+		expect(
+			local.foldAll("b", [
+				signal("componentHost.ready", { yardId: "y1" }),
+				signal("yard.attesting", { yardId: "y1" }),
+			]).seq,
+		).toBe(3);
+		expect(
+			local.foldAll("b", [
+				{ type: YARD_EVENTS.Ready, data: { yardId: "y" }, seq: 99 } as never,
+			]).seq,
+		).toBe(99);
 
-	it("counts emitted events, not inputs, when assigning sequence numbers", () => {
-		// componentHost.ready lowers to *two* events, so two inputs produce three.
-		const state = resolver.foldAll("b", [
-			signal("componentHost.ready", { yardId: "y1" }),
-			signal("yard.attesting", { yardId: "y1" }),
-		]);
-		expect(state.seq).toBe(3);
-	});
-
-	it("preserves an explicit seq rather than overwriting it", () => {
-		const state = resolver.foldAll("b", [
-			// SAFETY: assertion required at this I/O or test boundary.
-			{ type: YARD_EVENTS.Ready, data: { yardId: "y" }, seq: 99 } as never,
-		]);
-		expect(state.seq).toBe(99);
-	});
-
-	it("runs afterFold once per event when supplied", () => {
 		let calls = 0;
 		const counting = createYardEventStoreFoldResolver({
 			providerId: "acme",
@@ -213,23 +171,15 @@ describe("foldAll", () => {
 			signal("yard.ready", { yardId: "y1" }, "acme"),
 		]);
 		expect(calls).toBe(2);
-	});
 
-	it("uses the core fold unchanged when afterFold is absent", () => {
-		const plain = createYardEventStoreFoldResolver({
-			providerId: "acme",
-			resolverId: "acme.yard.event-store/v1",
-		});
-		const state = plain.foldAll("b", [
+		const plain = resolver.foldAll("b", [
 			signal("yard.registered", { yardId: "y" }, "acme"),
 		]);
-		expect(state.seq).toBe(1);
-		expect(Object.keys(state.yards)).toContain("y");
-	});
+		expect(plain.seq).toBe(1);
+		expect(Object.keys(plain.yards)).toContain("y");
 
-	it("leaves the initial state untouched — folding returns a new state", () => {
-		const initial = resolver.initialState("b");
-		const folded = resolver.foldAll("b", [
+		const initial = local.initialState("b");
+		const folded = local.foldAll("b", [
 			signal("componentHost.ready", { yardId: "y1" }),
 		]);
 		expect(initial.seq).toBe(0);
@@ -238,57 +188,35 @@ describe("foldAll", () => {
 	});
 });
 
-describe("local resolver", () => {
-	const resolver = createLocalYardEventStoreFoldResolver();
-
-	it("lowers componentHost.ready to registration then readiness", () => {
-		const events = resolver.normalize(
-			signal("componentHost.ready", { yardId: "y1" }),
-		);
-		expect(events.map((e) => e.type)).toEqual([
-			YARD_EVENTS.Registered,
-			YARD_EVENTS.Ready,
-		]);
-	});
-
-	it("defaults the yard id when the signal omits one", () => {
-		const [, ready] = resolver.normalize(signal("componentHost.ready"));
-		expect(ready?.data).toMatchObject({ yardId: "yard:local" });
-	});
-
-	it("defaults component hosts to local, wasm and oci", () => {
-		const [registered] = resolver.normalize(signal("componentHost.ready"));
-		if (!isJsonObject(registered?.data)) {
-			throw new Error("expected registered yard data");
-		}
-		const yard = registered.data.yard;
-		if (!isJsonObject(yard) || !isJsonObject(yard.layout)) {
+describe("local, cloud, and default resolver registry", () => {
+	const local = createLocalYardEventStoreFoldResolver();
+	const layoutHosts = (extra: Record<string, readonly string[]> = {}) => {
+		const [reg] = local.normalize(signal("componentHost.ready", extra));
+		if (
+			!isJsonObject(reg?.data) ||
+			!isJsonObject(reg.data.yard) ||
+			!isJsonObject(reg.data.yard.layout)
+		) {
 			throw new Error("expected yard layout");
 		}
-		expect(yard.layout.componentHosts).toEqual(["local", "wasm", "oci"]);
-	});
+		return reg.data.yard.layout.componentHosts;
+	};
 
-	it("keeps component hosts the signal declares", () => {
-		const [registered] = resolver.normalize(
-			signal("componentHost.ready", { componentHosts: ["wasm"] }),
-		);
-		if (!isJsonObject(registered?.data)) {
-			throw new Error("expected registered yard data");
-		}
-		const yard = registered.data.yard;
-		if (!isJsonObject(yard) || !isJsonObject(yard.layout)) {
-			throw new Error("expected yard layout");
-		}
-		expect(yard.layout.componentHosts).toEqual(["wasm"]);
-	});
-
-	it("falls through to the default mapping for other signals", () => {
+	it("lowers componentHost.ready defaults, host overrides, fallthroughs, and provider aliases", () => {
 		expect(
-			resolver.normalize(signal("yard.attested", { yardId: "y" }))[0]?.type,
+			local
+				.normalize(signal("componentHost.ready", { yardId: "y1" }))
+				.map((e) => e.type),
+		).toEqual([YARD_EVENTS.Registered, YARD_EVENTS.Ready]);
+		expect(
+			local.normalize(signal("componentHost.ready"))[1]?.data,
+		).toMatchObject({ yardId: "yard:local" });
+		expect(layoutHosts()).toEqual(["local", "wasm", "oci"]);
+		expect(layoutHosts({ componentHosts: ["wasm"] })).toEqual(["wasm"]);
+		expect(
+			local.normalize(signal("yard.attested", { yardId: "y" }))[0]?.type,
 		).toBe(YARD_EVENTS.Attested);
-	});
 
-	it("can be registered under an alternate provider id", () => {
 		const aliased = createLocalYardEventStoreFoldResolver(
 			"@hobo/provider-local-host",
 		);
@@ -297,10 +225,8 @@ describe("local resolver", () => {
 			"@hobo/provider-local-host.yard.event-store/v1",
 		);
 	});
-});
 
-describe("cloud resolvers", () => {
-	const cases = [
+	it.each([
 		{
 			name: "azure",
 			resolver: createGenerationSignalResolver(
@@ -327,98 +253,32 @@ describe("cloud resolvers", () => {
 			started: ["network.created", "compute.networks.create"],
 			provisioned: ["cloudRun.service.created", "run.services.create"],
 		},
-	];
-
-	it.each(cases)("$name advertises its own provider id", ({
-		name,
-		resolver,
-	}) => {
-		expect(resolver.providerId).toBe(name);
-		expect(resolver.descriptor.id).toBe(`${name}.yard.event-store/v1`);
-	});
-
-	it.each(cases)("$name maps both spellings of its start signal", ({
+	])("$name maps generation start, provisioned, and fallback signals", ({
 		name,
 		resolver,
 		started,
-	}) => {
-		for (const kind of started) {
-			const [event] = resolver.normalize(signal(kind, {}, name));
-			expect(event?.type).toBe(YARD_EVENTS.GenerationProgressed);
-			expect(event?.data).toMatchObject({
-				providerId: name,
-				status: "started",
-			});
-		}
-	});
-
-	it.each(cases)("$name maps both spellings of its provisioned signal", ({
-		name,
-		resolver,
 		provisioned,
 	}) => {
-		for (const kind of provisioned) {
-			const [event] = resolver.normalize(signal(kind, {}, name));
-			expect(event?.type).toBe(YARD_EVENTS.GenerationProvisioned);
+		expect(resolver.providerId).toBe(name);
+		expect(resolver.descriptor.id).toBe(`${name}.yard.event-store/v1`);
+		for (const kind of started) {
+			expect(resolver.normalize(signal(kind, {}, name))[0]).toMatchObject({
+				type: YARD_EVENTS.GenerationProgressed,
+				data: { providerId: name, status: "started" },
+			});
 		}
+		for (const kind of provisioned) {
+			expect(resolver.normalize(signal(kind, {}, name))[0]?.type).toBe(
+				YARD_EVENTS.GenerationProvisioned,
+			);
+		}
+		expect(
+			resolver.normalize(signal("yard.attested", { yardId: "y" }, name))[0]
+				?.type,
+		).toBe(YARD_EVENTS.Attested);
 	});
 
-	it.each(
-		cases,
-	)("$name falls through to the default mapping for shared signals", ({
-		name,
-		resolver,
-	}) => {
-		const [event] = resolver.normalize(
-			signal("yard.attested", { yardId: "y" }, name),
-		);
-		expect(event?.type).toBe(YARD_EVENTS.Attested);
-	});
-});
-
-describe("registry", () => {
-	it("looks a resolver up by provider id", () => {
-		const registry = createEventStoreFoldResolverRegistry(
-			localFoldResolvers(
-				Object.values(YARD_GENERATION_CONNECTORS).map(
-					createGenerationSignalResolver,
-				),
-			),
-		);
-		expect(registry.get("aws")?.providerId).toBe("aws");
-		expect(registry.get("nonesuch")).toBeUndefined();
-	});
-
-	it("lets a later registration win for the same provider", () => {
-		const first = createYardEventStoreFoldResolver({
-			providerId: "dup",
-			resolverId: "dup.yard.event-store/v1",
-		});
-		const second = createYardEventStoreFoldResolver({
-			providerId: "dup",
-			resolverId: "dup.yard.event-store/v2",
-			version: "2",
-		});
-		const registry = createEventStoreFoldResolverRegistry([first, second]);
-		expect(registry.get("dup")?.descriptor.version).toBe("2");
-		// `all` is de-duplicated by provider; `descriptors` reports what was given.
-		expect(registry.all()).toHaveLength(1);
-		expect(registry.descriptors()).toHaveLength(2);
-	});
-
-	it("returns frozen collections", () => {
-		const registry = createEventStoreFoldResolverRegistry(
-			localFoldResolvers(
-				Object.values(YARD_GENERATION_CONNECTORS).map(
-					createGenerationSignalResolver,
-				),
-			),
-		);
-		expect(Object.isFrozen(registry.all())).toBe(true);
-		expect(Object.isFrozen(registry.descriptors())).toBe(true);
-	});
-
-	it("ships local, its alias, azure, aws and gcp by default", () => {
+	it("registers defaults cleanly, keeps latest on duplicate, and freezes collections", () => {
 		const defaults = localFoldResolvers(
 			Object.values(YARD_GENERATION_CONNECTORS).map(
 				createGenerationSignalResolver,
@@ -432,14 +292,28 @@ describe("registry", () => {
 			"gcp",
 		]);
 		expect(Object.isFrozen(defaults)).toBe(true);
-	});
-
-	it("gives every default resolver a distinct descriptor id", () => {
-		const ids = localFoldResolvers(
-			Object.values(YARD_GENERATION_CONNECTORS).map(
-				createGenerationSignalResolver,
-			),
-		).map((r) => r.descriptor.id);
+		const ids = defaults.map((r) => r.descriptor.id);
 		expect(new Set(ids).size).toBe(ids.length);
+
+		const registry = createEventStoreFoldResolverRegistry(defaults);
+		expect(registry.get("aws")?.providerId).toBe("aws");
+		expect(registry.get("nonesuch")).toBeUndefined();
+		expect(Object.isFrozen(registry.all())).toBe(true);
+		expect(Object.isFrozen(registry.descriptors())).toBe(true);
+
+		const dup = createEventStoreFoldResolverRegistry([
+			createYardEventStoreFoldResolver({
+				providerId: "dup",
+				resolverId: "dup.yard.event-store/v1",
+			}),
+			createYardEventStoreFoldResolver({
+				providerId: "dup",
+				resolverId: "dup.yard.event-store/v2",
+				version: "2",
+			}),
+		]);
+		expect(dup.get("dup")?.descriptor.version).toBe("2");
+		expect(dup.all()).toHaveLength(1);
+		expect(dup.descriptors()).toHaveLength(2);
 	});
 });

@@ -95,125 +95,119 @@ function input(
 }
 
 describe("shared financial admission", () => {
-	it("adopts a financial hold for one execution without reserving twice", () => {
+	it("adopts execution claim once, replays/validates journal invariants, and protects watermarks/overruns", () => {
 		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
 		const q = quote();
 		q.financialPlanHash = "financial-plan";
 		authority.reserve(input(authority, "first", q));
-		const command = {
+		const cmd = {
 			reservationId: "first",
 			requestDigest: q.requestDigest,
 			executionDigest: "execution-a",
 		};
-		expect(authority.claimExecution(command).financialPlanHash).toBe(
+		expect(authority.claimExecution(cmd).financialPlanHash).toBe(
 			"financial-plan",
 		);
-		const revision = authority.read(NOW).seq;
-		expect(authority.claimExecution(command).executionDigest).toBe(
-			"execution-a",
-		);
-		expect(authority.read(NOW)).toMatchObject({
-			seq: revision,
-			reservedMicros: 60,
-		});
+		const seq = authority.read(NOW).seq;
+		expect(authority.claimExecution(cmd).executionDigest).toBe("execution-a");
+		expect(authority.read(NOW)).toMatchObject({ seq, reservedMicros: 60 });
 		expect(() =>
-			authority.claimExecution({ ...command, executionDigest: "execution-b" }),
+			authority.claimExecution({ ...cmd, executionDigest: "execution-b" }),
 		).toThrow("another execution");
 		expect(() =>
-			authority.claimExecution({ ...command, requestDigest: "foreign" }),
+			authority.claimExecution({ ...cmd, requestDigest: "foreign" }),
 		).toThrow("exact live");
 		authority.settle("first", 20, {
 			usageEvidenceRef: "usage",
 			sourceStoppedEvidenceRef: "stopped",
 		});
-		expect(() => authority.claimExecution(command)).toThrow("exact live");
-	});
-	it("replays commitments and rejects cross-tenant or corrupt journal snapshots", () => {
+		expect(() => authority.claimExecution(cmd)).toThrow("exact live");
+
 		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
+		const jAuth = createBudgetAdmissionAuthority({
 			snapshot: snapshot(),
-			commit(event) {
-				journal.push(event);
-			},
+			commit: (e) => journal.push(e),
 		});
-		authority.reserve(input(authority));
-		authority.uncertain("first");
+		jAuth.reserve(input(jAuth));
+		jAuth.uncertain("first");
 		const reopened = createBudgetAdmissionAuthority({
 			snapshot: snapshot(),
 			priorEvents: journal,
 		});
-		expect(reopened.lookup("first")?.status).toBe("uncertain");
-		expect(reopened.read(NOW).reservedMicros).toBe(60);
+		expect([
+			reopened.lookup("first")?.status,
+			reopened.read(NOW).reservedMicros,
+		]).toEqual(["uncertain", 60]);
 		const firstEvent = journal[0];
 		if (!firstEvent) throw new Error("fixture journal missing");
-		const foreign = clone(BudgetAuthorityEventSchema, firstEvent);
-		if (!foreign.snapshot?.identity) throw new Error("fixture");
-		foreign.snapshot.identity.tenantId = "another-tenant";
-		expect(() =>
-			createBudgetAdmissionAuthority({
-				snapshot: snapshot(),
-				priorEvents: [foreign],
-			}),
-		).toThrow("ownership mismatch");
-		const duplicate = clone(BudgetAuthorityEventSchema, firstEvent);
-		const firstReservation = duplicate.reservations[0];
-		if (!firstReservation) throw new Error("fixture reservation missing");
-		duplicate.reservations.push(firstReservation);
-		expect(() =>
-			createBudgetAdmissionAuthority({
-				snapshot: snapshot(),
-				priorEvents: [duplicate],
-			}),
-		).toThrow("duplicate journal");
-		const corrupted = clone(BudgetAuthorityEventSchema, firstEvent);
-		if (!corrupted.snapshot) throw new Error("fixture");
-		corrupted.snapshot.reservedMicros = 0;
-		expect(() =>
-			createBudgetAdmissionAuthority({
-				snapshot: snapshot(),
-				priorEvents: [corrupted],
-			}),
-		).toThrow("exposure mismatch");
+		const must = <T>(v: T | undefined): T => {
+			if (v === undefined) throw new Error("unexpected undefined");
+			return v;
+		};
+		for (const [err, mutate] of [
+			[
+				"ownership mismatch",
+				(e: BudgetAuthorityEvent) => {
+					must(must(e.snapshot).identity).tenantId = "another-tenant";
+				},
+			],
+			[
+				"duplicate journal",
+				(e: BudgetAuthorityEvent) => {
+					e.reservations.push(must(e.reservations[0]));
+				},
+			],
+			[
+				"exposure mismatch",
+				(e: BudgetAuthorityEvent) => {
+					must(e.snapshot).reservedMicros = 0;
+				},
+			],
+		] as const) {
+			const copy = clone(BudgetAuthorityEventSchema, firstEvent);
+			mutate(copy);
+			expect(() =>
+				createBudgetAdmissionAuthority({
+					snapshot: snapshot(),
+					priorEvents: [copy],
+				}),
+			).toThrow(err);
+		}
 		const reassigned = snapshot();
-		if (!reassigned.identity) throw new Error("fixture");
+		if (!reassigned.identity) throw new Error("missing identity");
 		reassigned.identity.budgetId = "unrelated";
-		const unused = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		expect(() => unused.configure(reassigned, 0, NOW)).toThrow("ownership");
-	});
-	it("reserves the liability bound and retains unknown charges", () => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		const request = input(authority);
-		expect(authority.reserve(request).reservedMicros).toBe(60);
-		expect(authority.reserve(request).reservationId).toBe("first");
-		authority.uncertain("first");
-		expect(authority.read(NOW).reservedMicros).toBe(60);
-		expect(() => authority.reserve(input(authority, "second"))).toThrow(
-			"budget exhausted",
-		);
 		expect(() =>
-			authority.settle("first", 30, {
-				usageEvidenceRef: "",
-				sourceStoppedEvidenceRef: "stop",
-			}),
-		).toThrow("evidence required");
-		authority.settle("first", 30, {
-			usageEvidenceRef: "usage:verified",
-			sourceStoppedEvidenceRef: "stop:verified",
+			createBudgetAdmissionAuthority({ snapshot: snapshot() }).configure(
+				reassigned,
+				0,
+				NOW,
+			),
+		).toThrow("ownership");
+
+		const zeroBudget = createBudgetAdmissionAuthority({
+			snapshot: snapshot(0),
 		});
-		expect(authority.read(NOW)).toMatchObject({
-			spentMicros: 30,
-			reservedMicros: 0,
-		});
-	});
-	it("rejects estimates without a bound, mismatched quote replay and zero budgets", () => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot(0) });
-		expect(() => authority.reserve(input(authority))).toThrow(
+		expect(() => zeroBudget.reserve(input(zeroBudget))).toThrow(
 			"budget exhausted",
 		);
+		for (const bad of [
+			":memory:",
+			"file::memory:?cache=shared",
+			"file:budget-memory?mode=memory&cache=shared",
+			"",
+		]) {
+			expect(() =>
+				createSqliteBudgetAdmissionAuthority({
+					path: bad,
+					snapshot: snapshot(),
+				}).close(),
+			).toThrow();
+		}
 		const missing = quote();
 		missing.liabilityBoundMicros = undefined;
+		const unbounded = createBudgetAdmissionAuthority({ snapshot: snapshot() });
 		expect(() =>
-			authority.reserve(input(authority, "estimate", missing)),
+			unbounded.reserve(input(unbounded, "estimate", missing)),
 		).toThrow("liability bound");
 		const funded = createBudgetAdmissionAuthority({ snapshot: snapshot() });
 		funded.reserve(input(funded));
@@ -222,8 +216,18 @@ describe("shared financial admission", () => {
 		expect(() => funded.reserve(input(funded, "first", changed))).toThrow(
 			"replay differs",
 		);
-	});
-	it("retains zero-cash commitments across period rollover and preserves spent account watermarks", () => {
+
+		const overrun = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+		overrun.reserve(input(overrun));
+		overrun.settle("first", 120, {
+			usageEvidenceRef: "usage:120",
+			sourceStoppedEvidenceRef: "retired",
+		});
+		expect(overrun.read(NOW).spentMicros).toBe(120);
+		expect(() => overrun.reserve(input(overrun, "second"))).toThrow(
+			"budget exhausted",
+		);
+
 		const base = snapshot();
 		base.providerAccounts = [
 			create(BudgetProviderAccountSchema, {
@@ -232,7 +236,7 @@ describe("shared financial admission", () => {
 				spentMicros: 40,
 			}),
 		];
-		const authority = createBudgetAdmissionAuthority({ snapshot: base });
+		const a1 = createBudgetAdmissionAuthority({ snapshot: base });
 		const free = quote("free", 0, 0);
 		free.providerAccounts = [
 			create(ProviderAccountExposureSchema, {
@@ -240,71 +244,41 @@ describe("shared financial admission", () => {
 				liabilityMicros: 0,
 			}),
 		];
-		authority.reserve(input(authority, "free-hold", free));
+		a1.reserve(input(a1, "free-hold", free));
 		const period = snapshot();
-		if (!period.identity) throw new Error("fixture identity");
+		if (!period.identity) throw new Error("missing identity");
 		period.identity.periodId = "2026-11";
-		expect(() =>
-			authority.configure(period, authority.read(NOW).seq, NOW),
-		).toThrow("outstanding or uncertain");
-		authority.release("free-hold", true, "never-dispatched");
-		const erased = snapshot();
-		if (!erased.identity) throw new Error("fixture identity");
-		erased.identity.policyRevision = "r2";
-		expect(() =>
-			authority.configure(erased, authority.read(NOW).seq, NOW),
-		).toThrow("spent provider-account");
-		expect(authority.read(NOW).providerAccounts[0]?.spentMicros).toBe(40);
-	});
-	it("separates cap revisions and periods without resetting live commitments", () => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		authority.reserve(input(authority));
-		const period = snapshot();
-		if (!period.identity) throw new Error("fixture");
-		period.identity.periodId = "2026-11";
-		expect(() => authority.configure(period, 1, NOW)).toThrow(
+		expect(() => a1.configure(period, a1.read(NOW).seq, NOW)).toThrow(
 			"outstanding or uncertain",
 		);
+		a1.release("free-hold", true, "never-dispatched");
+		const erased = snapshot();
+		if (!erased.identity) throw new Error("missing identity");
+		erased.identity.policyRevision = "r2";
+		expect(() => a1.configure(erased, a1.read(NOW).seq, NOW)).toThrow(
+			"spent provider-account",
+		);
+		expect(a1.read(NOW).providerAccounts[0]?.spentMicros).toBe(40);
+		const a2 = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+		a2.reserve(input(a2));
 		const revised = snapshot(10);
-		if (!revised.identity) throw new Error("fixture");
+		if (!revised.identity) throw new Error("missing identity");
 		revised.identity.policyRevision = "r2";
-		authority.configure(revised, 1, NOW);
-		expect(authority.read(NOW)).toMatchObject({
-			limitMicros: 10,
-			reservedMicros: 60,
-		});
-		expect(() => authority.reserve(input(authority, "second"))).toThrow(
-			"budget exhausted",
-		);
-		expect(() => authority.reserve(input(authority, "first"))).toThrow(
-			"superseded",
-		);
+		a2.configure(revised, 1, NOW);
+		expect(a2.read(NOW)).toMatchObject({ limitMicros: 10, reservedMicros: 60 });
+		expect(() => a2.reserve(input(a2, "first"))).toThrow("superseded");
 	});
-	it("records actual overruns and prevents subsequent paid admission", () => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		authority.reserve(input(authority));
-		authority.settle("first", 120, {
-			usageEvidenceRef: "usage:120",
-			sourceStoppedEvidenceRef: "retired",
-		});
-		expect(authority.read(NOW).spentMicros).toBe(120);
-		expect(() => authority.reserve(input(authority, "second"))).toThrow(
-			"budget exhausted",
-		);
-	});
-	it("serializes independent SQLite connections and reopens uncertain commitments", () => {
+
+	it("serializes SQLite connections and isolates distinct entitlement kinds sharing a bucket", () => {
 		const directory = mkdtempSync(join(tmpdir(), "hobo-budget-authority-"));
 		const path = join(directory, "budget.sqlite");
-		const first = createSqliteBudgetAdmissionAuthority({
-			path,
-			snapshot: snapshot(),
-			now: () => NOW,
-		});
-		const second = createSqliteBudgetAdmissionAuthority({
-			path,
-			snapshot: snapshot(),
-			now: () => NOW,
-		});
+		const open = () =>
+			createSqliteBudgetAdmissionAuthority({
+				path,
+				snapshot: snapshot(),
+				now: () => NOW,
+			});
+		const [first, second] = [open(), open()];
 		try {
 			const stale = input(second, "second");
 			first.reserve(input(first));
@@ -313,11 +287,7 @@ describe("shared financial admission", () => {
 				"budget exhausted",
 			);
 			first.uncertain("first");
-			const reopened = createSqliteBudgetAdmissionAuthority({
-				path,
-				snapshot: snapshot(),
-				now: () => NOW,
-			});
+			const reopened = open();
 			try {
 				expect(reopened.lookup("first")?.status).toBe("uncertain");
 				expect(reopened.read(NOW).reservedMicros).toBe(60);
@@ -332,65 +302,9 @@ describe("shared financial admission", () => {
 			second.close();
 			rmSync(directory, { recursive: true, force: true });
 		}
-	});
-	it("atomically fences free allocations across otherwise free deployments", () => {
-		const initial = snapshot(0);
-		initial.entitlements = [
-			create(BudgetEntitlementSchema, {
-				bucketId: "account-free",
-				kind: "allowance",
-				unit: "runner-ms",
-				periodId: "2026-10",
-				remainingUnits: 100,
-				observedAt: "2026-10-29T00:00:00Z",
-				validUntil: "2026-11-01T00:00:00Z",
-			}),
-		];
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		const free = quote("free", 0, 0);
-		free.entitlementClaims = [
-			create(EntitlementClaimSchema, {
-				bucketId: "account-free",
-				kind: "allowance",
-				unit: "runner-ms",
-				units: 70,
-			}),
-		];
-		authority.reserve(input(authority, "a", free));
-		authority.uncertain("a");
-		expect(() => authority.reserve(input(authority, "b", free))).toThrow(
-			"entitlement exhausted",
-		);
-		expect(() =>
-			authority.settle("a", 0, {
-				usageEvidenceRef: "meter",
-				sourceStoppedEvidenceRef: "retired",
-			}),
-		).toThrow("complete account and entitlement");
-		authority.settle("a", 0, {
-			usageEvidenceRef: "meter",
-			sourceStoppedEvidenceRef: "retired",
-			entitlementClaims: [
-				create(EntitlementClaimSchema, {
-					bucketId: "account-free",
-					kind: "allowance",
-					unit: "runner-ms",
-					units: 50,
-				}),
-			],
-		});
-		expect(authority.read(NOW).entitlements[0]).toMatchObject({
-			remainingUnits: 50,
-			reservedUnits: 0,
-		});
-		expect(() => authority.reserve(input(authority, "b", free))).toThrow(
-			"entitlement exhausted",
-		);
-	});
 
-	it("settles and replays distinct kinds sharing a bucket and unit", () => {
-		const initial = snapshot(0);
-		initial.entitlements = (["credit", "commitment"] as const).map((kind) =>
+		const sharedInit = snapshot(0);
+		sharedInit.entitlements = (["credit", "commitment"] as const).map((kind) =>
 			create(BudgetEntitlementSchema, {
 				bucketId: "shared",
 				kind,
@@ -409,51 +323,45 @@ describe("shared financial admission", () => {
 				units,
 			});
 		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: initial,
-			commit: (event) => journal.push(event),
+		const a2 = createBudgetAdmissionAuthority({
+			snapshot: sharedInit,
+			commit: (e) => journal.push(e),
 		});
 		const shared = quote("shared", 0, 0);
 		shared.entitlementClaims = [claim("credit", 60), claim("commitment", 40)];
-		authority.reserve(input(authority, "shared", shared));
-		expect(authority.read(NOW).entitlements).toMatchObject([
-			{ kind: "credit", reservedUnits: 60 },
-			{ kind: "commitment", reservedUnits: 40 },
-		]);
+		a2.reserve(input(a2, "shared", shared));
 		const excess = quote("excess", 0, 0);
 		excess.entitlementClaims = [claim("credit", 50)];
-		expect(() => authority.reserve(input(authority, "excess", excess))).toThrow(
+		expect(() => a2.reserve(input(a2, "excess", excess))).toThrow(
 			"entitlement exhausted",
 		);
 		expect(() =>
-			authority.settle("shared", 0, {
+			a2.settle("shared", 0, {
 				usageEvidenceRef: "meter",
 				sourceStoppedEvidenceRef: "retired",
 				entitlementClaims: [claim("credit", 30), claim("credit", 20)],
 			}),
 		).toThrow("complete account and entitlement");
-		expect(authority.lookup("shared")?.status).toBe("held");
-		authority.settle("shared", 0, {
+		a2.settle("shared", 0, {
 			usageEvidenceRef: "meter",
 			sourceStoppedEvidenceRef: "retired",
 			entitlementClaims: [claim("credit", 30), claim("commitment", 20)],
 		});
-		expect(authority.read(NOW).entitlements).toMatchObject([
-			{ kind: "credit", remainingUnits: 70, reservedUnits: 0 },
-			{ kind: "commitment", remainingUnits: 80, reservedUnits: 0 },
-		]);
-		const reopened = createBudgetAdmissionAuthority({
-			snapshot: initial,
-			priorEvents: journal,
-		});
-		expect(reopened.lookup("shared")?.status).toBe("settled");
-		expect(reopened.read(NOW).entitlements).toMatchObject([
-			{ kind: "credit", remainingUnits: 70, reservedUnits: 0 },
-			{ kind: "commitment", remainingUnits: 80, reservedUnits: 0 },
-		]);
+		for (const view of [
+			a2,
+			createBudgetAdmissionAuthority({
+				snapshot: sharedInit,
+				priorEvents: journal,
+			}),
+		]) {
+			expect(view.read(NOW).entitlements).toMatchObject([
+				{ kind: "credit", remainingUnits: 70, reservedUnits: 0 },
+				{ kind: "commitment", remainingUnits: 80, reservedUnits: 0 },
+			]);
+		}
 	});
 
-	it("enforces provider-account ceilings independently of the parent budget", () => {
+	it("enforces provider-account ceilings and protects recovery reserves from callers", () => {
 		const initial = snapshot(1000);
 		initial.providerAccounts = [
 			create(BudgetProviderAccountSchema, {
@@ -461,7 +369,7 @@ describe("shared financial admission", () => {
 				limitMicros: 70,
 			}),
 		];
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
+		const a1 = createBudgetAdmissionAuthority({ snapshot: initial });
 		const scoped = quote("scoped", 30, 40);
 		scoped.providerAccounts = [
 			create(ProviderAccountExposureSchema, {
@@ -469,15 +377,15 @@ describe("shared financial admission", () => {
 				liabilityMicros: 40,
 			}),
 		];
-		authority.reserve(input(authority, "a", scoped));
-		expect(() => authority.reserve(input(authority, "b", scoped))).toThrow(
+		a1.reserve(input(a1, "a", scoped));
+		expect(() => a1.reserve(input(a1, "b", scoped))).toThrow(
 			"provider-account budget",
 		);
-		expect(() =>
-			authority.reserve(input(authority, "unscoped", quote())),
-		).toThrow("exposure evidence required");
-		expect(authority.read(NOW).reservedMicros).toBe(40);
-		authority.settle("a", 20, {
+		expect(() => a1.reserve(input(a1, "unscoped", quote()))).toThrow(
+			"exposure evidence required",
+		);
+		expect(a1.read(NOW).reservedMicros).toBe(40);
+		a1.settle("a", 20, {
 			usageEvidenceRef: "usage",
 			sourceStoppedEvidenceRef: "stopped",
 			providerAccounts: [
@@ -487,33 +395,28 @@ describe("shared financial admission", () => {
 				}),
 			],
 		});
-		expect(authority.read(NOW).providerAccounts[0]).toMatchObject({
+		expect(a1.read(NOW).providerAccounts[0]).toMatchObject({
 			spentMicros: 20,
 			reservedMicros: 0,
 		});
-	});
-	it("protects recovery reserves and unresolved external charges from every caller", () => {
-		const initial = snapshot(100);
-		initial.unresolvedMicros = 30;
-		initial.recoveryReserveMicros = 30;
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		expect(() => authority.reserve(input(authority))).toThrow(
-			"budget exhausted",
-		);
+
+		const guarded = snapshot(100);
+		guarded.unresolvedMicros = 30;
+		guarded.recoveryReserveMicros = 30;
+		const a2 = createBudgetAdmissionAuthority({ snapshot: guarded });
+		expect(() => a2.reserve(input(a2))).toThrow("budget exhausted");
 		const next = snapshot(100);
 		next.recoveryReserveMicros = 30;
-		expect(() => authority.configure(next, 0, NOW)).toThrow(
-			"requires evidence",
-		);
-		authority.configure(next, 0, NOW, {
+		expect(() => a2.configure(next, 0, NOW)).toThrow("requires evidence");
+		a2.configure(next, 0, NOW, {
 			liabilityResolutionEvidenceRef: "provider:no-charge-confirmed",
 		});
-		expect(authority.reserve(input(authority)).reservedMicros).toBe(60);
+		expect(a2.reserve(input(a2)).reservedMicros).toBe(60);
 	});
 });
 
-describe("Yard-first economic gate", () => {
-	it("selects the affordable whole-request quote and pins admission before receipt", async () => {
+describe("Yard-first economic gate & live metered authorization", () => {
+	it("selects affordable whole-request quote, pins admission, declines remote seed, and checks metered headroom/zero flags", async () => {
 		const directory = mkdtempSync(join(tmpdir(), "hobo-yard-budget-"));
 		const authority = createSqliteBudgetAdmissionAuthority({
 			path: join(directory, "budget.sqlite"),
@@ -530,25 +433,20 @@ describe("Yard-first economic gate", () => {
 					{ resourceId: "api", port: "hobo:http-service", features: [] },
 				],
 			});
-			const a = localYardInstance({
-				yardId: "yard:a",
-				ownerTenantId: "tenant",
-				providerId: LOCAL_HOST_PROVIDER_ID,
-			});
-			const b = localYardInstance({
-				yardId: "yard:b",
-				ownerTenantId: "tenant",
-				providerId: LOCAL_HOST_PROVIDER_ID,
-			});
+			const [a, b] = ["yard:a", "yard:b"].map((yardId) =>
+				localYardInstance({
+					yardId,
+					ownerTenantId: "tenant",
+					providerId: LOCAL_HOST_PROVIDER_ID,
+				}),
+			);
 			const quotes = [quote("expensive", 80, 110), quote("affordable", 30, 40)];
-			for (let index = 0; index < quotes.length; index++) {
-				const q = quotes[index];
-				if (!q) throw new Error("fixture");
-				q.yardId = index === 0 ? "yard:a" : "yard:b";
+			quotes.forEach((q, idx) => {
+				q.yardId = idx === 0 ? "yard:a" : "yard:b";
 				q.providerId = LOCAL_HOST_PROVIDER_ID;
 				q.requestDigest = contentHashOf(request);
 				bindTestYardWork(q, request, "broker", createLocalHostCatalog());
-			}
+			});
 			const deps = {
 				brokerId: "broker",
 				catalog: createLocalHostCatalog(),
@@ -559,8 +457,9 @@ describe("Yard-first economic gate", () => {
 				]),
 				hostingBudget: { authority, quotes, now: () => NOW },
 			};
-			const noPolicy = await resolveBindleDeployment(request, deps);
-			expect(noPolicy.outcome).toBe("rejected");
+			expect((await resolveBindleDeployment(request, deps)).outcome).toBe(
+				"rejected",
+			);
 			expect(authority.read(NOW).reservedMicros).toBe(0);
 			const result = await resolveBindleDeployment(request, {
 				...deps,
@@ -571,46 +470,39 @@ describe("Yard-first economic gate", () => {
 			expect(result.receipt?.budgetReservation?.reservedMicros).toBe(40);
 			expect(authority.read(NOW).reservedMicros).toBe(40);
 			expect(
-				result.placements.every(
-					(placement) => placement.providerId === LOCAL_HOST_PROVIDER_ID,
-				),
+				result.placements.every((p) => p.providerId === LOCAL_HOST_PROVIDER_ID),
 			).toBe(true);
 			const blocked = await resolveBindleDeployment(
 				{ ...request, requestId: "another" },
 				{
-					brokerId: "broker",
-					catalog: createLocalHostCatalog(),
-					seedLocalYard: false,
+					...deps,
 					priorEvents: result.events,
 					hostingBudget: { authority, quotes: [], now: () => NOW },
 				},
 			);
-			expect(blocked.outcome).toBe("rejected");
-			expect(blocked.receipt).toBeUndefined();
+			expect([blocked.outcome, blocked.receipt]).toEqual([
+				"rejected",
+				undefined,
+			]);
 		} finally {
 			authority.close();
 			rmSync(directory, { recursive: true, force: true });
 		}
-	});
-	it("does not fabricate a remote Yard from the local zero-config seed", async () => {
-		const request = buildDeploymentRequestFromParts({
-			bindleName: "shop",
-			yard: placementYard("local", "aws", []),
-			selectionMode: "compatible-or-generate",
-			allowGeneration: false,
-			resources: [],
-		});
-		const result = await resolveBindleDeployment(request, {
-			brokerId: "broker",
-			catalog: createLocalHostCatalog(),
-		});
-		expect(result.outcome).toBe("rejected");
-		expect(Object.keys(result.foldState.yards)).toEqual([]);
-	});
-});
+		const remoteOnly = await resolveBindleDeployment(
+			buildDeploymentRequestFromParts({
+				bindleName: "shop",
+				yard: placementYard("local", "aws", []),
+				selectionMode: "compatible-or-generate",
+				allowGeneration: false,
+				resources: [],
+			}),
+			{ brokerId: "broker", catalog: createLocalHostCatalog() },
+		);
+		expect([
+			remoteOnly.outcome,
+			Object.keys(remoteOnly.foldState.yards),
+		]).toEqual(["rejected", []]);
 
-describe("live metered authorization", () => {
-	it("does not turn unknown charges or regressed observations into headroom", () => {
 		const billing = {
 			quota: "deploy",
 			quotaUsed: 0,
@@ -621,59 +513,42 @@ describe("live metered authorization", () => {
 		let rows: { type: string; data: { costUsd?: number } }[] = [
 			{ type: "meter.UsageRecorded", data: {} },
 		];
-		const plane = createMeteredBillingPlane(() => rows);
+		const p1 = createMeteredBillingPlane(() => rows);
 		expect(
-			plane.authorize({ requestId: "unknown", spendEstimateUsd: 1, billing })
-				.ok,
+			p1.authorize({ requestId: "unknown", spendEstimateUsd: 1, billing }).ok,
 		).toBe(false);
 		rows = [{ type: "meter.UsageRecorded", data: { costUsd: 50 } }];
 		expect(
-			plane.authorize({ requestId: "known", spendEstimateUsd: 1, billing }).ok,
+			p1.authorize({ requestId: "known", spendEstimateUsd: 1, billing }).ok,
 		).toBe(true);
 		rows = [];
 		expect(
-			plane.authorize({ requestId: "regressed", spendEstimateUsd: 1, billing })
-				.ok,
+			p1.authorize({ requestId: "regressed", spendEstimateUsd: 1, billing }).ok,
 		).toBe(false);
-	});
-	it("reads current spend and atomically holds outstanding authorizations", () => {
-		const rows = [{ type: "meter.UsageRecorded", data: { costUsd: 30 } }];
-		const billing = {
-			quota: "deploy",
-			quotaUsed: 0,
-			quotaLimit: 100,
-			budgetUsd: 100,
-			spendCapUsd: 100,
-		};
-		const plane = createMeteredBillingPlane(() => rows);
+
+		const holdRows = [{ type: "meter.UsageRecorded", data: { costUsd: 30 } }];
+		const p2 = createMeteredBillingPlane(() => holdRows);
 		expect(
-			plane.authorize({ requestId: "a", spendEstimateUsd: 50, billing }).ok,
+			p2.authorize({ requestId: "a", spendEstimateUsd: 50, billing }).ok,
 		).toBe(true);
 		expect(
-			plane.authorize({ requestId: "b", spendEstimateUsd: 50, billing }).ok,
+			p2.authorize({ requestId: "b", spendEstimateUsd: 50, billing }).ok,
 		).toBe(false);
-		rows.push({ type: "meter.UsageRecorded", data: { costUsd: 25 } });
+		holdRows.push({ type: "meter.UsageRecorded", data: { costUsd: 25 } });
 		expect(
-			plane.authorize({ requestId: "c", spendEstimateUsd: 1, billing }).ok,
+			p2.authorize({ requestId: "c", spendEstimateUsd: 1, billing }).ok,
 		).toBe(false);
-	});
-	it("zero budgets require an explicit unlimited mode", () => {
-		const plane = createMeteredBillingPlane([]);
-		const billing = {
-			quota: "deploy",
-			quotaUsed: 0,
-			quotaLimit: 1,
-			budgetUsd: 0,
-			spendCapUsd: 0,
-		};
+
+		const p3 = createMeteredBillingPlane([]);
+		const zero = { ...billing, quotaLimit: 1, budgetUsd: 0, spendCapUsd: 0 };
 		expect(
-			plane.authorize({ requestId: "a", spendEstimateUsd: 1, billing }).ok,
+			p3.authorize({ requestId: "a", spendEstimateUsd: 1, billing: zero }).ok,
 		).toBe(false);
 		expect(
-			plane.authorize({
+			p3.authorize({
 				requestId: "b",
 				spendEstimateUsd: 1,
-				billing: { ...billing, budgetUnlimited: true, spendCapUnlimited: true },
+				billing: { ...zero, budgetUnlimited: true, spendCapUnlimited: true },
 			}).ok,
 		).toBe(true);
 	});

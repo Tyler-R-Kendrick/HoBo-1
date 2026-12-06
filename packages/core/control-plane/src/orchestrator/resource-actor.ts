@@ -43,13 +43,6 @@ import {
 } from "./desired-state.js";
 import { readDeploymentHistory } from "./history-scope.js";
 
-// The ResourceActor reconciliation FSM (control-plane.md "The ResourceActor
-// reconciliation FSM"). Each resource in a plan gets a durable virtual actor
-// keyed `resource:<deployment>:<name>`; its job is to converge observed → desired
-// idempotently, surviving crashes by replaying its own event stream. This module
-// is the actor's fold (state derived only from facts) and its reconcile loop
-// (single-writer lease + fencing via the ActorHost port, then Executor dispatch).
-
 export const RESOURCE_ACTOR_STATES = Object.freeze([
 	"Pending",
 	"Planning",
@@ -73,11 +66,7 @@ export interface ResourceActorSnapshot {
 	sequence: number;
 	outputs: Record<string, string>;
 	deps: string[];
-	/**
-	 * Hash of the desired spec the resource was last provisioned from
-	 * (`desiredSpecHash`). Absent before the first Provisioned fact, and on
-	 * facts written before spec hashes were recorded.
-	 */
+
 	specHash?: string;
 }
 
@@ -122,9 +111,6 @@ export function hasUnresolvedReconciliation(
 	return unresolved.size > 0;
 }
 
-// Fold a resource's own facts (filtered from the deployment stream) into its FSM
-// snapshot. Authoritative state is derived, never stored — this is what makes the
-// actor crash-resumable: drop in-memory state, replay the log, resume.
 export function foldResourceActor(
 	events: Iterable<EventEnvelope>,
 	resource: ResourcePlan,
@@ -141,7 +127,6 @@ export function foldResourceActor(
 	const unresolvedIds = new Set<string>();
 
 	for (const event of history) {
-		// SAFETY: `const data = event.data as {` is required at this I/O or test boundary.
 		const data = event.data as {
 			resourceId?: string;
 			outputs?: Record<string, string>;
@@ -158,8 +143,7 @@ export function foldResourceActor(
 					snapshot.sequence += 1;
 					break;
 				}
-				// Re-applying a provisioned resource is an in-place update (upsert);
-				// its outputs stay readable until the new apply replaces them.
+
 				snapshot.state =
 					snapshot.state === "Provisioned" || snapshot.state === "Updating"
 						? "Updating"
@@ -252,8 +236,7 @@ export function foldResourceActor(
 				break;
 		}
 	}
-	// Old facts have no hash. When their original plan is in the log, derive
-	// the baseline from that plan rather than ignoring every subsequent change.
+
 	if (snapshot.state === "Provisioned" && snapshot.specHash === undefined) {
 		const recordedHash = recordedResources(history).get(
 			resource.name,
@@ -285,8 +268,7 @@ export interface ReconcileContext {
 	actor: PrincipalRef;
 	correlationId?: string;
 	destroyReason?: string;
-	// A resource whose apply crosses the no-go threshold triggers choreographed
-	// compensation (control-plane.md "Compensation"). Tests seed this set.
+
 	noGoThresholdResources?: ReadonlySet<string>;
 }
 
@@ -479,18 +461,13 @@ export async function reconcileResource(
 			...resource,
 			deploymentId: ctx.deploymentId,
 		});
-		// Recheck under the actor lease: another reconciliation may have
-		// recorded an apply since the orchestrator inspected its snapshot.
+
 		const move = blockedProviderMove(
 			recordedResources(events).get(resource.name),
 			resource,
 		);
 		if (move) return { kind: "blocked", snapshot, move };
 
-		// Converged: nothing to do (empty diff — the controller no-op). A
-		// Destroyed resource is not converged: `up` declares it should exist, so
-		// it is re-created. A Provisioned one whose declared spec changed is
-		// updated in place (upsert).
 		if (isConverged(snapshot, resource)) {
 			return { kind: "converged", snapshot };
 		}
@@ -505,15 +482,13 @@ export async function reconcileResource(
 		const appendOpts = {
 			actor: ctx.actor,
 			tenant: ctx.tenant,
-			// The deployment stream may already be fenced by an earlier leased
-			// write; continue it under the current owner epoch (no rotation).
+
 			...(fenceToken !== undefined ? { fenceToken } : undefined),
 			...(ctx.correlationId !== undefined
 				? { correlationId: ctx.correlationId }
 				: undefined),
 		};
 		let lastSeq =
-			// SAFETY: `events.length > 0 ? (events[events.length - 1] as EventEnvelope).seq : 0;` is required at this I/O or test boundary.
 			events.length > 0 ? (events[events.length - 1] as EventEnvelope).seq : 0;
 		if (snapshot.state === "Destroying") {
 			await emit(
@@ -544,8 +519,6 @@ export async function reconcileResource(
 			return { kind: "reconciliation-required", snapshot };
 		}
 
-		// Transition Pending/Planning → Provisioning (durable boundary) unless we
-		// are resuming an already-in-flight Provisioning after a crash.
 		const type = CLOUD_EVENTS.ResourceProvisioning;
 		let pending = latestOperation(events, type, resource.name);
 		const resuming =
@@ -661,10 +634,7 @@ export async function reconcileResource(
 				action: "apply",
 			}),
 		});
-		// Credential-audit metadata (NFR-018): the grant is recorded as a
-		// `token.Granted` fact, then `token.Used` on a successful apply and
-		// `token.Revoked` when the scoped credential is dropped — a full,
-		// replayable grant -> use -> revoke trail correlated by correlationId.
+
 		const grant = {
 			grantId: credential.id,
 			tokenRef: `tokenref://scoped/${credential.id}`,
@@ -679,7 +649,6 @@ export async function reconcileResource(
 		};
 
 		try {
-			// Dispatch the IacProgram to the sandboxed Executor (preview → apply).
 			const result = await deps.executor.run(program, credential);
 
 			if (result.status === "failed") {
@@ -742,7 +711,6 @@ export async function reconcileResource(
 				};
 			}
 
-			// exec.Succeeded → record outputs, emit resource.Provisioned.
 			const emitted = await emit(
 				deps.store,
 				stream,
@@ -793,7 +761,6 @@ export async function reconcileResource(
 	}
 }
 
-// Destroy a provisioned resource under its lease (choreographed compensation).
 export async function destroyResource(
 	deps: ResourceActorDeps,
 	resource: ResourcePlan,
@@ -831,15 +798,13 @@ export async function destroyResource(
 		const appendOpts = {
 			actor: ctx.actor,
 			tenant: ctx.tenant,
-			// Same fenced-stream rule as reconcile: continue under the current
-			// owner epoch.
+
 			...(fenceToken !== undefined ? { fenceToken } : undefined),
 			...(ctx.correlationId !== undefined
 				? { correlationId: ctx.correlationId }
 				: undefined),
 		};
 		let lastSeq =
-			// SAFETY: `events.length > 0 ? (events[events.length - 1] as EventEnvelope).seq : 0;` is required at this I/O or test boundary.
 			events.length > 0 ? (events[events.length - 1] as EventEnvelope).seq : 0;
 		if (snapshot.state === "Provisioning" || snapshot.state === "Updating") {
 			await emit(

@@ -107,38 +107,38 @@ async function evaluate(
 		const quote = makeQuote(contentHashOf(request), total);
 		bindTestYardWork(quote, request, "broker:test", createLocalHostCatalog());
 		const old = clone(HostingQuoteSchema, quote);
-		switch (change) {
-			case "liability":
+		const mutate = {
+			liability: () => {
 				old.liabilityBoundMicros = total + 49;
-				break;
-			case "total":
+			},
+			total: () => {
 				old.totalMicros = total + 1;
 				old.components[0].costMicros = total + 1;
-				break;
-			case "component":
+			},
+			component: () => {
 				old.components[0].name = "egress";
-				break;
-			case "yard":
+			},
+			yard: () => {
 				old.yardId = "yard:b";
-				break;
-			case "provider":
+			},
+			provider: () => {
 				old.providerId = "other";
-				break;
-			case "owner":
+			},
+			owner: () => {
 				old.ownerTenantId = "other";
-				break;
-			case "expiry":
+			},
+			expiry: () => {
 				old.validUntil = "2026-11-02T00:00:00Z";
-				break;
-			case "account":
+			},
+			account: () => {
 				old.providerAccounts = [
 					create(ProviderAccountExposureSchema, {
 						providerAccountId: "account",
 						liabilityMicros: 1,
 					}),
 				];
-				break;
-			case "entitlement":
+			},
+			entitlement: () => {
 				old.entitlementClaims = [
 					create(EntitlementClaimSchema, {
 						bucketId: "bucket",
@@ -146,17 +146,18 @@ async function evaluate(
 						units: 1,
 					}),
 				];
-				break;
-			case "plan":
+			},
+			plan: () => {
 				old.financialPlanHash = "prior-plan";
-				break;
-			case "work":
+			},
+			work: () => {
 				old.workDigest = contentHashOf("other-work");
-				break;
-			case "request":
+			},
+			request: () => {
 				old.requestDigest = "other-request";
-				break;
-		}
+			},
+		} satisfies Record<Change, () => void>;
+		mutate[change]();
 		const expected = independentDigest(quote);
 		const supplied =
 			mode === "missing"

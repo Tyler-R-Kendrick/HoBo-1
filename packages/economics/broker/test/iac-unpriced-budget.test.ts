@@ -144,138 +144,183 @@ function fixture() {
 	return { options, unpriced, quote };
 }
 
+function pinFields() {
+	return {
+		planDigest: `sha256:${"a".repeat(64)}`,
+		inventoryHash: `sha256:${"b".repeat(64)}`,
+		modelHash: `sha256:${"c".repeat(64)}`,
+		quoteHash: `sha256:${"d".repeat(64)}`,
+		evidenceHash: `sha256:${"e".repeat(64)}`,
+	};
+}
+function makePin(quote: ReturnType<typeof fixture>["quote"]) {
+	const fields = pinFields();
+	quote.financialPlanHash = stableHash(fields);
+	return {
+		fields,
+		pin: create(IacPricingPinSchema, {
+			...fields,
+			validUntil: quote.validUntil,
+		}),
+	};
+}
+function makeExp(providerAccountId: string, liabilityMicros: number) {
+	return create(ProviderAccountExposureSchema, {
+		providerAccountId,
+		liabilityMicros,
+	});
+}
+function makeUnpricedEv(
+	unpriced: ReturnType<typeof fixture>["unpriced"],
+	amount: number,
+) {
+	return {
+		usageEvidenceRef: "usage:1",
+		sourceStoppedEvidenceRef: "stop:1",
+		financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:${amount}:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":${amount}}]`,
+		providerAccounts: [makeExp("account-a", amount)],
+	};
+}
+async function withSqliteAsync<T>(
+	opts: Parameters<typeof createSqliteBudgetAdmissionAuthority>[0],
+	fn: (
+		l: ReturnType<typeof createSqliteBudgetAdmissionAuthority>,
+	) => Promise<T>,
+): Promise<T> {
+	const ledger = createSqliteBudgetAdmissionAuthority(opts);
+	try {
+		return await fn(ledger);
+	} finally {
+		ledger.close();
+	}
+}
+function withSqlite<T>(
+	opts: Parameters<typeof createSqliteBudgetAdmissionAuthority>[0],
+	fn: (l: ReturnType<typeof createSqliteBudgetAdmissionAuthority>) => T,
+): T {
+	const ledger = createSqliteBudgetAdmissionAuthority(opts);
+	try {
+		return fn(ledger);
+	} finally {
+		ledger.close();
+	}
+}
+function pricedInput(
+	quote: ReturnType<typeof fixture>["quote"],
+	expectedSeq = 0,
+	iacPricingPin?: ReturnType<typeof makePin>["pin"],
+) {
+	return {
+		reservationId: "priced",
+		requestDigest: quote.requestDigest,
+		quote,
+		...(iacPricingPin ? { iacPricingPin } : undefined),
+		identity,
+		expectedSeq,
+		now,
+	};
+}
+function claimPriced(
+	ledger: Pick<
+		ReturnType<typeof createBudgetAdmissionAuthority>,
+		"reserve" | "claimExecution"
+	>,
+	quote: ReturnType<typeof fixture>["quote"],
+	pin: ReturnType<typeof makePin>["pin"],
+) {
+	ledger.reserve(pricedInput(quote, 0, pin));
+	ledger.claimExecution({
+		reservationId: "priced",
+		requestDigest: quote.requestDigest,
+		executionDigest: "exec:1",
+		expectedSeq: 1,
+	});
+}
+
 describe("durable unbounded liability admission", () => {
 	it.each([
 		"verify",
 		"isCurrent",
 	] as const)("refuses a rejected asynchronous %s check without a hold or unhandled rejection", async (field) => {
 		const { options, unpriced } = fixture();
-		const budgetIdentity = unpriced.identity;
-		if (!budgetIdentity) throw new Error("missing budget identity");
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			unpricedScopeTrust: {
-				...options.unpricedScopeTrust,
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: a rejected Promise deliberately exercises the synchronous verifier boundary.
-				[field]: (() =>
-					Promise.reject(new Error("authority unavailable"))) as never,
+		await withSqliteAsync(
+			{
+				...options,
+				unpricedScopeTrust: {
+					...options.unpricedScopeTrust,
+					[field]: (() =>
+						Promise.reject(new Error("authority unavailable"))) as never,
+				},
 			},
-		});
-		try {
-			expect(() =>
-				ledger.reserveUnbounded({ ...unpriced, identity: budgetIdentity }),
-			).toThrow();
-			await new Promise<void>((resolve) => setImmediate(resolve));
-			expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		} finally {
-			ledger.close();
-		}
+			async (ledger) => {
+				expect(() => ledger.reserveUnbounded(unpriced)).toThrow();
+				await new Promise<void>((resolve) => setImmediate(resolve));
+				expect(ledger.read(now).unboundedExposureCount).toBe(0);
+			},
+		);
 	});
 
-	it("retains a claimed unpriced hold when asynchronous settlement verification rejects", async () => {
-		const { options, unpriced } = fixture();
-		if (!unpriced.identity) throw new Error("missing budget identity");
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			unpricedScopeTrust: {
-				...options.unpricedScopeTrust,
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: a rejected Promise deliberately exercises the synchronous verifier boundary.
-				settlement: (() =>
-					Promise.reject(new Error("authority unavailable"))) as never,
+	it("retains claimed unpriced and priced holds when asynchronous settlement verification rejects", async () => {
+		const f1 = fixture();
+		await withSqliteAsync(
+			{
+				...f1.options,
+				unpricedScopeTrust: {
+					...f1.options.unpricedScopeTrust,
+					settlement: (() =>
+						Promise.reject(new Error("authority unavailable"))) as never,
+				},
 			},
-		});
-		try {
-			ledger.reserveUnbounded({ ...unpriced, identity: unpriced.identity });
-			ledger.claimExecution({
-				reservationId: unpriced.reservationId,
-				requestDigest: unpriced.requestDigest,
-				executionDigest: "exec:1",
-				expectedSeq: 1,
-			});
-			expect(() =>
-				ledger.settle(unpriced.reservationId, 0, {
-					usageEvidenceRef: "usage:1",
-					sourceStoppedEvidenceRef: "stop:1",
-					financeSignature: "verified-evidence",
-					providerAccounts: [
-						create(ProviderAccountExposureSchema, {
-							providerAccountId: "account-a",
-							liabilityMicros: 0,
-						}),
-					],
-				}),
-			).toThrow();
-			await new Promise<void>((resolve) => setImmediate(resolve));
-			expect(ledger.lookup(unpriced.reservationId)).toMatchObject({
-				status: "held",
-				unboundedExposure: true,
-				executionDigest: "exec:1",
-			});
-			expect(ledger.read(now).unboundedExposureCount).toBe(1);
-		} finally {
-			ledger.close();
-		}
-	});
+			async (ledger) => {
+				ledger.reserveUnbounded(f1.unpriced);
+				ledger.claimExecution({
+					reservationId: f1.unpriced.reservationId,
+					requestDigest: f1.unpriced.requestDigest,
+					executionDigest: "exec:1",
+					expectedSeq: 1,
+				});
+				expect(() =>
+					ledger.settle(f1.unpriced.reservationId, 0, {
+						...makeUnpricedEv(f1.unpriced, 0),
+						financeSignature: "verified-evidence",
+					}),
+				).toThrow();
+				await new Promise<void>((resolve) => setImmediate(resolve));
+				expect(ledger.lookup(f1.unpriced.reservationId)).toMatchObject({
+					status: "held",
+					unboundedExposure: true,
+					executionDigest: "exec:1",
+				});
+				expect(ledger.read(now).unboundedExposureCount).toBe(1);
+			},
+		);
 
-	it("retains a claimed priced hold when asynchronous settlement verification rejects", async () => {
-		const { options, quote } = fixture();
-		const fields = {
-			planDigest: `sha256:${"a".repeat(64)}`,
-			inventoryHash: `sha256:${"b".repeat(64)}`,
-			modelHash: `sha256:${"c".repeat(64)}`,
-			quoteHash: `sha256:${"d".repeat(64)}`,
-			evidenceHash: `sha256:${"e".repeat(64)}`,
-		};
-		quote.financialPlanHash = stableHash(fields);
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			iacPricedSettlementTrust: {
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: a rejected Promise deliberately exercises the synchronous verifier boundary.
-				verify: (() =>
-					Promise.reject(new Error("authority unavailable"))) as never,
+		const f2 = fixture();
+		const { pin } = makePin(f2.quote);
+		await withSqliteAsync(
+			{
+				...f2.options,
+				iacPricedSettlementTrust: {
+					verify: (() =>
+						Promise.reject(new Error("authority unavailable"))) as never,
+				},
 			},
-		});
-		try {
-			ledger.reserve({
-				reservationId: "priced",
-				requestDigest: quote.requestDigest,
-				quote,
-				iacPricingPin: create(IacPricingPinSchema, {
-					...fields,
-					validUntil: quote.validUntil,
-				}),
-				identity: create(BudgetIdentitySchema, identity),
-				expectedSeq: 0,
-				now,
-			});
-			ledger.claimExecution({
-				reservationId: "priced",
-				requestDigest: quote.requestDigest,
-				executionDigest: "exec:1",
-				expectedSeq: 1,
-			});
-			expect(() =>
-				ledger.settle("priced", 0, {
-					usageEvidenceRef: "usage:1",
-					sourceStoppedEvidenceRef: "stop:1",
-					financeSignature: "verified-evidence",
-					providerAccounts: [
-						create(ProviderAccountExposureSchema, {
-							providerAccountId: "account-a",
-							liabilityMicros: 0,
-						}),
-					],
-				}),
-			).toThrow();
-			await new Promise<void>((resolve) => setImmediate(resolve));
-			expect(ledger.lookup("priced")).toMatchObject({
-				status: "held",
-				executionDigest: "exec:1",
-			});
-			expect(ledger.read(now).reservedMicros).toBe(1_000_000);
-		} finally {
-			ledger.close();
-		}
+			async (ledger) => {
+				claimPriced(ledger, f2.quote, pin);
+				expect(() =>
+					ledger.settle("priced", 0, {
+						...makeUnpricedEv(f2.unpriced, 0),
+						financeSignature: "verified-evidence",
+					}),
+				).toThrow();
+				await new Promise<void>((resolve) => setImmediate(resolve));
+				expect(ledger.lookup("priced")).toMatchObject({
+					status: "held",
+					executionDigest: "exec:1",
+				});
+				expect(ledger.read(now).reservedMicros).toBe(1_000_000);
+			},
+		);
 	});
 
 	it("exhausts bounded admission, claim, revocation, settlement and replay sequences", () => {
@@ -420,517 +465,445 @@ describe("durable unbounded liability admission", () => {
 		}
 	}, 30_000);
 
-	it("captures enrolled verifier methods when opening an authority", () => {
+	it("captures enrolled verifier, blocks bounded overlap, preserves multi-connection/multi-op holds, and checks proofs & expiry", async () => {
 		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		options.unpricedScopeTrust.verify = () => true;
-		const forged = clone(IacUnpricedScopeProofSchema, unpriced.scopeProof);
-		forged.signature = "forged";
-		expect(() =>
-			ledger.reserveUnbounded({ ...unpriced, scopeProof: forged }),
-		).toThrow("exclusive financial scope");
-		ledger.close();
-	});
-	it("records unknown liability explicitly and blocks bounded admission until settlement", () => {
-		const { options, unpriced, quote } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		const receipt = ledger.reserveUnbounded(unpriced);
-		expect(receipt).toMatchObject({ status: "held", unboundedExposure: true });
-		expect(ledger.read(now)).toMatchObject({ unboundedExposureCount: 1 });
-		expect(() =>
-			ledger.reserve({
-				reservationId: "priced",
-				requestDigest: quote.requestDigest,
-				quote,
-				identity,
+		withSqlite(options, (ledger) => {
+			options.unpricedScopeTrust.verify = () => true;
+			const forgedScope = clone(
+				IacUnpricedScopeProofSchema,
+				unpriced.scopeProof,
+			);
+			forgedScope.signature = "forged";
+			expect(() =>
+				ledger.reserveUnbounded({ ...unpriced, scopeProof: forgedScope }),
+			).toThrow("exclusive financial scope");
+		});
+
+		const f1 = fixture();
+		withSqlite(f1.options, (ledger) => {
+			expect(ledger.reserveUnbounded(f1.unpriced)).toMatchObject({
+				status: "held",
+				unboundedExposure: true,
+			});
+			expect(ledger.read(now).unboundedExposureCount).toBe(1);
+			expect(() => ledger.reserve(pricedInput(f1.quote, 1))).toThrow(
+				"unbounded",
+			);
+			expect(
+				ledger.claimExecution({
+					reservationId: f1.unpriced.reservationId,
+					requestDigest: f1.unpriced.requestDigest,
+					executionDigest: "exec:1",
+					expectedSeq: 1,
+				}).unboundedExposure,
+			).toBe(true);
+			expect(() =>
+				ledger.release(f1.unpriced.reservationId, true, "not-used"),
+			).toThrow();
+			ledger.settle(
+				f1.unpriced.reservationId,
+				1_200_000,
+				makeUnpricedEv(f1.unpriced, 1_200_000),
+			);
+			expect(ledger.read(now)).toMatchObject({
+				spentMicros: 1_200_000,
+				unboundedExposureCount: 0,
+			});
+		});
+		withSqlite(f1.options, (reopened) => {
+			expect(reopened.lookup(f1.unpriced.reservationId)).toMatchObject({
+				status: "settled",
+				unboundedExposure: true,
+				actualMicros: 1_200_000,
+			});
+			expect(reopened.read(now).unboundedExposureCount).toBe(0);
+		});
+
+		for (const liabilityMicros of [0, 1_000_000]) {
+			const f2 = fixture();
+			f2.quote.totalMicros = f2.quote.liabilityBoundMicros = liabilityMicros;
+			for (const c of f2.quote.components) c.costMicros = liabilityMicros;
+			for (const a of f2.quote.providerAccounts)
+				a.liabilityMicros = liabilityMicros;
+			withSqlite(f2.options, (ledger) => {
+				ledger.reserve(pricedInput(f2.quote));
+				expect(() =>
+					ledger.reserveUnbounded({ ...f2.unpriced, expectedSeq: 1 }),
+				).toThrow("bounded");
+				expect(ledger.read(now)).toMatchObject({
+					reservedMicros: liabilityMicros,
+					unboundedExposureCount: 0,
+				});
+				expect(ledger.lookup("priced")).toMatchObject({
+					status: "held",
+					unboundedExposure: false,
+				});
+				ledger.release("priced", true, "verified-unused");
+				expect(
+					ledger.reserveUnbounded({ ...f2.unpriced, expectedSeq: 2 }),
+				).toMatchObject({ status: "held", unboundedExposure: true });
+			});
+		}
+
+		const f3 = fixture();
+		const one = createSqliteBudgetAdmissionAuthority(f3.options);
+		const two = createSqliteBudgetAdmissionAuthority(f3.options);
+		try {
+			one.reserveUnbounded(f3.unpriced);
+			expect(two.read(now).unboundedExposureCount).toBe(1);
+			expect(two.reserveUnbounded(f3.unpriced).unboundedExposure).toBe(true);
+			expect(() =>
+				two.reserveUnbounded({ ...f3.unpriced, requestDigest: "different" }),
+			).toThrow();
+			expect(() => two.reserve(pricedInput(f3.quote))).toThrow();
+		} finally {
+			one.close();
+			two.close();
+		}
+		withSqlite(f3.options, (reopened) => {
+			expect(reopened.read(now).unboundedExposureCount).toBe(1);
+			reopened.release(f3.unpriced.reservationId, true, "verified-unused");
+			expect(reopened.read(now).unboundedExposureCount).toBe(0);
+		});
+
+		const f4 = fixture();
+		withSqlite(f4.options, (ledger) => {
+			ledger.reserveUnbounded(f4.unpriced);
+			const d2 = `sha256:${"d".repeat(64)}`;
+			const second = {
+				...f4.unpriced,
+				reservationId: "iac:destroy",
+				requestDigest: d2,
 				expectedSeq: 1,
-				now,
-			}),
-		).toThrow("unbounded");
-		const claim = ledger.claimExecution({
-			reservationId: unpriced.reservationId,
-			requestDigest: unpriced.requestDigest,
-			executionDigest: "exec:1",
-			expectedSeq: 1,
-		});
-		expect(claim.unboundedExposure).toBe(true);
-		expect(() =>
-			ledger.release(unpriced.reservationId, true, "not-used"),
-		).toThrow();
-		ledger.settle(unpriced.reservationId, 1_200_000, {
-			usageEvidenceRef: "usage:1",
-			sourceStoppedEvidenceRef: "stop:1",
-			financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:1200000:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":1200000}]`,
-			providerAccounts: [
-				create(ProviderAccountExposureSchema, {
-					providerAccountId: "account-a",
-					liabilityMicros: 1_200_000,
+				policyProof: create(IacUnpricedPolicyProofSchema, {
+					...f4.unpriced.policyProof,
+					requestDigest: d2,
 				}),
-			],
-		});
-		expect(ledger.read(now)).toMatchObject({
-			spentMicros: 1_200_000,
-			unboundedExposureCount: 0,
-		});
-		ledger.close();
-		const reopened = createSqliteBudgetAdmissionAuthority(options);
-		expect(reopened.lookup(unpriced.reservationId)).toMatchObject({
-			status: "settled",
-			unboundedExposure: true,
-			actualMicros: 1_200_000,
-		});
-		expect(reopened.read(now).unboundedExposureCount).toBe(0);
-		reopened.close();
-	});
+			};
+			ledger.reserveUnbounded(second);
+			expect(ledger.read(now).unboundedExposureCount).toBe(2);
+			ledger.release(f4.unpriced.reservationId, true, "unused:1");
+			expect(ledger.read(now).unboundedExposureCount).toBe(1);
+			expect(() => ledger.reserve(pricedInput(f4.quote, 3))).toThrow(
+				"unbounded",
+			);
+			ledger.release(second.reservationId, true, "unused:2");
+			expect(ledger.read(now).unboundedExposureCount).toBe(0);
 
-	it.each([
-		0, 1_000_000,
-	])("does not allow unbounded exposure to invalidate a bounded hold of %i micros", (liabilityMicros) => {
-		const { options, unpriced, quote } = fixture();
-		quote.totalMicros = liabilityMicros;
-		quote.liabilityBoundMicros = liabilityMicros;
-		for (const component of quote.components)
-			component.costMicros = liabilityMicros;
-		for (const account of quote.providerAccounts)
-			account.liabilityMicros = liabilityMicros;
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		ledger.reserve({
-			reservationId: "priced",
-			requestDigest: quote.requestDigest,
-			quote,
-			identity,
-			expectedSeq: 0,
-			now,
-		});
-		expect(() =>
-			ledger.reserveUnbounded({ ...unpriced, expectedSeq: 1 }),
-		).toThrow("bounded");
-		expect(ledger.read(now)).toMatchObject({
-			reservedMicros: liabilityMicros,
-			unboundedExposureCount: 0,
-		});
-		expect(ledger.lookup("priced")).toMatchObject({
-			status: "held",
-			unboundedExposure: false,
-		});
-		ledger.release("priced", true, "verified-unused");
-		expect(
-			ledger.reserveUnbounded({ ...unpriced, expectedSeq: 2 }),
-		).toMatchObject({ status: "held", unboundedExposure: true });
-		ledger.close();
-	});
-
-	it("preserves unknown exposure across independent connections, retries, and failed CAS", () => {
-		const { options, unpriced, quote } = fixture();
-		const one = createSqliteBudgetAdmissionAuthority(options);
-		const two = createSqliteBudgetAdmissionAuthority(options);
-		one.reserveUnbounded(unpriced);
-		expect(two.read(now).unboundedExposureCount).toBe(1);
-		expect(two.reserveUnbounded(unpriced).unboundedExposure).toBe(true);
-		expect(() =>
-			two.reserveUnbounded({ ...unpriced, requestDigest: "different" }),
-		).toThrow();
-		expect(() =>
-			two.reserve({
-				reservationId: "priced",
-				requestDigest: quote.requestDigest,
-				quote,
-				identity,
-				expectedSeq: 0,
-				now,
-			}),
-		).toThrow();
-		one.close();
-		two.close();
-		const reopened = createSqliteBudgetAdmissionAuthority(options);
-		expect(reopened.read(now).unboundedExposureCount).toBe(1);
-		reopened.release(unpriced.reservationId, true, "verified-unused");
-		expect(reopened.read(now).unboundedExposureCount).toBe(0);
-		reopened.close();
-	});
-
-	it("keeps budget routing closed until all unpriced operations are reconciled", () => {
-		const { options, unpriced, quote } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		ledger.reserveUnbounded(unpriced);
-		const second = {
-			...unpriced,
-			reservationId: "iac:destroy",
-			requestDigest: `sha256:${"d".repeat(64)}`,
-			expectedSeq: 1,
-			policyProof: create(IacUnpricedPolicyProofSchema, {
-				...unpriced.policyProof,
-				requestDigest: `sha256:${"d".repeat(64)}`,
-			}),
-		};
-		ledger.reserveUnbounded(second);
-		expect(ledger.read(now).unboundedExposureCount).toBe(2);
-		ledger.release(unpriced.reservationId, true, "unused:1");
-		expect(ledger.read(now).unboundedExposureCount).toBe(1);
-		expect(() =>
-			ledger.reserve({
-				reservationId: "priced",
-				requestDigest: quote.requestDigest,
-				quote,
-				identity,
-				expectedSeq: 3,
-				now,
-			}),
-		).toThrow("unbounded");
-		ledger.release(second.reservationId, true, "unused:2");
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
-
-	it("refuses to change financial scopes while unknown liability is active", () => {
-		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		ledger.reserveUnbounded(unpriced);
-		const changed = ledger.read(now);
-		changed.providerAccounts.push(
-			create(BudgetProviderAccountSchema, {
-				providerAccountId: "account-b",
-				limitMicros: 1_000_000,
-			}),
-		);
-		expect(() => ledger.configure(changed, 1, now)).toThrow("financial scopes");
-		ledger.close();
-	});
-
-	it("does not clear exposure on forged, mismatched, or ongoing-source settlement", () => {
-		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		ledger.reserveUnbounded(unpriced);
-		ledger.claimExecution({
-			reservationId: unpriced.reservationId,
-			requestDigest: unpriced.requestDigest,
-			executionDigest: "exec:1",
-			expectedSeq: 1,
-		});
-		const evidence = {
-			usageEvidenceRef: "usage:1",
-			sourceStoppedEvidenceRef: "stop:1",
-			providerAccounts: [
-				create(ProviderAccountExposureSchema, {
-					providerAccountId: "account-a",
-					liabilityMicros: 0,
-				}),
-			],
-			financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:0:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":0}]`,
-		};
-		for (const invalid of [
-			{ ...evidence, financeSignature: "" },
-			{ ...evidence, financeSignature: "forged" },
-			{ ...evidence, sourceStoppedEvidenceRef: "still-running" },
-			{
-				...evidence,
-				providerAccounts: [
-					create(ProviderAccountExposureSchema, {
+			const f5 = fixture();
+			withSqlite(f5.options, (scopeLedger) => {
+				scopeLedger.reserveUnbounded(f5.unpriced);
+				const changed = scopeLedger.read(now);
+				changed.providerAccounts.push(
+					create(BudgetProviderAccountSchema, {
 						providerAccountId: "account-b",
-						liabilityMicros: 0,
+						limitMicros: 1_000_000,
 					}),
-				],
-			},
-			{
-				...evidence,
-				providerAccounts: [
-					create(ProviderAccountExposureSchema, {
-						providerAccountId: "account-a",
-						liabilityMicros: 1,
-					}),
-				],
-			},
-		])
-			expect(() => ledger.settle(unpriced.reservationId, 0, invalid)).toThrow();
-		expect(() => ledger.settle(unpriced.reservationId, 1, evidence)).toThrow();
-		expect(ledger.read(now).unboundedExposureCount).toBe(1);
-		ledger.settle(unpriced.reservationId, 0, evidence);
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
+				);
+				expect(() => scopeLedger.configure(changed, 1, now)).toThrow(
+					"financial scopes",
+				);
+			});
+		});
 
-	it("rejects competing unpriced scopes when two budget authorities share an account", async () => {
-		const { options, unpriced } = fixture();
+		const f6 = fixture();
+		withSqlite(f6.options, (ledger) => {
+			ledger.reserveUnbounded(f6.unpriced);
+			ledger.claimExecution({
+				reservationId: f6.unpriced.reservationId,
+				requestDigest: f6.unpriced.requestDigest,
+				executionDigest: "exec:1",
+				expectedSeq: 1,
+			});
+			const ev = makeUnpricedEv(f6.unpriced, 0);
+			for (const bad of [
+				{ ...ev, financeSignature: "" },
+				{ ...ev, financeSignature: "forged" },
+				{ ...ev, sourceStoppedEvidenceRef: "still-running" },
+				{ ...ev, providerAccounts: [makeExp("account-b", 0)] },
+				{ ...ev, providerAccounts: [makeExp("account-a", 1)] },
+			])
+				expect(() =>
+					ledger.settle(f6.unpriced.reservationId, 0, bad),
+				).toThrow();
+			expect(() => ledger.settle(f6.unpriced.reservationId, 1, ev)).toThrow();
+			expect(ledger.read(now).unboundedExposureCount).toBe(1);
+			ledger.settle(f6.unpriced.reservationId, 0, ev);
+			expect(ledger.read(now).unboundedExposureCount).toBe(0);
+		});
+
+		const f7 = fixture();
 		const owners = new Set(["hosting/2026-01", "other-budget/2026-02"]);
 		const sharedTrust = {
-			...options.unpricedScopeTrust,
+			...f7.options.unpricedScopeTrust,
 			verify: (proof: { signature: string }) =>
 				proof.signature === "scope-signature" && owners.size === 1,
 			isCurrent: () => owners.size === 1,
 		};
-		const one = createSqliteBudgetAdmissionAuthority({
-			...options,
-			unpricedScopeTrust: sharedTrust,
-		});
-		const otherSnapshot = clone(BudgetLedgerSnapshotSchema, options.snapshot);
+		const otherSnapshot = clone(
+			BudgetLedgerSnapshotSchema,
+			f7.options.snapshot,
+		);
 		otherSnapshot.identity = create(BudgetIdentitySchema, {
 			...identity,
 			budgetId: "other-budget",
 			periodId: "2026-02",
 		});
-		const other = createSqliteBudgetAdmissionAuthority({
-			...options,
-			path: `${options.path}.other`,
+		const sOne = createSqliteBudgetAdmissionAuthority({
+			...f7.options,
+			unpricedScopeTrust: sharedTrust,
+		});
+		const sOther = createSqliteBudgetAdmissionAuthority({
+			...f7.options,
+			path: `${f7.options.path}.other`,
 			unpricedScopeTrust: sharedTrust,
 			snapshot: otherSnapshot,
 		});
-		const second = {
-			...unpriced,
-			reservationId: "iac:other",
-			identity: otherSnapshot.identity,
-			policyProof: create(IacUnpricedPolicyProofSchema, {
-				...unpriced.policyProof,
+		try {
+			const second = {
+				...f7.unpriced,
+				reservationId: "iac:other",
 				identity: otherSnapshot.identity,
-			}),
-			scopeProof: create(IacUnpricedScopeProofSchema, {
-				...unpriced.scopeProof,
-				identity: otherSnapshot.identity,
-			}),
-		};
+				policyProof: create(IacUnpricedPolicyProofSchema, {
+					...f7.unpriced.policyProof,
+					identity: otherSnapshot.identity,
+				}),
+				scopeProof: create(IacUnpricedScopeProofSchema, {
+					...f7.unpriced.scopeProof,
+					identity: otherSnapshot.identity,
+				}),
+			};
+			const attempts = await Promise.allSettled([
+				Promise.resolve().then(() => sOne.reserveUnbounded(f7.unpriced)),
+				Promise.resolve().then(() => sOther.reserveUnbounded(second)),
+			]);
+			expect(attempts.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+			expect([
+				sOne.read(now).unboundedExposureCount,
+				sOther.read(now).unboundedExposureCount,
+			]).toEqual([0, 0]);
+		} finally {
+			sOne.close();
+			sOther.close();
+		}
 
-		const attempts = await Promise.allSettled([
-			Promise.resolve().then(() => one.reserveUnbounded(unpriced)),
-			Promise.resolve().then(() => other.reserveUnbounded(second)),
-		]);
-		expect(attempts.map((result) => result.status)).toEqual([
-			"rejected",
-			"rejected",
-		]);
-		expect(one.read(now).unboundedExposureCount).toBe(0);
-		expect(other.read(now).unboundedExposureCount).toBe(0);
-		one.close();
-		other.close();
-	});
-
-	it("requires independently canonical account IDs instead of caller-chosen aliases", () => {
-		const { options, unpriced } = fixture();
-		const account = options.snapshot.providerAccounts[0];
-		if (!account) throw new Error("missing account");
-		account.providerAccountId = "provider-alias";
-		unpriced.providerAccountIds = ["provider-alias"];
-		unpriced.scopeProof.providerAccountIds = ["provider-alias"];
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			unpricedScopeTrust: {
-				...options.unpricedScopeTrust,
-
-				verify: (proof) =>
-					proof.providerAccountIds.every((id) => id !== "provider-alias"),
+		const f8 = fixture();
+		const acct = f8.options.snapshot.providerAccounts[0];
+		if (!acct) throw new Error("missing account");
+		acct.providerAccountId = "provider-alias";
+		f8.unpriced.providerAccountIds = f8.unpriced.scopeProof.providerAccountIds =
+			["provider-alias"];
+		withSqlite(
+			{
+				...f8.options,
+				unpricedScopeTrust: {
+					...f8.options.unpricedScopeTrust,
+					verify: (proof) =>
+						proof.providerAccountIds.every((id) => id !== "provider-alias"),
+				},
 			},
-		});
-		expect(() => ledger.reserveUnbounded(unpriced)).toThrow(
-			"exclusive financial scope",
-		);
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
-
-	it("fails closed without independently enrolled scope trust", () => {
-		const { options, unpriced } = fixture();
-		const { unpricedScopeTrust: _trust, ...withoutTrust } = options;
-		const ledger = createSqliteBudgetAdmissionAuthority(withoutTrust);
-		expect(() => ledger.reserveUnbounded(unpriced)).toThrow(
-			"exclusive financial scope",
-		);
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
-
-	it.each([
-		"signature",
-		"shared",
-		"temporary",
-		"account",
-	])("rejects unsafe financial scope proof: %s", (kind) => {
-		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		const scope = clone(IacUnpricedScopeProofSchema, unpriced.scopeProof);
-		if (kind === "signature") scope.signature = "forged";
-		if (kind === "shared") scope.noSharedEntitlements = false;
-		if (kind === "temporary") scope.exclusiveUntilSettled = false;
-		if (kind === "account") scope.providerAccountIds = ["other-account"];
-		expect(() =>
-			ledger.reserveUnbounded({ ...unpriced, scopeProof: scope }),
-		).toThrow();
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
-
-	it("does not accept asynchronous scope checks as successful synchronous trust", () => {
-		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			unpricedScopeTrust: {
-				...options.unpricedScopeTrust,
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: deliberately malformed asynchronous verifier exercises the transaction boundary.
-				verify: (() => Promise.resolve(true)) as never,
+			(ledger) => {
+				expect(() => ledger.reserveUnbounded(f8.unpriced)).toThrow(
+					"exclusive financial scope",
+				);
+				expect(ledger.read(now).unboundedExposureCount).toBe(0);
 			},
-		});
-		expect(() => ledger.reserveUnbounded(unpriced)).toThrow(
-			"exclusive financial scope",
 		);
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
 
-	it.each([
-		"deny",
-		"approval",
-		"obligations",
-		"expired",
-		"wrong-scope",
-	])("does not hold liability for invalid unpriced policy: %s", (kind) => {
-		const { options, unpriced } = fixture();
-		const ledger = createSqliteBudgetAdmissionAuthority(options);
-		const proof = create(IacUnpricedPolicyProofSchema, unpriced.policyProof);
-		if (kind === "deny") proof.effect = "deny";
-		if (kind === "approval") proof.effect = "require-approval";
-		if (kind === "obligations") proof.obligationsSatisfied = false;
-		if (kind === "expired") proof.validUntil = now;
-		if (kind === "wrong-scope")
-			proof.inventoryHash = `sha256:${"f".repeat(64)}`;
-		expect(() =>
-			ledger.reserveUnbounded({ ...unpriced, policyProof: proof }),
-		).toThrow();
-		expect(ledger.read(now).unboundedExposureCount).toBe(0);
-		ledger.close();
-	});
+		const { options: baseOpts, unpriced: baseUnpriced } = fixture();
+		const { unpricedScopeTrust: _t, ...withoutTrust } = baseOpts;
+		for (const opts of [
+			withoutTrust,
+			{
+				...baseOpts,
+				unpricedScopeTrust: {
+					...baseOpts.unpricedScopeTrust,
+					verify: (() => Promise.resolve(true)) as never,
+				},
+			},
+		]) {
+			withSqlite(opts, (ledger) => {
+				expect(() => ledger.reserveUnbounded(baseUnpriced)).toThrow(
+					"exclusive financial scope",
+				);
+				expect(ledger.read(now).unboundedExposureCount).toBe(0);
+			});
+		}
 
-	it("does not claim execution after the unpriced authorization expires", () => {
-		const { options, unpriced } = fixture();
+		for (const kind of [
+			"signature",
+			"shared",
+			"temporary",
+			"account",
+		] as const) {
+			const f = fixture();
+			withSqlite(f.options, (ledger) => {
+				const scopeProof = clone(
+					IacUnpricedScopeProofSchema,
+					f.unpriced.scopeProof,
+				);
+				if (kind === "signature") scopeProof.signature = "forged";
+				if (kind === "shared") scopeProof.noSharedEntitlements = false;
+				if (kind === "temporary") scopeProof.exclusiveUntilSettled = false;
+				if (kind === "account")
+					scopeProof.providerAccountIds = ["other-account"];
+				expect(() =>
+					ledger.reserveUnbounded({ ...f.unpriced, scopeProof }),
+				).toThrow();
+				expect(ledger.read(now).unboundedExposureCount).toBe(0);
+			});
+		}
+
+		for (const kind of [
+			"deny",
+			"approval",
+			"obligations",
+			"expired",
+			"wrong-scope",
+		] as const) {
+			const f = fixture();
+			withSqlite(f.options, (ledger) => {
+				const policyProof = create(
+					IacUnpricedPolicyProofSchema,
+					f.unpriced.policyProof,
+				);
+				if (kind === "deny") policyProof.effect = "deny";
+				if (kind === "approval") policyProof.effect = "require-approval";
+				if (kind === "obligations") policyProof.obligationsSatisfied = false;
+				if (kind === "expired") policyProof.validUntil = now;
+				if (kind === "wrong-scope")
+					policyProof.inventoryHash = `sha256:${"f".repeat(64)}`;
+				expect(() =>
+					ledger.reserveUnbounded({ ...f.unpriced, policyProof }),
+				).toThrow();
+				expect(ledger.read(now).unboundedExposureCount).toBe(0);
+			});
+		}
+
 		let clock = now;
-		const ledger = createSqliteBudgetAdmissionAuthority({
-			...options,
-			now: () => clock,
+		const f9 = fixture();
+		withSqlite({ ...f9.options, now: () => clock }, (ledger) => {
+			f9.unpriced.policyProof.validUntil = "2026-01-10T00:00:00Z";
+			ledger.reserveUnbounded(f9.unpriced);
+			clock = f9.unpriced.policyProof.validUntil;
+			expect(() =>
+				ledger.claimExecution({
+					reservationId: f9.unpriced.reservationId,
+					requestDigest: f9.unpriced.requestDigest,
+					executionDigest: "exec:late",
+					expectedSeq: 1,
+				}),
+			).toThrow("unpriced policy authorization is stale");
+			clock = now;
+			expect(ledger.read(now).unboundedExposureCount).toBe(1);
 		});
-		unpriced.policyProof.validUntil = "2026-01-10T00:00:00Z";
-		ledger.reserveUnbounded(unpriced);
-		clock = unpriced.policyProof.validUntil;
-		expect(() =>
-			ledger.claimExecution({
-				reservationId: unpriced.reservationId,
-				requestDigest: unpriced.requestDigest,
-				executionDigest: "exec:late",
-				expectedSeq: 1,
-			}),
-		).toThrow("unpriced policy authorization is stale");
-		clock = now;
-		expect(ledger.read(now).unboundedExposureCount).toBe(1);
-		ledger.close();
 	});
 });
 
-it("rejects a journal settlement that omits authenticated unbounded spend", () => {
-	const { options, unpriced } = fixture();
-	const events: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
+it("rejects forged or zeroed settlement replay/persisted SQLite journals and priced hold tampering", () => {
+	const f1 = fixture();
+	const ev1: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
 		[];
-	const ledger = createBudgetAdmissionAuthority({
-		snapshot: options.snapshot,
-		unpricedScopeTrust: options.unpricedScopeTrust,
-		commit: (event) => events.push(clone(BudgetAuthorityEventSchema, event)),
+	const l1 = createBudgetAdmissionAuthority({
+		snapshot: f1.options.snapshot,
+		unpricedScopeTrust: f1.options.unpricedScopeTrust,
+		commit: (e) => ev1.push(clone(BudgetAuthorityEventSchema, e)),
 	});
-	ledger.reserveUnbounded(unpriced);
-	ledger.claimExecution({
-		reservationId: unpriced.reservationId,
-		requestDigest: unpriced.requestDigest,
+	l1.reserveUnbounded(f1.unpriced);
+	l1.claimExecution({
+		reservationId: f1.unpriced.reservationId,
+		requestDigest: f1.unpriced.requestDigest,
 		executionDigest: "exec:1",
 		expectedSeq: 1,
 		now,
 	});
-	ledger.settle(unpriced.reservationId, 1_200_000, {
-		usageEvidenceRef: "usage:1",
-		sourceStoppedEvidenceRef: "stop:1",
-		financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:1200000:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":1200000}]`,
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 1_200_000,
-			}),
-		],
-	});
-	const settlement = events.at(-1);
-	if (!settlement?.snapshot) throw new Error("missing settlement");
-	const account = settlement.snapshot.providerAccounts[0];
-	if (!account) throw new Error("missing provider account");
-	settlement.snapshot.spentMicros = 0;
-	account.spentMicros = 0;
+	l1.settle(
+		f1.unpriced.reservationId,
+		1_200_000,
+		makeUnpricedEv(f1.unpriced, 1_200_000),
+	);
+	const s1 = ev1.at(-1);
+	const a1 = s1?.snapshot?.providerAccounts[0];
+	if (!s1?.snapshot || !a1) throw new Error("missing settlement");
+	s1.snapshot.spentMicros = a1.spentMicros = 0;
 	expect(() =>
 		createBudgetAdmissionAuthority({
-			snapshot: options.snapshot,
-			priorEvents: events,
-			unpricedScopeTrust: options.unpricedScopeTrust,
+			snapshot: f1.options.snapshot,
+			priorEvents: ev1,
+			unpricedScopeTrust: f1.options.unpricedScopeTrust,
 		}),
 	).toThrow();
-});
 
-it("rejects replay that changes a priced IaC hold while retaining its pin", () => {
-	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const pin = create(IacPricingPinSchema, {
-		...fields,
-		validUntil: quote.validUntil,
-	});
-	const events: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
+	const f2 = fixture();
+	const { pin: pin2 } = makePin(f2.quote);
+	const ev2: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
 		[];
-	const ledger = createBudgetAdmissionAuthority({
-		snapshot: options.snapshot,
+	createBudgetAdmissionAuthority({
+		snapshot: f2.options.snapshot,
 		iacPricedSettlementTrust: { verify: () => false },
-		commit: (event) => events.push(clone(BudgetAuthorityEventSchema, event)),
-	});
-	ledger.reserve({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		quote,
-		iacPricingPin: pin,
-		identity,
-		expectedSeq: 0,
-		now,
-	});
-	const firstEvent = events[0];
-	if (!firstEvent) throw new Error("missing event");
-	const forged = clone(BudgetAuthorityEventSchema, firstEvent);
-	const account = forged.snapshot?.providerAccounts[0];
-	const reservation = forged.reservations[0];
-	const exposure = reservation?.providerAccounts[0];
-	if (!forged.snapshot || !account || !reservation || !exposure)
-		throw new Error("missing reservation data");
+		commit: (e) => ev2.push(clone(BudgetAuthorityEventSchema, e)),
+	}).reserve(pricedInput(f2.quote, 0, pin2));
+	const first = ev2[0];
+	if (!first) throw new Error("missing event");
+	const forged = clone(BudgetAuthorityEventSchema, first);
+	const a2 = forged.snapshot?.providerAccounts[0];
+	const r2 = forged.reservations[0];
+	const ex2 = r2?.providerAccounts[0];
+	if (!forged.snapshot || !a2 || !r2 || !ex2) throw new Error("missing data");
 	forged.type = "budget.ExecutionClaimed";
 	forged.snapshot.seq++;
-	forged.snapshot.reservedMicros = 0;
-	account.reservedMicros = 0;
-	reservation.ledgerSeq++;
-	reservation.executionDigest = "exec:1";
-	reservation.reservedMicros = 0;
-	exposure.liabilityMicros = 0;
-	events.push(forged);
+	forged.snapshot.reservedMicros =
+		a2.reservedMicros =
+		r2.reservedMicros =
+		ex2.liabilityMicros =
+			0;
+	r2.ledgerSeq++;
+	r2.executionDigest = "exec:1";
+	ev2.push(forged);
 	expect(() =>
 		createBudgetAdmissionAuthority({
-			snapshot: options.snapshot,
-			priorEvents: events,
+			snapshot: f2.options.snapshot,
+			priorEvents: ev2,
 		}),
 	).toThrow();
+
+	const f3 = fixture();
+	withSqlite(f3.options, (ledger) => {
+		ledger.reserveUnbounded(f3.unpriced);
+		ledger.claimExecution({
+			reservationId: f3.unpriced.reservationId,
+			requestDigest: f3.unpriced.requestDigest,
+			executionDigest: "exec:1",
+			expectedSeq: 1,
+		});
+		ledger.settle(
+			f3.unpriced.reservationId,
+			1_200_000,
+			makeUnpricedEv(f3.unpriced, 1_200_000),
+		);
+	});
+	const db = new DatabaseSync(f3.options.path);
+	const row = db.prepare("SELECT body FROM budget_events WHERE seq=3").get();
+	if (!isJsonString(row?.body)) throw new Error("settlement missing");
+	const parsed = fromJsonString(BudgetAuthorityEventSchema, row.body);
+	if (!parsed.snapshot?.providerAccounts[0])
+		throw new Error("settlement snapshot missing");
+	parsed.snapshot.spentMicros =
+		parsed.snapshot.providerAccounts[0].spentMicros = 0;
+	db.prepare("UPDATE budget_events SET body=? WHERE seq=3").run(
+		toJsonString(BudgetAuthorityEventSchema, parsed),
+	);
+	db.close();
+	withSqlite(f3.options, (reopened) =>
+		expect(() => reopened.read(now)).toThrow(),
+	);
 });
 
-it("keeps legacy priced holds readable but cannot start or revalidate without settlement trust", () => {
+it("keeps legacy priced holds readable and gates claim/revalidation on settlement trust", () => {
 	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const requestId = "priced";
+	const { fields, pin } = makePin(quote);
 	const requestDigest = stableHash({
-		requestId,
+		requestId: "priced",
 		targetId: "yard-a",
 		tenantId: "tenant-a",
 		financialPlanHash: quote.financialPlanHash,
@@ -941,40 +914,27 @@ it("keeps legacy priced holds readable but cannot start or revalidate without se
 		requestDigest,
 		planDigest: fields.planDigest,
 	});
-	const pin = create(IacPricingPinSchema, {
-		...fields,
-		validUntil: quote.validUntil,
-	});
 	const events: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
 		[];
-	const trust = { verify: () => false };
 	const writer = createBudgetAdmissionAuthority({
 		snapshot: options.snapshot,
-		iacPricedSettlementTrust: trust,
-		commit: (event) => events.push(clone(BudgetAuthorityEventSchema, event)),
+		iacPricedSettlementTrust: { verify: () => false },
+		commit: (e) => events.push(clone(BudgetAuthorityEventSchema, e)),
 	});
-	const input = {
-		reservationId: requestId,
-		requestDigest,
-		quote,
-		iacPricingPin: pin,
-		identity,
-		expectedSeq: 0,
-		now,
-	};
+	const input = pricedInput(quote, 0, pin);
 	writer.reserve(input);
 	const untrusted = createBudgetAdmissionAuthority({
 		snapshot: options.snapshot,
 		priorEvents: events,
 	});
-	expect(untrusted.lookup(requestId)).toMatchObject({
+	expect(untrusted.lookup("priced")).toMatchObject({
 		status: "held",
 		reservedMicros: 1_000_000,
 	});
 	expect(untrusted.reserve(input)).toMatchObject({ status: "held" });
 	expect(() =>
 		untrusted.claimExecution({
-			reservationId: requestId,
+			reservationId: "priced",
 			requestDigest,
 			executionDigest,
 			expectedSeq: 1,
@@ -982,7 +942,7 @@ it("keeps legacy priced holds readable but cannot start or revalidate without se
 	).toThrow("settlement authority");
 	expect(untrusted.read(now).reservedMicros).toBe(1_000_000);
 	writer.claimExecution({
-		reservationId: requestId,
+		reservationId: "priced",
 		requestDigest,
 		executionDigest,
 		expectedSeq: 1,
@@ -993,15 +953,15 @@ it("keeps legacy priced holds readable but cannot start or revalidate without se
 	});
 	expect(
 		claimed.claimExecution({
-			reservationId: requestId,
+			reservationId: "priced",
 			requestDigest,
 			executionDigest,
 			expectedSeq: 2,
 		}),
 	).toMatchObject({ status: "held", executionDigest });
-	const revalidation = {
-		reservationId: requestId,
-		requestId,
+	const rev = {
+		reservationId: "priced",
+		requestId: "priced",
 		targetId: "yard-a",
 		tenantId: "tenant-a",
 		requestDigest,
@@ -1011,242 +971,79 @@ it("keeps legacy priced holds readable but cannot start or revalidate without se
 		quoteHash: fields.quoteHash,
 		now,
 	};
-	expect(claimed.revalidatePriced(revalidation)).toBe(false);
-	expect(writer.revalidatePriced(revalidation)).toBe(true);
+	expect([claimed.revalidatePriced(rev), writer.revalidatePriced(rev)]).toEqual(
+		[false, true],
+	);
 });
 
-it("rejects a priced IaC settlement journal that omits recorded charges", () => {
-	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const pin = create(IacPricingPinSchema, {
-		...fields,
-		validUntil: quote.validUntil,
-	});
-	const events: ReturnType<typeof create<typeof BudgetAuthorityEventSchema>>[] =
-		[];
-	const trust: IacPricedSettlementTrust = {
-		verify: ({ reservation, actualMicros, evidence }) =>
-			reservation.reservationId === "priced" &&
-			reservation.executionDigest === "exec:1" &&
-			actualMicros === 500_000 &&
-			evidence.financeSignature === "trusted",
-	};
-	const ledger = createBudgetAdmissionAuthority({
-		snapshot: options.snapshot,
-		iacPricedSettlementTrust: trust,
-		commit: (event) => events.push(clone(BudgetAuthorityEventSchema, event)),
-	});
-	ledger.reserve({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		quote,
-		iacPricingPin: pin,
-		identity,
-		expectedSeq: 0,
-		now,
-	});
-	ledger.claimExecution({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	ledger.settle("priced", 500_000, {
-		financeSignature: "trusted",
-		usageEvidenceRef: "usage:1",
-		sourceStoppedEvidenceRef: "stop:1",
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 500_000,
-			}),
-		],
-	});
-	expect(() =>
-		createBudgetAdmissionAuthority({
-			snapshot: options.snapshot,
-			priorEvents: events,
-			iacPricedSettlementTrust: trust,
-		}),
-	).not.toThrow();
-	const settlement = events.at(-1);
-	if (!settlement?.snapshot) throw new Error("missing settlement");
-	const account = settlement.snapshot.providerAccounts[0];
-	if (!account) throw new Error("missing provider account");
-	settlement.snapshot.spentMicros = 0;
-	account.spentMicros = 0;
-	expect(() =>
-		createBudgetAdmissionAuthority({
-			snapshot: options.snapshot,
-			priorEvents: events,
-			iacPricedSettlementTrust: trust,
-		}),
-	).toThrow();
-});
-
-it("fails closed when a persisted SQLite settlement omits authenticated spend", () => {
-	const { options, unpriced } = fixture();
-	const ledger = createSqliteBudgetAdmissionAuthority(options);
-	ledger.reserveUnbounded(unpriced);
-	ledger.claimExecution({
-		reservationId: unpriced.reservationId,
-		requestDigest: unpriced.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	ledger.settle(unpriced.reservationId, 1_200_000, {
-		usageEvidenceRef: "usage:1",
-		sourceStoppedEvidenceRef: "stop:1",
-		financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:1200000:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":1200000}]`,
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 1_200_000,
-			}),
-		],
-	});
-	ledger.close();
-	const database = new DatabaseSync(options.path);
-	const persisted = database
-		.prepare("SELECT body FROM budget_events WHERE seq=3")
-		.get();
-	if (!isJsonString(persisted?.body)) throw new Error("settlement missing");
-	const event = fromJsonString(BudgetAuthorityEventSchema, persisted.body);
-	if (!event.snapshot?.providerAccounts[0])
-		throw new Error("settlement snapshot missing");
-	event.snapshot.spentMicros = 0;
-	event.snapshot.providerAccounts[0].spentMicros = 0;
-	database
-		.prepare("UPDATE budget_events SET body=? WHERE seq=3")
-		.run(toJsonString(BudgetAuthorityEventSchema, event));
-	database.close();
-	const reopened = createSqliteBudgetAdmissionAuthority(options);
-	expect(() => reopened.read(now)).toThrow();
-	reopened.close();
-});
-
-it("replays an authenticated settlement against the same pre-settlement reservation", () => {
-	const { options, unpriced } = fixture();
-	const trusted = options.unpricedScopeTrust.settlement;
-	const ledger = createSqliteBudgetAdmissionAuthority({
-		...options,
-		unpricedScopeTrust: {
-			...options.unpricedScopeTrust,
-			settlement: (input) =>
-				input.reservation.status === "held" && trusted(input),
+it("enforces authenticated priced & unpriced settlement replay, trust verification, and evidence immutability", () => {
+	const fUnp = fixture();
+	const trusted = fUnp.options.unpricedScopeTrust.settlement;
+	withSqlite(
+		{
+			...fUnp.options,
+			unpricedScopeTrust: {
+				...fUnp.options.unpricedScopeTrust,
+				settlement: (input) =>
+					input.reservation.status === "held" && trusted(input),
+			},
 		},
-	});
-	ledger.reserveUnbounded(unpriced);
-	ledger.claimExecution({
-		reservationId: unpriced.reservationId,
-		requestDigest: unpriced.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	const evidence = {
-		usageEvidenceRef: "usage:1",
-		sourceStoppedEvidenceRef: "stop:1",
-		financeSignature: `${unpriced.reservationId}:exec:1:${unpriced.inventoryHash}:1200000:usage:1:stop:1:[{"providerAccountId":"account-a","liabilityMicros":1200000}]`,
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 1_200_000,
-			}),
-		],
-	};
-	ledger.settle(unpriced.reservationId, 1_200_000, evidence);
-	expect(
-		ledger.settle(unpriced.reservationId, 1_200_000, evidence).status,
-	).toBe("settled");
-	expect(() => ledger.settle(unpriced.reservationId, 0, evidence)).toThrow();
-	const afterSettlement = ledger.read(now);
-	expect(afterSettlement.spentMicros).toBe(1_200_000);
-	if (!afterSettlement.identity) throw new Error("identity missing");
-	afterSettlement.identity.policyRevision = "r2";
-	ledger.configure(afterSettlement, afterSettlement.seq, now);
-	expect(ledger.read(now).spentMicros).toBe(1_200_000);
-	ledger.close();
-});
+		(ledger) => {
+			ledger.reserveUnbounded(fUnp.unpriced);
+			ledger.claimExecution({
+				reservationId: fUnp.unpriced.reservationId,
+				requestDigest: fUnp.unpriced.requestDigest,
+				executionDigest: "exec:1",
+				expectedSeq: 1,
+			});
+			const ev = makeUnpricedEv(fUnp.unpriced, 1_200_000);
+			ledger.settle(fUnp.unpriced.reservationId, 1_200_000, ev);
+			expect(
+				ledger.settle(fUnp.unpriced.reservationId, 1_200_000, ev).status,
+			).toBe("settled");
+			expect(() => ledger.settle(fUnp.unpriced.reservationId, 0, ev)).toThrow();
+			const after = ledger.read(now);
+			expect(after.spentMicros).toBe(1_200_000);
+			if (!after.identity) throw new Error("identity missing");
+			after.identity.policyRevision = "r2";
+			ledger.configure(after, after.seq, now);
+			expect(ledger.read(now).spentMicros).toBe(1_200_000);
+		},
+	);
 
-it("retains claimed priced IaC exposure until final usage and permanent source stop are independently authenticated", () => {
-	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const pin = create(IacPricingPinSchema, {
-		...fields,
-		validUntil: quote.validUntil,
-	});
-	const ledger = createSqliteBudgetAdmissionAuthority({
-		...options,
-		iacPricedSettlementTrust: { verify: () => false },
-	});
-	ledger.reserve({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		quote,
-		iacPricingPin: pin,
-		identity,
-		expectedSeq: 0,
-		now,
-	});
-	ledger.claimExecution({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	expect(() =>
-		ledger.settle("priced", 0, {
-			usageEvidenceRef: "fabricated",
-			sourceStoppedEvidenceRef: "fabricated",
-			providerAccounts: [
-				create(ProviderAccountExposureSchema, {
-					providerAccountId: "account-a",
-					liabilityMicros: 0,
+	const fFab = fixture();
+	const { pin: pinFab } = makePin(fFab.quote);
+	withSqlite(
+		{ ...fFab.options, iacPricedSettlementTrust: { verify: () => false } },
+		(ledger) => {
+			claimPriced(ledger, fFab.quote, pinFab);
+			expect(() =>
+				ledger.settle("priced", 0, {
+					usageEvidenceRef: "fabricated",
+					sourceStoppedEvidenceRef: "fabricated",
+					providerAccounts: [makeExp("account-a", 0)],
 				}),
-			],
-		}),
-	).toThrow();
-	expect(ledger.lookup("priced")?.status).toBe("held");
-	expect(ledger.read(now).reservedMicros).toBe(1_000_000);
-	ledger.close();
-});
+			).toThrow();
+			expect([
+				ledger.lookup("priced")?.status,
+				ledger.read(now).reservedMicros,
+			]).toEqual(["held", 1_000_000]);
+		},
+	);
 
-it("replays exact authenticated priced settlement and rejects forged settlement evidence", () => {
-	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const pin = create(IacPricingPinSchema, {
-		...fields,
-		validUntil: quote.validUntil,
-	});
+	const fExact = fixture();
+	const { pin: pinExact } = makePin(fExact.quote);
+	const evExact: ReturnType<
+		typeof create<typeof BudgetAuthorityEventSchema>
+	>[] = [];
 	const trust: IacPricedSettlementTrust = {
 		verify: ({ reservation, actualMicros, evidence }) =>
 			reservation.status === "held" &&
 			reservation.identity?.tenantId === "tenant-a" &&
 			reservation.reservationId === "priced" &&
-			reservation.requestDigest === quote.requestDigest &&
+			reservation.requestDigest === fExact.quote.requestDigest &&
 			reservation.executionDigest === "exec:1" &&
-			reservation.financialPlanHash === quote.financialPlanHash &&
+			reservation.financialPlanHash === fExact.quote.financialPlanHash &&
 			actualMicros === 500_000 &&
 			evidence.usageEvidenceRef === "usage:1" &&
 			evidence.sourceStoppedEvidenceRef === "stop:1" &&
@@ -1255,116 +1052,93 @@ it("replays exact authenticated priced settlement and rejects forged settlement 
 			evidence.providerAccounts[0]?.providerAccountId === "account-a" &&
 			evidence.providerAccounts[0]?.liabilityMicros === 500_000,
 	};
-	const ledger = createSqliteBudgetAdmissionAuthority({
-		...options,
+	const lExact = createBudgetAdmissionAuthority({
+		snapshot: fExact.options.snapshot,
 		iacPricedSettlementTrust: trust,
+		commit: (e) => evExact.push(clone(BudgetAuthorityEventSchema, e)),
 	});
-	ledger.reserve({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		quote,
-		iacPricingPin: pin,
-		identity,
-		expectedSeq: 0,
-		now,
-	});
-	ledger.claimExecution({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	const evidence = {
+	claimPriced(lExact, fExact.quote, pinExact);
+	const proofExact = {
 		usageEvidenceRef: "usage:1",
 		sourceStoppedEvidenceRef: "stop:1",
 		financeSignature: "signed-exact-claim",
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 500_000,
-			}),
-		],
+		providerAccounts: [makeExp("account-a", 500_000)],
 	};
+	lExact.settle("priced", 500_000, proofExact);
 	expect(() =>
-		ledger.settle("priced", 500_000, {
-			...evidence,
-			financeSignature: "forged",
+		createBudgetAdmissionAuthority({
+			snapshot: fExact.options.snapshot,
+			priorEvents: evExact,
+			iacPricedSettlementTrust: trust,
+		}),
+	).not.toThrow();
+	const sExact = evExact.at(-1);
+	const aExact = sExact?.snapshot?.providerAccounts[0];
+	if (!sExact?.snapshot || !aExact) throw new Error("missing settlement");
+	sExact.snapshot.spentMicros = aExact.spentMicros = 0;
+	expect(() =>
+		createBudgetAdmissionAuthority({
+			snapshot: fExact.options.snapshot,
+			priorEvents: evExact,
+			iacPricedSettlementTrust: trust,
 		}),
 	).toThrow();
-	expect(() => ledger.settle("priced", 500_001, evidence)).toThrow();
-	expect(ledger.lookup("priced")?.status).toBe("held");
-	ledger.settle("priced", 500_000, evidence);
-	expect(ledger.read(now).spentMicros).toBe(500_000);
-	expect(ledger.settle("priced", 500_000, evidence).status).toBe("settled");
-	expect(() => ledger.settle("priced", 0, evidence)).toThrow();
-	ledger.close();
-	const reopened = createSqliteBudgetAdmissionAuthority({
-		...options,
-		iacPricedSettlementTrust: trust,
-	});
-	expect(reopened.lookup("priced")?.status).toBe("settled");
-	reopened.close();
-	const missingTrust = createSqliteBudgetAdmissionAuthority(options);
-	expect(() => missingTrust.read(now)).toThrow();
-	missingTrust.close();
-});
 
-it("books the same settlement evidence that the priced verifier authenticated", () => {
-	const { options, quote } = fixture();
-	const fields = {
-		planDigest: `sha256:${"a".repeat(64)}`,
-		inventoryHash: `sha256:${"b".repeat(64)}`,
-		modelHash: `sha256:${"c".repeat(64)}`,
-		quoteHash: `sha256:${"d".repeat(64)}`,
-		evidenceHash: `sha256:${"e".repeat(64)}`,
-	};
-	quote.financialPlanHash = stableHash(fields);
-	const trust: IacPricedSettlementTrust = {
-		verify: ({ reservation, actualMicros, evidence }) =>
-			reservation.reservationId === "priced" &&
-			actualMicros === 100 &&
-			evidence.financeSignature === "signed" &&
-			evidence.sourceStoppedEvidenceRef === "trusted-stop",
-	};
-	const ledger = createSqliteBudgetAdmissionAuthority({
-		...options,
-		iacPricedSettlementTrust: trust,
-	});
-	ledger.reserve({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		quote,
-		iacPricingPin: create(IacPricingPinSchema, {
-			...fields,
-			validUntil: quote.validUntil,
-		}),
-		identity,
-		expectedSeq: 0,
-		now,
-	});
-	ledger.claimExecution({
-		reservationId: "priced",
-		requestDigest: quote.requestDigest,
-		executionDigest: "exec:1",
-		expectedSeq: 1,
-	});
-	let reads = 0;
-	const evidence = {
-		usageEvidenceRef: "usage",
-		get sourceStoppedEvidenceRef() {
-			return ++reads <= 2 ? "trusted-stop" : "forged-stop";
+	withSqlite(
+		{ ...fExact.options, iacPricedSettlementTrust: trust },
+		(ledger) => {
+			claimPriced(ledger, fExact.quote, pinExact);
+			expect(() =>
+				ledger.settle("priced", 500_000, {
+					...proofExact,
+					financeSignature: "forged",
+				}),
+			).toThrow();
+			expect(() => ledger.settle("priced", 500_001, proofExact)).toThrow();
+			expect(ledger.lookup("priced")?.status).toBe("held");
+			ledger.settle("priced", 500_000, proofExact);
+			expect([
+				ledger.read(now).spentMicros,
+				ledger.settle("priced", 500_000, proofExact).status,
+			]).toEqual([500_000, "settled"]);
+			expect(() => ledger.settle("priced", 0, proofExact)).toThrow();
 		},
-		financeSignature: "signed",
-		providerAccounts: [
-			create(ProviderAccountExposureSchema, {
-				providerAccountId: "account-a",
-				liabilityMicros: 100,
-			}),
-		],
-	};
-	ledger.settle("priced", 100, evidence);
-	expect(
-		ledger.lookup("priced")?.settlementEvidence?.sourceStoppedEvidenceRef,
-	).toBe("trusted-stop");
-	ledger.close();
+	);
+	withSqlite(
+		{ ...fExact.options, iacPricedSettlementTrust: trust },
+		(reopened) => expect(reopened.lookup("priced")?.status).toBe("settled"),
+	);
+	withSqlite(fExact.options, (missingTrust) =>
+		expect(() => missingTrust.read(now)).toThrow(),
+	);
+
+	const fGet = fixture();
+	const { pin: pinGet } = makePin(fGet.quote);
+	withSqlite(
+		{
+			...fGet.options,
+			iacPricedSettlementTrust: {
+				verify: ({ reservation, actualMicros, evidence }) =>
+					reservation.reservationId === "priced" &&
+					actualMicros === 100 &&
+					evidence.financeSignature === "signed" &&
+					evidence.sourceStoppedEvidenceRef === "trusted-stop",
+			},
+		},
+		(ledger) => {
+			claimPriced(ledger, fGet.quote, pinGet);
+			let reads = 0;
+			ledger.settle("priced", 100, {
+				usageEvidenceRef: "usage",
+				get sourceStoppedEvidenceRef() {
+					return ++reads <= 2 ? "trusted-stop" : "forged-stop";
+				},
+				financeSignature: "signed",
+				providerAccounts: [makeExp("account-a", 100)],
+			});
+			expect(
+				ledger.lookup("priced")?.settlementEvidence?.sourceStoppedEvidenceRef,
+			).toBe("trusted-stop");
+		},
+	);
 });

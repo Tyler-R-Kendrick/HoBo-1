@@ -1,0 +1,20 @@
+name: Run example fixture
+inputs:
+  fixture:
+    required: true
+  run-id:
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Run example fixture
+      shell: bash
+      run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture "${{ inputs.fixture }}" --phase deploy-and-assert --run-id "${{ inputs.run-id }}"
+    - name: Tear down example fixture
+      if: always()
+      shell: bash
+      run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture "${{ inputs.fixture }}" --phase teardown --run-id "${{ inputs.run-id }}"
+    - name: Sweep example orphans
+      if: always()
+      shell: bash
+      run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture "${{ inputs.fixture }}" --phase sweep-orphans --run-id "${{ inputs.run-id }}"

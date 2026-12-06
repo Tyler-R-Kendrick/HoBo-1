@@ -249,13 +249,17 @@ test("milestone: replaying the journal twice emits each threshold signal exactly
 	});
 
 	const revision = journal.getStreamHead(stream)?.revision ?? 0;
-	const blind = await journal.append(
-		stream,
-		budgetSignalEventInputs(first.fold.signals),
-		{ expectedSeq: revision, actor, tenant: "tenant-a" },
-	);
+	const signalInputs = budgetSignalEventInputs(first.fold.signals);
+	const blind = await journal.append(stream, signalInputs, {
+		expectedSeq: revision,
+		actor,
+		tenant: "tenant-a",
+	});
 	assert.equal(blind.appended.length, 0);
 	assert.equal(blind.deduped.length, 6);
+	assert.equal(JSON.stringify(first.fold.signals).includes("$typeName"), false);
+	assert.equal(JSON.stringify(signalInputs).includes("$typeName"), false);
+	assert.equal(JSON.stringify(first.fold.signals).includes("$unknown"), false);
 
 	journal.close();
 });

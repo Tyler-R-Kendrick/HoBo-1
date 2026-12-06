@@ -203,6 +203,36 @@ function fixture() {
 	return { receiver, finance, trust, quote, base, input, evidence };
 }
 
+function signWithReceiver(
+	receiptJson: string,
+	privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"],
+) {
+	const { signature: _ignored, ...body } = JSON.parse(receiptJson);
+	return JSON.stringify({
+		...body,
+		signature: sign(
+			null,
+			Buffer.from(canonicalFenceOperationReceipt(body)),
+			privateKey,
+		).toString("base64url"),
+	});
+}
+
+function signFinance(
+	reservation: Parameters<typeof canonicalBudgetFenceSettlement>[0],
+	actualMicros: number,
+	evidence: Parameters<typeof canonicalBudgetFenceSettlement>[2],
+	privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"],
+) {
+	return sign(
+		null,
+		Buffer.from(
+			canonicalBudgetFenceSettlement(reservation, actualMicros, evidence),
+		),
+		privateKey,
+	).toString("base64url");
+}
+
 describe("receiver-bound budget settlement", () => {
 	it("accepts an authenticated fence guard as the priced IaC settlement authority", () => {
 		const f = fixture();
@@ -218,14 +248,18 @@ describe("receiver-bound budget settlement", () => {
 		f.quote.financialPlanHash = financialPlanHash;
 		const trust = {
 			...f.trust,
-			receivers: f.trust.receivers.map((receiver) => ({
-				...receiver,
+			receivers: f.trust.receivers.map((r) => ({
+				...r,
 				destination: destinationWithPlan,
 			})),
 		};
 		const authority = createBudgetAdmissionAuthority({
 			snapshot: f.base,
 			fenceTrust: trust,
+		});
+		const iacPricingPin = create(IacPricingPinSchema, {
+			...fields,
+			validUntil: f.quote.validUntil,
 		});
 		expect(() =>
 			authority.reserve({
@@ -235,10 +269,7 @@ describe("receiver-bound budget settlement", () => {
 					destination: destinationWithPlan,
 					financeKeyId: "unknown",
 				},
-				iacPricingPin: create(IacPricingPinSchema, {
-					...fields,
-					validUntil: f.quote.validUntil,
-				}),
+				iacPricingPin,
 			}),
 		).toThrow("independently enrolled");
 		expect(authority.read(now).reservedMicros).toBe(0);
@@ -248,10 +279,7 @@ describe("receiver-bound budget settlement", () => {
 				...fenceRequest,
 				destination: destinationWithPlan,
 			},
-			iacPricingPin: create(IacPricingPinSchema, {
-				...fields,
-				validUntil: f.quote.validUntil,
-			}),
+			iacPricingPin,
 		});
 		expect(held.fenceSettlementGuard).toBeDefined();
 		expect(
@@ -262,6 +290,7 @@ describe("receiver-bound budget settlement", () => {
 			}),
 		).toMatchObject({ status: "held", executionDigest: EXECUTION });
 	});
+
 	it("retains claimed funds until both the exact receiver and finance authorities sign", () => {
 		const f = fixture();
 		const authority = createBudgetAdmissionAuthority({
@@ -273,10 +302,17 @@ describe("receiver-bound budget settlement", () => {
 			/^sha256:[a-f0-9]{64}$/u,
 		);
 		if (!held.fenceSettlementGuard) throw new Error("guard missing");
-		const wireGuard = JSON.parse(
-			toJsonString(BudgetFenceSettlementGuardSchema, held.fenceSettlementGuard),
-		);
-		expect(Object.hasOwn(wireGuard, "scopeTenant")).toBe(false);
+		expect(
+			Object.hasOwn(
+				JSON.parse(
+					toJsonString(
+						BudgetFenceSettlementGuardSchema,
+						held.fenceSettlementGuard,
+					),
+				),
+				"scopeTenant",
+			),
+		).toBe(false);
 		expect(() =>
 			authority.claimExecution({
 				reservationId: "reservation-1",
@@ -331,6 +367,9 @@ describe("receiver-bound budget settlement", () => {
 			snapshot: f.base,
 			fenceTrust: f.trust,
 		});
+		const r0 = f.trust.receivers[0];
+		const fin0 = f.trust.finance[0];
+		if (!r0 || !fin0) throw new Error("enrollment missing");
 		expect(() =>
 			authority.reserve({
 				...f.input,
@@ -349,42 +388,6 @@ describe("receiver-bound budget settlement", () => {
 				},
 			}),
 		).toThrow("enrolled receiver");
-		const receiverEnrollment = f.trust.receivers[0];
-		const financeEnrollment = f.trust.finance[0];
-		if (!receiverEnrollment || !financeEnrollment)
-			throw new Error("enrollment missing");
-		const sameSigner = createBudgetAdmissionAuthority({
-			snapshot: f.base,
-			fenceTrust: {
-				...f.trust,
-				finance: [
-					{ ...financeEnrollment, publicKey: receiverEnrollment.publicKey },
-				],
-			},
-		});
-		expect(() => sameSigner.reserve(f.input)).toThrow("enrolled receiver");
-		const foreignPlanDestination = {
-			...destination,
-			planHash: `sha256:${"9".repeat(64)}`,
-		};
-		const wrongPlan = createBudgetAdmissionAuthority({
-			snapshot: f.base,
-			fenceTrust: {
-				...f.trust,
-				receivers: [
-					{ ...receiverEnrollment, destination: foreignPlanDestination },
-				],
-			},
-		});
-		expect(() =>
-			wrongPlan.reserve({
-				...f.input,
-				fenceSettlementGuard: {
-					...fenceRequest,
-					destination: foreignPlanDestination,
-				},
-			}),
-		).toThrow("financial plan");
 		expect(() =>
 			authority.reserve({
 				...f.input,
@@ -409,6 +412,31 @@ describe("receiver-bound budget settlement", () => {
 				},
 			}),
 		).toThrow("invalid fenced route guard");
+		expect(() =>
+			createBudgetAdmissionAuthority({
+				snapshot: f.base,
+				fenceTrust: {
+					...f.trust,
+					finance: [{ ...fin0, publicKey: r0.publicKey }],
+				},
+			}).reserve(f.input),
+		).toThrow("enrolled receiver");
+		const foreignPlanDest = {
+			...destination,
+			planHash: `sha256:${"9".repeat(64)}`,
+		};
+		expect(() =>
+			createBudgetAdmissionAuthority({
+				snapshot: f.base,
+				fenceTrust: {
+					...f.trust,
+					receivers: [{ ...r0, destination: foreignPlanDest }],
+				},
+			}).reserve({
+				...f.input,
+				fenceSettlementGuard: { ...fenceRequest, destination: foreignPlanDest },
+			}),
+		).toThrow("financial plan");
 		expect(authority.read(now).reservedMicros).toBe(0);
 		authority.reserve(f.input);
 		const { fenceSettlementGuard, ...withoutGuard } = f.input;
@@ -420,22 +448,18 @@ describe("receiver-bound budget settlement", () => {
 			{ desiredSetId: "newer-desired" },
 			{ migrationId: "other-migration" },
 			{ decisionHead: "6" },
-		])
+			{ logicalCampId: "other-camp" },
+		]) {
 			expect(() =>
 				authority.reserve({
 					...f.input,
 					fenceSettlementGuard: { ...fenceRequest, ...changed },
 				}),
 			).toThrow("replay differs");
-		expect(() =>
-			authority.reserve({
-				...f.input,
-				fenceSettlementGuard: { ...fenceRequest, logicalCampId: "other-camp" },
-			}),
-		).toThrow("replay differs");
+		}
 	});
 
-	it("rejects a foreign receiver receipt even when finance signs it", () => {
+	it("rejects foreign receiver signatures and cross-reservation receipt reuse", () => {
 		const f = fixture();
 		const authority = createBudgetAdmissionAuthority({
 			snapshot: f.base,
@@ -450,60 +474,37 @@ describe("receiver-bound budget settlement", () => {
 		const reservation = authority.lookup("reservation-1");
 		if (!reservation) throw new Error("reservation missing");
 		const valid = f.evidence(reservation);
-		const receipt = JSON.parse(valid.fenceOperationReceiptJson);
-		const attacker = generateKeyPairSync("ed25519");
-		const { signature: _ignored, ...body } = receipt;
-		const forged = {
-			...body,
-			signature: sign(
-				null,
-				Buffer.from(canonicalFenceOperationReceipt(body)),
-				attacker.privateKey,
-			).toString("base64url"),
-		};
 		const unsigned = {
 			...valid,
-			fenceOperationReceiptJson: JSON.stringify(forged),
+			fenceOperationReceiptJson: signWithReceiver(
+				valid.fenceOperationReceiptJson,
+				generateKeyPairSync("ed25519").privateKey,
+			),
 		};
-		const proof = {
-			...unsigned,
-			financeSignature: sign(
-				null,
-				Buffer.from(canonicalBudgetFenceSettlement(reservation, 30, unsigned)),
-				f.finance.privateKey,
-			).toString("base64url"),
-		};
-		expect(() => authority.settle("reservation-1", 30, proof)).toThrow(
-			"receiver signature invalid",
-		);
+		expect(() =>
+			authority.settle("reservation-1", 30, {
+				...unsigned,
+				financeSignature: signFinance(
+					reservation,
+					30,
+					unsigned,
+					f.finance.privateKey,
+				),
+			}),
+		).toThrow("receiver signature invalid");
 		expect(authority.read(now).reservedMicros).toBe(60);
-	});
 
-	it("cannot reuse a committed receipt for another budget reservation", () => {
-		const f = fixture();
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: f.base,
-			fenceTrust: f.trust,
-		});
-		authority.reserve(f.input);
-		authority.claimExecution({
-			reservationId: "reservation-1",
-			requestDigest: REQUEST,
-			executionDigest: EXECUTION,
-		});
-		const first = f.evidence(authority.lookup("reservation-1"));
-		const secondInput = {
+		authority.reserve({
 			...f.input,
 			reservationId: "reservation-2",
 			expectedSeq: authority.read(now).seq,
-		};
-		authority.reserve(secondInput);
+		});
 		authority.claimExecution({
 			reservationId: "reservation-2",
 			requestDigest: REQUEST,
 			executionDigest: EXECUTION,
 		});
-		expect(() => authority.settle("reservation-2", 30, first)).toThrow(
+		expect(() => authority.settle("reservation-2", 30, valid)).toThrow(
 			"receipt scope mismatch",
 		);
 		expect(authority.read(now).reservedMicros).toBe(120);
@@ -511,17 +512,13 @@ describe("receiver-bound budget settlement", () => {
 
 	it("replays signed history and rejects a stripped guard, modified receipt or missing enrollment", () => {
 		const f = fixture();
-		const events: Parameters<
-			typeof createBudgetAdmissionAuthority
-		>[0]["priorEvents"] extends readonly (infer E)[] | undefined
-			? E[]
-			: never = [];
+		const events: NonNullable<
+			Parameters<typeof createBudgetAdmissionAuthority>[0]["priorEvents"]
+		>[number][] = [];
 		const authority = createBudgetAdmissionAuthority({
 			snapshot: f.base,
 			fenceTrust: f.trust,
-			commit: (event) => {
-				events.push(event);
-			},
+			commit: (e) => events.push(e),
 		});
 		authority.reserve(f.input);
 		authority.claimExecution({
@@ -529,8 +526,11 @@ describe("receiver-bound budget settlement", () => {
 			requestDigest: REQUEST,
 			executionDigest: EXECUTION,
 		});
-		const proof = f.evidence(authority.lookup("reservation-1"));
-		authority.settle("reservation-1", 30, proof);
+		authority.settle(
+			"reservation-1",
+			30,
+			f.evidence(authority.lookup("reservation-1")),
+		);
 		const reopen = (
 			priorEvents = events,
 			fenceTrust: BudgetFenceTrust | null = f.trust,
@@ -550,52 +550,55 @@ describe("receiver-bound budget settlement", () => {
 				receivers: [{ ...enrolledReceiver, sourceScopeTenant: "other-scope" }],
 			}),
 		).toThrow("independently enrolled");
-		const removed = events.map((event) =>
-			clone(BudgetAuthorityEventSchema, event),
-		);
-		const row = removed[1]?.reservations[0];
-		if (!row) throw new Error("fixture missing");
-		row.fenceSettlementGuard = undefined;
-		expect(() => reopen(removed)).toThrow("immutable fenced reservation");
-		const reallocated = events.map((event) =>
-			clone(BudgetAuthorityEventSchema, event),
-		);
-		const exposure = reallocated[1]?.reservations[0]?.providerAccounts[0];
-		if (!exposure) throw new Error("fixture exposure missing");
-		exposure.liabilityMicros = 0;
-		expect(() => reopen(reallocated)).toThrow("immutable fenced reservation");
-		const forged = events.map((event) =>
-			clone(BudgetAuthorityEventSchema, event),
-		);
-		const settled = forged[2]?.reservations[0];
-		if (!settled?.settlementEvidence) throw new Error("fixture missing");
-		settled.settlementEvidence.financeSignature = "A".repeat(86);
-		expect(() => reopen(forged)).toThrow();
+		const mutate = (fn: (copy: typeof events) => void) => {
+			const copy = events.map((e) => clone(BudgetAuthorityEventSchema, e));
+			fn(copy);
+			return copy;
+		};
+		expect(() =>
+			reopen(
+				mutate((c) => {
+					if (!c[1]?.reservations[0]) throw new Error("fixture missing");
+					c[1].reservations[0].fenceSettlementGuard = undefined;
+				}),
+			),
+		).toThrow("immutable fenced reservation");
+		expect(() =>
+			reopen(
+				mutate((c) => {
+					const ex = c[1]?.reservations[0]?.providerAccounts[0];
+					if (!ex) throw new Error("fixture missing");
+					ex.liabilityMicros = 0;
+				}),
+			),
+		).toThrow("immutable fenced reservation");
+		expect(() =>
+			reopen(
+				mutate((c) => {
+					const se = c[2]?.reservations[0]?.settlementEvidence;
+					if (!se) throw new Error("fixture missing");
+					se.financeSignature = "A".repeat(86);
+				}),
+			),
+		).toThrow();
 	});
 
 	it("persists the guard across independent SQLite connections and restart", () => {
 		const f = fixture();
 		const dir = mkdtempSync(join(tmpdir(), "hobo-budget-fence-"));
 		const path = join(dir, "authority.sqlite");
-		let first:
-			| ReturnType<typeof createSqliteBudgetAdmissionAuthority>
-			| undefined;
-		let second:
-			| ReturnType<typeof createSqliteBudgetAdmissionAuthority>
-			| undefined;
+		const open = () =>
+			createSqliteBudgetAdmissionAuthority({
+				path,
+				snapshot: f.base,
+				fenceTrust: f.trust,
+				now: () => now,
+			});
+		let first: ReturnType<typeof open> | undefined;
+		let second: ReturnType<typeof open> | undefined;
 		try {
-			first = createSqliteBudgetAdmissionAuthority({
-				path,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
-			second = createSqliteBudgetAdmissionAuthority({
-				path,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
+			first = open();
+			second = open();
 			first.reserve(f.input);
 			second.claimExecution({
 				reservationId: "reservation-1",
@@ -610,25 +613,14 @@ describe("receiver-bound budget settlement", () => {
 				}),
 			).toThrow();
 			first.close();
-			first = undefined;
 			second.close();
-			second = undefined;
-			first = createSqliteBudgetAdmissionAuthority({
-				path,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
+			first = second = undefined;
+			first = open();
 			expect(first.read(now).reservedMicros).toBe(60);
 			expect(first.settle("reservation-1", 30, proof).status).toBe("settled");
 			first.close();
 			first = undefined;
-			second = createSqliteBudgetAdmissionAuthority({
-				path,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
+			second = open();
 			expect(second.settle("reservation-1", 30, proof).status).toBe("settled");
 			expect(second.read(now).spentMicros).toBe(30);
 		} finally {
@@ -649,24 +641,22 @@ it.runIf(!!process.env.HOBO_TEST_POSTGRES_URL)(
 		let pool: Pool | undefined;
 		try {
 			await admin.query(`CREATE SCHEMA "${schema}"`);
-			pool = new Pool({
+			const activePool = new Pool({
 				connectionString,
 				options: `-c search_path=${schema}`,
 				max: 4,
 			});
+			pool = activePool;
 			const f = fixture();
-			const first = createPostgresBudgetAdmissionAuthority({
-				pool,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
-			const second = createPostgresBudgetAdmissionAuthority({
-				pool,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
+			const mk = () =>
+				createPostgresBudgetAdmissionAuthority({
+					pool: activePool,
+					snapshot: f.base,
+					fenceTrust: f.trust,
+					now: () => now,
+				});
+			const first = mk();
+			const second = mk();
 			await first.initialize();
 			await first.reserve(f.input);
 			await second.claimExecution({
@@ -680,19 +670,16 @@ it.runIf(!!process.env.HOBO_TEST_POSTGRES_URL)(
 				second.settle("reservation-1", 30, proof),
 				second.release("reservation-1", true, "stale-unused"),
 			]);
-			expect(results[0]?.status).toBe("fulfilled");
-			expect(results[1]?.status).toBe("fulfilled");
-			expect(results[2]?.status).toBe("rejected");
+			expect(results.map((r) => r.status)).toEqual([
+				"fulfilled",
+				"fulfilled",
+				"rejected",
+			]);
 			expect(await second.read(now)).toMatchObject({
 				spentMicros: 30,
 				reservedMicros: 0,
 			});
-			const reopened = createPostgresBudgetAdmissionAuthority({
-				pool,
-				snapshot: f.base,
-				fenceTrust: f.trust,
-				now: () => now,
-			});
+			const reopened = mk();
 			expect((await reopened.lookup("reservation-1"))?.status).toBe("settled");
 			expect((await reopened.settle("reservation-1", 30, proof)).status).toBe(
 				"settled",
@@ -723,16 +710,14 @@ describe("receiver-bound budget settlement generated histories", () => {
 				(actual, markUncertain, attempts) => {
 					const f = fixture();
 					const attacker = generateKeyPairSync("ed25519");
-					const events: Parameters<
-						typeof createBudgetAdmissionAuthority
-					>[0]["priorEvents"] extends readonly (infer E)[] | undefined
-						? E[]
-						: never = [];
+					const events: NonNullable<
+						Parameters<typeof createBudgetAdmissionAuthority>[0]["priorEvents"]
+					>[number][] = [];
 					const authority = createBudgetAdmissionAuthority({
 						snapshot: f.base,
 						fenceTrust: f.trust,
-						commit(event) {
-							events.push(event);
+						commit(e) {
+							events.push(e);
 						},
 					});
 					authority.reserve(f.input);
@@ -742,8 +727,7 @@ describe("receiver-bound budget settlement generated histories", () => {
 						requestDigest: REQUEST,
 						executionDigest: EXECUTION,
 					};
-					const held = authority.lookup("reservation-1");
-					const proof = f.evidence(held, actual);
+					const proof = f.evidence(authority.lookup("reservation-1"), actual);
 					expect(() =>
 						authority.settle("reservation-1", actual, proof),
 					).toThrow();
@@ -758,82 +742,53 @@ describe("receiver-bound budget settlement generated histories", () => {
 						const eventCount = events.length;
 						let altered = proof;
 						let charged = actual;
-						switch (attack) {
-							case "receiver": {
-								const receipt = JSON.parse(proof.fenceOperationReceiptJson);
-								const { signature: _signature, ...body } = receipt;
-								const forged = {
-									...body,
-									signature: sign(
-										null,
-										Buffer.from(canonicalFenceOperationReceipt(body)),
-										attacker.privateKey,
-									).toString("base64url"),
-								};
-								const unsigned = {
-									...proof,
-									fenceOperationReceiptJson: JSON.stringify(forged),
-								};
-								altered = {
-									...unsigned,
-									financeSignature: sign(
-										null,
-										Buffer.from(
-											canonicalBudgetFenceSettlement(
-												reservation,
-												actual,
-												unsigned,
-											),
-										),
-										f.finance.privateKey,
-									).toString("base64url"),
-								};
-								break;
-							}
-							case "finance":
-								altered = {
-									...proof,
-									financeSignature: sign(
-										null,
-										Buffer.from(
-											canonicalBudgetFenceSettlement(
-												reservation,
-												actual,
-												proof,
-											),
-										),
-										attacker.privateKey,
-									).toString("base64url"),
-								};
-								break;
-							case "amount":
-								charged++;
-								break;
-							case "usage-reference":
-								altered = { ...proof, usageEvidenceRef: "substituted" };
-								break;
-							case "account-usage":
-								altered = {
-									...proof,
-									providerAccounts: proof.providerAccounts.map((row, index) =>
-										index === 0
-											? { ...row, liabilityMicros: row.liabilityMicros + 1 }
-											: row,
-									),
-								};
-								break;
-							case "receipt-scope": {
-								const receipt = JSON.parse(proof.fenceOperationReceiptJson);
-								altered = {
-									...proof,
-									fenceOperationReceiptJson: JSON.stringify({
-										...receipt,
-										operationId: "other-operation",
-									}),
-								};
-								break;
-							}
-						}
+						if (attack === "receiver") {
+							const unsigned = {
+								...proof,
+								fenceOperationReceiptJson: signWithReceiver(
+									proof.fenceOperationReceiptJson,
+									attacker.privateKey,
+								),
+							};
+							altered = {
+								...unsigned,
+								financeSignature: signFinance(
+									reservation,
+									actual,
+									unsigned,
+									f.finance.privateKey,
+								),
+							};
+						} else if (attack === "finance") {
+							altered = {
+								...proof,
+								financeSignature: signFinance(
+									reservation,
+									actual,
+									proof,
+									attacker.privateKey,
+								),
+							};
+						} else if (attack === "amount") charged++;
+						else if (attack === "usage-reference")
+							altered = { ...proof, usageEvidenceRef: "substituted" };
+						else if (attack === "account-usage")
+							altered = {
+								...proof,
+								providerAccounts: proof.providerAccounts.map((r, i) =>
+									i === 0
+										? { ...r, liabilityMicros: r.liabilityMicros + 1 }
+										: r,
+								),
+							};
+						else if (attack === "receipt-scope")
+							altered = {
+								...proof,
+								fenceOperationReceiptJson: JSON.stringify({
+									...JSON.parse(proof.fenceOperationReceiptJson),
+									operationId: "other-operation",
+								}),
+							};
 						expect(() =>
 							authority.settle("reservation-1", charged, altered),
 						).toThrow();

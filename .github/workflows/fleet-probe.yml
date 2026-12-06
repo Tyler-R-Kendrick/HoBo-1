@@ -1,7 +1,5 @@
 name: Fleet probe
 
-
-
 on:
   schedule:
     - cron: "*/5 * * * *"

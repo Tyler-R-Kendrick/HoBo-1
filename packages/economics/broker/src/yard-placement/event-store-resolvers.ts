@@ -1,14 +1,4 @@
-/**
- * Provider-owned resolvers for the Yard event-store fold slot.
- *
- * Each cloud/local provider registers a fold resolver that:
- *  1. Normalizes provider-native control-plane signals → yard.* events
- *  2. Optionally enriches fold state with provider-scoped projections
- *  3. Declares a PrimitiveResolverDescriptor on slot "event-store"
- *
- * The core fold (`foldYardEventStore`) remains provider-neutral; provider
- * resolvers wrap it after normalization.
- */
+
 import {
 	isJsonNumber,
 	isJsonObject,
@@ -27,7 +17,6 @@ import type {
 } from "./types.js";
 import { contentHashOf, YARD_INSTANCE_SCHEMA } from "./types.js";
 
-// public-contract: the resolver slot id that @hobo/broker callers and Yard registrations bind event stores to.
 export const EVENT_STORE_SLOT = "event-store" as const;
 
 export interface ProviderNativeSignal {
@@ -37,27 +26,16 @@ export interface ProviderNativeSignal {
 	readonly observedAt?: string;
 }
 
-/**
- * Provider fold resolver: deterministic lowering of provider signals + fold.
- */
 export interface YardEventStoreFoldResolver {
 	readonly descriptor: PrimitiveResolverDescriptor;
 	readonly providerId: string;
-	/**
-	 * Map provider-native control-plane signals into yard.* facts.
-	 * Must not emit credentials.
-	 */
+
 	normalize(signal: ProviderNativeSignal): readonly YardEvent[];
-	/** Initial empty projection for this provider scope. */
+
 	initialState(brokerId: string): YardEventStoreState;
-	/**
-	 * Fold a yard.* (or already-normalized) event. Default: core fold.
-	 * Providers may wrap to attach provider-scoped annotations only.
-	 */
+
 	fold(state: YardEventStoreState, event: YardEvent): YardEventStoreState;
-	/**
-	 * Apply a batch: normalize provider signals then fold all yard events.
-	 */
+
 	foldAll(
 		brokerId: string,
 		inputs: readonly (YardEvent | ProviderNativeSignal)[],
@@ -95,9 +73,6 @@ function asProviderNativeSignal(
 	};
 }
 
-/**
- * Shared base for provider fold resolvers. Subclasses override normalize().
- */
 export function createYardEventStoreFoldResolver(options: {
 	readonly providerId: string;
 	readonly resolverId: string;
@@ -187,9 +162,6 @@ export function createYardEventStoreFoldResolver(options: {
 	});
 }
 
-/**
- * Default signal mapping used when a provider does not specialize.
- */
 export function defaultNormalize(
 	signal: ProviderNativeSignal,
 ): readonly YardEvent[] {
@@ -258,7 +230,7 @@ export function defaultNormalize(
 						idempotencyKey: String(p.idempotencyKey ?? ""),
 						providerId: signal.providerId,
 						yardId: String(p.yardId ?? ""),
-						// SAFETY: assertion required at this I/O or test boundary.
+
 						externalRefs: (p.externalRefs as Record<string, string>) ?? {},
 					},
 					{ occurredAt: at },
@@ -342,15 +314,15 @@ function payloadToYardInstance(
 			classes: Object.freeze({ default: 1000 }),
 			reservations: Object.freeze({}),
 		}),
-		// SAFETY: assertion required at this I/O or test boundary.
+
 		registryCatalogHash: contentHashOf(
 			`${providerId}-registry`,
 		) as `sha256:${string}`,
-		// SAFETY: assertion required at this I/O or test boundary.
+
 		resolverCatalogHash: contentHashOf(
 			`${providerId}-resolvers`,
 		) as `sha256:${string}`,
-		// SAFETY: assertion required at this I/O or test boundary.
+
 		conformanceHash: contentHashOf(
 			`${providerId}-conformance`,
 		) as `sha256:${string}`,
@@ -359,10 +331,6 @@ function payloadToYardInstance(
 	});
 }
 
-/**
- * Registry of fold resolvers keyed by providerId.
- * Selection uses the selected Yard's provider — never Bindle pins.
- */
 export interface EventStoreFoldResolverRegistry {
 	readonly get: (providerId: string) => YardEventStoreFoldResolver | undefined;
 	readonly all: () => readonly YardEventStoreFoldResolver[];
@@ -383,7 +351,6 @@ export function createEventStoreFoldResolverRegistry(
 	};
 }
 
-/** Built-in local provider fold resolver (zero-config path). */
 export function createLocalYardEventStoreFoldResolver(
 	providerId = "local",
 ): YardEventStoreFoldResolver {
@@ -391,7 +358,7 @@ export function createLocalYardEventStoreFoldResolver(
 		providerId,
 		resolverId: `${providerId}.yard.event-store/v1`,
 		normalize(signal) {
-			// Local accepts component-host ready signals.
+
 			if (signal.kind === "componentHost.ready") {
 				const yardId = String(signal.payload.yardId ?? "yard:local");
 				return [

@@ -52,7 +52,7 @@ export type CiRoutingRefusal = Pick<
 >;
 export interface CiRoutingOptions {
 	providers: CiProviderRegistry;
-	/** A plan requiring a native bound is never execution authorization. */
+
 	phase?: "plan" | "admit";
 	attempt?: number;
 	queueDurationMs?: number;

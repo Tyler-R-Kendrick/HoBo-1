@@ -23,10 +23,6 @@ export type MatchSelection = Readonly<{
 	rationale: string;
 }>;
 
-/**
- * Resolved Set: content-addressed plan + Gatekeeper approval + Matching winners.
- * Secret material is forbidden — only references may appear in resource outputs.
- */
 export type ResolvedDeploymentSet = Readonly<{
 	schemaVersion: typeof RESOLVED_SET_SCHEMA;
 	setId: string;
@@ -37,9 +33,9 @@ export type ResolvedDeploymentSet = Readonly<{
 	planHash: `sha256:${string}`;
 	matches: readonly MatchSelection[];
 	gatekeeper: GatekeeperApproval;
-	/** Opaque secret references only (never plaintext values). */
+
 	secretRefs: readonly string[];
-	/** Progressive policy hints (optional; defaults applied by CD plane). */
+
 	progressive?: Readonly<{
 		flag?: string;
 		stages?: readonly number[];

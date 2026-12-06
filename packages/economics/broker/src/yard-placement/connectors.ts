@@ -53,10 +53,6 @@ type AttemptState = {
 	signals: Array<{ kind: string; payload: JsonObject }>;
 };
 
-/**
- * In-memory connector that simulates provider control-plane progression and
- * records signals for the provider event-store fold resolver.
- */
 export function createSimulatedYardConnector(options: {
 	readonly id: string;
 	readonly kind: string;

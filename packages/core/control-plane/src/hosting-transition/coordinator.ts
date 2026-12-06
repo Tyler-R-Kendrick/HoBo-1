@@ -65,8 +65,7 @@ export interface HostingTransitionProvider {
 	readonly mutationJournal?: ResourceMutationJournal;
 	readonly requiresDestinationLiabilityProof?: boolean;
 	readonly requiresSourceLiabilityProof?: boolean;
-	/** Pure lookup in the adapter's immutable artifact catalog. The catalog and
-	 * policy participate in contractId; this lookup performs no I/O. */
+
 	readonly requiresSourceLiabilityProofFor?: (
 		plan: HostingTransitionPlan,
 	) => boolean;
@@ -86,7 +85,7 @@ export interface HostingTransitionCoordinatorOptions {
 		readonly fenceToken: bigint;
 	};
 	readonly nowMs: () => number;
-	/** Authoritative policy/quote/period/source-revision check before each external mutation. */
+
 	readonly authorize: (
 		request: Omit<HostingOperationRequest, "signal"> & {
 			reason: "optimization" | "restore" | "retirement";
@@ -454,8 +453,7 @@ export function createHostingTransitionCoordinator(
 			executionDigest: plan.planDigest,
 		});
 		if (!claim.ok) return block(loaded, claim.reason);
-		// Cancellation or another worker may have advanced the local journal while
-		// the shared authority was committing. Re-read before scheduling any effect.
+
 		loaded = await required(transitionId);
 		if (loaded.state.phase !== Phase.RESERVING) return loaded.state;
 		if (loaded.state.cancelRequested && plan.intent === "decommission")

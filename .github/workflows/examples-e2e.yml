@@ -47,14 +47,10 @@ jobs:
       - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
       - name: Assert keyless CI contract
         run: node --import tsx tools/ci-guard/bin/assert-ci-contract.ts
-      - name: Deploy and assert hello-bindle fixture
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}"
-      - name: Tear down hello-bindle fixture
-        if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}"
-      - name: Sweep orphaned hello-bindle fixtures
-        if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}"
+      - uses: $/.github/actions/run-example-fixture
+        with:
+          fixture: examples/hello-bindle
+          run-id: ${{ github.run_id }}
 
   hello-bindle-fixture-quarantine:
     name: hello-bindle fixture quarantine (simulate)
@@ -84,11 +80,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
       - name: Assert keyless CI contract
         run: node --import tsx tools/ci-guard/bin/assert-ci-contract.ts
-      - name: Run quarantine fixture lane
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}-quarantine"
-      - name: Tear down quarantine fixture
-        if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}-quarantine"
-      - name: Sweep orphaned quarantine fixtures
-        if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}-quarantine"
+      - uses: $/.github/actions/run-example-fixture
+        with:
+          fixture: examples/hello-bindle
+          run-id: ${{ github.run_id }}-quarantine

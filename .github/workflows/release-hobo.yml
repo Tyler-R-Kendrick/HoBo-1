@@ -178,13 +178,6 @@ on:
 permissions:
   contents: read
 
-# Main-train runs (workflow_run after a green main push) share one queue: one runs, the
-# newest waits, and GitHub drops any older waiting run. The gate measures from the last
-# release tag, so the run that goes next releases everything the dropped ones would have,
-# and it asks after the running release has tagged, not before (two releases of
-# overlapping changes, or an older one finishing last). Keyed by the CI run's event and
-# conclusion so a completion the gate skips (scheduled, dispatched, or a main push that was
-# dropped or failed) never displaces a release waiting on a green push.
 concurrency:
   group: >-
     ${{ github.event_name == 'merge_group' && format('{0}-merge-group-{1}', github.workflow, github.event.merge_group.head_ref) ||
@@ -249,8 +242,6 @@ jobs:
     outputs:
       runner: ${{ steps.route.outputs.runner }}
       tier: ${{ steps.route.outputs.tier }}
-      # A signed local run verified for this tree (scripts/ci/verify-attestation.mts):
-      # the jobs it covers are skipped. `false` and `[]` when there is none.
       attested: ${{ steps.route.outputs.attested }}
       attested-jobs: ${{ steps.route.outputs.attested-jobs }}
     steps:
@@ -342,9 +333,6 @@ jobs:
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push'
         run: node --no-warnings scripts/release/ensure-nbgv-toolchain.mts
-      # Measured from the last release tag, not from head^: a commit whose own CI
-      # run was cancelled by the next push, or that landed behind another in one
-      # merge-queue batch, still ships with the next green run on main.
       - name: Skip when nothing on a release path changed since the last release
         id: scope
         if: >-
@@ -373,13 +361,9 @@ jobs:
           pnpm exec vitest run scripts/test/nbgv-release-version.test.ts scripts/test/nbgv-toolchain.test.ts
           node --no-warnings scripts/release/compute-release-version.mts "$head_sha" --github-env --github-output "$GITHUB_OUTPUT"
 
-  # One job, not three: on the shared two-slot box every extra job pays its own
-  # checkout and install (~2 min) and its own wait for a slot.
   release-contract:
     name: Release contract + affected OCI images
     needs: route
-    # Skipped when the route job verified a signed local run of this job for this
-    # tree. A local run signs for this job only when no OCI image is affected.
     if: >-
       !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
       !(
@@ -387,10 +371,7 @@ jobs:
       needs.route.outputs.attested == 'true' &&
       contains(needs.route.outputs.attested-jobs, '"release-contract"'))
     runs-on: ${{ needs.route.outputs.runner }}
-    # The realize proof (and its @hobo/hobo build) is release-realize's, so a
-    # Turbo cache miss here costs only the affected images.
     timeout-minutes: 40
-    # packages: read lets a runner without the worker image (an ARC pod) pull it.
     permissions:
       contents: read
       packages: read
@@ -475,8 +456,6 @@ jobs:
           mkdir -p /tmp/hobo-release-staging
           node --no-warnings scripts/release/npm-publish-scope.mts packages/core/kernel/package.json /tmp/hobo-release-staging/package.json
           grep -q '@hobo-labs/core' /tmp/hobo-release-staging/package.json
-      # A pull_request checkout is the merge commit, so HEAD^1 is the base tip and
-      # fetch-depth 2 is the whole history the diff needs.
       - name: Detect affected images
         id: affected
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch'
@@ -484,7 +463,6 @@ jobs:
           HOBO_CHECK_BASE: HEAD^1
         run: |
           set -euo pipefail
-          # Editing this workflow edits how every image is built, so it builds them all.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] \
             || ! git diff --quiet HEAD^1 HEAD -- .github/workflows/release-hobo.yml; then
             images="$(node --no-warnings scripts/release/release-oci-affected.mts --all)"
@@ -495,9 +473,6 @@ jobs:
           echo "image_ids=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).join(" "))' "$images")" >> "$GITHUB_OUTPUT"
       - name: Ensure worker toolchain image
         if: steps.affected.outputs.image_ids != ''
-        # Reuses this tree's content-keyed worker image: the runner's own, else
-        # GHCR's (the token is what lets it pull). It builds the image only when
-        # neither has it, as a pull request that changes the image's inputs does.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
@@ -520,8 +495,6 @@ jobs:
             echo "::group::${id}"
             local ok=1
             if [ "$id" = "hobo-cli" ] || [ "$id" = "hobo-mcp" ]; then
-              # Prerequisite base image: allow staging it even when only the
-              # dependent image is affected (stage guard checks this list).
               HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS="${HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS} hobo-sdk" \
                 build hobo-sdk --keep-candidate || ok=0
             fi
@@ -671,13 +644,6 @@ jobs:
       - name: Componentize browser WIT runtime (Pages release path)
         run: node --no-warnings scripts/release/build-release-browser-wit-on-runner.mts
 
-  # The offline proof of the release realizer path: the built hobo CD
-  # composition with release/hobo-release.delivery.ts as topology, against the
-  # providers' recorded registry and GitHub worlds. It needs the built
-  # @hobo/hobo and fails (never skips) when the build is missing. Its own job,
-  # so a Turbo cache miss on that build never runs release-contract's image
-  # builds past their limit. A pull request's proof: a release run restores the
-  # CLI release-hobo-cli built and realizes for real.
   release-realize:
     name: Release Freight realize proof (offline)
     needs: route
@@ -707,14 +673,7 @@ jobs:
         run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Turbo cache
         uses: $/.github/actions/turbo-cache
         with:
@@ -751,11 +710,6 @@ jobs:
         with:
           mode: save
 
-  # The slow smoke/integration suites the merge queue leaves out of
-  # packages/hobo's default suite (test/support/release-integration-test-files.ts):
-  # they run here and block publish, so the merge queue stops paying ~300 s of
-  # serial time for them while no release ships without them. A pull request
-  # pays for them only when its diff reaches the suites or the lane itself.
   release-hobo-integration:
     name: HoBo slow integration suites (release gate)
     needs: [route, release-main-train-gate]
@@ -877,19 +831,8 @@ jobs:
         with:
           mode: save
 
-  # HoBo releases itself through HoBo: every release job that publishes or
-  # promotes runs the `hobo deploy` composition of @hobo/cd from the built
-  # @hobo/hobo. Building it in each of them ran every one past the 20-minute
-  # job limit, so it is built here once per run, from the commit those jobs
-  # check out, with no release credential and no cache another run wrote, and
-  # handed to them as an artifact. Each restores it only when its sha256 is
-  # this job's `digest` output and its manifest names the commit that job
-  # checked out (scripts/ci/release-freight-cli.mts); anything else fails it.
   release-hobo-cli:
     name: Build the hobo CLI once (release Freight)
-    # Only for a run that publishes or promotes: the main train releases, Pages
-    # is stale, a release tag, or a dispatch that pushes images. Both gates
-    # finish long before any consumer starts.
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -903,18 +846,12 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
     needs: [route, release-main-train-gate, release-pages-gate]
-    # GitHub-hosted, like release-npm: release-npm runs this CLI while it holds
-    # the OIDC token whose npm provenance names a GitHub-hosted builder, so no
-    # self-hosted runner produces code that runs inside that job.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       digest: ${{ steps.pack.outputs.digest }}
       revision: ${{ steps.pack.outputs.revision }}
     env:
-      # The commit every release job checks out: the train's release_sha is the
-      # CI run's head_sha (compute-release-version.mts), a tag or dispatch run's
-      # is github.sha. A restore from any other commit is refused.
       HOBO_RELEASE_CHECKOUT_REF: ${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
       contents: read
@@ -937,14 +874,7 @@ jobs:
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Build the hobo CLI (release Freight through hobo deploy)
         run: >-
           pnpm exec turbo run build --filter=@hobo/cli...
@@ -1031,7 +961,6 @@ jobs:
         needs.release-contract.result == 'success'
       )
     needs: [route, release-main-train-gate, release-contract, release-toolchain-image]
-    # packages: read lets a runner without the worker image (an ARC pod) pull it.
     permissions:
       contents: read
       packages: read
@@ -1094,8 +1023,6 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Ensure digest-pinned content-keyed toolchain image
         timeout-minutes: 13
-        # Without a token the GHCR pull is never tried, and a runner that does not
-        # already hold the image refuses the release (run 43059319805).
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
@@ -1357,11 +1284,6 @@ jobs:
 
   release-images:
     name: Release train images
-    # The images this release ships, as the publish and attest matrices. An
-    # sdk-v or cli-v tag ships only some; its other legs would only add runs
-    # that could block a release they have no part in. Mirrors
-    # releaseImageIdsForTrain (scripts/lib/release-version.mts); a test pins both.
-    # Hosted like the other gates: it runs no repository code, only a case on the ref.
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1474,8 +1396,6 @@ jobs:
         run: node --no-warnings scripts/release/materialize-release-version.mts
       - name: Ensure digest-pinned content-keyed toolchain image
         timeout-minutes: 13
-        # Without a token the GHCR pull is never tried, and a runner that does not
-        # already hold the image refuses the release (run 43059319805).
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
@@ -1483,15 +1403,11 @@ jobs:
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
@@ -1502,7 +1418,6 @@ jobs:
           name: hobo-release-oci-layout-${{ matrix.image_id }}
           path: ${{ runner.temp }}/hobo-release-oci-layout
       - name: Publish verified image through hobo deploy (release Freight)
-        # The token asks GHCR whether the tag is already published (finding 143).
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1665,14 +1580,7 @@ jobs:
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Resolve and validate release version
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
@@ -1745,10 +1653,6 @@ jobs:
       ) &&
       needs.release-hobo-cli.result == 'success'
     needs: [route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration]
-    # Keyless provenance signing names a GitHub-hosted builder (npm verifies
-    # it) — not self-hosted hobo. The tarballs it signs are built here
-    # (stage-sdk-artifacts.mts); only the hobo CLI comes from release-hobo-cli,
-    # which builds it on a GitHub-hosted runner too.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
@@ -1790,15 +1694,11 @@ jobs:
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
         run: node --no-warnings scripts/release/materialize-release-version.mts
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
@@ -1834,13 +1734,6 @@ jobs:
         run: |
           echo "::error::Required SDK publication was skipped or failed"
           exit 1
-
-  # The site is published from what gh-pages holds, not from the push that
-  # triggered this run: a deploy that failed, a run that was cancelled, or a
-  # commit that reached main in a merge-queue batch behind another is picked up
-  # by the next green run. Apart from the train gate on purpose: it is two API
-  # calls, and the site must not wait on dotnet and vitest to learn whether it
-  # is stale.
 
   release-pages-gate:
     name: Pages freshness gate
@@ -1889,7 +1782,6 @@ jobs:
           PAGES_FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
         run: |
           set -euo pipefail
-          # shellcheck disable=SC2086 # PAGES_FORCE is one flag or nothing
           node --no-warnings scripts/release/check-release-pages-stale.mts \
             --head "$HOBO_RELEASE_CHECKOUT_REF" $PAGES_FORCE \
             --github-output "$GITHUB_OUTPUT"
@@ -1905,13 +1797,10 @@ jobs:
     needs: [route, release-pages-gate, release-hobo-cli]
     runs-on: ${{ needs.route.outputs.runner }}
     timeout-minutes: 30
-    # One publish at a time. Two runs for different commits used to be free to
-    # push gh-pages in either order.
     concurrency:
       group: hobo-release-pages
       cancel-in-progress: false
     env:
-      # The site build is the whole closure (finding 125); no affected base.
       HOBO_RELEASE_TURBO_BASE: ""
       HOBO_RELEASE_CHECKOUT_REF: ${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
@@ -1937,8 +1826,6 @@ jobs:
           materialize-paths: ${{ env.RELEASE_PAGES_MATERIALIZE_PATHS }}
           submodules: "false"
       - uses: $/.github/actions/ci-runner-preflight
-      # The gate answered before this job waited for a runner and for the
-      # publish slot; another run may have published a newer commit since.
       - name: Is gh-pages still behind this commit?
         id: fresh
         env:
@@ -1946,7 +1833,6 @@ jobs:
           PAGES_FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
         run: |
           set -euo pipefail
-          # shellcheck disable=SC2086 # PAGES_FORCE is one flag or nothing
           node --no-warnings scripts/release/check-release-pages-stale.mts \
             --head "$HOBO_RELEASE_CHECKOUT_REF" $PAGES_FORCE \
             --github-output "$GITHUB_OUTPUT"
@@ -1962,10 +1848,6 @@ jobs:
       - name: Build Astro site
         if: steps.fresh.outputs.deploy == 'true'
         run: pnpm --filter @hobo/site run build
-      # The same tree scripts/deploy-site.mts publishes: the art catalogue is a
-      # second Astro build (base /HoBo/media) nested under the site, so one
-      # commit describes everything served. Without it a workflow deploy
-      # deleted /media/ from under a manual one.
       - name: Build the art catalogue
         if: steps.fresh.outputs.deploy == 'true'
         run: pnpm --filter hobo-media run build
@@ -1983,19 +1865,11 @@ jobs:
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         if: steps.fresh.outputs.deploy == 'true'
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
         run: node --no-warnings scripts/release/release-freight-cli.mts restore "${RUNNER_TEMP}/hobo-release-cli/hobo-release-cli.tgz" --digest "$HOBO_RELEASE_CLI_DIGEST"
-      # The tree below is recorded as release Freight and promoted
-      # hobo-release/pages-candidate -> pages-stable through hobo deploy; the
-      # candidate Camp's realizer (@hobo/provider-github) publishes gh-pages with
-      # GITHUB_TOKEN (contents: write): one commit on the observed head, by
-      # compare-and-swap. Its message is `deploy: <HOBO_RELEASE_REVISION>`, the
-      # commit built here (not github.sha, which on a workflow_run event is the
-      # tip of main), because the freshness gate reads it back.
       - name: Record and promote the Pages candidate (hobo deploy)
         id: promote
         if: steps.fresh.outputs.deploy == 'true'
@@ -2064,14 +1938,7 @@ jobs:
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -2097,10 +1964,6 @@ jobs:
 
   release-tag:
     name: Signed git tag + GitHub Release (main train)
-    # Pages has its own gate now. The tag must not wait on this run's publish:
-    # it is skipped when gh-pages already holds a newer commit, and cancelled
-    # when a newer run's publish takes its place in the hobo-release-pages
-    # queue. A failed publish, or a gate that failed to decide, still blocks it.
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -2130,28 +1993,16 @@ jobs:
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
         run: node --no-warnings scripts/release/release-freight-cli.mts restore "${RUNNER_TEMP}/hobo-release-cli/hobo-release-cli.tgz" --digest "$HOBO_RELEASE_CLI_DIGEST"
-      # One journal per published image (release-publish runs one image per leg).
       - name: Download the release Freight journals (oci)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -2163,22 +2014,12 @@ jobs:
         with:
           name: hobo-release-freight-npm
           path: ${{ runner.temp }}/hobo-release-cd/npm
-      # Candidate -> stable with lineage, through hobo deploy promote. The tag
-      # and the GitHub Release are published only when this is not blocked.
       - name: Promote release Freight to the hobo-release stable Camps (hobo deploy)
-        # The stable Camps re-observe GHCR by digest and tag (a read) with the
-        # workflow token their topology names (env://GITHUB_TOKEN).
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CD_ROOT: ${{ runner.temp }}/hobo-release-cd
           NPM_RESULT: ${{ needs.release-npm.result }}
-        run: |
-          set -euo pipefail
-          homes=()
-          for home in "$CD_ROOT"/oci/hobo-release-freight-oci-*/; do homes+=(--freight-home "${home%/}"); done
-          if [ "${#homes[@]}" -eq 0 ]; then echo "::error::no release Freight journal (oci) was downloaded"; exit 1; fi
-          if [ "$NPM_RESULT" = "success" ]; then homes+=(--freight-home "$CD_ROOT/npm"); fi
-          node --no-warnings scripts/release/create-github-release.mts promote-stable "${homes[@]}"
+        run: bash scripts/release/promote-stable-freight.sh
       - name: Sign release tag with a one-time key (idempotent)
         id: tag
         run: |
@@ -2198,7 +2039,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --no-warnings scripts/release/push-release-git-tag.mts --tag '${{ needs.release-main-train-gate.outputs.release_ref }}' --push
       - name: Create GitHub Release (prerelease)
-        # Through the REST API: the release runners have no gh CLI.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -2231,28 +2071,16 @@ jobs:
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
+        run: bash scripts/ci/link-or-install-deps.sh
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
         run: node --no-warnings scripts/release/release-freight-cli.mts restore "${RUNNER_TEMP}/hobo-release-cli/hobo-release-cli.tgz" --digest "$HOBO_RELEASE_CLI_DIGEST"
-      # One journal per published image (release-publish runs one image per leg).
       - name: Download the release Freight journals (oci)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -2264,24 +2092,13 @@ jobs:
         with:
           name: hobo-release-freight-npm
           path: ${{ runner.temp }}/hobo-release-cd/npm
-      # Candidate -> stable with lineage, through hobo deploy promote. The tag
-      # and the GitHub Release are published only when this is not blocked.
       - name: Promote release Freight to the hobo-release stable Camps (hobo deploy)
-        # The stable Camps re-observe GHCR by digest and tag (a read) with the
-        # workflow token their topology names (env://GITHUB_TOKEN).
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CD_ROOT: ${{ runner.temp }}/hobo-release-cd
           NPM_RESULT: ${{ needs.release-npm.result }}
-        run: |
-          set -euo pipefail
-          homes=()
-          for home in "$CD_ROOT"/oci/hobo-release-freight-oci-*/; do homes+=(--freight-home "${home%/}"); done
-          if [ "${#homes[@]}" -eq 0 ]; then echo "::error::no release Freight journal (oci) was downloaded"; exit 1; fi
-          if [ "$NPM_RESULT" = "success" ]; then homes+=(--freight-home "$CD_ROOT/npm"); fi
-          node --no-warnings scripts/release/create-github-release.mts promote-stable "${homes[@]}"
+        run: bash scripts/release/promote-stable-freight.sh
       - name: Create or update GitHub Release
-        # Through the REST API: the release runners have no gh CLI.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -2312,8 +2129,6 @@ jobs:
     name: HoBo release PR gate (required)
     if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false))
     needs: [route, release-contract, release-realize, release-pages-browser-wit-smoke]
-    # GitHub-hosted: it runs no repository code, and on the fleet a superseded
-    # run's gate held the next run until a runner was free.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -2327,8 +2142,6 @@ jobs:
           ATTESTED_JOBS: ${{ needs.route.outputs.attested-jobs }}
         run: |
           set -euo pipefail
-          # A skipped job counts only when the route job itself succeeded and
-          # reported a verified signed local run that covers that job by id.
           attested() {
             [ "${ROUTE_RESULT:-}" = "success" ] || return 1
             [ "${ATTESTED:-}" = "true" ] || return 1
@@ -2337,12 +2150,10 @@ jobs:
             esac
             return 1
           }
-          # A contract skipped because routing failed was never evaluated.
           if [ "${ROUTE_RESULT:-}" != "success" ]; then
             echo "::error::Runner routing did not succeed (result=${ROUTE_RESULT:-})"
             exit 1
           fi
-          # The realize proof has no local attestation: it must pass here.
           if [ "${REALIZE_RESULT:-}" != "success" ]; then
             echo "::error::Release Freight realize proof must pass (result=${REALIZE_RESULT:-})"
             exit 1

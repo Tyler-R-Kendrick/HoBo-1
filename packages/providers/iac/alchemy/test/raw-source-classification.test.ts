@@ -64,7 +64,6 @@ function fixture(
 		CloudflareProviders,
 		Provider.collection([Worker]),
 	).pipe(
-		// SAFETY: the real Worker resource is used only to install a no-effect test provider; its reconcile must never run during preview.
 		Layer.provide(
 			Provider.succeed(Worker as never, {
 				reconcile: () =>

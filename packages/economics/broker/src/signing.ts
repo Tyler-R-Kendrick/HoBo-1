@@ -18,14 +18,6 @@ import {
 import { BrokerParseError } from "./policies.js";
 import type { ResolutionReceipt, ResolutionRejection } from "./types.js";
 
-// Receipt integrity (the HOBO-529 evidence requirement, now runtime): every
-// receipt/rejection can be Ed25519-signed over its canonical JSON form so a
-// Yard consuming a resolution can verify it came from the broker that holds
-// the key, and that not one byte of the placement evidence changed in
-// transit. Tampering with any field — a provider id, a price, a policy hash —
-// fails verification.
-
-// public-contract: the signature algorithm identifier recorded on every signature.
 export const RESOLUTION_SIGNATURE_ALGORITHM = "ed25519";
 
 // domain-view: detached resolution signature; wire form is ResolutionSignature in data-models/broker.proto.
@@ -45,7 +37,7 @@ function canonicalJsonValue(value: JsonValue): string {
 		return `[${value.map(canonicalJsonValue).join(",")}]`;
 	}
 	if (value !== null && isJsonObject(value)) {
-		// SAFETY: assertion required at this I/O or test boundary.
+
 		const entries = Object.entries(value as JsonObject)
 			.filter(([, entryValue]) => entryValue !== undefined)
 			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

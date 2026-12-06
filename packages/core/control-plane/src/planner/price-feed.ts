@@ -1,20 +1,3 @@
-/**
- * The price feed, resourced from published data.
- *
- * **A stale price is not a price.** Published prices move, and a feed fetched
- * once is a feed that decays. Past a caller-declared age a lookup reports
- * `stale` and hands back the figure *labelled as stale* rather than returning
- * something that reads as current. A confidently wrong price is worse than an
- * absent one, because the absent one gets investigated.
- *
- * **Currency travels with the amount.** `ResourceDefinition.cost` drops the
- * currency `CostSignal` carried, which is exactly how a EUR price silently
- * becomes a USD one. Here it is part of the record and part of the match.
- *
- * **Integer minor units.** The same argument as ADR-0166: floats lose cents,
- * and cents are what get a cost surface disbelieved.
- */
-
 export interface PriceObservation {
 	readonly providerId: string;
 	readonly sku: string;

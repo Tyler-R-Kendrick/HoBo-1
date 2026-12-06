@@ -14,9 +14,8 @@ import type {
 	BrokerPolicySet,
 } from "./types.js";
 
-// public-contract: the provider id the local machine registers under.
 export const LOCAL_HOST_PROVIDER_ID = "@hobo/provider-local-host";
-// public-contract: the pseudo-region derived from the machine itself.
+
 export const LOCAL_HOST_REGION = "local";
 
 const LOCAL_HOST_PORTS = [

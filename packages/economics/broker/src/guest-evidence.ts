@@ -7,15 +7,6 @@ import {
 } from "./json.js";
 import { BrokerParseError } from "./policies.js";
 
-// Anonymous-to-owned resolution evidence (ADR-0151). A guest deployment is
-// resolved before its eventual owner has authenticated with any provider, so
-// the receipt is the only durable record of what the human was told and what
-// authority HoBo held on their behalf. These records carry references,
-// digests, counts, and deadlines — never bearer material. The claim URL, the
-// temporary API token, and the database password live in the secret plane and
-// are addressed here only by the ids of the things they unlock.
-
-// public-contract: how a caller obtained the authority to deploy before owning anything.
 export const BOOTSTRAP_CLASSES = [
 	"public-anonymous",
 	"proof-of-work",
@@ -30,12 +21,10 @@ export const BOOTSTRAP_CLASSES = [
 
 export type BootstrapClass = (typeof BOOTSTRAP_CLASSES)[number];
 
-// public-contract: how a provider exposes a Bindle primitive on a runtime.
 export const REALIZATIONS = ["native", "pack", "bridge"] as const;
 
 export type Realization = (typeof REALIZATIONS)[number];
 
-// public-contract: how far a provider's claim ceremony can be trusted to be all-or-nothing.
 export const CLAIM_ATOMICITIES = [
 	"single-resource",
 	"provider-bundled",
@@ -44,7 +33,6 @@ export const CLAIM_ATOMICITIES = [
 
 export type ClaimAtomicity = (typeof CLAIM_ATOMICITIES)[number];
 
-// public-contract: what happens to guest infrastructure that is never claimed.
 export const CLEANUP_POLICIES = [
 	"delete",
 	"retain-temporarily",
@@ -54,7 +42,6 @@ export const CLEANUP_POLICIES = [
 
 export type CleanupPolicy = (typeof CLEANUP_POLICIES)[number];
 
-// public-contract: what becomes of the pre-claim creator's authority once a human owns the resource.
 export const CREATOR_AUTHORITIES_AFTER_CLAIM = [
 	"absent",
 	"reauthorization-required",
@@ -66,8 +53,6 @@ export const CREATOR_AUTHORITIES_AFTER_CLAIM = [
 export type CreatorAuthorityAfterClaim =
 	(typeof CREATOR_AUTHORITIES_AFTER_CLAIM)[number];
 
-// Stable codes so an agent can self-correct a malformed guest resolution
-// without reading prose.
 const GUEST_CODE = "invalid-guest-evidence";
 const OFFER_MISMATCH_CODE = "guest-offer-mismatch";
 const SPONSOR_BUDGET_CODE = "sponsor-budget-exceeded";
@@ -164,11 +149,11 @@ function requireMember<T extends string>(
 	allowed: readonly T[],
 	field: string,
 ): T {
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	if (!isJsonString(value) || !allowed.includes(value as T)) {
 		throw fail(GUEST_CODE, `${field} must be one of ${allowed.join(" | ")}`);
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	return value as T;
 }
 
@@ -207,9 +192,6 @@ function optionalStrings(
 		: requireStrings(value, field, { minimum: 0 });
 }
 
-// Sponsor exposure is a promise to a provider's billing system, so it has to
-// agree with how the deployment was bootstrapped: an anonymous deployment
-// spends nothing of HoBo's, and a sponsored one must name what it may spend.
 function assertSponsorBudgetMatchesBootstrap(
 	bootstrapClass: BootstrapClass,
 	capMinorUnits: number,
@@ -235,7 +217,7 @@ export function parseGuestResolutionInput(
 	if (value === null || !isJsonObject(value)) {
 		throw fail(GUEST_CODE, "guest resolution input must be an object");
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	const raw = value as JsonObject;
 	const bootstrapClass = requireMember(
 		raw.bootstrapClass,
@@ -279,7 +261,7 @@ export function parseGuestPlacementEvidence(
 	if (value === null || !isJsonObject(value)) {
 		throw fail(GUEST_CODE, `guest.placements[${index}] must be an object`);
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	const raw = value as JsonObject;
 	const field = `guest.placements[${index}]`;
 	const realization = requireMember(
@@ -291,8 +273,7 @@ export function parseGuestPlacementEvidence(
 		raw.connectivityRef === undefined
 			? undefined
 			: requireString(raw.connectivityRef, `${field}.connectivityRef`);
-	// A bridge is only honest if it names the data plane it fronts; without a
-	// connectivity implementation there is nothing to bridge through.
+
 	if (realization === "bridge" && connectivityRef === undefined) {
 		throw fail(
 			GUEST_CODE,
@@ -334,7 +315,7 @@ export function parseGuestResolutionEvidence(
 	if (value === null || !isJsonObject(value)) {
 		throw fail(GUEST_CODE, "guest resolution evidence must be an object");
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	const raw = value as JsonObject;
 	const placementsRaw = raw.placements;
 	if (!Array.isArray(placementsRaw) || placementsRaw.length === 0) {
@@ -359,9 +340,7 @@ export function parseGuestResolutionEvidence(
 		raw.earliestClaimDeadline,
 		"guest.earliestClaimDeadline",
 	);
-	// A ceremony the human must perform needs a deadline they can be shown;
-	// otherwise the UI has nothing to order the actions by and nothing to
-	// count down to.
+
 	if (claimActionCount > 0 && earliestClaimDeadline === undefined) {
 		throw fail(
 			GUEST_CODE,
@@ -430,9 +409,6 @@ export function parseGuestResolutionEvidence(
 	};
 }
 
-// The offer the human accepted must describe the deployment that was actually
-// resolved. If either digest drifts, the consent on file was given for a
-// different topology and the receipt must not be issued.
 export function assertGuestEvidenceMatchesOffer(
 	evidence: GuestResolutionEvidence,
 	input: GuestResolutionInput,

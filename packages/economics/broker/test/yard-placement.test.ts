@@ -93,7 +93,7 @@ describe("yard-first placement", () => {
 		).toBe(true);
 	});
 
-	it("denies generation by default", () => {
+	it("denies generation, keeps exact mode strict, and stamps schema version", () => {
 		const runtimes = createYardRuntimeCatalog();
 		runtimes.register({
 			schemaVersion: "hobo.yard-runtime/v1",
@@ -114,31 +114,30 @@ describe("yard-first placement", () => {
 			conformanceHash: contentHashOf("c"),
 			status: "approved",
 		});
-		const decision = planYardGeneration({
+		const emptyLayout = {
+			providerId: "azure",
+			regions: [],
+			require: [],
+			prefer: [],
+			residency: [],
+			isolation: [],
+			network: [],
+			componentHosts: [],
+			labels: {},
+			properties: {},
+			camps: [],
+		};
+		const gen = planYardGeneration({
 			ownerTenantId: "t1",
-			requestedLayout: {
-				providerId: "azure",
-				regions: [],
-				require: [],
-				prefer: [],
-				residency: [],
-				isolation: [],
-				network: [],
-				componentHosts: [],
-				labels: {},
-				properties: {},
-				camps: [],
-			},
+			requestedLayout: emptyLayout,
 			runtimeCatalog: runtimes.snapshot(),
 			policy: DEFAULT_YARD_GENERATION_POLICY,
 			allowGenerationRequested: true,
 			attemptId: "a1",
 		});
-		expect(decision.allowed).toBe(false);
-		expect(decision.reason).toMatch(/denies generation/i);
-	});
+		expect(gen.allowed).toBe(false);
+		expect(gen.reason).toMatch(/denies generation/i);
 
-	it("exact mode does not silently substitute another yard", () => {
 		const inventory = createYardInventory("broker:test");
 		inventory.apply({
 			type: "yard.Registered",
@@ -148,37 +147,22 @@ describe("yard-first placement", () => {
 				providerId: LOCAL_HOST_PROVIDER_ID,
 			}),
 		});
-		const snap = inventory.snapshot();
-		const decision = matchYard(
+		const exact = matchYard(
 			{
 				requestId: "r1",
 				selectionMode: "exact",
 				requestedYardId: "yard:missing",
-				requestedLayout: {
-					providerId: LOCAL_HOST_PROVIDER_ID,
-					regions: [],
-					require: [],
-					prefer: [],
-					residency: [],
-					isolation: [],
-					network: [],
-					componentHosts: [],
-					labels: {},
-					properties: {},
-					camps: [],
-				},
+				requestedLayout: { ...emptyLayout, providerId: LOCAL_HOST_PROVIDER_ID },
 				bindleManifestHash: contentHashOf("m"),
 				bindleRequirementsHash: contentHashOf("req"),
 				allowGenerationRequested: false,
 			},
-			snap,
+			inventory.snapshot(),
 			{ ownerTenantId: "local" },
 		);
-		expect(decision.outcome).toBe("rejected");
-		expect(decision.winnerYardId).toBeUndefined();
-	});
+		expect(exact.outcome).toBe("rejected");
+		expect(exact.winnerYardId).toBeUndefined();
 
-	it("parses deployment request schema", () => {
 		const req = buildDeploymentRequestFromParts({
 			yard: placementYard("local"),
 			selectionMode: "compatible-or-generate",
@@ -190,8 +174,10 @@ describe("yard-first placement", () => {
 });
 
 describe("residency hard filter (ADR-0146)", () => {
-	function residencyLayout(residency: readonly string[]) {
-		return {
+	const residencyReq = (residency: readonly string[]) => ({
+		requestId: "r-res",
+		selectionMode: "compatible" as const,
+		requestedLayout: {
 			regions: [],
 			require: [],
 			prefer: [],
@@ -202,19 +188,11 @@ describe("residency hard filter (ADR-0146)", () => {
 			labels: {},
 			properties: {},
 			camps: [],
-		};
-	}
-
-	function residencyRequest(residency: readonly string[]) {
-		return {
-			requestId: "r-res",
-			selectionMode: "compatible" as const,
-			requestedLayout: residencyLayout(residency),
-			bindleManifestHash: contentHashOf("m"),
-			bindleRequirementsHash: contentHashOf("req"),
-			allowGenerationRequested: false,
-		};
-	}
+		},
+		bindleManifestHash: contentHashOf("m"),
+		bindleRequirementsHash: contentHashOf("req"),
+		allowGenerationRequested: false,
+	});
 
 	function snapshotWith(options: Parameters<typeof localYardInstance>[0]) {
 		const inventory = createYardInventory("broker:test");
@@ -231,64 +209,59 @@ describe("residency hard filter (ADR-0146)", () => {
 		return inventory.snapshot();
 	}
 
-	it("accepts a yard whose declared regions sit inside the required jurisdiction", () => {
-		const snap = snapshotWith({
+	it("accepts matching jurisdiction or explicit residency and rejects conflicts or unknown tags", () => {
+		const euSnap = snapshotWith({
 			yardId: "yard:eu",
 			ownerTenantId: "local",
 			providerId: LOCAL_HOST_PROVIDER_ID,
 			regions: ["eu-west-1"],
 		});
-		const decision = matchYard(residencyRequest(["eu"]), snap, {
-			ownerTenantId: "local",
-		});
-		expect(decision.outcome).toBe("existing-yard");
-		expect(decision.winnerYardId).toBe("yard:eu");
-	});
+		expect(
+			matchYard(residencyReq(["eu"]), euSnap, { ownerTenantId: "local" }),
+		).toMatchObject({ outcome: "existing-yard", winnerYardId: "yard:eu" });
 
-	it("fails closed when the yard's regions fall outside the jurisdiction", () => {
-		const snap = snapshotWith({
+		const usSnap = snapshotWith({
 			yardId: "yard:us",
 			ownerTenantId: "local",
 			providerId: LOCAL_HOST_PROVIDER_ID,
 			regions: ["us-east-1"],
 		});
-		const decision = matchYard(residencyRequest(["pii:eu"]), snap, {
+		const conflict = matchYard(residencyReq(["pii:eu"]), usSnap, {
 			ownerTenantId: "local",
 		});
-		expect(decision.outcome).toBe("rejected");
+		expect(conflict.outcome).toBe("rejected");
 		expect(
-			decision.candidates[0]?.hardFailures.some((f) =>
+			conflict.candidates[0]?.hardFailures.some((f) =>
 				f.startsWith("residency-conflict:pii:eu"),
 			),
 		).toBe(true);
-	});
 
-	it("accepts an explicit residency guarantee from a local yard", () => {
-		const snap = snapshotWith({
-			yardId: "yard:local",
-			ownerTenantId: "local",
-			providerId: LOCAL_HOST_PROVIDER_ID,
-			residency: ["eu"],
-		});
-		const decision = matchYard(residencyRequest(["eu"]), snap, {
-			ownerTenantId: "local",
-		});
-		expect(decision.outcome).toBe("existing-yard");
-	});
-
-	it("rejects invalid residency tags rather than guessing", () => {
-		const snap = snapshotWith({
-			yardId: "yard:any",
-			ownerTenantId: "local",
-			providerId: LOCAL_HOST_PROVIDER_ID,
-			regions: ["eu-west-1"],
-		});
-		const decision = matchYard(residencyRequest(["atlantis"]), snap, {
-			ownerTenantId: "local",
-		});
-		expect(decision.outcome).toBe("rejected");
 		expect(
-			decision.candidates[0]?.hardFailures.includes(
+			matchYard(
+				residencyReq(["eu"]),
+				snapshotWith({
+					yardId: "yard:local",
+					ownerTenantId: "local",
+					providerId: LOCAL_HOST_PROVIDER_ID,
+					residency: ["eu"],
+				}),
+				{ ownerTenantId: "local" },
+			).outcome,
+		).toBe("existing-yard");
+
+		const invalid = matchYard(
+			residencyReq(["atlantis"]),
+			snapshotWith({
+				yardId: "yard:any",
+				ownerTenantId: "local",
+				providerId: LOCAL_HOST_PROVIDER_ID,
+				regions: ["eu-west-1"],
+			}),
+			{ ownerTenantId: "local" },
+		);
+		expect(invalid.outcome).toBe("rejected");
+		expect(
+			invalid.candidates[0]?.hardFailures.includes(
 				"residency-invalid:atlantis",
 			),
 		).toBe(true);

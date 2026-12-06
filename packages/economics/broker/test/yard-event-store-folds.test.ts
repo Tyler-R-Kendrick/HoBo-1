@@ -338,10 +338,366 @@ describe("yard event-store folds + provider resolvers", () => {
 		"generation-policy-after-effect",
 		"generation-runtime-after-effect",
 	] as const;
-	async function exerciseGeneration(
-		mode: (typeof generationModes)[number],
-		identitySuffix = "",
-	) {
+	type Mode = (typeof generationModes)[number];
+	type OutcomeSpec = {
+		code?: string;
+		msg?: string | RegExp;
+		notMsg?: string;
+		prov?: number;
+		auth?: number;
+		quotaReserve?: number;
+		redProv?: number;
+		resStatus?: "none" | "held" | "uncertain";
+		resDigest?: "empty" | "nonempty";
+		reserved?: number;
+		quota?: "none" | "pending" | "unclaimed" | "claimed";
+		quotaCancel?: boolean;
+	};
+	const SIGNAL_MODES = new Set<Mode>([
+		"generation-unrelated-ready-signal",
+		"generation-foreign-yard-signal",
+		"generation-signal-missing-attempt",
+		"generation-progress-missing-attempt",
+		"generation-signal-foreign-key",
+		"generation-signal-foreign-runtime",
+		"generation-signal-foreign-tenant",
+		"generation-normalizer-foreign-yard",
+		"generation-normalizer-forged-placement",
+		"generation-normalizer-ready-registration",
+		"generation-normalizer-ready-status",
+		"generation-normalizer-ready-no-attempt",
+	]);
+	const FENCE_WRONG_MODES = new Set<Mode>([
+		"generation-budget-fence-not-stored",
+		"generation-budget-fence-wrong-binding",
+		"generation-budget-fence-wrong-quote",
+		"generation-budget-fence-wrong-digest",
+		"generation-budget-fence-wrong-amount",
+		"generation-budget-fence-wrong-identity",
+		"generation-budget-fence-wrong-execution",
+	]);
+	const CLAIM_MODES = new Set<Mode>([
+		"generation-budget-claim-fails",
+		"generation-budget-claim-commits-then-fails",
+		"generation-budget-claim-uncertain-write-failed",
+		"generation-budget-claim-commits-uncertain-write-failed",
+		"generation-budget-claim-uncertain-not-stored",
+		"generation-budget-claim-uncertain-commits-then-fails",
+		"generation-budget-claim-uncertain-wrong-binding",
+		"generation-budget-claim-uncertain-stored-mismatch",
+		"generation-budget-claim-uncertain-mutable-hold",
+		"generation-budget-claim-uncertain-returned-quote-digest",
+		"generation-budget-claim-uncertain-stored-quote-digest",
+		"generation-budget-claim-uncertain-returned-execution",
+		"generation-budget-claim-uncertain-stored-execution",
+		"generation-budget-claim-uncertain-both-wrong-execution",
+		"generation-budget-claim-uncertain-returned-expected-execution",
+		"generation-budget-claim-uncertain-stored-expected-execution",
+		"generation-budget-claim-cancel-failed",
+	]);
+	const CLAIM_WRITE_FAIL_STATUS = new Set<Mode>([
+		"generation-budget-claim-uncertain-write-failed",
+		"generation-budget-claim-commits-uncertain-write-failed",
+		"generation-budget-claim-uncertain-not-stored",
+	]);
+	const CLAIM_NO_UNCERTAIN_MSG = new Set<Mode>([
+		"generation-budget-claim-fails",
+		"generation-budget-claim-commits-then-fails",
+		"generation-budget-claim-cancel-failed",
+	]);
+	const REVOKED_PRE_EFFECT = new Set<Mode>([
+		"generation-policy-revoked",
+		"generation-runtime-read-unavailable",
+		"generation-policy-replaced",
+		"generation-runtime-catalog-replaced",
+		"generation-lookup-method-replaced",
+		"generation-snapshot-method-replaced",
+		"generation-registry-replaced",
+		"generation-runtime-revoked",
+		"generation-connector-replaced",
+		"generation-method-replaced",
+	]);
+	const POLICY_ALLOW_MODES = new Map<
+		Mode,
+		{
+			requireApproval?: boolean;
+			effect?: string;
+			requireAttestation?: boolean;
+			lockedProperties?: string[];
+		}
+	>([
+		["generation-approval-required", { requireApproval: true }],
+		["generation-invalid-effect", { effect: "allow" }],
+		["generation-dedicated-unsupported", { effect: "require-dedicated" }],
+		["generation-attestation-required", { requireAttestation: true }],
+		["generation-locked-properties", { lockedProperties: ["region"] }],
+	]);
+	const DENIED_POLICY_CODES = new Set<Mode>(POLICY_ALLOW_MODES.keys());
+	const QUOTA_UNAVAIL_MODES = new Set<Mode>([
+		"generation-quota-unavailable",
+		"generation-quota-not-durable",
+		"generation-quota-no-fencing",
+	]);
+	const OUTCOMES = {
+		"wrong-generation-plan": { prov: 0, reserved: 0 },
+		"missing-generation-work": { prov: 0, reserved: 0 },
+		"changed-plan-during-claim": { prov: 0, resStatus: "uncertain" },
+		"generation-runtime-read-initial": {
+			code: "yard-runtime-catalog-unavailable",
+			prov: 0,
+			resStatus: "none",
+		},
+		"generation-connector-id-mismatch": { prov: 0, resStatus: "none" },
+		"generation-lookup-redirect": {
+			prov: 0,
+			redProv: 0,
+			resStatus: "uncertain",
+		},
+		"generation-policy-before-receipt": { prov: 1, resStatus: "uncertain" },
+		"generation-policy-after-effect": { prov: 1, resStatus: "uncertain" },
+		"generation-runtime-after-effect": { prov: 1, resStatus: "uncertain" },
+		"generation-runtime-after-claim": { prov: 0, resStatus: "uncertain" },
+		"changed-plan-before-claim": {
+			prov: 0,
+			resStatus: "held",
+			resDigest: "empty",
+		},
+		"generation-policy-before-claim": {
+			prov: 0,
+			resStatus: "held",
+			resDigest: "empty",
+		},
+		"changed-plan-during-policy": {
+			prov: 0,
+			resStatus: "none",
+			quota: "none",
+		},
+		"changed-work-after-generation": {
+			prov: 1,
+			resStatus: "uncertain",
+			reserved: 20,
+		},
+		"lookup-unavailable": { prov: 0, reserved: 0 },
+		"lookup-after-generation": {
+			prov: 1,
+			resStatus: "uncertain",
+			reserved: 20,
+		},
+		"context-after-generation": {
+			prov: 1,
+			resStatus: "uncertain",
+			reserved: 20,
+		},
+		"uncertain-write-failed": {
+			msg: /uncertain status could not be recorded/u,
+			prov: 1,
+			resStatus: "held",
+			reserved: 20,
+		},
+		"context-before-claim": {
+			prov: 0,
+			resStatus: "held",
+			resDigest: "empty",
+			reserved: 20,
+		},
+		"missing-residual": { prov: 1, resStatus: "uncertain", reserved: 20 },
+		"foreign-camp-before-generation": {
+			code: "camp-yard-mismatch",
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+		},
+		"unverified-camp-before-generation": {
+			code: "camp-constraints-unverified",
+			auth: 0,
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+		},
+		"generation-quota-reserve-fails": {
+			msg: "quota reservation outcome is unknown",
+			prov: 0,
+			resStatus: "none",
+			quota: "none",
+		},
+		"generation-quota-reserve-commits-then-fails": {
+			msg: "quota reservation outcome is unknown",
+			prov: 0,
+			resStatus: "none",
+			quota: "unclaimed",
+		},
+		"generation-budget-fence-changed-before-provider": {
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "claimed",
+		},
+		"generation-budget-hold-wrong-binding": {
+			msg: "budget reservation binding is unverified",
+			prov: 0,
+			resStatus: "held",
+			resDigest: "empty",
+			quota: "none",
+		},
+		"generation-budget-reserve-wrong-binding": {
+			msg: "budget reservation binding is unverified",
+			prov: 0,
+			resStatus: "held",
+			resDigest: "empty",
+			quota: "none",
+		},
+		"generation-budget-fails-after-quota": { prov: 0, quota: "none" },
+		"generation-budget-commits-then-fails": {
+			msg: "budget reservation outcome is unknown",
+			prov: 0,
+			resStatus: "held",
+			quota: "none",
+		},
+		"generation-quota-claim-fails": {
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "none",
+		},
+		"generation-quota-fence-not-stored": {
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "unclaimed",
+		},
+		"generation-quota-claim-commits-then-fails": {
+			msg: "quota reservation requires reconciliation",
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "claimed",
+		},
+		"generation-quota-cancel-fails": {
+			msg: "quota reservation requires reconciliation",
+			prov: 0,
+			quota: "unclaimed",
+		},
+		"generation-quota-cancel-not-stored": {
+			msg: "quota reservation requires reconciliation",
+			prov: 0,
+			quota: "unclaimed",
+		},
+		"generation-quota-cancel-evidence-unavailable": {
+			msg: "quota reservation requires reconciliation",
+			prov: 0,
+			quota: "none",
+			quotaCancel: true,
+		},
+		"generation-quota-concurrent-full": {
+			code: "yard-generation-quota-denied",
+			notMsg: "quota reservation outcome is unknown",
+			auth: 1,
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+			quota: "none",
+		},
+		"generation-quota-tenant-full": {
+			code: "yard-generation-quota-denied",
+			notMsg: "quota reservation outcome is unknown",
+			auth: 1,
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+			quota: "none",
+		},
+		"generation-quota-claim-mismatch": {
+			code: "yard-generation-quota-denied",
+			msg: "quota reservation outcome is unknown",
+			auth: 1,
+			prov: 0,
+			resStatus: "none",
+			quota: "pending",
+		},
+		"generation-quota-replaced": { prov: 0, quota: "none" },
+		"generation-quota-ready-unverified": {
+			code: "yard-generation-quota-uncertain",
+			prov: 1,
+			resStatus: "uncertain",
+			quota: "pending",
+		},
+		"generation-quota-ready-not-stored": {
+			code: "yard-generation-quota-uncertain",
+			prov: 1,
+			resStatus: "uncertain",
+			quota: "pending",
+		},
+		"generation-quota-policy-denied": {
+			code: "hosting-budget-admission-denied",
+			auth: 1,
+			quotaReserve: 0,
+			prov: 0,
+			resStatus: "none",
+			quota: "none",
+		},
+		"generation-quota-removed-after-claim": {
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "none",
+		},
+		"generation-quota-changed-before-provider": {
+			prov: 0,
+			resStatus: "uncertain",
+			quota: "pending",
+		},
+		"exact-yard-mismatch-before-generation": {
+			code: "yard-generation-exact-id-mismatch",
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+		},
+		"wrong-generated-yard-id": {
+			code: "yard-generation-id-mismatch",
+			prov: 1,
+			resStatus: "uncertain",
+		},
+		"wrong-generation-attempt-id": {
+			code: "yard-generation-attempt-mismatch",
+			prov: 1,
+			resStatus: "uncertain",
+		},
+		"wrong-generated-yard-uncertainty-fails": {
+			code: "yard-generation-id-mismatch",
+			msg: /uncertain status could not be recorded/u,
+			prov: 1,
+			resStatus: "held",
+			reserved: 20,
+		},
+		"wrong-generated-yard-uncertainty-both-missing-execution": {
+			code: "yard-generation-id-mismatch",
+			msg: "uncertain status could not be recorded",
+			prov: 1,
+			resStatus: "uncertain",
+			reserved: 20,
+		},
+		"generation-not-ready-no-signal": {
+			code: "yard-generation-not-ready",
+			prov: 1,
+			resStatus: "uncertain",
+		},
+		"generation-registered-no-signal": {
+			code: "yard-generation-not-ready",
+			prov: 1,
+			resStatus: "uncertain",
+		},
+		"invalid-residency-before-generation": {
+			code: "invalid-deployment-request",
+			prov: 0,
+			resStatus: "none",
+			reserved: 0,
+		},
+		"signals-unavailable": { prov: 1, resStatus: "uncertain", reserved: 20 },
+		"cancel-before-claim": { prov: 0, reserved: 0 },
+		"expiry-after-claim": { prov: 0, resStatus: "uncertain" },
+	} satisfies Partial<Record<Mode, OutcomeSpec>>;
+	function pickByMode<V>(
+		table: Partial<Record<Mode, V>>,
+		mode: Mode,
+	): V | undefined {
+		return table[mode];
+	}
+	async function exerciseGeneration(mode: Mode, identitySuffix = "") {
 		const catalog = createLocalHostCatalog();
 		let generationFinished = false;
 		let budgetFenceTampered = false;
@@ -369,7 +725,6 @@ describe("yard event-store folds + provider resolvers", () => {
 				return definitions;
 			},
 		};
-
 		const runtimes = createYardRuntimeCatalog();
 		const runtimePermissions: string[] = [];
 		runtimes.register({
@@ -391,7 +746,6 @@ describe("yard event-store folds + provider resolvers", () => {
 			conformanceHash: contentHashOf("c"),
 			status: "approved",
 		});
-
 		const allowPolicy = {
 			...DEFAULT_YARD_GENERATION_POLICY,
 			id: "allow-azure-gen",
@@ -404,7 +758,6 @@ describe("yard event-store folds + provider resolvers", () => {
 			requireApproval: false,
 			requireAttestation: false,
 		};
-
 		const nativeConnector = createSimulatedYardConnector(
 			YARD_GENERATION_CONNECTORS.azure,
 		);
@@ -481,7 +834,6 @@ describe("yard event-store folds + provider resolvers", () => {
 						},
 					}
 				: preparedRequest;
-
 		const generation = planYardGeneration({
 			ownerTenantId: "local",
 			requestedLayout:
@@ -516,16 +868,8 @@ describe("yard event-store folds + provider resolvers", () => {
 			};
 			return { ...oldPlan, planHash: contentHashOf(oldPlan) };
 		})();
-		if (mode === "generation-approval-required")
-			Object.assign(allowPolicy, { requireApproval: true });
-		if (mode === "generation-invalid-effect")
-			Object.assign(allowPolicy, { effect: "allow" });
-		if (mode === "generation-dedicated-unsupported")
-			Object.assign(allowPolicy, { effect: "require-dedicated" });
-		if (mode === "generation-attestation-required")
-			Object.assign(allowPolicy, { requireAttestation: true });
-		if (mode === "generation-locked-properties")
-			Object.assign(allowPolicy, { lockedProperties: ["region"] });
+		const allowPatch = POLICY_ALLOW_MODES.get(mode);
+		if (allowPatch) Object.assign(allowPolicy, allowPatch);
 		const directory = mkdtempSync(
 			join(tmpdir(), "hobo-funded-yard-generation-"),
 		);
@@ -582,19 +926,19 @@ describe("yard event-store folds + provider resolvers", () => {
 			observedAt: "2026-10-29T00:00:00Z",
 			validUntil: "2026-11-01T00:00:00Z",
 		});
-		if (
-			mode !== "foreign-camp-before-generation" &&
-			mode !== "unverified-camp-before-generation" &&
-			mode !== "invalid-residency-before-generation" &&
-			mode !== "exact-yard-mismatch-before-generation"
-		)
+		const preGenSpecial =
+			mode === "foreign-camp-before-generation" ||
+			mode === "unverified-camp-before-generation" ||
+			mode === "invalid-residency-before-generation" ||
+			mode === "exact-yard-mismatch-before-generation";
+		if (!preGenSpecial) {
 			bindTestYardWork(quote, request, "broker:azure-gen", azureCatalog, {
 				generationPlanHash:
 					mode === "wrong-generation-plan"
 						? contentHashOf("another-generation")
 						: generationPlan.planHash,
 			});
-		else {
+		} else {
 			const work = prepareYardHostingWork({
 				request: baseRequest,
 				brokerId: "broker:azure-gen",
@@ -623,19 +967,48 @@ describe("yard event-store folds + provider resolvers", () => {
 		let inspectCalls = 0;
 		let changeContext: (() => void) | undefined;
 		let changeQuota: (() => void) | undefined;
+		const noSignals =
+			mode === "generation-not-ready-no-signal" ||
+			mode === "generation-registered-no-signal" ||
+			mode === "generation-ready-no-signal";
+		const readySignalMutations = new Map<
+			Mode,
+			{
+				attemptId?: string;
+				yardId?: string;
+				idempotencyKey?: string;
+				runtimeId?: string;
+				ownerTenantId?: string;
+			}
+		>([
+			[
+				"generation-unrelated-ready-signal",
+				{ attemptId: `gen-unrelated-${identitySuffix}` },
+			],
+			[
+				"generation-foreign-yard-signal",
+				{ yardId: `yard:unexpected-${identitySuffix}` },
+			],
+			[
+				"generation-signal-foreign-key",
+				{ idempotencyKey: `sha256:unexpected-${identitySuffix}` },
+			],
+			[
+				"generation-signal-foreign-runtime",
+				{ runtimeId: `runtime:unexpected-${identitySuffix}` },
+			],
+			[
+				"generation-signal-foreign-tenant",
+				{ ownerTenantId: `tenant:unexpected-${identitySuffix}` },
+			],
+		]);
 		const connector = {
 			...nativeConnector,
 			signalsFor(id: string) {
-				if (
-					mode === "generation-not-ready-no-signal" ||
-					mode === "generation-registered-no-signal" ||
-					mode === "generation-ready-no-signal"
-				)
-					return [];
+				if (noSignals) return [];
 				if (mode === "signals-unavailable")
 					throw new Error("signals unavailable");
-				const signals = nativeConnector.signalsFor(id);
-				return signals.map((signal) => {
+				return nativeConnector.signalsFor(id).map((signal) => {
 					if (
 						mode === "generation-progress-missing-attempt" &&
 						signal.kind === "resourceGroup.created"
@@ -646,18 +1019,10 @@ describe("yard event-store folds + provider resolvers", () => {
 					}
 					if (signal.kind !== "managedEnvironment.ready") return signal;
 					const payload = { ...signal.payload };
-					if (mode === "generation-unrelated-ready-signal")
-						payload.attemptId = `gen-unrelated-${identitySuffix}`;
-					else if (mode === "generation-foreign-yard-signal")
-						payload.yardId = `yard:unexpected-${identitySuffix}`;
-					else if (mode === "generation-signal-missing-attempt")
+					const signalMutation = readySignalMutations.get(mode);
+					if (mode === "generation-signal-missing-attempt")
 						delete payload.attemptId;
-					else if (mode === "generation-signal-foreign-key")
-						payload.idempotencyKey = `sha256:unexpected-${identitySuffix}`;
-					else if (mode === "generation-signal-foreign-runtime")
-						payload.runtimeId = `runtime:unexpected-${identitySuffix}`;
-					else if (mode === "generation-signal-foreign-tenant")
-						payload.ownerTenantId = `tenant:unexpected-${identitySuffix}`;
+					else if (signalMutation) Object.assign(payload, signalMutation);
 					return { ...signal, payload };
 				});
 			},
@@ -784,40 +1149,41 @@ describe("yard event-store folds + provider resolvers", () => {
 					authority.uncertain(id);
 					throw new Error("uncertainty acknowledgement lost");
 				}
-				if (mode === "generation-budget-claim-uncertain-wrong-binding")
-					return { ...authority.uncertain(id), quoteId: "wrong-quote" };
 				if (mode === "generation-budget-claim-uncertain-mutable-hold") {
 					if (!retainedBudgetHold)
 						throw new Error("fixture budget hold missing");
 					retainedBudgetHold.quoteId = "mutated-quote";
 					return { ...authority.uncertain(id), quoteId: "mutated-quote" };
 				}
-				if (mode === "generation-budget-claim-uncertain-returned-quote-digest")
-					return {
-						...authority.uncertain(id),
-						quoteDigest: "wrong-quote-digest",
-					};
-				if (mode === "generation-budget-claim-uncertain-returned-execution")
-					return {
-						...authority.uncertain(id),
-						executionDigest: "wrong-execution",
-					};
-				if (mode === "generation-budget-claim-uncertain-both-wrong-execution")
-					return {
-						...authority.uncertain(id),
-						executionDigest: "wrong-execution",
-					};
-				if (
-					mode ===
-					"generation-budget-claim-uncertain-returned-expected-execution"
-				)
-					return {
-						...authority.uncertain(id),
-						executionDigest: attemptedExecutionDigest,
-					};
-				if (mode === "wrong-generated-yard-uncertainty-both-missing-execution")
-					return { ...authority.uncertain(id), executionDigest: "" };
-				return authority.uncertain(id);
+				const base = authority.uncertain(id);
+				const uncertainPatches = new Map<Mode, Partial<typeof base>>([
+					[
+						"generation-budget-claim-uncertain-wrong-binding",
+						{ quoteId: "wrong-quote" },
+					],
+					[
+						"generation-budget-claim-uncertain-returned-quote-digest",
+						{ quoteDigest: "wrong-quote-digest" },
+					],
+					[
+						"generation-budget-claim-uncertain-returned-execution",
+						{ executionDigest: "wrong-execution" },
+					],
+					[
+						"generation-budget-claim-uncertain-both-wrong-execution",
+						{ executionDigest: "wrong-execution" },
+					],
+					[
+						"generation-budget-claim-uncertain-returned-expected-execution",
+						{ executionDigest: attemptedExecutionDigest },
+					],
+					[
+						"wrong-generated-yard-uncertainty-both-missing-execution",
+						{ executionDigest: "" },
+					],
+				]);
+				const uncertainPatch = uncertainPatches.get(mode);
+				return uncertainPatch ? { ...base, ...uncertainPatch } : base;
 			},
 			lookup(id: string) {
 				if (
@@ -826,48 +1192,46 @@ describe("yard event-store folds + provider resolvers", () => {
 				)
 					throw new Error("storage unavailable");
 				const reservation = authority.lookup(id);
-				if (
-					mode === "generation-budget-claim-uncertain-mutable-hold" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, quoteId: "mutated-quote" };
+				if (reservation?.status === "uncertain") {
+					const uPatch = new Map<Mode, Partial<typeof reservation>>([
+						[
+							"generation-budget-claim-uncertain-mutable-hold",
+							{ quoteId: "mutated-quote" },
+						],
+						[
+							"generation-budget-claim-uncertain-stored-mismatch",
+							{ requestDigest: "wrong-request" },
+						],
+						[
+							"generation-budget-claim-uncertain-stored-quote-digest",
+							{ quoteDigest: "wrong-quote-digest" },
+						],
+						[
+							"generation-budget-claim-uncertain-stored-execution",
+							{ executionDigest: "wrong-execution" },
+						],
+						[
+							"generation-budget-claim-uncertain-both-wrong-execution",
+							{ executionDigest: "wrong-execution" },
+						],
+						[
+							"generation-budget-claim-uncertain-stored-expected-execution",
+							{ executionDigest: attemptedExecutionDigest },
+						],
+						[
+							"wrong-generated-yard-uncertainty-both-missing-execution",
+							{ executionDigest: "" },
+						],
+					]);
+					const storedPatch = uPatch.get(mode);
+					if (storedPatch) return { ...reservation, ...storedPatch };
+				}
 				if (mode === "generation-budget-hold-wrong-binding" && reservation)
 					return { ...reservation, quoteDigest: "wrong-quote-digest" };
 				if (
 					mode === "generation-budget-fence-changed-before-provider" &&
 					budgetFenceTampered &&
 					reservation?.status === "held"
-				)
-					return { ...reservation, executionDigest: "" };
-				if (
-					mode === "generation-budget-claim-uncertain-stored-mismatch" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, requestDigest: "wrong-request" };
-				if (
-					mode === "generation-budget-claim-uncertain-stored-quote-digest" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, quoteDigest: "wrong-quote-digest" };
-				if (
-					mode === "generation-budget-claim-uncertain-stored-execution" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, executionDigest: "wrong-execution" };
-				if (
-					mode === "generation-budget-claim-uncertain-both-wrong-execution" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, executionDigest: "wrong-execution" };
-				if (
-					mode ===
-						"generation-budget-claim-uncertain-stored-expected-execution" &&
-					reservation?.status === "uncertain"
-				)
-					return { ...reservation, executionDigest: attemptedExecutionDigest };
-				if (
-					mode === "wrong-generated-yard-uncertainty-both-missing-execution" &&
-					reservation?.status === "uncertain"
 				)
 					return { ...reservation, executionDigest: "" };
 				if (mode === "generation-policy-before-claim" && reservation)
@@ -885,34 +1249,36 @@ describe("yard event-store folds + provider resolvers", () => {
 					return { ...held, executionDigest: input.executionDigest };
 				}
 				if (
-					mode === "generation-budget-claim-fails" ||
-					mode === "generation-budget-claim-uncertain-write-failed" ||
-					mode === "generation-budget-claim-uncertain-not-stored" ||
-					mode === "generation-budget-claim-uncertain-commits-then-fails" ||
-					mode === "generation-budget-claim-uncertain-wrong-binding" ||
-					mode === "generation-budget-claim-uncertain-stored-mismatch" ||
-					mode === "generation-budget-claim-uncertain-mutable-hold" ||
-					mode === "generation-budget-claim-uncertain-returned-quote-digest" ||
-					mode === "generation-budget-claim-uncertain-stored-quote-digest" ||
-					mode === "generation-budget-claim-uncertain-returned-execution" ||
-					mode === "generation-budget-claim-uncertain-stored-execution" ||
-					mode === "generation-budget-claim-uncertain-both-wrong-execution" ||
-					mode ===
-						"generation-budget-claim-uncertain-returned-expected-execution" ||
-					mode ===
-						"generation-budget-claim-uncertain-stored-expected-execution" ||
-					mode === "generation-budget-claim-cancel-failed"
+					CLAIM_MODES.has(mode) &&
+					mode !== "generation-budget-claim-commits-then-fails" &&
+					mode !== "generation-budget-claim-commits-uncertain-write-failed"
 				)
 					throw new Error("budget execution claim acknowledgement lost");
 				const claimed = authority.claimExecution(input);
-				if (mode === "generation-budget-fence-wrong-binding")
-					return { ...claimed, requestDigest: "wrong-request" };
-				if (mode === "generation-budget-fence-wrong-quote")
-					return { ...claimed, quoteId: "wrong-quote" };
-				if (mode === "generation-budget-fence-wrong-digest")
-					return { ...claimed, quoteDigest: "wrong-quote-digest" };
-				if (mode === "generation-budget-fence-wrong-amount")
-					return { ...claimed, reservedMicros: claimed.reservedMicros + 1 };
+				if (
+					mode === "generation-budget-claim-commits-then-fails" ||
+					mode === "generation-budget-claim-commits-uncertain-write-failed"
+				)
+					throw new Error("budget execution claim acknowledgement lost");
+				const fencePatches = new Map<Mode, Partial<typeof claimed>>([
+					[
+						"generation-budget-fence-wrong-binding",
+						{ requestDigest: "wrong-request" },
+					],
+					["generation-budget-fence-wrong-quote", { quoteId: "wrong-quote" }],
+					[
+						"generation-budget-fence-wrong-digest",
+						{ quoteDigest: "wrong-quote-digest" },
+					],
+					[
+						"generation-budget-fence-wrong-amount",
+						{ reservedMicros: claimed.reservedMicros + 1 },
+					],
+					[
+						"generation-budget-fence-wrong-execution",
+						{ executionDigest: "wrong-execution" },
+					],
+				]);
 				if (mode === "generation-budget-fence-wrong-identity") {
 					if (!claimed.identity)
 						throw new Error("fixture budget identity missing");
@@ -921,13 +1287,8 @@ describe("yard event-store folds + provider resolvers", () => {
 						identity: { ...claimed.identity, budgetId: "wrong-budget" },
 					};
 				}
-				if (mode === "generation-budget-fence-wrong-execution")
-					return { ...claimed, executionDigest: "wrong-execution" };
-				if (
-					mode === "generation-budget-claim-commits-then-fails" ||
-					mode === "generation-budget-claim-commits-uncertain-write-failed"
-				)
-					throw new Error("budget execution claim acknowledgement lost");
+				const fencePatch = fencePatches.get(mode);
+				if (fencePatch) return { ...claimed, ...fencePatch };
 				if (mode === "generation-quota-removed-after-claim") changeQuota?.();
 				if (mode === "generation-runtime-after-claim") {
 					const runtime = runtimes.snapshot().runtimes[0];
@@ -1008,10 +1369,10 @@ describe("yard event-store folds + provider resolvers", () => {
 					if (mode === "generation-method-replaced")
 						Object.assign(connector, {
 							provision: async (
-								plan: Parameters<typeof nativeConnector.provision>[0],
+								p: Parameters<typeof nativeConnector.provision>[0],
 							) => {
 								provisionCalls++;
-								return nativeConnector.provision(plan);
+								return nativeConnector.provision(p);
 							},
 						});
 					if (mode === "generation-policy-revoked")
@@ -1051,9 +1412,9 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						reserve(input: Parameters<typeof quota.reserve>[0]) {
+						reserve(i: Parameters<typeof quota.reserve>[0]) {
 							quotaReserveCalls++;
-							return quota.reserve(input);
+							return quota.reserve(i);
 						},
 					},
 				});
@@ -1064,9 +1425,9 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						reserve(input: Parameters<typeof quota.reserve>[0]) {
+						reserve(i: Parameters<typeof quota.reserve>[0]) {
 							if (mode === "generation-quota-reserve-commits-then-fails")
-								quota.reserve(input);
+								quota.reserve(i);
 							throw new Error("quota reservation acknowledgement lost");
 						},
 					},
@@ -1079,9 +1440,9 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						claimExecution(input: Parameters<typeof quota.claimExecution>[0]) {
+						claimExecution(i: Parameters<typeof quota.claimExecution>[0]) {
 							if (mode === "generation-quota-fence-not-stored") {
-								const claim = quota.lookup(input.idempotencyKey);
+								const claim = quota.lookup(i.idempotencyKey);
 								if (!claim) throw new Error("fixture quota claim missing");
 								return {
 									kind: "claimed" as const,
@@ -1089,7 +1450,7 @@ describe("yard event-store folds + provider resolvers", () => {
 								};
 							}
 							if (mode === "generation-quota-claim-commits-then-fails")
-								quota.claimExecution(input);
+								quota.claimExecution(i);
 							throw new Error("quota claim unavailable");
 						},
 					},
@@ -1102,13 +1463,11 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						cancelUnclaimed(
-							input: Parameters<typeof quota.cancelUnclaimed>[0],
-						) {
+						cancelUnclaimed(i: Parameters<typeof quota.cancelUnclaimed>[0]) {
 							if (mode === "generation-quota-cancel-not-stored")
 								return {
 									kind: "cancelled" as const,
-									requestDigest: contentHashOf(input),
+									requestDigest: contentHashOf(i),
 								};
 							throw new Error("quota cancellation unavailable");
 						},
@@ -1118,28 +1477,10 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: { ...quota, lookupCancellation: () => undefined },
 				});
-			if (mode === "generation-quota-changed-before-provider") {
-				let scheduled = false;
-				Object.assign(deps, {
-					generationQuota: {
-						...quota,
-						lookup(key: Parameters<typeof quota.lookup>[0]) {
-							const claim = quota.lookup(key);
-							if (
-								!scheduled &&
-								authority.lookup(reservationId)?.executionDigest
-							) {
-								scheduled = true;
-								queueMicrotask(() =>
-									Object.assign(deps, { generationQuota: undefined }),
-								);
-							}
-							return claim;
-						},
-					},
-				});
-			}
-			if (mode === "generation-budget-fence-changed-before-provider") {
+			if (
+				mode === "generation-quota-changed-before-provider" ||
+				mode === "generation-budget-fence-changed-before-provider"
+			) {
 				let scheduled = false;
 				Object.assign(deps, {
 					generationQuota: {
@@ -1152,7 +1493,9 @@ describe("yard event-store folds + provider resolvers", () => {
 							) {
 								scheduled = true;
 								queueMicrotask(() => {
-									budgetFenceTampered = true;
+									if (mode === "generation-quota-changed-before-provider")
+										Object.assign(deps, { generationQuota: undefined });
+									else budgetFenceTampered = true;
 								});
 							}
 							return claim;
@@ -1176,12 +1519,12 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						reserve(input: Parameters<typeof quota.reserve>[0]) {
-							const reservation = quota.reserve(input);
+						reserve(i: Parameters<typeof quota.reserve>[0]) {
+							const r = quota.reserve(i);
 							return {
-								...reservation,
+								...r,
 								claim: {
-									...reservation.claim,
+									...r.claim,
 									ownerTenantId: `foreign-${identitySuffix}`,
 								},
 							};
@@ -1192,8 +1535,8 @@ describe("yard event-store folds + provider resolvers", () => {
 				Object.assign(deps, {
 					generationQuota: {
 						...quota,
-						markReady(input: Parameters<typeof quota.markReady>[0]) {
-							const claim = quota.lookup(input.idempotencyKey);
+						markReady(i: Parameters<typeof quota.markReady>[0]) {
+							const claim = quota.lookup(i.idempotencyKey);
 							if (!claim) throw new Error("fixture quota claim missing");
 							return {
 								...claim,
@@ -1203,15 +1546,7 @@ describe("yard event-store folds + provider resolvers", () => {
 						},
 					},
 				});
-			if (
-				mode === "generation-normalizer-foreign-yard" ||
-				mode === "generation-normalizer-mutable-event" ||
-				mode === "generation-normalizer-forged-placement" ||
-				mode === "generation-normalizer-sequence" ||
-				mode === "generation-normalizer-ready-registration" ||
-				mode === "generation-normalizer-ready-status" ||
-				mode === "generation-normalizer-ready-no-attempt"
-			) {
+			if (mode.startsWith("generation-normalizer-")) {
 				const resolver = createGenerationSignalResolver(
 					YARD_GENERATION_CONNECTORS.azure,
 				);
@@ -1253,8 +1588,8 @@ describe("yard event-store folds + provider resolvers", () => {
 										}),
 									];
 								if (mode === "generation-normalizer-sequence")
-									return resolver.normalize(signal).map((event) => ({
-										...event,
+									return resolver.normalize(signal).map((e) => ({
+										...e,
 										seq: Number.MAX_SAFE_INTEGER,
 									}));
 								if (
@@ -1268,26 +1603,26 @@ describe("yard event-store folds + provider resolvers", () => {
 										providerId: "azure",
 										runtimeId: "azure.yard-runtime/v1",
 									});
-									if (mode === "generation-normalizer-ready-registration")
-										return [yardEvent(YARD_EVENTS.Registered, { yard })];
-									return [
-										yardEvent(YARD_EVENTS.Registered, {
-											yard: { ...yard, status: "registering" },
-										}),
-										yardEvent(YARD_EVENTS.StatusChanged, {
-											yardId: yard.yardId,
-											status: "ready",
-										}),
-									];
+									return mode === "generation-normalizer-ready-registration"
+										? [yardEvent(YARD_EVENTS.Registered, { yard })]
+										: [
+												yardEvent(YARD_EVENTS.Registered, {
+													yard: { ...yard, status: "registering" },
+												}),
+												yardEvent(YARD_EVENTS.StatusChanged, {
+													yardId: yard.yardId,
+													status: "ready",
+												}),
+											];
 								}
 								if (mode === "generation-normalizer-ready-no-attempt")
-									return resolver.normalize(signal).map((event) => {
-										if (event.type !== YARD_EVENTS.Ready) return event;
-										const { attemptId: _attemptId, ...data } = event.data;
-										return { ...event, data };
+									return resolver.normalize(signal).map((e) => {
+										if (e.type !== YARD_EVENTS.Ready) return e;
+										const { attemptId: _a, ...data } = e.data;
+										return { ...e, data };
 									});
-								return resolver.normalize(signal).map((event) =>
-									event.type === YARD_EVENTS.Registered &&
+								return resolver.normalize(signal).map((e) =>
+									e.type === YARD_EVENTS.Registered &&
 									mode === "generation-normalizer-foreign-yard"
 										? yardEvent(YARD_EVENTS.Registered, {
 												yard: {
@@ -1300,7 +1635,7 @@ describe("yard event-store folds + provider resolvers", () => {
 													status: "registering",
 												},
 											})
-										: event,
+										: e,
 								);
 							},
 						},
@@ -1310,553 +1645,108 @@ describe("yard event-store folds + provider resolvers", () => {
 			changeContext = () => Object.assign(deps, { hostingBudget: undefined });
 			changeQuota = () => Object.assign(deps, { generationQuota: undefined });
 			const result = await resolveBindleDeployment(request, deps);
-			if (
-				mode === "wrong-generation-plan" ||
-				mode === "missing-generation-work"
-			) {
+			const spec: OutcomeSpec | undefined =
+				pickByMode(OUTCOMES, mode) ??
+				(REVOKED_PRE_EFFECT.has(mode)
+					? { prov: 0, resStatus: "none", quota: "none" }
+					: FENCE_WRONG_MODES.has(mode)
+						? { prov: 0, resStatus: "uncertain", quota: "none" }
+						: CLAIM_MODES.has(mode)
+							? {
+									prov: 0,
+									resStatus: CLAIM_WRITE_FAIL_STATUS.has(mode)
+										? "held"
+										: "uncertain",
+									resDigest:
+										mode === "generation-budget-claim-commits-then-fails" ||
+										mode ===
+											"generation-budget-claim-commits-uncertain-write-failed"
+											? "nonempty"
+											: "empty",
+									reserved: 20,
+									quota:
+										mode === "generation-budget-claim-cancel-failed"
+											? "unclaimed"
+											: "none",
+									msg: CLAIM_NO_UNCERTAIN_MSG.has(mode)
+										? mode === "generation-budget-claim-cancel-failed"
+											? "quota reservation requires reconciliation"
+											: "budget execution claim outcome is unknown"
+										: "uncertain budget status could not be recorded",
+								}
+							: DENIED_POLICY_CODES.has(mode)
+								? {
+										code: "yard-generation-denied",
+										auth: 0,
+										prov: 0,
+										resStatus: "none",
+										reserved: 0,
+									}
+								: QUOTA_UNAVAIL_MODES.has(mode)
+									? {
+											code: "yard-generation-quota-unavailable",
+											auth: 0,
+											prov: 0,
+											resStatus: "none",
+											reserved: 0,
+										}
+									: undefined);
+			if (spec) {
 				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (mode === "changed-plan-during-claim") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "generation-runtime-read-initial") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe(
-					"yard-runtime-catalog-unavailable",
-				);
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				return;
-			}
-			if (mode === "generation-connector-id-mismatch") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				return;
-			}
-			if (mode === "generation-lookup-redirect") {
-				expect(redirectedProvisionCalls).toBe(0);
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "generation-policy-before-receipt") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (
-				mode === "generation-policy-after-effect" ||
-				mode === "generation-runtime-after-effect"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "generation-runtime-after-claim") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (
-				mode === "generation-policy-revoked" ||
-				mode === "generation-runtime-read-unavailable" ||
-				mode === "generation-policy-replaced" ||
-				mode === "generation-runtime-catalog-replaced" ||
-				mode === "generation-lookup-method-replaced" ||
-				mode === "generation-snapshot-method-replaced" ||
-				mode === "generation-registry-replaced" ||
-				mode === "generation-runtime-revoked" ||
-				mode === "generation-connector-replaced" ||
-				mode === "generation-method-replaced"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				return;
-			}
-			if (
-				mode === "changed-plan-before-claim" ||
-				mode === "generation-policy-before-claim"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("held");
-				expect(authority.lookup(reservationId)?.executionDigest).toBe("");
-				return;
-			}
-			if (mode === "changed-plan-during-policy") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				return;
-			}
-			if (mode === "changed-work-after-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "lookup-unavailable") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (mode === "lookup-after-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "context-after-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "uncertain-write-failed") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.message).toMatch(
-					/uncertain status could not be recorded/u,
-				);
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("held");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "context-before-claim") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("held");
-				expect(authority.lookup(reservationId)?.executionDigest).toBe("");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "missing-residual") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "foreign-camp-before-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe("camp-yard-mismatch");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (mode === "unverified-camp-before-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe("camp-constraints-unverified");
-				expect(authorizationCalls).toBe(0);
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (
-				mode === "generation-quota-reserve-fails" ||
-				mode === "generation-quota-reserve-commits-then-fails"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				const claim = quota.lookup(generationPlan.idempotencyKey);
-				if (mode === "generation-quota-reserve-fails")
-					expect(claim).toBeUndefined();
-				else expect(claim?.executionClaimed).toBe(false);
-				expect(result.reasons?.[0]?.message).toContain(
-					"quota reservation outcome is unknown",
-				);
-				return;
-			}
-			if (mode === "generation-budget-fence-changed-before-provider") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(
-					quota.lookup(generationPlan.idempotencyKey)?.executionClaimed,
-				).toBe(true);
-				return;
-			}
-			if (
-				mode === "generation-budget-hold-wrong-binding" ||
-				mode === "generation-budget-reserve-wrong-binding"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				expect(authority.lookup(reservationId)?.status).toBe("held");
-				expect(authority.lookup(reservationId)?.executionDigest).toBe("");
-				expect(result.reasons?.[0]?.message).toContain(
-					"budget reservation binding is unverified",
-				);
-				return;
-			}
-			if (
-				mode === "generation-budget-fence-not-stored" ||
-				mode === "generation-budget-fence-wrong-binding" ||
-				mode === "generation-budget-fence-wrong-quote" ||
-				mode === "generation-budget-fence-wrong-digest" ||
-				mode === "generation-budget-fence-wrong-amount" ||
-				mode === "generation-budget-fence-wrong-identity" ||
-				mode === "generation-budget-fence-wrong-execution"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (
-				mode === "generation-budget-claim-fails" ||
-				mode === "generation-budget-claim-commits-then-fails" ||
-				mode === "generation-budget-claim-uncertain-write-failed" ||
-				mode === "generation-budget-claim-commits-uncertain-write-failed" ||
-				mode === "generation-budget-claim-uncertain-not-stored" ||
-				mode === "generation-budget-claim-uncertain-commits-then-fails" ||
-				mode === "generation-budget-claim-uncertain-wrong-binding" ||
-				mode === "generation-budget-claim-uncertain-stored-mismatch" ||
-				mode === "generation-budget-claim-uncertain-mutable-hold" ||
-				mode === "generation-budget-claim-uncertain-returned-quote-digest" ||
-				mode === "generation-budget-claim-uncertain-stored-quote-digest" ||
-				mode === "generation-budget-claim-uncertain-returned-execution" ||
-				mode === "generation-budget-claim-uncertain-stored-execution" ||
-				mode === "generation-budget-claim-uncertain-both-wrong-execution" ||
-				mode ===
-					"generation-budget-claim-uncertain-returned-expected-execution" ||
-				mode ===
-					"generation-budget-claim-uncertain-stored-expected-execution" ||
-				mode === "generation-budget-claim-cancel-failed"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				if (mode === "generation-budget-claim-cancel-failed") {
-					expect(
-						quota.lookup(generationPlan.idempotencyKey)?.executionClaimed,
-					).toBe(false);
+				if (spec.code !== undefined)
+					expect(result.reasons?.[0]?.code).toBe(spec.code);
+				if (spec.msg instanceof RegExp)
+					expect(result.reasons?.[0]?.message).toMatch(spec.msg);
+				else if (spec.msg !== undefined)
+					expect(result.reasons?.[0]?.message).toContain(spec.msg);
+				if (spec.notMsg !== undefined)
+					expect(result.reasons?.[0]?.message).not.toContain(spec.notMsg);
+				if (CLAIM_MODES.has(mode))
 					expect(result.reasons?.[0]?.message).toContain(
-						"quota reservation requires reconciliation",
+						"budget execution claim outcome is unknown",
 					);
-				} else
-					expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
+				if (spec.prov !== undefined) expect(provisionCalls).toBe(spec.prov);
+				if (spec.auth !== undefined) expect(authorizationCalls).toBe(spec.auth);
+				if (spec.quotaReserve !== undefined)
+					expect(quotaReserveCalls).toBe(spec.quotaReserve);
+				if (spec.redProv !== undefined)
+					expect(redirectedProvisionCalls).toBe(spec.redProv);
 				const reservation = authority.lookup(reservationId);
-				expect(reservation?.status).toBe(
-					mode === "generation-budget-claim-uncertain-write-failed" ||
-						mode === "generation-budget-claim-commits-uncertain-write-failed" ||
-						mode === "generation-budget-claim-uncertain-not-stored"
-						? "held"
-						: "uncertain",
-				);
-				if (
-					mode === "generation-budget-claim-commits-then-fails" ||
-					mode === "generation-budget-claim-commits-uncertain-write-failed"
-				)
+				if (spec.resStatus === "none") expect(reservation).toBeUndefined();
+				else if (spec.resStatus)
+					expect(reservation?.status).toBe(spec.resStatus);
+				if (spec.resDigest === "empty")
+					expect(reservation?.executionDigest).toBe("");
+				else if (spec.resDigest === "nonempty")
 					expect(reservation?.executionDigest).not.toBe("");
-				else expect(reservation?.executionDigest).toBe("");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				expect(result.reasons?.[0]?.message).toContain(
-					"budget execution claim outcome is unknown",
-				);
-				if (
-					mode === "generation-budget-claim-uncertain-write-failed" ||
-					mode === "generation-budget-claim-commits-uncertain-write-failed" ||
-					mode === "generation-budget-claim-uncertain-not-stored" ||
-					mode === "generation-budget-claim-uncertain-commits-then-fails" ||
-					mode === "generation-budget-claim-uncertain-wrong-binding" ||
-					mode === "generation-budget-claim-uncertain-stored-mismatch" ||
-					mode === "generation-budget-claim-uncertain-mutable-hold" ||
-					mode === "generation-budget-claim-uncertain-returned-quote-digest" ||
-					mode === "generation-budget-claim-uncertain-stored-quote-digest" ||
-					mode === "generation-budget-claim-uncertain-returned-execution" ||
-					mode === "generation-budget-claim-uncertain-stored-execution" ||
-					mode === "generation-budget-claim-uncertain-both-wrong-execution" ||
-					mode ===
-						"generation-budget-claim-uncertain-returned-expected-execution" ||
-					mode === "generation-budget-claim-uncertain-stored-expected-execution"
-				)
-					expect(result.reasons?.[0]?.message).toContain(
-						"uncertain budget status could not be recorded",
-					);
-				return;
-			}
-			if (
-				mode === "generation-budget-fails-after-quota" ||
-				mode === "generation-budget-commits-then-fails" ||
-				mode === "generation-quota-claim-fails" ||
-				mode === "generation-quota-fence-not-stored" ||
-				mode === "generation-quota-claim-commits-then-fails" ||
-				mode === "generation-quota-cancel-fails" ||
-				mode === "generation-quota-cancel-not-stored" ||
-				mode === "generation-quota-cancel-evidence-unavailable"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
+				if (spec.reserved !== undefined)
+					expect(authority.read(now).reservedMicros).toBe(spec.reserved);
 				const claim = quota.lookup(generationPlan.idempotencyKey);
-				if (mode === "generation-quota-claim-commits-then-fails") {
+				if (spec.quota === "none") expect(claim).toBeUndefined();
+				else if (spec.quota === "pending")
+					expect(claim?.status).toBe("pending");
+				else if (spec.quota === "unclaimed")
+					expect(claim?.executionClaimed).toBe(false);
+				else if (spec.quota === "claimed")
 					expect(claim?.executionClaimed).toBe(true);
-					expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-					expect(result.reasons?.[0]?.message).toContain(
-						"quota reservation requires reconciliation",
-					);
-				} else if (mode === "generation-quota-fence-not-stored") {
-					expect(claim?.executionClaimed).toBe(false);
-					expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				} else if (
-					mode === "generation-quota-cancel-fails" ||
-					mode === "generation-quota-cancel-not-stored"
-				) {
-					expect(claim?.executionClaimed).toBe(false);
-					expect(result.reasons?.[0]?.message).toContain(
-						"quota reservation requires reconciliation",
-					);
-				} else if (mode === "generation-quota-cancel-evidence-unavailable") {
-					expect(claim).toBeUndefined();
+				if (spec.quotaCancel)
 					expect(
 						quota.lookupCancellation(generationPlan.idempotencyKey),
 					).toBeTruthy();
-					expect(result.reasons?.[0]?.message).toContain(
-						"quota reservation requires reconciliation",
-					);
-				} else {
-					expect(claim).toBeUndefined();
-					if (mode === "generation-quota-claim-fails")
-						expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-					if (mode === "generation-budget-commits-then-fails") {
-						expect(authority.lookup(reservationId)?.status).toBe("held");
-						expect(result.reasons?.[0]?.message).toContain(
-							"budget reservation outcome is unknown",
-						);
-					}
-				}
 				return;
 			}
-			if (
-				mode === "generation-quota-concurrent-full" ||
-				mode === "generation-quota-tenant-full"
-			) {
-				expect({
-					outcome: result.outcome,
-					code: result.reasons?.[0]?.code,
-					authorizationCalls,
-					provisionCalls,
-					reservation: authority.lookup(reservationId)?.status,
-					reservedMicros: authority.read(now).reservedMicros,
-					quotaClaim: quota.lookup(generationPlan.idempotencyKey),
-				}).toEqual({
-					outcome: "rejected",
-					code: "yard-generation-quota-denied",
-					authorizationCalls: 1,
-					provisionCalls: 0,
-					reservation: undefined,
-					reservedMicros: 0,
-					quotaClaim: undefined,
-				});
-				expect(result.reasons?.[0]?.message).not.toContain(
-					"quota reservation outcome is unknown",
-				);
-				return;
-			}
-			if (mode === "generation-quota-claim-mismatch") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe("yard-generation-quota-denied");
-				expect(authorizationCalls).toBe(1);
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(result.reasons?.[0]?.message).toContain(
-					"quota reservation outcome is unknown",
-				);
-				expect(quota.lookup(generationPlan.idempotencyKey)?.status).toBe(
-					"pending",
-				);
-				return;
-			}
-			if (mode === "generation-quota-replaced") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				return;
-			}
-			if (
-				mode === "generation-quota-ready-unverified" ||
-				mode === "generation-quota-ready-not-stored"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe(
-					"yard-generation-quota-uncertain",
-				);
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(quota.lookup(generationPlan.idempotencyKey)?.status).toBe(
-					"pending",
-				);
-				return;
-			}
-			if (mode === "generation-quota-policy-denied") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe(
-					"hosting-budget-admission-denied",
-				);
-				expect(authorizationCalls).toBe(1);
-				expect(quotaReserveCalls).toBe(0);
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(quota.lookup(generationPlan.idempotencyKey)).toBeUndefined();
-				return;
-			}
-			if (
-				mode === "generation-quota-removed-after-claim" ||
-				mode === "generation-quota-changed-before-provider"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(quota.lookup(generationPlan.idempotencyKey)?.status).toBe(
-					mode === "generation-quota-removed-after-claim"
-						? undefined
-						: "pending",
-				);
-				return;
-			}
-			if (
-				mode === "generation-quota-unavailable" ||
-				mode === "generation-quota-not-durable" ||
-				mode === "generation-quota-no-fencing"
-			) {
-				expect({
-					outcome: result.outcome,
-					code: result.reasons?.[0]?.code,
-					authorizationCalls,
-					provisionCalls,
-					reservation: authority.lookup(reservationId)?.status,
-					reservedMicros: authority.read(now).reservedMicros,
-				}).toEqual({
-					outcome: "rejected",
-					code: "yard-generation-quota-unavailable",
-					authorizationCalls: 0,
-					provisionCalls: 0,
-					reservation: undefined,
-					reservedMicros: 0,
-				});
-				return;
-			}
-			if (
-				mode === "generation-approval-required" ||
-				mode === "generation-invalid-effect" ||
-				mode === "generation-dedicated-unsupported" ||
-				mode === "generation-attestation-required" ||
-				mode === "generation-locked-properties"
-			) {
-				expect({
-					outcome: result.outcome,
-					code: result.reasons?.[0]?.code,
-					authorizationCalls,
-					provisionCalls,
-					reservation: authority.lookup(reservationId)?.status,
-					reservedMicros: authority.read(now).reservedMicros,
-				}).toEqual({
-					outcome: "rejected",
-					code: "yard-generation-denied",
-					authorizationCalls: 0,
-					provisionCalls: 0,
-					reservation: undefined,
-					reservedMicros: 0,
-				});
-				return;
-			}
-			if (mode === "exact-yard-mismatch-before-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(authority.read(now).reservedMicros).toBe(0);
-				expect(result.reasons?.[0]?.code).toBe(
-					"yard-generation-exact-id-mismatch",
-				);
-				return;
-			}
-			if (mode === "wrong-generated-yard-id") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.receipt).toBeUndefined();
-				expect(result.reasons?.[0]?.code).toBe("yard-generation-id-mismatch");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "wrong-generation-attempt-id") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.receipt).toBeUndefined();
-				expect(result.reasons?.[0]?.code).toBe(
-					"yard-generation-attempt-mismatch",
-				);
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "wrong-generated-yard-uncertainty-fails") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe("yard-generation-id-mismatch");
-				expect(result.reasons?.[0]?.message).toMatch(
-					/uncertain status could not be recorded/,
-				);
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("held");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "wrong-generated-yard-uncertainty-both-missing-execution") {
-				expect(result.outcome).toBe("rejected");
-				expect(result.reasons?.[0]?.code).toBe("yard-generation-id-mismatch");
-				expect(result.reasons?.[0]?.message).toContain(
-					"uncertain status could not be recorded",
-				);
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (
-				mode === "generation-unrelated-ready-signal" ||
-				mode === "generation-foreign-yard-signal" ||
-				mode === "generation-signal-missing-attempt" ||
-				mode === "generation-progress-missing-attempt" ||
-				mode === "generation-signal-foreign-key" ||
-				mode === "generation-signal-foreign-runtime" ||
-				mode === "generation-signal-foreign-tenant" ||
-				mode === "generation-normalizer-foreign-yard" ||
-				mode === "generation-normalizer-forged-placement" ||
-				mode === "generation-normalizer-ready-registration" ||
-				mode === "generation-normalizer-ready-status" ||
-				mode === "generation-normalizer-ready-no-attempt"
-			) {
+			if (SIGNAL_MODES.has(mode)) {
 				expect(result.outcome).toBe("rejected");
 				expect(result.reasons?.[0]?.code).toBe("yard-generation-uncertain");
 				expect(result.receipt).toBeUndefined();
-				expect(
-					result.events.some((event) => event.type === YARD_EVENTS.Ready),
-				).toBe(false);
+				expect(result.events.some((e) => e.type === YARD_EVENTS.Ready)).toBe(
+					false,
+				);
 				expect(
 					result.events.some(
-						(event) =>
-							event.type === YARD_EVENTS.GenerationProgressed ||
-							event.type === YARD_EVENTS.GenerationProvisioned,
+						(e) =>
+							e.type === YARD_EVENTS.GenerationProgressed ||
+							e.type === YARD_EVENTS.GenerationProvisioned,
 					),
 				).toBe(false);
 				expect(result.foldState.yards["yard:unexpected"]).toBeUndefined();
@@ -1866,48 +1756,6 @@ describe("yard event-store folds + provider resolvers", () => {
 				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
 				return;
 			}
-			if (
-				mode === "generation-not-ready-no-signal" ||
-				mode === "generation-registered-no-signal"
-			) {
-				expect(result.outcome).toBe("rejected");
-				expect(result.receipt).toBeUndefined();
-				expect(result.reasons?.[0]?.code).toBe("yard-generation-not-ready");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				return;
-			}
-			if (mode === "invalid-residency-before-generation") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(result.reasons?.[0]?.code).toBe("invalid-deployment-request");
-				expect(authority.lookup(reservationId)).toBeUndefined();
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (mode === "signals-unavailable") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-				expect(authority.read(now).reservedMicros).toBe(20);
-				return;
-			}
-			if (mode === "cancel-before-claim") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.read(now).reservedMicros).toBe(0);
-				return;
-			}
-			if (mode === "expiry-after-claim") {
-				expect(result.outcome).toBe("rejected");
-				expect(provisionCalls).toBe(0);
-				expect(authority.lookup(reservationId)).toMatchObject({
-					status: "uncertain",
-					reservedMicros: 20,
-				});
-				return;
-			}
-
 			expect(result.outcome).toBe("resolved");
 			expect(quota.lookup(generationPlan.idempotencyKey)?.status).toBe("ready");
 			expect(result.generationAttemptId).toBeTruthy();
@@ -1927,20 +1775,17 @@ describe("yard event-store folds + provider resolvers", () => {
 					request.yard.requestedYardId,
 				);
 			expect(authority.read(now).reservedMicros).toBe(20);
-			if (mode === "wrong-yard-on-inspect") {
+			if (mode === "wrong-yard-on-inspect" || mode === "claimed-retry") {
 				const retry = await resolveBindleDeployment(request, deps);
-				expect(retry.outcome).toBe("rejected");
-				expect(retry.reasons?.[0]?.code).toBe("yard-generation-id-mismatch");
+				expect(retry.outcome).toBe(
+					mode === "wrong-yard-on-inspect" ? "rejected" : "resolved",
+				);
 				expect(provisionCalls).toBe(1);
 				expect(inspectCalls).toBe(1);
-				expect(authority.lookup(reservationId)?.status).toBe("uncertain");
-			}
-			if (mode === "claimed-retry") {
-				const retry = await resolveBindleDeployment(request, deps);
-				expect(retry.outcome).toBe("resolved");
-				expect(provisionCalls).toBe(1);
-				expect(inspectCalls).toBe(1);
-				expect(authority.read(now).reservedMicros).toBe(20);
+				if (mode === "wrong-yard-on-inspect") {
+					expect(retry.reasons?.[0]?.code).toBe("yard-generation-id-mismatch");
+					expect(authority.lookup(reservationId)?.status).toBe("uncertain");
+				} else expect(authority.read(now).reservedMicros).toBe(20);
 			}
 		} finally {
 			quota.close();

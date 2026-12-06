@@ -302,7 +302,7 @@ describe("runner provider offers", () => {
 		expect(spill(0, 0)).toEqual(["blacksmith", "box", "arc", "github"]);
 		expect(spill(3, 0)).toEqual(["blacksmith", "arc", "github"]);
 		expect(spill(3, 3)).toEqual(["blacksmith", "github"]);
-		// A job that needs its own machine never lands on the shared cluster.
+
 		expect(spill(3, 0, true)).toEqual(["blacksmith", "github"]);
 	});
 

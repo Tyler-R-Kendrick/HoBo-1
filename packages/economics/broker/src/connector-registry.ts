@@ -50,7 +50,7 @@ export function parseConnectorConfig(
 			"invalid-connector: expected an object",
 		);
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
+
 	const raw = input as JsonObject;
 	const id = raw.id;
 	if (!isJsonString(id) || id.length === 0) {
@@ -176,8 +176,6 @@ export function createConnectorRegistry(
 	};
 }
 
-// Fold `connector.Registered`/`connector.Disabled` facts back into the
-// registry read model — rebuildable from zero, the event stream is truth.
 export function foldConnectorRegistry(
 	events: Iterable<{ type: string; data?: unknown }>,
 ): Array<{ connectorId: string; kind: string; enabled: boolean }> {
@@ -186,7 +184,7 @@ export function foldConnectorRegistry(
 		{ connectorId: string; kind: string; enabled: boolean }
 	>();
 	for (const event of events) {
-		// SAFETY: assertion required at this I/O or test boundary.
+
 		const data = (event.data ?? {}) as JsonObject;
 		const connectorId = data.connectorId;
 		if (!isJsonString(connectorId) || connectorId.length === 0) continue;

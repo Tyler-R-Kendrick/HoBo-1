@@ -1,8 +1,3 @@
-/**
- * Secret-free-by-construction status / diff projections (ADR-0027).
- * Diffs, status, and events carry references only — never plaintext secrets.
- * Closes the Argo ServerSideDiff / incomplete-masking class of leaks.
- */
 import { createHash } from "node:crypto";
 import {
 	isJsonObject,
@@ -11,10 +6,8 @@ import {
 	type JsonValue,
 } from "../json.js";
 
-// public-contract: secret-free projection schema.
 export const SECRET_FREE_SCHEMA = "hobo.secret-free-projection/v1" as const;
 
-/** Secret-bearing field names (not opaque *Id / *Ref / *Hash identifiers). */
 const SECRET_KEY_PATTERN =
 	/(password|secret|token|api[_-]?key|private[_-]?key|kubeconfig|authorization|^credentials?$)/i;
 
@@ -22,7 +15,6 @@ const PLAINTEXT_SECRET_PATTERN =
 	/(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----)/;
 
 export type SecretRef = Readonly<{
-	/** Opaque reference only — never the raw value. */
 	ref: string;
 	kind: "secretRef" | "valueRef" | "redacted";
 }>;
@@ -30,7 +22,7 @@ export type SecretRef = Readonly<{
 export type SecretFreeDiffChange = Readonly<{
 	path: string;
 	action: "create" | "update" | "delete" | "unchanged";
-	/** Before value is always a ref or redacted marker — never plaintext secret. */
+
 	before?: string | SecretRef;
 	after?: string | SecretRef;
 }>;
@@ -49,15 +41,10 @@ export type SecretFreeStatus = Readonly<{
 	state: string;
 	outputs: Readonly<Record<string, string | SecretRef>>;
 	secretRefs: readonly string[];
-	/** True when projection was scrubbed. */
+
 	secretFree: true;
 }>;
 
-/**
- * Convert arbitrary outputs into secret-free form.
- * Keys that look secret-bearing become secretRef; values that look like
- * plaintext secrets are always redacted.
- */
 export function toSecretFreeOutputs(outputs: Readonly<JsonObject>): {
 	readonly outputs: Readonly<Record<string, string | SecretRef>>;
 	readonly secretRefs: readonly string[];
@@ -79,7 +66,6 @@ export function toSecretFreeOutputs(outputs: Readonly<JsonObject>): {
 			out[key] = Object.freeze({ ref, kind: "secretRef" as const });
 			refs.push(ref);
 		} else if (isJsonObject(raw) && raw !== null) {
-			// Nested objects: only surface a content hash, never nested secrets.
 			const hash = contentHash(asString);
 			out[key] = Object.freeze({
 				ref: `valueRef:${key}:${hash}`,
@@ -153,10 +139,6 @@ export function createSecretFreeStatus(input: {
 	});
 }
 
-/**
- * Assert a projection/event payload contains no plaintext secrets.
- * Throws if a known secret pattern is found in string leaves.
- */
 export function assertSecretFree<Value>(value: Value, path = "$"): void {
 	if (isJsonString(value)) {
 		if (PLAINTEXT_SECRET_PATTERN.test(value)) {
@@ -175,7 +157,6 @@ export function assertSecretFree<Value>(value: Value, path = "$"): void {
 	}
 	if (value && isJsonObject(value)) {
 		for (const [k, v] of Object.entries(value)) {
-			// Opaque identifiers (credentialId, grantId, …) are references, not secrets.
 			const opaqueId = /(?:Id|Ref|Hash|Digest)$/.test(k);
 			if (
 				!opaqueId &&

@@ -34,7 +34,7 @@ describe("release browser-wit runner smoke", () => {
 		);
 		const block = workflow.slice(
 			workflow.indexOf("\n  release-pages-browser-wit-smoke:\n"),
-			workflow.indexOf("\n  # The offline proof of the release realizer path"),
+			workflow.indexOf("\n  release-realize:\n"),
 		);
 		expect(block).toContain("runs-on: ${{ needs.route.outputs.runner }}");
 		expect(block).toContain("needs.route.result == 'success'");

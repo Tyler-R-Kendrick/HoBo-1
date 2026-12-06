@@ -20,7 +20,6 @@ import {
 import type { BillingPlane } from "./planes.js";
 import type { RejectionReason } from "./types.js";
 
-// public-contract: the metering fact family the billing plane folds.
 export const METER_USAGE_RECORDED_EVENT = "meter.UsageRecorded";
 
 export interface MeteredUsageFold {

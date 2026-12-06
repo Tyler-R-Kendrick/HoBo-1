@@ -18,11 +18,6 @@ import {
 	runnerQuoteScenario,
 } from "../src/runner-routing/index.js";
 
-/**
- * Every example is priced the day after the newest price was read, so the
- * instant is inside every model's evidence and moves with it when a price is
- * refreshed.
- */
 const AT = new Date(
 	Math.max(
 		...RUNNER_FINANCIAL_MODELS.map((model) =>
@@ -104,8 +99,6 @@ function decide(
 	});
 }
 
-// ------------------------------------------------------------ formatting
-
 const NAMES = new Map<string, string>(
 	RUNNER_FINANCIAL_MODELS.map((model) => [model.id, model.displayName]),
 );
@@ -151,14 +144,6 @@ function decision(result: RunnerBalance): string {
 	return result.refusals.length === 0 ? ranking : `${ranking}\n\n${refusals}`;
 }
 
-// -------------------------------------------------------------- fragments
-
-/**
- * How a relay can use the provider today. Admission reaches every label
- * provider through the companion-workflow bridge, which serves trusted private
- * repositories only; choosing one directly needs a workflow to read the route
- * table, which none does yet.
- */
 function policyStatus(model: RunnerFinancialModel): string {
 	if (model.provider === "hobo-box-worker") return "yes";
 	if (model.binding === "inject") return "no: modelled only, no host driver";
@@ -166,7 +151,6 @@ function policyStatus(model: RunnerFinancialModel): string {
 	return "yes, through the bridge";
 }
 
-/** Where a ceiling the provider does not publish comes from instead. */
 function ceiling(model: RunnerFinancialModel): string {
 	if (model.concurrency !== undefined) return String(model.concurrency);
 	if (model.id === "hobo-box") return "the worker's slots";
@@ -237,7 +221,6 @@ function duration(minutes: number | undefined): string {
 	return hours % 24 === 0 && hours > 24 ? `${hours / 24} days` : `${hours} h`;
 }
 
-/** What each machine can do, for every model whose limits have been read. */
 function capabilities(): string {
 	return table(
 		[
@@ -342,7 +325,6 @@ function routes(members: readonly RunnerProviderState[]): string {
 	return `\`\`\`json\n${JSON.stringify(routed)}\n\`\`\``;
 }
 
-/** Fragment id to markdown, grouped by the page that holds it. */
 export function renderRunnerRoutingDocs() {
 	const privateTrunk: RunnerDemand = {
 		...PULL_REQUEST,
@@ -405,7 +387,6 @@ const NOTICE_LINE = /^<!-- Generated from .* Do not edit by hand\. -->$/u;
 const marker = (id: string, edge: "start" | "end") =>
 	`<!-- generated:${id}:${edge} -->`;
 
-/** The page with every generated fragment replaced by its current output. */
 export function applyRunnerRoutingDocs(
 	page: string,
 	fragments: Readonly<Record<string, string>>,

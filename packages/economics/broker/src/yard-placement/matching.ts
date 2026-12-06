@@ -239,14 +239,6 @@ function evaluateCandidate(
 	});
 }
 
-/**
- * Residency hard filter (ADR-0146). A requested entry is either a bare
- * jurisdiction id ("eu") or "classification:jurisdiction" ("pii:eu"). It is
- * satisfied when the yard explicitly guarantees the entry in its own
- * layout.residency, or when EVERY region the yard declares maps inside the
- * entry's jurisdiction via the fail-closed core evaluator. A yard with no
- * declared regions cannot attest geography, so any residency request fails.
- */
 function residencyFailure(
 	entry: string,
 	yard: YardInstanceRegistration,

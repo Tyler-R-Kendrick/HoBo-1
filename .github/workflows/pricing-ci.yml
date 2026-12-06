@@ -107,7 +107,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # ci-runner-preflight replaces these from the job memory limit.
   HOBO_TURBO_CONCURRENCY: "1"
   HOBO_TEST_MAX_WORKERS: "1"
 
@@ -115,9 +114,6 @@ jobs:
   route:
     name: Route runners
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    # GitHub-hosted on purpose: the choice of runner must not wait on the fleet
-    # it is choosing against. The fleet while it takes jobs, an enrolled local
-    # box when it does not, GitHub-hosted when neither does (scripts/ci/route-runner.mts).
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -316,4 +312,3 @@ jobs:
           node --experimental-strip-types scripts/checks/iac-models.ts
           node --experimental-strip-types scripts/checks/durable-topic-model.ts
           node --experimental-strip-types scripts/checks/run-tla-suite.mts --concurrency "$(nproc)"
-
