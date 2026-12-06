@@ -62,6 +62,64 @@ describe("TLA+ model runner", () => {
 		assert.equal(witness.label, "WitnessNeverDone");
 		assert.match(witness.tla, /---- MODULE WitnessNeverDone ----/u);
 		assert.equal(witness.cfg, `${origCfg}\nINVARIANT NeverDone\n`);
+
+		const passMutation = parseSpecsManifest(
+			JSON.stringify({
+				version: 1,
+				tlcSha256: PINNED_TLC_SHA256,
+				specs: [
+					{
+						id: "pass-example",
+						module: "Example",
+						tla: "packages/core/example/model/Example.tla",
+						cfg: "packages/core/example/model/Example.cfg",
+						mutations: [
+							{
+								label: "NoLateCommit",
+								expectPass: true,
+								edits: [{ find: "Guard == valid", replace: "Guard == TRUE" }],
+								cfgEdits: [
+									{
+										find: "INVARIANT Invariant",
+										replace: "INVARIANT Invariant\nINVARIANT NeverLate",
+									},
+								],
+							},
+						],
+						witnesses: [],
+					},
+				],
+			}),
+		);
+		const parsedPass = passMutation.specs[0]?.mutations[0];
+		assert.equal(parsedPass?.expectPass, true);
+		assert.throws(
+			() =>
+				parseSpecsManifest(
+					JSON.stringify({
+						version: 1,
+						tlcSha256: PINNED_TLC_SHA256,
+						specs: [
+							{
+								id: "bad-pass",
+								module: "Example",
+								tla: "a.tla",
+								cfg: "a.cfg",
+								mutations: [
+									{
+										label: "BadPass",
+										expectPass: true,
+										invariant: "Invariant",
+										edits: [{ find: "x", replace: "y" }],
+									},
+								],
+								witnesses: [],
+							},
+						],
+					}),
+				),
+			/cannot specify "invariant"/u,
+		);
 	});
 
 	it("lists every consolidated spec from specs/specs.json", () => {
@@ -72,9 +130,12 @@ describe("TLA+ model runner", () => {
 		);
 		assert.equal(result.status, 0, result.stderr);
 		const ids = result.stdout.trim().split("\n").filter(Boolean);
-		assert.equal(ids.length, 55);
+		assert.equal(ids.length, 58);
 		assert.ok(ids.includes("topic-policy"));
 		assert.ok(ids.includes("aws-static-schedule"));
+		assert.ok(ids.includes("catalog-pricing"));
+		assert.ok(ids.includes("bindle-composed-mapping"));
+		assert.ok(ids.includes("rivet-document-binding"));
 	});
 
 	it("validates manifest drift rules on repo and temp fixtures", () => {
@@ -111,6 +172,11 @@ describe("TLA+ model runner", () => {
 					cfg: "packages/core/sample/model/Sample.cfg",
 					mutations: [
 						{
+							label: "PassMutation",
+							expectPass: true,
+							edits: [{ find: "Safe == TRUE", replace: "Safe == FALSE" }],
+						},
+						{
 							label: "MissingAnchor",
 							invariant: "MissingInv",
 							edits: [{ find: "DOES_NOT_EXIST", replace: "x" }],
@@ -126,6 +192,7 @@ describe("TLA+ model runner", () => {
 		spawnSync("git", ["add", "-A"], { cwd: dir, env });
 
 		const issues = checkSpecsDrift(dir);
+		assert.equal(issues.some((msg) => msg.includes("PassMutation")), false);
 		assert.ok(issues.some((msg) => msg.includes("MissingInv is not defined")));
 		assert.ok(issues.some((msg) => msg.includes("did not match uniquely")));
 		assert.ok(issues.some((msg) => msg.includes("UndefinedWitness is not defined")));

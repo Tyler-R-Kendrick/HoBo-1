@@ -28,6 +28,11 @@ if ! docker image inspect "$candidate" >/dev/null 2>&1; then
     source="hobo-ci-deps:local"
   else
     echo "No local deps image for ${key}; building before GHCR publish"
+    if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+      df -h /
+      sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      df -h /
+    fi
     # Five of ci-deps-publish.yml's 20 minutes; build, push and cache export need the rest.
     HOBO_CI_DEPS_BUILD_WAIT_MS="${HOBO_CI_DEPS_BUILD_WAIT_MS:-300000}" \
       node --experimental-strip-types --no-warnings --import ./scripts/lib/ts-source-resolve.mts scripts/ci/wait-deps-build-window.mts

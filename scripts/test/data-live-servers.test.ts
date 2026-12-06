@@ -599,6 +599,14 @@ describe("the workflow job and the script agree", () => {
 		assert.ok(STALE_AFTER_MS > SERVER_LIFETIME_SECONDS * 1000);
 	});
 
+	it("uses a hosted runner when the cold single-slot fleet runner is selected", () => {
+		assert.ok(
+			job.includes(
+				"runs-on: ${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}",
+			),
+		);
+	});
+
 	it("bounds every slow step, with room left for checkout and install", () => {
 		const steps = minutes.filter((entry) => entry.indent > 4);
 		assert.equal(steps.length, 3, "build, start and suites");

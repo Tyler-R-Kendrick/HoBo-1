@@ -77,6 +77,10 @@ async function evaluate(mode: Mode) {
 					cost: {
 						...d.cost,
 						marginalPrice: mode === "price" ? "1.00" : d.cost.marginalPrice,
+						pricingStatus:
+							mode === "price"
+								? "estimate"
+								: (d.cost.pricingStatus ?? "unknown"),
 					},
 				})),
 		};

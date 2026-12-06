@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	describeFleetClusterTopology,
+	type FleetClusterTopology,
 	type FleetClusterTopologyInput,
 	HoboClusterConfigError,
 } from "../src/index.js";

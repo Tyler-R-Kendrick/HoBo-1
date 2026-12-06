@@ -1227,8 +1227,309 @@ reconciliation rather than receiving another receipt.
 `createMeteredBillingPlane` rereads a live event reader on each authorization and
 holds outstanding request identities atomically within that one plane. Consumable
 snapshot iterators are rejected. A finalized usage fact may retire a hold only by
-naming its reservation ID. This preflight is single-writer and is not the
-durable financial authority for funded cloud hosting.
+naming its reservation ID, and that identity cannot be authorized again. Observed
+meter facts must remain an unchanged prefix on later reads. Costs and holds use
+their serialized decimal values for exact comparisons. A repeated broker
+resolution with an existing metered hold requires reconciliation instead of
+issuing another receipt. Only a hold created by the current resolution is
+released after placement fails. Custom billing planes should return
+`reservationCreated` so the broker can distinguish new holds from replays.
+
+This in-memory preflight trusts its reader, estimates, and unused-funds
+confirmation. Its holds and observation checkpoint are in memory, so restart
+loses them; multiple instances do not coordinate. It cannot detect facts that
+were already missing on the first read. It is not the durable financial authority
+for funded cloud hosting.
+
+The [metered billing skill](../../../.agents/skills/verify-broker-metered-billing/SKILL.md)
+checks the implementation against generated histories, a bounded TLA+ model,
+and an exact-real proof. The following projection covers 48 model states and
+hides 140 same-state steps, including replay refusals and evidence changes.
+
+```mermaid
+stateDiagram-v2
+  s0: Waiting for authorization
+  s1: Budget held while placing
+  s2: Resolution issued#59; budget held
+  s3: Final usage recorded
+  [*] --> s0
+  s0 --> s1: reserve the estimate [if evidence and budget permit]
+  s1 --> s0: release the new unused hold
+  s1 --> s2: issue the resolution
+  s2 --> s3: record final usage
+```
+
+`authorizeBillingSpend` accepts a complete current `QuoteVector` only with an
+`attestQuote` callback supplied by a trusted host. The callback must authenticate
+the quote, bind it to the actual work and current pricing evidence, and return a
+conservative `liabilityBoundUsd`. The bound must cover the quote's expected bill;
+the helper compares that bound, not the expected bill, against the budget. The
+helper rejects a quote changed during attestation. A quote hash detects changed
+contents but does not authenticate its source. Callers using `quoteIncrementalUsd`
+or `quoteIncrementalDecimal` must supply the complete quote and attestation.
+Raw `spendEstimateUsd` requires explicit `trustEstimate: true` and remains a
+trusted caller assertion. The helper does not create a hold; its caller must use
+a billing authority for admission.
+
+`createBroker` requires a `pricingAuthority` by default. For each request it
+enumerates eligible combinations of definitions and regions, up to
+`MAX_BROKER_QUOTE_PLANS` (128), and asks the host for a complete attested USD
+quote for every plan. The immutable work, catalog, environment, policy and
+station pins are bound to each quote. The broker rejects the search if it is
+too large or any candidate's quote is missing, ineligible or untrusted. It
+orders the statically affordable plans by their exact quoted total, then sends
+the selected plan's conservative liability to both the policy gate and the
+billing plane. Quote and attestation callbacks must be side-effect free and may
+run many times per request; hosts should account for their latency.
+
+The default billing plane accounts for existing holds. If it denies a candidate
+for budget or cap reasons without creating a reservation, the broker can try
+the next cheapest plan. A custom billing plane enables this fallback only by
+returning `noReservationCreated: true` on a denial that created no reservation
+or external effect. An ambiguous denial stops the search. Gate denials and
+approval requirements also stop the search. The `broker.CandidateUnaffordable`
+event records an attempted plan that was safely declined. The broker rechecks
+the authority and evidence across policy and billing callbacks and requires
+billing to confirm a new hold. Quote-backed receipts carry the quote hash,
+work-binding digest and authorized amount; the optional receipt signature covers
+these fields. The host must authenticate quote sources and bind each quote to
+the work, current pricing evidence and a conservative provider liability.
+
+Catalog entries still require a provider, distinct definition ID, SKU, unit and
+nonnegative price in the pricing package's decimal syntax. A catalog price marked
+unknown, or a zero price without `pricingStatus: "verified-zero"`, is rejected
+as unavailable before comparison. Catalog decimal strings are limited to 128
+characters. A verified-zero status on a nonzero price is
+invalid. The bounded `CatalogPricing` model checks unknown prices and units,
+verified-zero selection and changes between observation and selection. It assumes
+values stop changing after selection; it does not prove the TypeScript implementation or
+provider evidence. Exponent notation and leading-zero spellings accepted by the
+former floating-point parser need migration. Different marginal units are allowed when comparing complete USD
+quotes. `trustCallerEstimates: true` explicitly trusts the caller's
+estimate and marginal-price ordering, which requires matching units and cannot
+establish the cheapest complete plan. Guest requests reject until consent and
+claim evidence are integrated into admission.
+
+The CLI's built-in local-host authority attests the local provider's zero service
+fee only. It does not cover charges for the underlying machine or other services.
+Registry-backed CLI composition needs a host-supplied pricing authority. The
+default billing plane's holds are in memory; they are not shared or durable.
+Delivery requires an unchanged receipt issued by the same broker instance. It
+rechecks quoted evidence and the catalog and environment, then claims the
+receipt before submitting it. A failed or uncertain submission cannot be
+reissued by that instance without reconciliation. This process-local registry
+is lost on restart; it does not authenticate the caller, provide cross-process
+coordination, or verify that a remote receiver honors the quote at execution.
+
+The [whole-quote routing skill](../../../.agents/skills/verify-broker-whole-quote-routing/SKILL.md)
+checks a two-plan abstraction of quote search and billing fallback. The following
+views hide 144 and 16 same-label steps respectively; they assume complete,
+truthful quotes and honest billing results.
+
+```mermaid
+stateDiagram-v2
+  s0: Plans awaiting complete quotes
+  s1: Trusted complete quotes ready
+  s2: Request refused
+  s3: Affordable plan selected
+  [*] --> s0
+  s0 --> s2: refuse incomplete search
+  s0 --> s1: check all quotes and bounds
+  s1 --> s3: select lowest quoted total
+  s1 --> s2: no candidate fits the cap
+```
+
+```mermaid
+stateDiagram-v2
+  s0: Policy decision pending
+  s1: Cheapest candidate at billing
+  s2: Request refused
+  s3: Placement funded
+  s4: Next candidate at billing
+  [*] --> s0
+  s0 --> s2: policy refuses
+  s0 --> s1: policy allows
+  s1 --> s2: ambiguous denial
+  s1 --> s3: authorize cheapest candidate
+  s1 --> s4: safe budget denial
+  s4 --> s2: next candidate unaffordable
+  s4 --> s3: authorize next candidate
+```
+
+The [catalog ordering skill](../../../.agents/skills/verify-broker-catalog-ordering/SKILL.md)
+checks 256 abstract two-candidate states for caller estimate ordering. This
+view hides 128 same-label steps; it does not compare complete plan quotes or
+establish currency completeness.
+
+```mermaid
+stateDiagram-v2
+  s0: A catalog price is invalid
+  s1: Catalog price units differ
+  s2: Catalog identities conflict
+  s3: Comparable catalog prices are ready
+  s4: Catalog evidence refused
+  s5: Lowest comparable catalog price selected
+  [*] --> s0
+  [*] --> s1
+  [*] --> s2
+  [*] --> s3
+  s0 --> s4: refuse incomplete evidence
+  s1 --> s4: refuse incomplete evidence
+  s2 --> s4: refuse incomplete evidence
+  s3 --> s5: compare exact prices
+```
+
+The [resolution signature skill](../../../.agents/skills/verify-broker-resolution-signature/SKILL.md)
+checks 256 abstract evidence states. This view hides 128 same-label steps and
+assumes the host has enrolled the correct broker key.
+
+```mermaid
+stateDiagram-v2
+  s0: Public key is invalid or contains private material
+  s1: Signing keys disagree
+  s2: Signing keys match
+  s3: Signing key is not enrolled
+  s4: Signature or digest is invalid
+  s5: Signature and trusted key are ready
+  s6: Signature evidence refused
+  s7: Resolution signed
+  s8: Trusted signature accepted
+  [*] --> s0
+  [*] --> s1
+  [*] --> s2
+  [*] --> s3
+  [*] --> s4
+  [*] --> s5
+  s0 --> s6: refuse invalid evidence
+  s1 --> s6: refuse invalid evidence
+  s2 --> s7: accept valid evidence
+  s3 --> s6: refuse invalid evidence
+  s4 --> s6: refuse invalid evidence
+  s5 --> s8: accept valid evidence
+```
+
+The [delivery claim skill](../../../.agents/skills/verify-broker-delivery-claim/SKILL.md)
+checks 23 delivery states and 12 resolution-identity states. This delivery view
+hides 30 same-label steps and covers a single broker instance; it does not model
+a restart or the remote receiver's execution.
+
+```mermaid
+stateDiagram-v2
+  s0: Receipt ready for delivery
+  s1: Receipt and quote being checked
+  s2: Delivery submitted#59; result pending
+  s3: Delivery accepted
+  s4: Delivery outcome requires reconciliation
+  [*] --> s0
+  s0 --> s1: check the issued receipt
+  s1 --> s2: submit delivery
+  s2 --> s3: record acceptance
+  s2 --> s4: submission outcome is uncertain
+  s1 --> s0: refuse stale evidence
+```
+
+The [quote-backed admission skill](../../../.agents/skills/verify-broker-quote-admission/SKILL.md)
+checks 108 states. This view hides 140 same-label steps, including evidence
+changes; it does not model delivery or guarantee freshness after the final check.
+
+```mermaid
+stateDiagram-v2
+  s0: Selected work awaits pricing
+  s1: Policy reviews the quoted liability
+  s2: Quote and policy checked
+  s3: Resolution refused
+  s4: Budget held#59; final check pending
+  s5: Evidence checked#59; receipt pending
+  s6: Resolution issued with pricing evidence
+  [*] --> s0
+  s0 --> s1: send liability to policy
+  s1 --> s2: recheck current evidence
+  s0 --> s3: refuse stale or unfunded work
+  s2 --> s3: refuse stale or unfunded work
+  s2 --> s4: create a hold
+  s1 --> s3: refuse stale or unfunded work
+  s4 --> s5: recheck the quote
+  s5 --> s6: issue the receipt
+  s4 --> s3: refuse stale or unfunded work
+```
+
+The [quote provenance skill](../../../.agents/skills/verify-broker-quote-provenance/SKILL.md)
+checks 64 evidence states and 162 liability states. This projection hides 32
+same-label steps and treats the host attestation as a trusted predicate.
+
+```mermaid
+stateDiagram-v2
+  s0: Pricing evidence is invalid
+  s1: Caller estimate has no trust
+  s2: Caller estimate is explicitly trusted
+  s3: Quote has no host attestation
+  s4: Quote is attested by the host
+  s5: Quote changed during attestation
+  s6: Pricing evidence refused
+  s7: Pricing evidence accepted
+  [*] --> s0
+  [*] --> s1
+  [*] --> s2
+  [*] --> s3
+  [*] --> s4
+  [*] --> s5
+  s0 --> s6: refuse evidence
+  s1 --> s6: refuse evidence
+  s2 --> s7: accept evidence
+  s3 --> s6: refuse evidence
+  s4 --> s7: accept evidence
+  s5 --> s6: refuse evidence
+```
+
+Broker request documents must supply `spendEstimateUsd` (or
+`spend_estimate_usd`) explicitly, including for free work. Conflicting aliases
+reject. Protobuf clients must set the optional scalar even when it is zero;
+older encoders that omitted a zero scalar must migrate. For `hobo broker up`,
+the built-in local-host catalog can supply its zero estimate; registry-backed
+deployments require `--request` with an explicit estimate and a host pricing
+authority. An explicit estimate is still a caller assertion and does not
+establish quote provenance.
+
+The [request-estimate skill](../../../.agents/skills/verify-broker-request-estimate/SKILL.md)
+checks those boundaries. Its model explores 14 states and hides seven
+same-state steps in this projection.
+
+```mermaid
+stateDiagram-v2
+  s0: Request has an invalid estimate
+  s1: Request has no estimate
+  s2: Use the zero-cost local catalog
+  s3: Registry request has no estimate
+  s4: Request has an explicit estimate
+  s5: Request refused
+  s6: Continue to the budget check
+  [*] --> s0
+  [*] --> s1
+  [*] --> s2
+  [*] --> s3
+  [*] --> s4
+  s0 --> s5: refuse the request
+  s1 --> s5: refuse the request
+  s2 --> s6: accept the estimate
+  s3 --> s5: refuse the request
+  s4 --> s6: accept the estimate
+```
+
+The [broker budget skill](../../../.agents/skills/verify-broker-budget-authority/SKILL.md)
+checks this authorization boundary alongside budget holds and settlement. Its
+quote model explores 2,304 states; this constrained projection explores 96
+states and hides 48 same-state transitions. Quote validity is abstracted and
+the model assumes trusted evidence.
+
+```mermaid
+stateDiagram-v2
+  s0: Spend evidence received
+  s1: Spend authorized
+  s2: Spend denied
+  [*] --> s0
+  s0 --> s2: check evidence and bounds
+  s0 --> s1: check evidence and bounds
+```
 
 The **HoBo Broker**: the policy-governed authority that actually brokers
 Bindle/Camp/Yard/Junction placements **across providers**, spins resources up

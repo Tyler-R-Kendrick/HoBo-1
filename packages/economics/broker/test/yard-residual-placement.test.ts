@@ -42,6 +42,49 @@ async function resolve(
 }
 
 describe("Yard residual placement evidence", () => {
+	it("rejects an explicitly unknown price even with a numeric placeholder", async () => {
+		const unknown = definition("unknown", "0");
+		unknown.cost = { ...unknown.cost, pricingStatus: "unknown" };
+		const result = await resolve([unknown, definition("paid", "1")]);
+		expect(result.outcome).toBe("rejected");
+	});
+
+	it("rejects pricing status changed during capability evaluation", async () => {
+		const changed = definition("changed", "1");
+		changed.cost = { ...changed.cost, pricingStatus: "estimate" };
+		changed.satisfies = () => {
+			changed.cost.pricingStatus = "unknown";
+			return { kind: "full" };
+		};
+		expect((await resolve([changed])).outcome).toBe("rejected");
+	});
+
+	it("requires an explicit verified-zero status for a zero yard price", async () => {
+		const zero = definition("zero", "0");
+		expect((await resolve([zero])).outcome).toBe("rejected");
+		zero.cost.pricingStatus = "verified-zero";
+		expect((await resolve([zero])).outcome).toBe("resolved");
+		zero.cost.marginalPrice = "1";
+		expect((await resolve([zero])).outcome).toBe("rejected");
+	});
+
+	it("rejects a yard price whose unit is unknown", async () => {
+		const candidate = definition("unknown-unit", "1");
+		candidate.cost.unit = "unknown";
+		expect((await resolve([candidate])).outcome).toBe("rejected");
+	});
+
+	it("rejects a yard price above the bounded decimal limit", async () => {
+		expect(
+			(await resolve([definition("too-long", `0.${"1".repeat(127)}`)])).outcome,
+		).toBe("rejected");
+	});
+
+	it("rejects an unrecognized yard pricing status", async () => {
+		const candidate = definition("invalid-status", "1");
+		Object.assign(candidate.cost, { pricingStatus: "unexpected" });
+		expect((await resolve([candidate])).outcome).toBe("rejected");
+	});
 	it("rejects a partial capability verdict", async () => {
 		const result = await resolve([
 			{
@@ -174,12 +217,14 @@ describe("Yard residual placement evidence", () => {
 					maxLength: 8,
 				}),
 				async (values) => {
-					const defs = values.map((value, index) =>
-						definition(
+					const defs = values.map((value, index) => {
+						const result = definition(
 							`id-${index}`,
 							`0.${value.toString().padStart(16, "0")}`,
-						),
-					);
+						);
+						if (value === 0n) result.cost.pricingStatus = "verified-zero";
+						return result;
+					});
 					const expected = values.reduce(
 						(best, value, index) => (value < values[best] ? index : best),
 						0,

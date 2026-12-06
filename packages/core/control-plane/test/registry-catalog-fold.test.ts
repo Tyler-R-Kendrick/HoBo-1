@@ -23,6 +23,7 @@ import { describe, expect, test } from "vitest";
 import { CLOUD_EVENTS } from "../src/events.js";
 import {
 	approveProviderFact,
+	classifyPriceQuality,
 	createEventBackedRegistry,
 	createRegistryFromProviders,
 	definitionsFor,
@@ -40,11 +41,19 @@ function provider(
 		ports?: string[];
 		manifestCapabilities?: Array<Record<string, JsonValue>>;
 		costFacts?: Array<Record<string, JsonValue>>;
+		costStatus?: "unknown" | "estimate" | "verified-zero";
 		published?: Record<string, string>;
 	} = {},
 ): RegistrableProvider {
 	const id = overrides.id ?? "acme";
 	const ports = overrides.ports ?? ["database"];
+	type TestCost = {
+		facts: Array<Record<string, JsonValue>>;
+		pricingStatus?: "unknown" | "estimate" | "verified-zero";
+	};
+	const cost: TestCost = { facts: overrides.costFacts ?? [] };
+	if (overrides.costStatus !== undefined)
+		cost.pricingStatus = overrides.costStatus;
 	return {
 		id,
 		regions: overrides.regions ?? ["us-east"],
@@ -64,7 +73,7 @@ function provider(
 				"/.well-known/capability-manifest/index.json": '{"v":1}',
 			},
 			capabilities: { capabilities: overrides.manifestCapabilities ?? [] },
-			cost: { facts: overrides.costFacts ?? [] },
+			cost,
 		}),
 	};
 }
@@ -138,6 +147,7 @@ describe("definitionsFor", () => {
 			sku: "db-standard",
 			unit: "month",
 			marginalPrice: "9.99",
+			pricingStatus: "estimate",
 		});
 
 		const withoutFact = definitionsFor(provider());
@@ -159,14 +169,127 @@ describe("definitionsFor", () => {
 		expect(replayed[0]?.cost).toEqual(live[0]?.cost);
 	});
 
-	test("a partial cost fact falls back per-field", () => {
-		// Publishing only a SKU must not blank out the unit and price.
-		const defs = definitionsFor(
-			provider({ costFacts: [{ port: "database", sku: "db-standard" }] }),
+	test("keeps live and replayed price evidence aligned across known and unknown cases", () => {
+		for (const [price, status, expected] of [
+			["3.25", undefined, "estimate"],
+			["0", undefined, "estimate"],
+			["0", "estimate", "estimate"],
+			["0", "verified-zero", "verified-zero"],
+			["", "verified-zero", "unknown"],
+			["not-a-price", "estimate", "estimate"],
+			["-1", "estimate", "estimate"],
+			["1", "verified-zero", "verified-zero"],
+			["1", "unknown", "unknown"],
+		] as const) {
+			type TestFact = {
+				port: string;
+				sku: string;
+				unit: string;
+				marginalPrice: string;
+				pricingStatus?: "unknown" | "estimate" | "verified-zero";
+			};
+			const fact: TestFact = {
+				port: "database",
+				sku: "db",
+				unit: "hour",
+				marginalPrice: price,
+			};
+			if (status !== undefined) fact.pricingStatus = status;
+			const item = provider({ costFacts: [fact] });
+			const live = definitionsFor(item)[0]?.cost;
+			const replayed = parseRegisteredDefinitions(
+				registerProviderFact(item).data,
+			)[0]?.cost;
+			expect(live?.pricingStatus).toBe(expected);
+			expect(replayed).toEqual(live);
+		}
+	});
+
+	test("distinguishes malformed pricing from an unknown or unverified price", () => {
+		for (const [price, status, quality] of [
+			["garbage", "estimate", "unparseable"],
+			["-1", "estimate", "unparseable"],
+			["1", "verified-zero", "unparseable"],
+			["0", "estimate", "unpriced"],
+			["1", "unknown", "unpriced"],
+		] as const) {
+			const item = provider({
+				costFacts: [
+					{
+						port: "database",
+						sku: "db",
+						unit: "hour",
+						marginalPrice: price,
+						pricingStatus: status,
+					},
+				],
+			});
+			const live = definitionsFor(item)[0]?.cost;
+			const replayed = parseRegisteredDefinitions(
+				registerProviderFact(item).data,
+			)[0]?.cost;
+			expect(live).toEqual(replayed);
+			if (!live) throw new Error("missing price");
+			expect(classifyPriceQuality(live)).toBe(quality);
+		}
+	});
+
+	test("a partial price fact cannot inherit unrelated estimate terms", () => {
+		const facts: Array<Record<string, JsonValue>> = [
+			{ port: "database", sku: "db-standard" },
+			{ port: "database", unit: "month", marginalPrice: "1" },
+			{
+				port: "database",
+				sku: "db-standard",
+				unit: "hour",
+				pricingStatus: "verified-zero",
+			},
+		];
+		for (const fact of facts) {
+			const item = provider({ costFacts: [fact] });
+			const live = definitionsFor(item)[0]?.cost;
+			expect(live).toEqual({
+				sku: fact.sku ?? "",
+				unit: fact.unit ?? "unknown",
+				marginalPrice: fact.marginalPrice ?? "",
+				pricingStatus: "unknown",
+			});
+			expect(
+				parseRegisteredDefinitions(registerProviderFact(item).data)[0]?.cost,
+			).toEqual(live);
+		}
+	});
+
+	test("provider-wide zero evidence cannot verify an individual price", () => {
+		const fact = {
+			port: "database",
+			sku: "db",
+			unit: "hour",
+			marginalPrice: "0",
+		};
+		const unverified = definitionsFor(
+			provider({ costFacts: [fact], costStatus: "verified-zero" }),
+		)[0]?.cost;
+		if (!unverified) throw new Error("missing price");
+		expect(unverified.pricingStatus).toBe("estimate");
+		expect(classifyPriceQuality(unverified)).toBe("unpriced");
+		expect(
+			definitionsFor(
+				provider({ costFacts: [{ ...fact, pricingStatus: "verified-zero" }] }),
+			)[0]?.cost.pricingStatus,
+		).toBe("verified-zero");
+	});
+
+	test("rejects duplicate price facts instead of selecting one arbitrarily", () => {
+		const fact = {
+			port: "database",
+			sku: "db",
+			unit: "hour",
+			marginalPrice: "1",
+		};
+		expect(() => definitionsFor(provider({ costFacts: [fact, fact] }))).toThrow(
+			/multiple price facts/u,
 		);
-		expect(defs[0]?.cost.sku).toBe("db-standard");
-		expect(defs[0]?.cost.unit).toBe("hour");
-		expect(defs[0]?.cost.marginalPrice).toBe("0.10");
 	});
 
 	test("a cost fact for another port is not applied", () => {
@@ -401,12 +524,13 @@ describe("parseRegisteredDefinitions", () => {
 		expect(defs[0]?.specificity).toBe(0);
 	});
 
-	test("missing cost fields fall back to derived defaults", () => {
+	test("missing cost fields remain explicitly unpriced", () => {
 		const defs = parseRegisteredDefinitions(fact([{ port: "database" }]));
 		expect(defs[0]?.cost).toEqual({
 			sku: "acme-database",
-			unit: "hour",
+			unit: "unknown",
 			marginalPrice: "",
+			pricingStatus: "unknown",
 		});
 	});
 
@@ -414,7 +538,44 @@ describe("parseRegisteredDefinitions", () => {
 		const defs = parseRegisteredDefinitions(
 			fact([{ port: "db", cost: "free" }]),
 		);
-		expect(defs[0]?.cost.unit).toBe("hour");
+		expect(defs[0]?.cost.unit).toBe("unknown");
+		expect(defs[0]?.cost.pricingStatus).toBe("unknown");
+	});
+
+	test("a missing price cannot be marked verified zero", () => {
+		const defs = parseRegisteredDefinitions(
+			fact([{ port: "db", cost: { pricingStatus: "verified-zero" } }]),
+		);
+		expect(defs[0]?.cost).toMatchObject({
+			marginalPrice: "",
+			pricingStatus: "unknown",
+		});
+	});
+
+	test("keeps incomplete and unverified zero prices unpriced", () => {
+		const defs = parseRegisteredDefinitions(
+			fact([
+				{ port: "incomplete", cost: { marginalPrice: "1" } },
+				{
+					port: "zero",
+					cost: { sku: "zero", unit: "hour", marginalPrice: "0.00" },
+				},
+				{ port: "unknown-unit", cost: { unit: "unknown", marginalPrice: "1" } },
+				{
+					port: "paid",
+					cost: { sku: "paid", unit: "hour", marginalPrice: "1" },
+				},
+			]),
+		);
+		expect(defs.map((definition) => definition.cost.pricingStatus)).toEqual([
+			"unknown",
+			"estimate",
+			"unknown",
+			"estimate",
+		]);
+		expect(
+			defs.map((definition) => classifyPriceQuality(definition.cost)),
+		).toEqual(["unpriced", "unpriced", "unpriced", "priced"]);
 	});
 
 	test("the reconstructed satisfies negotiates from recorded features alone", () => {

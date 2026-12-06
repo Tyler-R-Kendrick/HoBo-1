@@ -153,7 +153,7 @@ describe("rivetkit live baremetal", () => {
 		await runLiveFixture(LIVE_FIXTURE);
 	});
 
-	it("runs the distributed journal and durable queue on an isolated Rivet 3 engine", {
+	it("runs the distributed journal, durable queue and document actor on an isolated Rivet 3 engine", {
 		timeout: 65_000,
 	}, async () => {
 		await runLiveFixture(DISTRIBUTED_LIVE_FIXTURE);

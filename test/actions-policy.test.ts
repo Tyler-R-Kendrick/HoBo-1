@@ -683,6 +683,27 @@ test("every trunk-capable CI and release job requests the trunk label by default
 				);
 				continue;
 			}
+			if (
+				file === "release-hobo.yml" &&
+				[
+					"  release-toolchain-image:",
+					"  release-oci-build-tag:",
+					"  release-oci-build-cli:",
+					"  release-oci-build-mcp:",
+					"  release-publish:",
+					"  release-attest:",
+					"  release-service-images:",
+					"  release-tag:",
+					"  release-github:",
+				].includes(lines[start] ?? "")
+			) {
+				assert.equal(
+					runsOn,
+					"ubuntu-24.04",
+					`${file}:${lines[start]} pulls GHCR images or attests, which trunk pods were too slow for`,
+				);
+				continue;
+			}
 			const condition =
 				block.match(/^ {4}if:([^\n]*(?:\n {6}[^\n]*)*)/m)?.[1] ?? "";
 			if (
@@ -729,6 +750,10 @@ test("every trunk-capable CI and release job requests the trunk label by default
 			// trunk label for trunk events when the fleet is taking jobs.
 			if (
 				runsOn === routedRunsOn ||
+				(file === "hobo-ci.yml" &&
+					lines[start] === "  data-live:" &&
+					runsOn ===
+						"${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}") ||
 				(file === "hobo-ci.yml" &&
 					(lines[start] === "  scripts-tests:" ||
 						lines[start] === "  pr_gate_plan:") &&

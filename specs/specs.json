@@ -3100,6 +3100,296 @@
 			"witnesses": [
 				"NeverCompleted"
 			]
+		},
+		{
+			"id": "catalog-pricing",
+			"module": "CatalogPricing",
+			"tla": "packages/economics/broker/model/CatalogPricing.tla",
+			"cfg": "packages/economics/broker/model/CatalogPricing.cfg",
+			"mutations": [
+				{
+					"label": "CatalogPricingMutation0",
+					"invariant": "SelectedFresh",
+					"edits": [
+						{
+							"find": "Select == /\\ phase = \"observed\" /\\ status = seenStatus /\\ price = seenPrice /\\ unit = seenUnit",
+							"replace": "Select == /\\ phase = \"observed\""
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT TypeOK\nINVARIANT SelectedKnown\nINVARIANT ZeroVerified\nINVARIANT UnitKnown\nINVARIANT SelectedFresh\nINVARIANT SelectedValid",
+							"replace": "INVARIANT SelectedFresh"
+						}
+					]
+				},
+				{
+					"label": "CatalogPricingMutation1",
+					"invariant": "ZeroVerified",
+					"edits": [
+						{
+							"find": "/\\ s = \"verified-zero\"",
+							"replace": "/\\ s \\in {\"verified-zero\", \"missing\"}"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT TypeOK\nINVARIANT SelectedKnown\nINVARIANT ZeroVerified\nINVARIANT UnitKnown\nINVARIANT SelectedFresh\nINVARIANT SelectedValid",
+							"replace": "INVARIANT ZeroVerified"
+						}
+					]
+				},
+				{
+					"label": "CatalogPricingMutation2",
+					"invariant": "SelectedKnown",
+					"edits": [
+						{
+							"find": "s \\in {\"missing\", \"estimate\"}",
+							"replace": "s \\in {\"missing\", \"estimate\", \"unknown\"}"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT TypeOK\nINVARIANT SelectedKnown\nINVARIANT ZeroVerified\nINVARIANT UnitKnown\nINVARIANT SelectedFresh\nINVARIANT SelectedValid",
+							"replace": "INVARIANT SelectedKnown"
+						}
+					]
+				},
+				{
+					"label": "CatalogPricingMutation3",
+					"invariant": "UnitKnown",
+					"edits": [
+						{
+							"find": "Usable(s, p, u) == /\\ u = \"known\"",
+							"replace": "Usable(s, p, u) == /\\ u \\in Units"
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "INVARIANT TypeOK\nINVARIANT SelectedKnown\nINVARIANT ZeroVerified\nINVARIANT UnitKnown\nINVARIANT SelectedFresh\nINVARIANT SelectedValid",
+							"replace": "INVARIANT UnitKnown"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessZero",
+				"WitnessPositive",
+				"WitnessUnknown"
+			]
+		},
+		{
+			"id": "bindle-composed-mapping",
+			"module": "BindleComposedMapping",
+			"tla": "packages/providers/iac/alchemy-rivet/model/BindleComposedMapping.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/BindleComposedMapping.cfg",
+			"mutations": [
+				{
+					"label": "BindleComposedMutation0",
+					"invariant": "GrantAgreement",
+					"edits": [
+						{
+							"find": "/\\ ~mapped /\\ declared = captured /\\ registryMatches /\\ graphMatches",
+							"replace": "/\\ ~mapped /\\ registryMatches /\\ graphMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleComposedMutation1",
+					"invariant": "RegistryAgreement",
+					"edits": [
+						{
+							"find": "/\\ ~mapped /\\ declared = captured /\\ registryMatches /\\ graphMatches",
+							"replace": "/\\ ~mapped /\\ declared = captured /\\ graphMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleComposedMutation2",
+					"invariant": "GraphAgreement",
+					"edits": [
+						{
+							"find": "/\\ ~mapped /\\ declared = captured /\\ registryMatches /\\ graphMatches",
+							"replace": "/\\ ~mapped /\\ declared = captured /\\ registryMatches"
+						}
+					]
+				},
+				{
+					"label": "BindleComposedMutation3",
+					"invariant": "OnePhysicalResource",
+					"edits": [
+						{
+							"find": "/\\ mapped' = TRUE /\\ physical' = 1",
+							"replace": "/\\ mapped' = TRUE /\\ physical' = 0"
+						}
+					]
+				},
+				{
+					"label": "BindleComposedMutation4",
+					"invariant": "CompleteBindings",
+					"edits": [
+						{
+							"find": "bound' = {\"application\"} \\cup captured",
+							"replace": "bound' = {\"application\"}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessData",
+				"WitnessWithoutData",
+				"WitnessWithoutQueue",
+				"WitnessWithoutTopic"
+			]
+		},
+		{
+			"id": "rivet-document-binding",
+			"module": "RivetDocumentBinding",
+			"tla": "packages/providers/iac/alchemy-rivet/model/RivetDocumentBinding.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/RivetDocumentBinding.cfg",
+			"mutations": [
+				{
+					"label": "RivetDocumentMutation0",
+					"invariant": "MappingRequiresAttestation",
+					"edits": [
+						{
+							"find": "/\\ phase = \"new\" /\\ Valid",
+							"replace": "/\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation1",
+					"invariant": "DispatchRequiresGrant",
+					"edits": [
+						{
+							"find": "/\\ ~dispatched /\\ grant /\\ authority",
+							"replace": "/\\ ~dispatched /\\ grant"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation2",
+					"invariant": "DisclosureRequiresAuthority",
+					"edits": [
+						{
+							"find": "/\\ result = \"pending\" /\\ authority",
+							"replace": "/\\ result = \"pending\""
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation3",
+					"invariant": "TypeOK",
+					"edits": [
+						{
+							"find": "/\\ authoritySlots < 2",
+							"replace": "/\\ authoritySlots < 3"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation4",
+					"invariant": "DispatchBeforeDeadline",
+					"edits": [
+						{
+							"find": "/\\ ~dispatched /\\ grant /\\ authority /\\ ~expired",
+							"replace": "/\\ ~dispatched /\\ grant /\\ authority"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation5",
+					"invariant": "DisclosureBeforeDeadline",
+					"edits": [
+						{
+							"find": "/\\ result = \"pending\" /\\ authority /\\ ~expired",
+							"replace": "/\\ result = \"pending\" /\\ authority"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation6",
+					"invariant": "UnknownRequiresDispatch",
+					"edits": [
+						{
+							"find": "Unknown == /\\ dispatched /\\ result = \"pending\"",
+							"replace": "Unknown == /\\ result = \"pending\""
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation7",
+					"invariant": "UnavailableBeforeDispatch",
+					"edits": [
+						{
+							"find": "Unavailable == /\\ phase = \"mapped\" /\\ ~dispatched",
+							"replace": "Unavailable == /\\ phase = \"mapped\""
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation8",
+					"invariant": "EffectRequiresDispatch",
+					"edits": [
+						{
+							"find": "Commit == /\\ dispatched /\\ ~committed",
+							"replace": "Commit == /\\ ~committed"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentMutation9",
+					"invariant": "DenialBeforeDispatch",
+					"edits": [
+						{
+							"find": "Denied == /\\ phase = \"mapped\" /\\ ~dispatched",
+							"replace": "Denied == /\\ phase = \"mapped\""
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentNoLateCommit",
+					"expectPass": true,
+					"edits": [
+						{
+							"find": "result \\in {\"pending\", \"unknown\"}",
+							"replace": "result = \"pending\""
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "CHECK_DEADLOCK FALSE",
+							"replace": "CHECK_DEADLOCK FALSE\nINVARIANT WitnessLateCommit"
+						}
+					]
+				},
+				{
+					"label": "RivetDocumentNoLostResponse",
+					"expectPass": true,
+					"edits": [
+						{
+							"find": "Unknown == /\\ dispatched /\\ result = \"pending\" /\\ result' = \"unknown\"",
+							"replace": "Unknown == /\\ dispatched /\\ result = \"pending\" /\\ (~authority \\/ expired) /\\ result' = \"unknown\""
+						}
+					],
+					"cfgEdits": [
+						{
+							"find": "CHECK_DEADLOCK FALSE",
+							"replace": "CHECK_DEADLOCK FALSE\nINVARIANT WitnessLostResponse"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessSuccess",
+				"WitnessRevokedCommit",
+				"WitnessQuarantine",
+				"WitnessUnavailable",
+				"WitnessDenied",
+				"WitnessLateCommit",
+				"WitnessLostResponse"
+			]
 		}
 	]
 }

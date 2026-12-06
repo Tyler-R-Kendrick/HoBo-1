@@ -1,5 +1,6 @@
 /* oxlint-disable anti-slop/no-object-parameters, anti-slop/no-runtime-typeof */
 import { types } from "node:util";
+import { compileBindleDocumentGrants } from "@hobo/data-core";
 import { AlchemyIacError } from "@hobo/iac-alchemy";
 import {
 	type BindleRemoteQueueClaim,
@@ -22,6 +23,10 @@ import {
 	someBounded,
 } from "./rivet-bounded-array.js";
 import {
+	isRivetDocumentRecordBinding,
+	type RivetDocumentRecordBinding,
+} from "./rivet-http-document.js";
+import {
 	createRivetBindleTopicBusApplication,
 	isRivetHttpTopicBusApplication,
 	type RivetBindleTopicBusApplicationOptions,
@@ -38,6 +43,7 @@ export interface RivetBindleQueueTransport {
 export interface RivetBindleMessagingOptions
 	extends Omit<RivetBindleTopicBusApplicationOptions, "application"> {
 	readonly queues: readonly RivetBindleQueueTransport[];
+	readonly documents?: readonly RivetDocumentRecordBinding[];
 	readonly now: () => number;
 	readonly verifyQueue: (
 		claim: BindleRemoteQueueClaim & {
@@ -47,17 +53,25 @@ export interface RivetBindleMessagingOptions
 	readonly application: (
 		topics: Parameters<RivetBindleTopicBusApplicationOptions["application"]>[0],
 		queues: ReturnType<typeof createBindleRemoteQueueWitHost>,
+		documents: RivetBindleDocumentHost,
 	) => (request: Request) => Response | Promise<Response>;
 }
 
+export interface RivetBindleDocumentHost {
+	readonly document: (
+		resourceName: string,
+	) => RivetDocumentRecordBinding["records"];
+}
 export interface RivetBindleMessagingApplication {
 	readonly application: RivetHttpTopicBusApplication;
 	readonly queues: ReturnType<typeof createBindleRemoteQueueWitHost>;
+	readonly documents: RivetBindleDocumentHost;
 }
 export interface RivetBindleMessagingCapture {
 	readonly bindleName: string;
 	readonly applicationName: string;
 	readonly topics: ReturnType<typeof compileBindleTopicGrants>;
+	readonly documents: readonly RivetDocumentRecordBinding[];
 	readonly queues: readonly {
 		readonly resourceName: string;
 		readonly queue: RivetDurableQueueBinding;
@@ -75,6 +89,7 @@ export function inspectRivetBindleMessagingApplication(
 		if (
 			!captured ||
 			!isRivetHttpTopicBusApplication(input.application) ||
+			!everyBounded(captured.documents, isRivetDocumentRecordBinding) ||
 			!everyBounded(captured.queues, (entry) =>
 				isRivetDurableQueueBinding(entry.queue),
 			)
@@ -146,7 +161,7 @@ export function createRivetBindleMessagingApplication(
 			"now",
 			"verifyQueue",
 		],
-		["authorizationTimeoutMs"],
+		["authorizationTimeoutMs", "documents"],
 	);
 	if (
 		!Array.isArray(options.queues) ||
@@ -171,7 +186,27 @@ export function createRivetBindleMessagingApplication(
 		if (descriptor?.enumerable !== true || !Object.hasOwn(descriptor, "value"))
 			return invalid();
 	}
-	const { queues, now, verifyQueue, application, ...topicOptions } = options;
+	const {
+		queues,
+		documents = [],
+		now,
+		verifyQueue,
+		application,
+		...topicOptions
+	} = options;
+	if (
+		!Array.isArray(documents) ||
+		types.isProxy(documents) ||
+		Object.getPrototypeOf(documents) !== Array.prototype ||
+		documents.length > 256 ||
+		Reflect.ownKeys(documents).length !== documents.length + 1
+	)
+		return invalid();
+	for (let i = 0; i < documents.length; i++) {
+		const field = Object.getOwnPropertyDescriptor(documents, String(i));
+		if (field?.enumerable !== true || !Object.hasOwn(field, "value"))
+			return invalid();
+	}
 	if (!isRivetDurableTopicBusBinding(topicOptions.bus)) return invalid();
 	if (
 		typeof topicOptions.bindle !== "object" ||
@@ -194,6 +229,9 @@ export function createRivetBindleMessagingApplication(
 		bindings: topicOptions.bindle.bindings,
 	});
 	if (grants.length !== queues.length) return invalid();
+	const documentGrants = compileBindleDocumentGrants(topicOptions.bindle);
+	if (documentGrants.length !== documents.length) return invalid();
+
 	const actors = [topicOptions.actorName, topicOptions.bus.actorName];
 	const captured = mapBounded(queues, (item) => {
 		if (typeof item !== "object" || item === null || types.isProxy(item))
@@ -232,6 +270,39 @@ export function createRivetBindleMessagingApplication(
 			timeoutMs: item.timeoutMs,
 		});
 	});
+	const capturedDocuments = mapBounded(documents, (document) => {
+		if (
+			!isRivetDocumentRecordBinding(document) ||
+			document.actorName !== topicOptions.actorName ||
+			document.bindleName !== topicOptions.bindle.bindleName ||
+			includesBounded(actors, document.document.actorName)
+		)
+			return invalid();
+		const grant = findBounded(
+			documentGrants,
+			(item) => item.resourceName === document.grant.resourceName,
+		);
+		if (
+			!grant ||
+			grant.allow.length !== document.grant.allow.length ||
+			!everyBounded(grant.allow, (verb) =>
+				includesBounded(document.grant.allow, verb),
+			)
+		)
+			return invalid();
+		appendBounded(actors, document.document.actorName);
+		return document;
+	});
+	const documentHost: RivetBindleDocumentHost = Object.freeze({
+		document(resourceName: string) {
+			const binding = findBounded(
+				capturedDocuments,
+				(item) => item.grant.resourceName === resourceName,
+			);
+			if (!binding || !isRivetDocumentRecordBinding(binding)) return invalid();
+			return binding.records;
+		},
+	});
 	const host = createBindleRemoteQueueWitHost(topicOptions.bindle, captured, {
 		now,
 		async verify(claim) {
@@ -258,15 +329,20 @@ export function createRivetBindleMessagingApplication(
 	});
 	const bound = createRivetBindleTopicBusApplication({
 		...topicOptions,
-		application: (topics) => application(topics, host),
+		application: (topics) => application(topics, host, documentHost),
 	});
-	const result = Object.freeze({ application: bound, queues: host });
+	const result = Object.freeze({
+		application: bound,
+		queues: host,
+		documents: documentHost,
+	});
 	applications.set(
 		result,
 		Object.freeze({
 			bindleName: topicOptions.bindle.bindleName,
 			applicationName: topicOptions.bindle.applicationName,
 			topics: topicGrants,
+			documents: Object.freeze(capturedDocuments),
 			queues: Object.freeze(
 				mapBounded(captured, ({ resourceName, queue }) =>
 					Object.freeze({ resourceName, queue }),

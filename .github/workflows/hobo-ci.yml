@@ -2141,7 +2141,6 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
     with:
-      os: linux
       github: ubuntu-24.04
 
   main_build_cache:
@@ -2490,7 +2489,7 @@ jobs:
     needs: route
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
-    runs-on: ${{ needs.route.outputs.runner }}
+    runs-on: ${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -2544,7 +2543,7 @@ jobs:
         run: node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false
       - name: Build the data packages and what they import
         if: steps.scope.outputs.run == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 7
         run: >-
           pnpm exec turbo run build
           --filter=@hobo/data-core...
@@ -2559,7 +2558,7 @@ jobs:
       # suites read.
       - name: Start PostgreSQL and MongoDB
         if: steps.scope.outputs.run == 'true'
-        timeout-minutes: 5
+        timeout-minutes: 3
         run: node --experimental-strip-types --no-warnings scripts/ci/data-live-servers.mts up >> "$GITHUB_ENV"
       # Not through turbo: it passes HOBO_* through without keying its cache on
       # them, so a cached run without servers would replay as a live pass.
@@ -2568,7 +2567,7 @@ jobs:
       # every package ran and no test was skipped.
       - name: Live data-engine suites
         if: steps.scope.outputs.run == 'true'
-        timeout-minutes: 8
+        timeout-minutes: 7
         run: |
           set -euo pipefail
           [ -n "${HOBO_TEST_POSTGRES_URL:-}" ] || { echo "::error::the start step set no PostgreSQL URL"; exit 1; }

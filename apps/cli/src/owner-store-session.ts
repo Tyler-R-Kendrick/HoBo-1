@@ -322,6 +322,22 @@ async function mintInstallationToken(input: {
 	});
 }
 
+function keepForNextSignIn(
+	keptVault: () => TrustedVault | undefined,
+	vault: TrustedVault,
+	code: string,
+): void {
+	try {
+		const kept = keptVault();
+		const rejected = /_(?:API_KEY|STORE_SIGN_IN)_REJECTED$/u.test(code);
+		for (const name of KEPT_STORE_SIGN_INS) {
+			const value = vault.reveal(name);
+			if (rejected) kept?.drop(name);
+			else if (value !== undefined) kept?.put(name, value);
+		}
+	} catch {}
+}
+
 export function createOwnerStoreSessions(options: {
 	readonly signIn: OwnerSignIn;
 	readonly relayFolder?: OwnerRelayFolder;
@@ -395,6 +411,23 @@ export function createOwnerStoreSessions(options: {
 				const value = signIn?.[name];
 				if (value !== undefined) vault.put(name, value);
 			}
+			const keptVault = () =>
+				options.keptFor?.(project, family) ?? options.kept;
+			try {
+				const kept = keptVault();
+				for (const name of KEPT_STORE_SIGN_INS) {
+					const value = kept?.reveal(name);
+					if (value !== undefined && vault.reveal(name) === undefined)
+						vault.put(name, value);
+				}
+			} catch {
+				vault.clear();
+				return {
+					status: "sign-in-needed",
+					store: "Infisical",
+					code: "HOBO_OWNER_SESSION_CHANGED",
+				};
+			}
 			let outcome: OwnerSignInOutcome;
 			try {
 				outcome = await options.signIn({
@@ -405,12 +438,17 @@ export function createOwnerStoreSessions(options: {
 						? undefined
 						: { infisicalSession: signIn.INFISICAL_CLI_SESSION }),
 				});
-			} catch {
+			} catch (error) {
 				vault.clear();
 				return {
 					status: "sign-in-needed",
 					store: "Infisical",
 					code: "HOBO_OWNER_STORE_UNAVAILABLE",
+					reason: publicReason(
+						error instanceof Error
+							? `${error.name}: ${error.message}`
+							: "The store sign-in failed.",
+					),
 				};
 			}
 			if (closed || (revisions.get(key) ?? 0) !== revision) {
@@ -422,6 +460,7 @@ export function createOwnerStoreSessions(options: {
 				};
 			}
 			if (outcome.kind === "refused") {
+				keepForNextSignIn(keptVault, vault, outcome.code);
 				vault.clear();
 				const current = held.get(key);
 				return {
@@ -446,7 +485,7 @@ export function createOwnerStoreSessions(options: {
 				};
 			}
 			try {
-				const kept = options.keptFor?.(project, family) ?? options.kept;
+				const kept = keptVault();
 				for (const name of KEPT_STORE_SIGN_INS) {
 					const value = vault.reveal(name);
 					if (value !== undefined) kept?.put(name, value);

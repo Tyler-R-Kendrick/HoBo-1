@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	assessCostObjective,
 	classifyPriceQuality,
+	compareCatalogDecimals,
 	type PricedCandidate,
 } from "../src/planner/price-quality.js";
 
@@ -58,6 +59,90 @@ describe("classifyPriceQuality", () => {
 				pricingStatus: "verified-zero",
 			}),
 		).toBe("priced");
+	});
+
+	it("does not treat a positive value that underflows a number as verified zero", () => {
+		const cost = {
+			sku: "s",
+			unit: "hour",
+			marginalPrice: `0.${"0".repeat(500)}1`,
+		};
+		expect(classifyPriceQuality(cost)).toBe("unparseable");
+		expect(
+			classifyPriceQuality({ ...cost, pricingStatus: "verified-zero" }),
+		).toBe("unparseable");
+	});
+
+	it("uses the same canonical decimal syntax as broker placement", () => {
+		for (const marginalPrice of [" 1", "1e2", ".5", "01", "1."])
+			expect(
+				classifyPriceQuality({ sku: "s", unit: "hour", marginalPrice }),
+			).toBe("unparseable");
+	});
+
+	it("rejects an unrecognized pricing status", () => {
+		expect(
+			classifyPriceQuality({
+				sku: "s",
+				unit: "hour",
+				marginalPrice: "1",
+				pricingStatus: "unexpected" as never,
+			}),
+		).toBe("unparseable");
+	});
+
+	it("treats an unknown price unit as unavailable", () => {
+		expect(
+			classifyPriceQuality({
+				sku: "s",
+				unit: "unknown",
+				marginalPrice: "1",
+				pricingStatus: "estimate",
+			}),
+		).toBe("unpriced");
+	});
+
+	it("treats a missing SKU as unavailable", () => {
+		expect(
+			classifyPriceQuality({
+				sku: "",
+				unit: "hour",
+				marginalPrice: "1",
+				pricingStatus: "estimate",
+			}),
+		).toBe("unpriced");
+	});
+
+	it("bounds catalog decimal strings to 128 characters", () => {
+		const cost = {
+			sku: "s",
+			unit: "hour",
+			marginalPrice: `0.${"1".repeat(126)}`,
+		};
+		expect(classifyPriceQuality(cost)).toBe("priced");
+		expect(
+			classifyPriceQuality({
+				...cost,
+				marginalPrice: `${cost.marginalPrice}1`,
+			}),
+		).toBe("unparseable");
+	});
+});
+
+describe("bounded decimal comparison", () => {
+	it("agrees with exact integer tenths across the finite range and equivalent spellings", () => {
+		for (let left = 0; left <= 30; left++) {
+			for (let right = 0; right <= 30; right++) {
+				const lhs = `${Math.floor(left / 10)}.${left % 10}`;
+				const rhs = `${Math.floor(right / 10)}.${right % 10}0`;
+				expect(compareCatalogDecimals(lhs, rhs)).toBe(Math.sign(left - right));
+			}
+		}
+		expect(compareCatalogDecimals("1", "1.000")).toBe(0);
+		expect(
+			compareCatalogDecimals("1.00000000000000001", "1.00000000000000000"),
+		).toBe(1);
+		expect(compareCatalogDecimals("01", "1")).toBeUndefined();
 	});
 });
 

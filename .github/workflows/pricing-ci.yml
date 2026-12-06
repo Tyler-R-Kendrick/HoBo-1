@@ -160,6 +160,7 @@ jobs:
         uses: ./.github/actions/route-runner
         with:
           token: ${{ github.token }}
+          route: github
 
   pricing-gate:
     name: "@hobo/economics-pricing affected gate"
@@ -315,3 +316,4 @@ jobs:
           node --experimental-strip-types scripts/checks/iac-models.ts
           node --experimental-strip-types scripts/checks/durable-topic-model.ts
           node --experimental-strip-types scripts/checks/run-tla-suite.mts --concurrency "$(nproc)"
+

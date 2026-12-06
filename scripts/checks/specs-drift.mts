@@ -94,7 +94,10 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 		}
 
 		for (const mutation of spec.mutations) {
-			if (!definesOperator(origTla, mutation.invariant)) {
+			if (
+				mutation.expectPass !== true &&
+				!definesOperator(origTla, mutation.invariant)
+			) {
 				issues.push(
 					`${spec.id}#${mutation.label}: invariant ${mutation.invariant} is not defined in ${spec.tla}`,
 				);

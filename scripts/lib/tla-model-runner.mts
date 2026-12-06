@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+	asBoolean,
 	asList,
 	asNumber,
 	asObject,
@@ -28,12 +29,22 @@ export interface TlaTextEdit {
 	readonly afterMarker?: string;
 }
 
-export interface TlaMutationCase {
+export interface TlaViolationMutationCase {
 	readonly label: string;
 	readonly invariant: string;
+	readonly expectPass?: false;
 	readonly edits: readonly TlaTextEdit[];
 	readonly cfgEdits?: readonly TlaTextEdit[];
 }
+
+export interface TlaPassMutationCase {
+	readonly label: string;
+	readonly expectPass: true;
+	readonly edits: readonly TlaTextEdit[];
+	readonly cfgEdits?: readonly TlaTextEdit[];
+}
+
+export type TlaMutationCase = TlaViolationMutationCase | TlaPassMutationCase;
 
 export interface TlaSpecEntry {
 	readonly id: string;
@@ -204,18 +215,41 @@ function parseEdit(value: JsonValue, context: string): TlaTextEdit {
 function parseMutation(value: JsonValue, context: string): TlaMutationCase {
 	const obj = requireObject(value, context);
 	const label = requireText(obj, "label", context);
-	const invariant = requireText(obj, "invariant", context);
 	const rawEdits = requireList(obj.edits, `${context}.edits`);
 	const edits = rawEdits.map((entry, index) =>
 		parseEdit(entry, `${context}.edits[${index}]`),
 	);
+	const rawExpectPass = obj.expectPass;
+	let expectPass = false;
+	if (rawExpectPass !== undefined) {
+		const parsedExpectPass = asBoolean(rawExpectPass);
+		if (parsedExpectPass === undefined) {
+			throw new Error(`${context}: field "expectPass" must be a boolean`);
+		}
+		expectPass = parsedExpectPass;
+	}
 	const rawCfgEdits = obj.cfgEdits;
-	if (rawCfgEdits === undefined) {
+	const cfgEdits =
+		rawCfgEdits === undefined
+			? undefined
+			: requireList(rawCfgEdits, `${context}.cfgEdits`).map((entry, index) =>
+					parseEdit(entry, `${context}.cfgEdits[${index}]`),
+				);
+	if (expectPass) {
+		if (obj.invariant !== undefined) {
+			throw new Error(
+				`${context}: "expectPass: true" mutation cannot specify "invariant"`,
+			);
+		}
+		if (cfgEdits === undefined) {
+			return { label, expectPass: true, edits };
+		}
+		return { label, expectPass: true, edits, cfgEdits };
+	}
+	const invariant = requireText(obj, "invariant", context);
+	if (cfgEdits === undefined) {
 		return { label, invariant, edits };
 	}
-	const cfgEdits = requireList(rawCfgEdits, `${context}.cfgEdits`).map(
-		(entry, index) => parseEdit(entry, `${context}.cfgEdits[${index}]`),
-	);
 	return { label, invariant, edits, cfgEdits };
 }
 
@@ -331,7 +365,7 @@ export function runSpecEntry(
 				jar,
 				scratch,
 				materializeMutation(origTla, origCfg, spec.module, mutation),
-				mutation.invariant,
+				mutation.expectPass === true ? undefined : mutation.invariant,
 			);
 		}
 		for (const witness of spec.witnesses) {

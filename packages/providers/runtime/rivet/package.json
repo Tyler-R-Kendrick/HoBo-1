@@ -19,6 +19,8 @@
 	},
 	"dependencies": {
 		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
 		"@hobo/runtime-core": "workspace:*",
 		"@rivetkit/rivetkit-wasm": "3.0.0",
 		"rivetkit": "3.0.0"

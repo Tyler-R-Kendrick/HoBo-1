@@ -113,3 +113,19 @@ export const RIVET_RESOLVER_PROFILES = [
 	"kv.durable-object.transactional-outbox/v1",
 	"kv.durable-object.exportable-state/v1",
 ] as const;
+export {
+	createRivetDocumentActor,
+	isRivetDocumentBinding,
+	type RivetDocumentBinding,
+	type RivetDocumentChange,
+	type RivetDocumentContext,
+	type RivetDocumentMethod,
+	type RivetDocumentOptions,
+} from "./document-actor.js";
+
+export {
+	createRivetDocumentClient,
+	RivetDocumentClientError,
+	type RivetDocumentClientOptions,
+	type RivetDocumentTransport,
+} from "./document-client.js";

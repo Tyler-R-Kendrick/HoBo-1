@@ -78,6 +78,44 @@ function criteria(
 }
 
 describe("property resolution", () => {
+	test("never satisfies a cost selector with an unknown or invalid price", () => {
+		for (const cost of [
+			{
+				sku: "unknown",
+				unit: "hour",
+				marginalPrice: "0",
+				pricingStatus: "unknown" as const,
+			},
+			{ sku: "unverified-zero", unit: "hour", marginalPrice: "0" },
+			{ sku: "invalid", unit: "hour", marginalPrice: "1garbage" },
+		]) {
+			for (const op of [
+				"exists",
+				"eq",
+				"ne",
+				"in",
+				"not-in",
+				"lt",
+				"lte",
+				"gt",
+				"gte",
+			] as const)
+				expect(
+					selectorRejection(definition({ cost }), selector(op, "cost", ["2"])),
+				).toBeDefined();
+		}
+		const free = definition({
+			cost: {
+				sku: "free",
+				unit: "hour",
+				marginalPrice: "0",
+				pricingStatus: "verified-zero",
+			},
+		});
+		expect(
+			selectorRejection(free, selector("eq", "cost", ["0"])),
+		).toBeUndefined();
+	});
 	test("the well-known keys read the definition record, not features", () => {
 		const def = definition({ regions: ["eu-west", "us-east"] });
 		expect(
@@ -228,6 +266,24 @@ describe("selector operators", () => {
 			selectorRejection(def, selector("lt", "cost", ["cheap"])),
 		).toBeDefined();
 		expect(selectorRejection(def, selector("lt", "cost", []))).toBeDefined();
+		expect(
+			selectorRejection(def, selector("lt", "cost", ["2garbage"])),
+		).toBeDefined();
+	});
+
+	test("cost selectors compare close decimal prices exactly", () => {
+		const exact = definition({
+			cost: { sku: "db", unit: "hour", marginalPrice: "1.00000000000000001" },
+		});
+		expect(
+			selectorRejection(exact, selector("gt", "cost", ["1.00000000000000000"])),
+		).toBeUndefined();
+		expect(
+			selectorRejection(
+				exact,
+				selector("lte", "cost", ["1.00000000000000000"]),
+			),
+		).toBeDefined();
 	});
 
 	test("a numeric comparison against a non-numeric property rejects", () => {

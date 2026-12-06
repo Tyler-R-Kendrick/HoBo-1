@@ -16,7 +16,11 @@ import {
 	placementRejection,
 	spreadSurvivors,
 } from "./placement.js";
-import { assessCostObjective, compareCatalogPrices } from "./price-quality.js";
+import {
+	assessCostObjective,
+	classifyPriceQuality,
+	compareCatalogPrices,
+} from "./price-quality.js";
 
 export interface MatchAccepted {
 	ok: true;
@@ -236,7 +240,13 @@ export function matchResource(
 				},
 			};
 	} else if (
-		new Set(survivors.map((candidate) => candidate.cost.unit)).size > 1
+		new Set(
+			survivors
+				.filter(
+					(candidate) => classifyPriceQuality(candidate.cost) === "priced",
+				)
+				.map((candidate) => candidate.cost.unit),
+		).size > 1
 	) {
 		return {
 			ok: false,

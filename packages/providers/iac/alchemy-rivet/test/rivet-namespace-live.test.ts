@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-it("reconciles the Alchemy project namespace on a local Rivet engine", {
+it("routes and budgets Alchemy project namespaces on a local Rivet engine", {
 	timeout: 100_000,
 }, async () => {
 	const directory = await mkdtemp(join(tmpdir(), "hobo-rivet-namespace-"));

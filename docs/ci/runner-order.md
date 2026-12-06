@@ -139,10 +139,15 @@ aws-emulator:
 
 - RelayRunner's gateway answers the relay on its `relayrunner` label, so the
   relay takes no GitHub-hosted slot. The workspace's runner order decides
-  among the providers requested by a relay. The required PR checks, pricing
-  models, AWS emulator, and actions lock request only `github`: a general
-  Linux request selected a provider with no remaining credit and failed before
-  the jobs could start. The other relays retain their general Linux request.
+  among the providers requested by a relay. Every relay requests only
+  `github`, and `actions:lint` refuses any other input: a general Linux
+  request (`os: linux`) let the runner order pick a provider with no
+  remaining credit, which refused the job before it started. The relay
+  itself succeeds in that case, so the job's `ubuntu-24.04` fallback never
+  applies. `main_build_cache` kept that request after the PR checks dropped
+  it and failed every main CI run from 2026-12-05 22:43 UTC ("your
+  organization has no free minutes or Checklane credit left"); a red main run
+  starts no release. `reroute` and `supersession` dropped it at the same time.
 - A relay has exactly its job's `needs` and `if`, so it is decided only when
   the job would start, and is skipped when the job would be. The job then
   runs only if its relay was not skipped.

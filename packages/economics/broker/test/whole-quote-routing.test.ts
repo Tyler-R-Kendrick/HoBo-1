@@ -76,7 +76,12 @@ function candidate(
 		...definition,
 		providerId,
 		id,
-		cost: { sku: id, unit, marginalPrice: price },
+		cost: {
+			sku: id,
+			unit,
+			marginalPrice: price,
+			pricingStatus: Number(price) === 0 ? "verified-zero" : "estimate",
+		},
 	};
 }
 describe("whole-request quote routing", () => {

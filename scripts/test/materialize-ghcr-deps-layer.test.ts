@@ -32,6 +32,7 @@ import {
 	type DepsDocker,
 	decideDepsRecovery,
 	depsLayerUnavailableReason,
+	depsPayloadLayers,
 	extractDepsTar,
 	ghcrDepsImageRef,
 	localDepsImageRef,
@@ -135,11 +136,23 @@ type Registry = {
 	close: () => Promise<void>;
 };
 
-function manifestDocument(layers: readonly LayerSpec[]): Buffer {
+function manifestDocument(
+	layers: readonly LayerSpec[],
+	config?: Buffer,
+): Buffer {
+	const configDescriptor =
+		config === undefined
+			? undefined
+			: {
+					mediaType: "application/vnd.oci.image.config.v1+json",
+					digest: sha256(config),
+					size: config.length,
+				};
 	return Buffer.from(
 		JSON.stringify({
 			schemaVersion: 2,
 			mediaType: OCI_MANIFEST,
+			config: configDescriptor,
 			layers: layers.map((layer) => ({
 				mediaType: layer.mediaType,
 				digest: layer.digest ?? sha256(layer.body),
@@ -162,6 +175,7 @@ async function startRegistry(input: {
 	tokenStatus?: number;
 	cutOffManifest?: boolean;
 	refuseBlobs?: boolean;
+	config?: Buffer;
 }): Promise<Registry> {
 	const hits: string[] = [];
 	const authorizations: string[] = [];
@@ -191,7 +205,8 @@ async function startRegistry(input: {
 			}),
 		);
 	} else if (input.layers) {
-		manifest = manifestDocument(input.layers);
+		manifest = manifestDocument(input.layers, input.config);
+		if (input.config) blobs.set(sha256(input.config), input.config);
 		for (const layer of input.layers) {
 			blobs.set(layer.digest ?? sha256(layer.body), layer.body);
 		}
@@ -1663,6 +1678,153 @@ describe("docker materialize", () => {
 			await registry?.close();
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+
+	it("streams a remote hit from the registry and skips the toolchain base layers", async () => {
+		const root = mkdtempSync(join(tmpdir(), "hobo-registry-first-"));
+		const token = randomBytes(16).toString("hex");
+		const bearer = randomBytes(16).toString("hex");
+		const calls = dockerCalls();
+		let registry: Registry | undefined;
+		try {
+			const base = join(root, "base");
+			mkdirSync(join(base, "usr", "lib", "toolchain"), { recursive: true });
+			writeFileSync(join(base, "usr", "lib", "toolchain", "node"), "node\n");
+			const tree = join(root, "tree");
+			mkdirSync(join(tree, "opt", "hobo-deps"), { recursive: true });
+			writeFileSync(
+				join(tree, "opt", "hobo-deps", ".hobo-ci-deps-key"),
+				`${key}\n`,
+			);
+			const baseLayer = gnuTar(base, ["usr"], true);
+			registry = await startRegistry({
+				token,
+				bearer,
+				key,
+				layers: [
+					{ mediaType: GZIP_LAYER, body: baseLayer },
+					{ mediaType: GZIP_LAYER, body: gnuTar(tree, ["opt"], true) },
+				],
+				config: Buffer.from(
+					JSON.stringify({
+						history: [
+							{ created_by: "ADD rootfs.tar /" },
+							{ created_by: "LABEL hobo.ci.deps-key=x", empty_layer: true },
+							{
+								created_by:
+									"COPY /opt/hobo-deps-buckets/0/ /opt/hobo-deps/ # buildkit",
+							},
+						],
+					}),
+				),
+			});
+			const docker: DepsDocker = {
+				localImage: () => false,
+				remoteManifest: () => {
+					calls.manifest += 1;
+					return "hit";
+				},
+				login: () => {
+					calls.login += 1;
+				},
+				pull: () => {
+					calls.pull += 1;
+				},
+				copyPayload: () => {
+					calls.copy += 1;
+				},
+			};
+			const result = await materializePublishedDepsLayer({
+				repository,
+				key,
+				payloadDir: join(root, "payload"),
+				actor: "ci-actor",
+				token,
+				registryBase: registry.base,
+				fetchImpl: localFetch(registry.base),
+				docker,
+			});
+			assert.deepEqual(result, { ok: true, source: "ghcr" });
+			assert.equal(calls.pull, 0);
+			assert.equal(calls.copy, 0);
+			assert.equal(
+				registry.hits.some((hit) => hit.endsWith(sha256(baseLayer))),
+				false,
+			);
+			assert.equal(
+				readFileSync(join(root, "payload", ".hobo-ci-deps-key"), "utf8"),
+				`${key}\n`,
+			);
+		} finally {
+			await registry?.close();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("falls back to docker pull when the registry fails after a docker hit", async () => {
+		const root = mkdtempSync(join(tmpdir(), "hobo-registry-fallback-"));
+		const token = randomBytes(16).toString("hex");
+		const calls = dockerCalls();
+		try {
+			const payloadDir = join(root, "payload");
+			const docker: DepsDocker = {
+				localImage: () => false,
+				remoteManifest: () => "hit" satisfies ManifestProbe,
+				login: () => undefined,
+				pull: () => {
+					calls.pull += 1;
+				},
+				copyPayload: (_ref, directory) => {
+					calls.copy += 1;
+					mkdirSync(directory, { recursive: true });
+					writeFileSync(join(directory, ".hobo-ci-deps-key"), `${key}\n`);
+				},
+			};
+			const result = await materializePublishedDepsLayer({
+				repository,
+				key,
+				payloadDir,
+				token,
+				docker,
+				fetchImpl: async () => {
+					throw new Error("registry fetch");
+				},
+			});
+			assert.deepEqual(result, { ok: true, source: "ghcr" });
+			assert.equal(calls.pull, 1);
+			assert.equal(calls.copy, 1);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps every layer when the image history does not line up with them", () => {
+		const layers = [
+			{ mediaType: GZIP_LAYER, digest: `sha256:${"a".repeat(64)}` },
+			{ mediaType: GZIP_LAYER, digest: `sha256:${"b".repeat(64)}` },
+		];
+		assert.deepEqual(depsPayloadLayers(layers, undefined), layers);
+		assert.deepEqual(
+			depsPayloadLayers(layers, {
+				history: [{ created_by: "COPY /opt/hobo-deps/ /opt/hobo-deps/" }],
+			}),
+			layers,
+		);
+		assert.deepEqual(
+			depsPayloadLayers(layers, {
+				history: [{ created_by: "ADD a /" }, { created_by: "ADD b /" }],
+			}),
+			layers,
+		);
+		assert.deepEqual(
+			depsPayloadLayers(layers, {
+				history: [
+					{ created_by: "ADD a /" },
+					{ created_by: "COPY x /opt/hobo-deps/" },
+				],
+			}),
+			[layers[1]],
+		);
 	});
 
 	it("keeps a pull failure failed and redacts the token", async () => {
