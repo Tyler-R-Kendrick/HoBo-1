@@ -278,7 +278,12 @@ export async function buildAgentPlugin(
 				"external/ts-autocode/packages/training/dist/source.js",
 			),
 		},
-		external: ["typescript", "@effect/platform-bun/*", "react-devtools-core"],
+		external: [
+			"typescript",
+			"@effect/platform-bun/*",
+			"react-devtools-core",
+			"@hobo/ci-agent/relay-main",
+		],
 		banner: {
 			js: 'import { createRequire as __hoboCreateRequire } from "node:module";const require = __hoboCreateRequire(import.meta.url);',
 		},
