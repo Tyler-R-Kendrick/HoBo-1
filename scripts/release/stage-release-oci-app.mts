@@ -490,6 +490,17 @@ const DEPLOY_CONTEXT_NOISE = [
 	"app/node_modules/**/*.cc",
 	"app/node_modules/**/@distilled.cloud/*/src/**",
 	"app/node_modules/**/typescript/lib/*/diagnosticMessages.generated.json",
+	"app/node_modules/**/typescript/lib/tsserver.js",
+	"app/node_modules/**/typescript/lib/tsserverlibrary.js",
+	"app/node_modules/**/sql.js/dist/*-debug.js",
+	"app/node_modules/**/sql.js/dist/*-debug.wasm",
+	"app/node_modules/**/vitest/**",
+	"app/node_modules/**/@vitest/**",
+	"app/node_modules/**/@types/**",
+	"app/node_modules/**/@bufbuild/buf/bin/protoc-gen-buf-breaking",
+	"app/node_modules/**/@bufbuild/buf/bin/protoc-gen-buf-lint",
+	"app/node_modules/**/bin/protoc-gen-buf-breaking",
+	"app/node_modules/**/bin/protoc-gen-buf-lint",
 ] as const;
 
 export function releaseOciDockerignore(spec: ReleaseOciStageSpec): string {
