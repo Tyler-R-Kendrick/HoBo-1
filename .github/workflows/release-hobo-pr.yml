@@ -60,7 +60,9 @@ jobs:
           sparse-checkout: |
             .github/workflows/release-hobo-pr.yml
             scripts/ci/job-scope.mts
+            scripts/ci/affected-lanes.mts
             scripts/lib/read-stdin.mts
+            scripts/lib/workspace-packages.mts
             scripts/ci/phase-reuse.mts
             apps/cli/vitest.release-integration.config.ts
             apps/cli/test/support/release-integration-test-files.ts
