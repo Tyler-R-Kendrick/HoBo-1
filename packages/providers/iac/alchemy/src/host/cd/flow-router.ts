@@ -5,7 +5,7 @@ import {
 	type DeliveryFlowTarget,
 	UnsupportedDeliveryFlow,
 } from "../../domain/cd/index.js";
-import type { CdDeliveryFlowService } from "./rivet.js";
+import type { CdDeliveryFlowService } from "./services.js";
 
 export type CdDeliveryFlowAdapter =
 	Parameters<typeof CdDeliveryFlow.toLayer>[0] extends Effect.Effect<

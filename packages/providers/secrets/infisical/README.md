@@ -157,3 +157,12 @@ echoes a token, JWT, or value contains none of them.
 
 No test contacts Infisical. The owner's one-time setup is in
 [`apps/relay/CONFIG-SERVICE.md`](../../../../apps/relay/CONFIG-SERVICE.md).
+
+## Alchemy stacks
+
+`@hobo/secrets-infisical/alchemy` builds an Alchemy stack's secrets list from
+Infisical: `createHoboInfisicalSecrets({ project, path })` returns
+`Secrets.ProcessEnv({ disabled: true })` followed by `Infisical.Secrets`.
+`mapStageToInfisicalEnvironment` maps `prod`/`production` to `prod`,
+`staging`/`stage` to `staging` and other stages to `dev`; `stageEnvironmentMap`
+overrides individual stages. The package root does not load Alchemy.

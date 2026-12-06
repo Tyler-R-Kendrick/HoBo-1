@@ -328,3 +328,9 @@ and pin the original physical id and endpoint. Claim URLs and serialized
 capability bindings enter custody; persisted outcomes contain locators only.
 The anonymous surface has no verified delete operation. Its native expiry is
 recorded, while retirement and final usage remain separate observed conditions.
+
+## Alchemy stacks
+
+`@hobo/data-neon/alchemy` declares a Neon project, a stage branch (`main` for
+`prod`/`production`, protected; `preview-<stage>` otherwise) and an optional
+role with `declareNeonPostgresStack`. The package root does not load Alchemy.

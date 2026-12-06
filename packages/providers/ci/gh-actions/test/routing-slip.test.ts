@@ -92,6 +92,47 @@ describe("the routing slip", () => {
 		});
 	});
 
+	it("reads a relay's pre-refused-tier refusals as refused, then judges expiry", () => {
+		const slip = JSON.parse(fixture("valid/routing-slip-refused.json"));
+		const legacy = JSON.stringify({
+			...slip,
+			classes: {
+				pr: { runner: "hobo-local-host", tier: "local", reason: "no-capacity" },
+				fork: { runner: "ubuntu-24.04", tier: "github", reason: "no-node" },
+				trunk: { runner: "ubuntu-24.04", tier: "github", reason: "stalled" },
+			},
+		});
+		const read = judgeRoutingSlip(legacy, context);
+		expect(read).toEqual(judgeRoutingSlip(JSON.stringify(slip), context));
+		expect(read.ok && read.slip.classes.trunk).toEqual({
+			runner: "",
+			tier: "refused",
+			reason: "stalled",
+		});
+		expect(
+			judgeRoutingSlip(legacy, {
+				...context,
+				nowMs: ISSUED + ROUTING_SLIP_LIFETIME_MS,
+			}),
+		).toEqual({ ok: false, why: "expired" });
+		expect(
+			judgeRoutingSlip(legacy, { ...context, labels: new Set(["hobo"]) }),
+		).toEqual({ ok: false, why: "label-not-allowed" });
+		for (const reason of ["fleet-open", "local-pin-on-fork"])
+			expect(
+				judgeRoutingSlip(
+					JSON.stringify({
+						...slip,
+						classes: {
+							...slip.classes,
+							pr: { runner: "ubuntu-24.04", tier: "github", reason },
+						},
+					}),
+					context,
+				),
+			).toEqual({ ok: false, why: "malformed" });
+	});
+
 	it("is not used by another repository", () => {
 		expect(
 			judgeRoutingSlip(fixture("valid/routing-slip.json"), {

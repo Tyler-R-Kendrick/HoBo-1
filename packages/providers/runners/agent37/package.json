@@ -24,6 +24,10 @@
 		"./fake/container": {
 			"types": "./dist/fake/container.d.ts",
 			"default": "./dist/fake/container.js"
+		},
+		"./alchemy": {
+			"types": "./dist/alchemy/index.d.ts",
+			"default": "./dist/alchemy/index.js"
 		}
 	},
 	"publishConfig": {
@@ -39,7 +43,10 @@
 	"dependencies": {
 		"@hobo/core": "workspace:*",
 		"@hobo/redaction": "workspace:*",
-		"zod": "^4.1.13"
+		"zod": "^4.1.13",
+		"@hobo/secrets-locators": "workspace:*",
+		"alchemy": "2.0.0-beta.87",
+		"effect": "4.1.4"
 	},
 	"devDependencies": {
 		"@types/node": "^22.15.29",

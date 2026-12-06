@@ -12,6 +12,10 @@
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
+		},
+		"./alchemy": {
+			"types": "./dist/alchemy/index.d.ts",
+			"default": "./dist/alchemy/index.js"
 		}
 	},
 	"publishConfig": {
@@ -20,11 +24,17 @@
 	"dependencies": {
 		"@hobo/identity-auth-adapter-contract": "workspace:*",
 		"@hobo/core": "workspace:*",
-		"@hobo/identity-better-auth-contract": "workspace:*"
+		"@hobo/identity-better-auth-contract": "workspace:*",
+		"@alchemy.run/better-auth": "2.0.0-beta.87",
+		"alchemy": "2.0.0-beta.87",
+		"better-auth": "1.7.28",
+		"effect": "4.1.4",
+		"kysely": "0.29.9"
 	},
 	"devDependencies": {
 		"@types/node": "^22.15.29",
-		"vitest": "^4.1.9"
+		"vitest": "^4.1.9",
+		"@effect/platform-node": "4.1.4"
 	},
 	"scripts": {
 		"build": "tsc -p tsconfig.json",

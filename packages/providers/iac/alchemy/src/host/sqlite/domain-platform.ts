@@ -1276,3 +1276,4 @@ export function createSqliteDomainPlatform(
 		SecureRandom.layerWebCrypto,
 	);
 }
+export type { SqliteDriver, SqliteRow, SqliteValue } from "./driver.js";

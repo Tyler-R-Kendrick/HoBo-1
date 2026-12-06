@@ -165,7 +165,8 @@ describe("CI deps image push scope", () => {
 		expect(depsJob["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
 		expect(depsJob.if).toContain("needs.route.result == 'success'");
 		expect(job.needs).toEqual(["route", "runner-image"]);
-		expect(job["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
+		expect(job["runs-on"]).not.toContain("needs.route.outputs.runner");
+		expect(job["runs-on"]).toBe("ubuntu-24.04");
 		expect(job.if).toContain("needs.route.result == 'success'");
 		expect(mainPlan["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
 		expect(JSON.stringify(mainPlan.steps)).toContain(
@@ -225,7 +226,7 @@ describe("CI deps image push scope", () => {
 		);
 		expect(job.if).not.toContain('cancelled"');
 		expect(job.concurrency["cancel-in-progress"]).toBe(false);
-		expect(job["runs-on"]).toBe(publisher.jobs.publish["runs-on"]);
+		expect(job["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
 		expect(job.permissions).toEqual({ contents: "read", packages: "write" });
 		expect(job.steps[0].with.ref).toContain(
 			"github.event.workflow_run.head_sha",

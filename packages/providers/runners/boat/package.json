@@ -1,0 +1,33 @@
+{
+	"name": "@hobo/runners-boat",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"lint": "biome check .",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@alchemy.run/boat": "2.0.0-beta.87",
+		"alchemy": "2.0.0-beta.87",
+		"effect": "4.1.4"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^4.1.9"
+	},
+	"description": "HoBo Boat sandboxes for Alchemy stacks: builds a golden snapshot and forks a CI/CD sandbox from it."
+}

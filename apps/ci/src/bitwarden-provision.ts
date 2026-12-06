@@ -396,11 +396,20 @@ export async function provisionBitwardenAccessToken(
 		"Bitwarden-Client-Name": "cli",
 		"Bitwarden-Client-Version": "2026.1.0",
 	};
+	const notApproved = (what: string) =>
+		new ProvisionRefusal(
+			`HOBO_${fam}_BITWARDEN_NOT_APPROVED`,
+			`The Bitwarden login request ${what}.`,
+			[
+				"Run again and approve the request in a Bitwarden app you are signed in to. If none shows it, turn on Settings → Account security → Approve login requests in the mobile or desktop app.",
+			],
+		);
 	const call = async <T>(
 		what: string,
 		schema: z.ZodType<T>,
 		url: string,
 		init: RequestInit,
+		refusalFor?: (status: number) => ProvisionRefusal | undefined,
 	): Promise<T> => {
 		const mutation = !["GET", "HEAD"].includes(
 			(init.method ?? "GET").toUpperCase(),
@@ -420,6 +429,8 @@ export async function provisionBitwardenAccessToken(
 			if (!response.ok) {
 				if (mutation && (response.status >= 500 || response.status === 408))
 					options.markUncertainMutation?.();
+				const specific = refusalFor?.(response.status);
+				if (specific !== undefined) throw specific;
 				throw new ProvisionRefusal(
 					`HOBO_${fam}_BITWARDEN_API`,
 					`Bitwarden refused ${what} (HTTP ${response.status}).`,
@@ -627,6 +638,10 @@ export async function provisionBitwardenAccessToken(
 				authResponse,
 				`${server.api}/auth-requests/${request.id}/response?code=${encodeURIComponent(code)}`,
 				{},
+				(status) =>
+					status === 404
+						? notApproved("expired before it was approved")
+						: undefined,
 			);
 			if (answer.requestApproved === true && answer.key) approved = answer;
 			else if (answer.responseDate)
@@ -635,14 +650,7 @@ export async function provisionBitwardenAccessToken(
 					"The Bitwarden login request was denied.",
 					["Run again and approve the request whose phrase matches."],
 				);
-			else if (now() >= deadline)
-				throw new ProvisionRefusal(
-					`HOBO_${fam}_BITWARDEN_NOT_APPROVED`,
-					"The Bitwarden login request was not approved in time.",
-					[
-						"Run again and approve the request in a Bitwarden app you are signed in to. If none shows it, turn on Settings → Account security → Approve login requests in the mobile or desktop app.",
-					],
-				);
+			else if (now() >= deadline) throw notApproved("was not approved in time");
 			else await sleep(options.intervalMs ?? 5_000);
 		}
 

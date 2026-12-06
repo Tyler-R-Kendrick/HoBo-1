@@ -218,7 +218,9 @@ runs:
       if: always() && inputs.mode == 'save' && env.TURBO_TOKEN != '' && env.TURBO_API != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       continue-on-error: true
       shell: bash
+      env:
+        SYNC_CACHE_TOKEN: ${{ env.TURBO_TOKEN }}
       run: |
         if [ -f scripts/ci/cache-sync.mts ] && command -v node >/dev/null 2>&1; then
-          node --experimental-strip-types --no-warnings scripts/ci/cache-sync.mts --sync || true
+          printf '%s' "$SYNC_CACHE_TOKEN" | node --experimental-strip-types --no-warnings scripts/ci/cache-sync.mts --sync --token-stdin || true
         fi

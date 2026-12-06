@@ -8,17 +8,8 @@ import {
 	type AlchemyPrimitiveMapper,
 	type PrimitiveDeclaration,
 } from "@hobo/iac-alchemy";
-import { bindRivetHttpSource } from "@hobo/iac-alchemy/rivet";
-import {
-	inspectRivetRegistry,
-	isRivetSynchronousTrue,
-} from "@hobo/iac-alchemy/rivet/composition";
-import {
-	createRivetMultiPoolPrimitiveMappers,
-	type RivetPoolSource,
-} from "@hobo/iac-alchemy/rivet/multi";
-import type { RivetHttpEntrypoint } from "@hobo/iac-alchemy/rivet/runtime";
 import * as Effect from "effect/Effect";
+import { bindRivetHttpSource } from "./rivet.js";
 import {
 	inspectRivetBindleMessagingApplication,
 	type RivetBindleMessagingApplication,
@@ -32,6 +23,15 @@ import {
 	someBounded,
 	sortedBounded,
 } from "./rivet-bounded-array.js";
+import {
+	inspectRivetRegistry,
+	isRivetSynchronousTrue,
+} from "./rivet-composition-support.js";
+import {
+	createRivetMultiPoolPrimitiveMappers,
+	type RivetPoolSource,
+} from "./rivet-multi.js";
+import type { RivetHttpEntrypoint } from "./rivet-runtime.js";
 
 export interface RivetBindleMessagingMapperOptions
 	extends RivetPoolSource<RivetHttpEntrypoint> {

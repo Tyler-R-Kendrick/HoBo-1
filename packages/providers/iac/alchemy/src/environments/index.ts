@@ -1,5 +1,4 @@
-import * as Doppler from "@alchemy.run/doppler";
-import * as Infisical from "@alchemy.run/infisical";
+import { isYardStage } from "@hobo/yards";
 import type { ProviderDetails } from "alchemy/Auth";
 import * as AlchemySecrets from "alchemy/Secrets";
 import { Stage } from "alchemy/Stage";
@@ -8,7 +7,6 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import {
 	type OwnerCredentialResolver,
@@ -38,7 +36,6 @@ export {
 } from "./auth-provider.js";
 export { type OwnerCredentialResolver, Stage };
 
-const ALCHEMY_STAGE_PATTERN = /^[a-z0-9][-_a-z0-9]*$/u;
 const ALCHEMY_PROFILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 export class AlchemyEnvironmentConfigError extends Data.TaggedError(
@@ -48,46 +45,13 @@ export class AlchemyEnvironmentConfigError extends Data.TaggedError(
 	readonly message: string;
 }> {}
 
-export interface HoboInfisicalSecretsOptions {
-	readonly project: string;
-	readonly path?: string;
-	readonly recursive?: boolean;
-	readonly includeImports?: boolean;
-	readonly stageEnvironmentMap?: Readonly<Record<string, string>>;
-}
-
-export interface HoboDopplerSecretsOptions {
-	readonly project: string;
-	readonly stageConfigMap?: Readonly<Record<string, string>>;
-}
-
-export type HoboSecretProvidersSpec =
-	| Readonly<{
-			readonly kind: "infisical";
-			readonly options: HoboInfisicalSecretsOptions;
-	  }>
-	| Readonly<{
-			readonly kind: "doppler";
-			readonly options: HoboDopplerSecretsOptions;
-	  }>
-	| Readonly<{
-			readonly kind: "owner-store";
-			readonly options: OwnerStoreSecretProviderOptions;
-	  }>;
-
-export interface HoboBetterAuthResolvedConfig {
-	readonly signingSecret: Redacted.Redacted<string>;
-	readonly baseUrl: string;
-	readonly basePath: string;
-	readonly trustedOrigins: readonly string[];
-	readonly githubAppOAuth: Option.Option<{
-		readonly clientId: string;
-		readonly clientSecret: Redacted.Redacted<string>;
-	}>;
-}
+export type HoboSecretProvidersSpec = Readonly<{
+	readonly kind: "owner-store";
+	readonly options: OwnerStoreSecretProviderOptions;
+}>;
 
 export function validateAlchemyStage(stage: string): string {
-	if (!ALCHEMY_STAGE_PATTERN.test(stage)) {
+	if (!isYardStage(stage)) {
 		throw new AlchemyEnvironmentConfigError({
 			code: "INVALID_STAGE",
 			message: `invalid Alchemy stage name: ${stage}`,
@@ -104,60 +68,6 @@ export function validateAlchemyProfile(profile: string): string {
 		});
 	}
 	return profile;
-}
-
-export function mapStageToInfisicalEnvironment(
-	stage: string,
-	overrides?: Readonly<Record<string, string>>,
-): string {
-	const valid = validateAlchemyStage(stage);
-	if (overrides !== undefined && Object.hasOwn(overrides, valid)) {
-		const mapped = overrides[valid];
-		if (mapped !== undefined && mapped.length > 0) return mapped;
-	}
-	if (valid === "prod" || valid === "production") return "prod";
-	if (valid === "staging" || valid === "stage") return "staging";
-	return "dev";
-}
-
-export function mapStageToDopplerConfig(
-	stage: string,
-	overrides?: Readonly<Record<string, string>>,
-): string {
-	const valid = validateAlchemyStage(stage);
-	if (overrides !== undefined && Object.hasOwn(overrides, valid)) {
-		const mapped = overrides[valid];
-		if (mapped !== undefined && mapped.length > 0) return mapped;
-	}
-	if (valid === "prod" || valid === "production") return "prd";
-	if (valid === "staging" || valid === "stage") return "stg";
-	return "dev";
-}
-
-export function createHoboInfisicalSecrets(
-	options: HoboInfisicalSecretsOptions,
-): readonly AlchemySecrets.SecretsEntry[] {
-	const infisicalEntry = Infisical.Secrets(({ stage }) => ({
-		project: options.project,
-		environment: mapStageToInfisicalEnvironment(
-			stage,
-			options.stageEnvironmentMap,
-		),
-		path: options.path ?? "/",
-		recursive: options.recursive ?? false,
-		includeImports: options.includeImports ?? true,
-	}));
-	return [AlchemySecrets.ProcessEnv({ disabled: true }), infisicalEntry];
-}
-
-export function createHoboDopplerSecrets(
-	options: HoboDopplerSecretsOptions,
-): readonly AlchemySecrets.SecretsEntry[] {
-	const dopplerEntry = Doppler.Secrets(({ stage }) => ({
-		project: options.project,
-		config: mapStageToDopplerConfig(stage, options.stageConfigMap),
-	}));
-	return [AlchemySecrets.ProcessEnv({ disabled: true }), dopplerEntry];
 }
 
 export class OwnerStoreSecretProvider extends Data.TaggedClass(
@@ -230,16 +140,8 @@ export function createOwnerStoreSecretProvider(
 export function createHoboSecretProviders(
 	spec: HoboSecretProvidersSpec,
 ): readonly AlchemySecrets.SecretsEntry[] {
-	switch (spec.kind) {
-		case "infisical":
-			return createHoboInfisicalSecrets(spec.options);
-		case "doppler":
-			return createHoboDopplerSecrets(spec.options);
-		case "owner-store": {
-			const ownerEntry = createOwnerStoreSecretProvider(spec.options);
-			return [AlchemySecrets.ProcessEnv({ disabled: true }), ownerEntry];
-		}
-	}
+	const ownerEntry = createOwnerStoreSecretProvider(spec.options);
+	return [AlchemySecrets.ProcessEnv({ disabled: true }), ownerEntry];
 }
 
 export function createSecretlessStackSecrets(
@@ -254,50 +156,6 @@ export function readRedactedConfigSecret(
 	return Config.Redacted(key);
 }
 
-export const readHoboBetterAuthConfig: Effect.Effect<
-	HoboBetterAuthResolvedConfig,
-	Config.ConfigError
-> = Effect.gen(function* () {
-	const signingSecret = yield* Config.Redacted("HOBO_AUTH_SECRET");
-	const baseUrl = yield* Config.String("HOBO_AUTH_BASE_URL");
-	const basePath = yield* Config.String("HOBO_AUTH_BASE_PATH").pipe(
-		Config.withDefault("/api/auth"),
-	);
-	const trustedRaw = yield* Config.option(
-		Config.String("HOBO_AUTH_TRUSTED_ORIGINS"),
-	);
-	const trustedOrigins = Option.match(trustedRaw, {
-		onNone: () => [baseUrl],
-		onSome: (raw) => {
-			const parsed = raw
-				.split(",")
-				.map((entry) => entry.trim())
-				.filter((entry) => entry.length > 0);
-			return parsed.length > 0 ? parsed : [baseUrl];
-		},
-	});
-	const githubClientId = yield* Config.option(
-		Config.String("HOBO_AUTH_GITHUB_APP_CLIENT_ID"),
-	);
-	const githubClientSecret = yield* Config.option(
-		Config.Redacted("HOBO_AUTH_GITHUB_APP_CLIENT_SECRET"),
-	);
-	const githubAppOAuth =
-		Option.isSome(githubClientId) && Option.isSome(githubClientSecret)
-			? Option.some({
-					clientId: githubClientId.value,
-					clientSecret: githubClientSecret.value,
-				})
-			: Option.none();
-	return {
-		signingSecret,
-		baseUrl,
-		basePath,
-		trustedOrigins,
-		githubAppOAuth,
-	};
-});
-
 export function redactForProfileDetails(value: string): string {
 	if (value.length <= 4) return "****";
 	return `${value.slice(0, 4)}****`;
@@ -307,23 +165,20 @@ export function describeHoboAuthProfile(input: {
 	readonly profile: string;
 	readonly stage: string;
 	readonly store: "Infisical" | "Doppler" | "OwnerStore";
+	readonly environment: string;
 	readonly project: string;
 	readonly path: string;
 	readonly credentialKeys: readonly string[];
 }): ProviderDetails {
 	const profile = validateAlchemyProfile(input.profile);
 	const stage = validateAlchemyStage(input.stage);
-	const environment =
-		input.store === "Doppler"
-			? mapStageToDopplerConfig(stage)
-			: mapStageToInfisicalEnvironment(stage);
 	return {
 		lines: [
 			{ key: "profile", value: profile },
 			{ key: "stage", value: stage },
 			{ key: "store", value: input.store },
 			{ key: "project", value: input.project },
-			{ key: "environment", value: environment },
+			{ key: "environment", value: input.environment },
 			{ key: "path", value: input.path },
 			{ key: "keys", value: input.credentialKeys.join(", ") },
 		],

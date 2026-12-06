@@ -11,7 +11,7 @@ import {
 	type CdDeliveryFlowService,
 	type CdVerificationGateService,
 	DefaultFailClosedDeliveryFlowLayer,
-} from "./rivet.js";
+} from "./services.js";
 
 export {
 	type CdDeliveryFlowAdapter,
@@ -20,27 +20,9 @@ export {
 export {
 	type CdCampRealizerService,
 	type CdDeliveryFlowService,
-	type CdPromotionGateEvent,
-	type CdPromotionGateRecord,
-	type CdPromotionGateRegistryOptions,
-	type CdPromotionGateStatus,
-	type CdPullWatchEvent,
-	type CdPullWatchKind,
-	type CdPullWatchRecord,
-	type CdPullWatchResolutionStatus,
-	type CdPullWatchStatus,
-	type CdReleaseRivetHostOptions,
 	type CdVerificationGateService,
-	createCdPromotionGateRegistry,
-	createCdPullWatchRegistry,
-	createCdReleaseRivetLayer,
 	DefaultFailClosedDeliveryFlowLayer,
-	type ExpireCdPullWatchInput,
-	type OpenCdPromotionGateInput,
-	type RegisterCdPullWatchInput,
-	type ResolveCdPromotionGateInput,
-	type ResolveCdPullWatchInput,
-} from "./rivet.js";
+} from "./services.js";
 
 export function createCdReleaseInMemoryLayer<
 	RealizerErr,

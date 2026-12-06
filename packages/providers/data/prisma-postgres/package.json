@@ -15,6 +15,10 @@
 		".": {
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
+		},
+		"./alchemy": {
+			"types": "./dist/alchemy.d.ts",
+			"default": "./dist/alchemy.js"
 		}
 	},
 	"publishConfig": {
@@ -26,7 +30,11 @@
 		"@hobo/manifest-profiles": "workspace:*",
 		"@hobo/core": "workspace:*",
 		"@hobo/redaction": "workspace:*",
-		"@hobo/secrets-locators": "workspace:*"
+		"@hobo/secrets-locators": "workspace:*",
+		"@alchemy.run/prisma": "2.0.0-beta.87",
+		"@hobo/yards": "workspace:*",
+		"alchemy": "2.0.0-beta.87",
+		"effect": "4.1.4"
 	},
 	"devDependencies": {
 		"@hobo/redaction-test-harness": "workspace:*",

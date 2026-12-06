@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package hobo.runtime_effect_cluster;
+
+message FleetClusterTopologyRecord {
+  string stage = 1;
+  string target = 2;
+  string shard_group = 3;
+  uint32 replicas = 4;
+  string database_url_config_key = 5;
+  repeated string entities = 6;
+  repeated string singletons = 7;
+  repeated string crons = 8;
+}

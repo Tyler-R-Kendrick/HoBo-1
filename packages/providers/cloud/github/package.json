@@ -16,8 +16,8 @@
 			"default": "./dist/index.js"
 		},
 		"./alchemy": {
-			"types": "./dist/alchemy-github.d.ts",
-			"default": "./dist/alchemy-github.js"
+			"types": "./dist/alchemy.d.ts",
+			"default": "./dist/alchemy.js"
 		}
 	},
 	"scripts": {
@@ -32,7 +32,8 @@
 		"@hobo/core": "workspace:*",
 		"@bufbuild/protobuf": "2.12.1",
 		"alchemy": "2.0.0-beta.87",
-		"effect": "4.1.4"
+		"effect": "4.1.4",
+		"@hobo/secrets-locators": "workspace:*"
 	},
 	"description": "HoBo GitHub Pages realizer: publishes a static-site tree Freight to a Pages site through the GitHub REST API only, as a compare-and-swap commit to the publishing branch (Git Data API) or a Pages deployment, and reports convergence only once the Pages build for that content is observed built."
 }

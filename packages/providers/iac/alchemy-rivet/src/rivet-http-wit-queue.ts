@@ -1,16 +1,6 @@
 /* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters */
 import { types } from "node:util";
 import { AlchemyIacError } from "@hobo/iac-alchemy";
-import {
-	isRivetAsyncResult,
-	isRivetSynchronousTrue,
-} from "@hobo/iac-alchemy/rivet/composition";
-import {
-	createRivetHttpActor,
-	isRivetHttpBinding,
-	type RivetHttpBinding,
-	type RivetHttpRequestObservation,
-} from "@hobo/iac-alchemy/rivet/runtime";
 import type {
 	DurableQueueHostOptions,
 	DurableQueueWitHost,
@@ -20,6 +10,16 @@ import {
 	isRivetDurableQueueBinding,
 	type RivetDurableQueueBinding,
 } from "@hobo/runtime-rivet";
+import {
+	isRivetAsyncResult,
+	isRivetSynchronousTrue,
+} from "./rivet-composition-support.js";
+import {
+	createRivetHttpActor,
+	isRivetHttpBinding,
+	type RivetHttpBinding,
+	type RivetHttpRequestObservation,
+} from "./rivet-runtime.js";
 
 export type RivetQueueHttpEntrypoint = () => (
 	request: Request,

@@ -44,7 +44,7 @@ import {
 	usage,
 	workload,
 } from "../../../../economics/pricing/test/fixtures.js";
-import { describeRivetPrimitiveSupport } from "../../alchemy/src/rivet-catalog.js";
+import { describeRivetPrimitiveSupport } from "../src/rivet-catalog.js";
 import { createRivetHttpWitQueueApplication } from "../src/rivet-http-wit-queue.js";
 import { createRivetHttpWitQueueMappers } from "../src/rivet-http-wit-queue-mapper.js";
 import { testStateOwnership } from "./route-fixture.js";

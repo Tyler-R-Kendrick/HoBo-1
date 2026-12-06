@@ -2025,10 +2025,11 @@ jobs:
       needs.release-hobo-cli.result == 'success'
     needs: [route, release-main-train-gate, release-publish, release-npm, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]
     runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
-    environment: production
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -2088,15 +2089,24 @@ jobs:
           if [ "${#homes[@]}" -eq 0 ]; then echo "::error::no release Freight journal (oci) was downloaded"; exit 1; fi
           if [ "$NPM_RESULT" = "success" ]; then homes+=(--freight-home "$CD_ROOT/npm"); fi
           node --no-warnings scripts/release/create-github-release.mts promote-stable "${homes[@]}"
-      - name: Push signed release tag (idempotent)
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          HOBO_RELEASE_TAG_SSH_PRIVATE_KEY: ${{ secrets.HOBO_RELEASE_TAG_SSH_PRIVATE_KEY }}
-          HOBO_RELEASE_TAG_SSH_SIGNING_KEY: ${{ secrets.HOBO_RELEASE_TAG_SSH_SIGNING_KEY }}
+      - name: Sign release tag with a one-time key (idempotent)
+        id: tag
         run: |
           set -euo pipefail
           tag='${{ needs.release-main-train-gate.outputs.release_ref }}'
-          node --no-warnings scripts/release/push-release-git-tag.mts --tag "$tag" --commit '${{ needs.release-main-train-gate.outputs.release_sha }}'
+          signer="${RUNNER_TEMP}/release-tag-signer/${tag}.allowed_signers"
+          node --no-warnings scripts/release/push-release-git-tag.mts --tag "$tag" --commit '${{ needs.release-main-train-gate.outputs.release_sha }}' --signer-out "$signer"
+          if [ -s "$signer" ]; then echo "signer=$signer" >> "$GITHUB_OUTPUT"; fi
+      - name: Attest the release tag signing key (Sigstore keyless)
+        if: steps.tag.outputs.signer != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ steps.tag.outputs.signer }}
+      - name: Push the attested release tag
+        if: steps.tag.outputs.signer != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --no-warnings scripts/release/push-release-git-tag.mts --tag '${{ needs.release-main-train-gate.outputs.release_ref }}' --push
       - name: Create GitHub Release (prerelease)
         # Through the REST API: the release runners have no gh CLI.
         env:

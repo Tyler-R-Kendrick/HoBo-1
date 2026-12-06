@@ -69,7 +69,7 @@ async function run(): Promise<void> {
 		referrer: parsed.referrer,
 		referrerPolicy: parsed.referrerPolicy,
 		...(parsed.body !== null
-			? { body: new Uint8Array(Buffer.from(parsed.body, "base64")) }
+			? { body: new Blob([Buffer.from(parsed.body, "base64")]) }
 			: undefined),
 	});
 	const reader = response.body?.getReader();

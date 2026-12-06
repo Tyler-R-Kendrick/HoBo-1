@@ -642,7 +642,8 @@ runs whole, and that `packages/economics/broker`, `packages/core/contracts` and 
 `@hobo/core` and name nothing wider, are skipped. Adding a package changes none of that. The same
 file's root-config cases list by name the packages whose vitest config merges the root one
 (`packages/core/commands`, `apps/cli`, and `packages/providers/cloud/aws-yard` and
-`packages/providers/cloud/cloudflare-yard`, which took over the Alchemy provider tests); that list changes when such a package is added, and the failure
+`packages/providers/cloud/cloudflare-yard`, which took over the Alchemy provider tests, and
+`packages/providers/iac/alchemy-rivet`); that list changes when such a package is added, and the failure
 says which list to edit. Nothing in CI runs this test file: `test:root` runs only `test/`, the unit
 lanes skip `node:test` files, `scripts/dev/relevant-check-policy.ts` selects `read-stdin.test.ts` and
 `job-scope.test.ts` for a planner change but not this file, and `test:scripts` is in no workflow. Run
@@ -779,6 +780,20 @@ Its publish job has 40 minutes: after a lockfile change it waits up to five
 minutes for other isolated jobs and then builds the new deps image from scratch,
 which ran past the former 20-minute limit and left main's release jobs without
 the image.
+The publish job runs on GitHub-hosted `ubuntu-24.04`, not `hobo-trunk`. From
+2026-12-03 the trunk label was served by ARC pods with no shared pnpm store, where
+the cold build downloaded every package from the registry, ran into the 40-minute
+limit or was cancelled by the next main run, and never pushed. Release OCI builds
+on `hobo-trunk` then failed as `hobo-ci-deps-layer-unavailable` because main's
+deps tag was missing. The deps key names only the platform (`linux/amd64`), so a
+hosted build publishes the tag that trunk consumers look up. The Actions runner
+lint (`scripts/checks/lint-actions.ts`) allows `ubuntu-24.04` for that one job
+(`ci-deps-publish.yml`'s `publish`) and no other job in the workflow.
+Before tagging, `build-deps.sh` runs `scripts/ci/deps-layer.mts link` in the new
+image with only the deps context and the files it stages. It stages that script and
+every local module it imports (`scripts/lib/workspace-packages.mts`). Without that
+module the check failed with `ERR_MODULE_NOT_FOUND` on 2026-12-05, after the first
+hosted build finished, so no tag was pushed.
 Release OCI hand-offs compare the image's version label with the release semver
 without the tag's `v` prefix, the form the image build writes.
 Each `Build all OCI images on tag` leg pulls the published deps layer before it
@@ -985,6 +1000,10 @@ GitHub's native `.github/workflows/actions.lock` must be regenerated with
 `gh actions-lock` when verify fails: apply the CI `actions-lock-patch` artifact
 (do not hand-add `actions/cache/restore` or `actions/cache/save` lock keys;
 composites pin restore/save in YAML under the existing `actions/cache@` entry).
+The relay can route the `actions lock` job to a hobo-local runner that has no
+`gh` (the 2026-12-05 merge group for #3525 failed with `gh: command not found`),
+so the job installs the checksum-pinned `gh` 2.106.0 the main gate uses before
+it installs the extension, and skips that when `gh` is already on PATH.
 
 Hosted Fabric workspace shards pass `save-playwright-cache: true` on
 `matrix.shard == 0` only so parallel shards do not race on a cold Playwright

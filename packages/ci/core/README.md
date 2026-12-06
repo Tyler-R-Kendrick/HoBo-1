@@ -1056,8 +1056,8 @@ yet, and no relay writes the provider-health file today. The wiring, in
 
 `@hobo/iac-alchemy/host/ci` composes `CiFleet` onto portable runtime platforms outside `src/domain/`:
 
-- **Rivet Durable Objects**: `createCiFleetRivetLayer` hosts every `CiFleet` aggregate, view, policy, and saga instance on `@alchemy.run/domain/Rivet` (`DomainRivet.layerDurableObjects`) with per-actor SQLite event store and alarm scheduling.
-- **RivetKit Lease Actor**: `createCiStationLeaseRegistry` defines the `stationLease` RivetKit actor backed by embedded SQLite, live `leaseUpdated` event broadcasts, and scheduled lease expiry verified via `rivetkit/test` (`setupTest`).
+- **Rivet Durable Objects** (from `@hobo/iac-alchemy-rivet/host/ci`): `createCiFleetRivetLayer` hosts every `CiFleet` aggregate, view, policy, and saga instance on `@alchemy.run/domain/Rivet` (`DomainRivet.layerDurableObjects`) with per-actor SQLite event store and alarm scheduling.
+- **RivetKit Lease Actor** (from `@hobo/iac-alchemy-rivet/host/ci`): `createCiStationLeaseRegistry` defines the `stationLease` RivetKit actor backed by embedded SQLite, live `leaseUpdated` event broadcasts, and scheduled lease expiry verified via `rivetkit/test` (`setupTest`).
 - **Portable Hosts**: `createCiFleetInMemoryLayer` (`Domain.InMemory`) and `createCiFleetSqliteLayer` (`@hobo/data-eventstore-sqlite` `createSqliteDomainPlatform`) run identical command/event, snapshot, and materialized view behavior locally and over HTTP (`Domain.protocolHttp`).
 
 ## Effect Cluster Fleet Coordination (`@hobo/ci-core/cluster`)

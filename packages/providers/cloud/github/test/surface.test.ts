@@ -60,6 +60,7 @@ describe("package surface", () => {
 			"@alchemy.run/github",
 			"@bufbuild/protobuf",
 			"@hobo/core",
+			"@hobo/secrets-locators",
 			"alchemy",
 			"effect",
 		]);

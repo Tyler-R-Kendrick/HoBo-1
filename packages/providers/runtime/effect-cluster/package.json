@@ -1,0 +1,34 @@
+{
+	"name": "@hobo/runtime-effect-cluster",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"lint": "biome check .",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@alchemy.run/effect-cluster": "2.0.0-beta.87",
+		"@hobo/yards": "workspace:*",
+		"alchemy": "2.0.0-beta.87",
+		"effect": "4.1.4"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^4.1.9"
+	},
+	"description": "HoBo Effect Cluster for Alchemy stacks: the cluster database from a redacted config secret and a validated fleet topology."
+}

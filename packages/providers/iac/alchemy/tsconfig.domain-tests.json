@@ -2,7 +2,9 @@
 	"extends": "../../../../tsconfig.base.json",
 	"compilerOptions": {
 		"noEmit": true,
-		"types": ["node"],
+		"types": [
+			"node"
+		],
 		"strict": true,
 		"noImplicitAny": true,
 		"noUncheckedIndexedAccess": true,
@@ -28,12 +30,9 @@
 		"test/cd-release-domain.test.ts",
 		"test/cd-kargo-pull-domain.test.ts",
 		"test/cd-release-host.test.ts",
-		"test/support/cd-rivet-test-engine.ts",
 		"test/ci-fleet-domain.test.ts",
 		"test/ci-fleet-host.test.ts",
-		"test/support/ci-rivet-test-engine.ts",
 		"test/auth-onboarding-domain.test.ts",
-		"test/auth-onboarding-host.test.ts",
-		"test/support/rivet-test-engine.ts"
+		"test/auth-onboarding-host.test.ts"
 	]
 }

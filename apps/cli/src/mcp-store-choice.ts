@@ -101,16 +101,19 @@ export const STORE_OPTIONS = [
 		id: "infisical",
 		label: "Infisical",
 		needs: "nothing to look up; HoBo finds or creates its project",
+		form: "Infisical: leave the project ID empty and HoBo finds or creates its project. You sign in to Infisical in the next step.",
 	},
 	{
 		id: "1password",
 		label: "1Password",
 		needs: "the vault ID and, from a remote box, your Connect server",
+		form: "1Password: enter the vault HoBo should use. You give HoBo your Connect token in the next step.",
 	},
 	{
 		id: "bitwarden",
 		label: "Bitwarden",
 		needs: "nothing to look up",
+		form: "Bitwarden: leave the server empty if your account is on bitwarden.com. You give HoBo your personal API key in the next step.",
 	},
 ] as const;
 
@@ -134,18 +137,34 @@ type StoreFieldName = (typeof STORE_CHOICE_FIELD_NAMES)[number];
 const STORE_FIELDS = {
 	INFISICAL_PROJECT_ID: {
 		type: "string",
-		title: "Infisical project ID (optional; HoBo finds or creates its project)",
+		title: "Infisical project ID (optional)",
+		description:
+			"Only to use an existing project: its ID from Project Settings in Infisical. Leave empty and HoBo finds or creates its own project.",
+		maxLength: 64,
 	},
-	OP_VAULT_ID: { type: "string", title: "1Password vault ID (1Password only)" },
+	OP_VAULT_ID: {
+		type: "string",
+		title: "1Password vault ID",
+		description:
+			"26 lowercase letters and digits, shown in the vault's URL or by `op vault list`.",
+		minLength: 26,
+		maxLength: 26,
+	},
 	OP_CONNECT_HOST: {
 		type: "string",
-		title: "1Password Connect server (1Password only)",
+		title: "1Password Connect server (optional)",
+		description:
+			"The https address of your 1Password Connect server, for example https://connect.example.com. Leave empty to use the 1Password app on this machine.",
 		format: "uri",
+		maxLength: 2048,
 	},
 	BITWARDEN_SERVER_URL: {
 		type: "string",
-		title: "Self-hosted server (Bitwarden only, optional)",
+		title: "Self-hosted Bitwarden server (optional)",
+		description:
+			"Only if you run your own Bitwarden or Vaultwarden server: its https address, for example https://vault.example.com. Leave empty for bitwarden.com.",
 		format: "uri",
+		maxLength: 2048,
 	},
 } satisfies Readonly<Record<StoreFieldName, JsonObject>>;
 
@@ -632,7 +651,7 @@ export function createStoreChoiceApp(
 		const second = elicitResult.safeParse(
 			await request("elicitation/create", {
 				mode: "form",
-				message: `${option?.label ?? store}: ${option?.needs ?? ""}. Only HoBo reads this.`,
+				message: option?.form ?? `${store}: only HoBo reads this.`,
 				requestedSchema: storeFieldsSchema(store),
 			}),
 		);

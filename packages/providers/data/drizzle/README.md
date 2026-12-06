@@ -166,3 +166,11 @@ exactly which engine version produced the SQL that ran.
 `@hobo/data-drizzle` is a layer-2 adapter. It depends on `@hobo/core` and
 nothing else in `@hobo/*` — not `@hobo/trails`, not `@hobo/data-cqrs`, not
 `@hobo/data-postgres`. Imports flow inward only.
+
+## Alchemy migrations
+
+`@hobo/data-drizzle/alchemy` declares a Drizzle schema (`declareDrizzleSchema`),
+applies Drizzle v1 migrations through `__alchemy_migrations` with a Node SQLite
+executor (`runDrizzleMigrationsOnSqlite`), refuses non-linear or rewritten
+history, and lists the Alchemy SQL providers HoBo supports
+(`describeSqlProviderCatalog`). The package root does not load Alchemy.

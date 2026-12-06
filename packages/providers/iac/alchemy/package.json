@@ -34,54 +34,6 @@
 			"types": "./dist/node-runtime-boundary.d.ts",
 			"default": "./dist/node-runtime-boundary.js"
 		},
-		"./rivet": {
-			"types": "./dist/rivet.d.ts",
-			"default": "./dist/rivet.js"
-		},
-		"./rivet/namespace": {
-			"types": "./dist/rivet-namespace.d.ts",
-			"default": "./dist/rivet-namespace.js"
-		},
-		"./rivet/runtime": {
-			"types": "./dist/rivet-runtime.d.ts",
-			"default": "./dist/rivet-runtime.js"
-		},
-		"./rivet/queue": {
-			"types": "./dist/rivet-queue.d.ts",
-			"default": "./dist/rivet-queue.js"
-		},
-		"./rivet/queue/runtime": {
-			"types": "./dist/rivet-queue-runtime.d.ts",
-			"default": "./dist/rivet-queue-runtime.js"
-		},
-		"./rivet/kv": {
-			"types": "./dist/rivet-kv.d.ts",
-			"default": "./dist/rivet-kv.js"
-		},
-		"./rivet/kv/runtime": {
-			"types": "./dist/rivet-kv-runtime.d.ts",
-			"default": "./dist/rivet-kv-runtime.js"
-		},
-		"./rivet/composition": {
-			"types": "./dist/rivet-composition-support.d.ts",
-			"default": "./dist/rivet-composition-support.js"
-		},
-		"./rivet/standalone": {
-			"types": "./dist/rivet-standalone.d.ts",
-			"default": "./dist/rivet-standalone.js"
-		},
-		"./rivet/multi": {
-			"types": "./dist/rivet-multi.d.ts",
-			"default": "./dist/rivet-multi.js"
-		},
-		"./rivet/http-kv": {
-			"types": "./dist/rivet-http-kv.d.ts",
-			"default": "./dist/rivet-http-kv.js"
-		},
-		"./rivet/http-queue": {
-			"types": "./dist/rivet-http-queue.d.ts",
-			"default": "./dist/rivet-http-queue.js"
-		},
 		"./domain/backend-routing": {
 			"types": "./dist/domain/backend-routing/index.d.ts",
 			"default": "./dist/domain/backend-routing/index.js"
@@ -106,29 +58,9 @@
 			"types": "./dist/environments/index.d.ts",
 			"default": "./dist/environments/index.js"
 		},
-		"./sandboxes": {
-			"types": "./dist/sandbox/index.d.ts",
-			"default": "./dist/sandbox/index.js"
-		},
 		"./test-harness": {
 			"types": "./dist/test-harness/index.d.ts",
 			"default": "./dist/test-harness/index.js"
-		},
-		"./cluster": {
-			"types": "./dist/cluster/index.d.ts",
-			"default": "./dist/cluster/index.js"
-		},
-		"./sql": {
-			"types": "./dist/sql/index.d.ts",
-			"default": "./dist/sql/index.js"
-		},
-		"./git": {
-			"types": "./dist/git/index.d.ts",
-			"default": "./dist/git/index.js"
-		},
-		"./better-auth": {
-			"types": "./dist/better-auth/index.d.ts",
-			"default": "./dist/better-auth/index.js"
 		},
 		"./existing-connection": {
 			"types": "./dist/existing-connection.d.ts",
@@ -172,89 +104,18 @@
 		"@hobo/core": "workspace:*",
 		"@hobo/data-core": "workspace:*",
 		"@hobo/runtime-core": "workspace:*",
-		"@hobo/yards": "workspace:*"
+		"@hobo/yards": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
 	},
 	"peerDependencies": {
 		"@alchemy.run/domain": "2.0.0-beta.87",
-		"@alchemy.run/better-auth": "2.0.0-beta.87",
-		"@alchemy.run/boat": "2.0.0-beta.87",
-		"@alchemy.run/doppler": "2.0.0-beta.87",
-		"@alchemy.run/drizzle": "2.0.0-beta.87",
-		"@alchemy.run/effect-cluster": "2.0.0-beta.87",
-		"@alchemy.run/git": "2.0.0-beta.87",
-		"@alchemy.run/github": "2.0.0-beta.87",
-		"@alchemy.run/infisical": "2.0.0-beta.87",
-		"@alchemy.run/neon": "2.0.0-beta.87",
-		"@alchemy.run/planetscale": "2.0.0-beta.87",
-		"@alchemy.run/prisma": "2.0.0-beta.87",
-		"@alchemy.run/rivet": "2.0.0-beta.87",
-		"@alchemy.run/sql": "2.0.0-beta.87",
-		"@alchemy.run/turso": "2.0.0-beta.87",
 		"alchemy": "2.0.0-beta.87",
-		"better-auth": "^1.7.5",
 		"effect": "^4.1.4",
 		"@effect/platform-node": "^4.1.4",
-		"kysely": "^0.29.4",
-		"rivetkit": "3.0.0",
-		"ws": "^8.21.0",
-		"@alchemy.run/cloudflare": "2.0.0-beta.87"
+		"ws": "^8.21.0"
 	},
 	"peerDependenciesMeta": {
 		"@alchemy.run/domain": {
-			"optional": true
-		},
-		"@alchemy.run/better-auth": {
-			"optional": true
-		},
-		"@alchemy.run/boat": {
-			"optional": true
-		},
-		"@alchemy.run/doppler": {
-			"optional": true
-		},
-		"@alchemy.run/drizzle": {
-			"optional": true
-		},
-		"@alchemy.run/effect-cluster": {
-			"optional": true
-		},
-		"@alchemy.run/git": {
-			"optional": true
-		},
-		"@alchemy.run/github": {
-			"optional": true
-		},
-		"@alchemy.run/infisical": {
-			"optional": true
-		},
-		"@alchemy.run/neon": {
-			"optional": true
-		},
-		"@alchemy.run/planetscale": {
-			"optional": true
-		},
-		"@alchemy.run/prisma": {
-			"optional": true
-		},
-		"@alchemy.run/rivet": {
-			"optional": true
-		},
-		"@alchemy.run/sql": {
-			"optional": true
-		},
-		"@alchemy.run/turso": {
-			"optional": true
-		},
-		"better-auth": {
-			"optional": true
-		},
-		"kysely": {
-			"optional": true
-		},
-		"rivetkit": {
-			"optional": true
-		},
-		"@alchemy.run/cloudflare": {
 			"optional": true
 		}
 	},
@@ -262,25 +123,11 @@
 		"@alchemy.run/domain": "2.0.0-beta.87",
 		"@hobo/identity-core": "workspace:*",
 		"@hobo/packs-better-auth": "workspace:*",
-		"@alchemy.run/better-auth": "2.0.0-beta.87",
-		"@alchemy.run/boat": "2.0.0-beta.87",
-		"@alchemy.run/doppler": "2.0.0-beta.87",
-		"@alchemy.run/drizzle": "2.0.0-beta.87",
-		"@alchemy.run/effect-cluster": "2.0.0-beta.87",
-		"@alchemy.run/git": "2.0.0-beta.87",
-		"@alchemy.run/github": "2.0.0-beta.87",
-		"@alchemy.run/infisical": "2.0.0-beta.87",
-		"@alchemy.run/neon": "2.0.0-beta.87",
-		"@alchemy.run/planetscale": "2.0.0-beta.87",
-		"@alchemy.run/prisma": "2.0.0-beta.87",
 		"@alchemy.run/rivet": "2.0.0-beta.87",
-		"@alchemy.run/sql": "2.0.0-beta.87",
-		"@alchemy.run/turso": "2.0.0-beta.87",
 		"alchemy": "2.0.0-beta.87",
 		"better-auth": "1.7.28",
 		"effect": "4.1.4",
 		"@effect/platform-node": "4.1.4",
-		"kysely": "0.29.9",
 		"rivetkit": "3.0.0",
 		"ws": "8.21.0",
 		"vitest": "^4.1.9",
@@ -291,7 +138,7 @@
 		"build": "tsc -p tsconfig.build.json && tsc -p tsconfig.domain-build.json",
 		"typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.domain-build.json && tsc --noEmit -p tsconfig.domain-tests.json && tsc --noEmit -p tsconfig.yard-tests.json",
 		"lint": "biome check .",
-		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsc --noEmit -p tsconfig.secret-tests.json && tsc --noEmit -p tsconfig.kv-actor-tests.json && tsc --noEmit -p tsconfig.kv-tests.json && tsc --noEmit -p tsconfig.http-kv-tests.json && tsc --noEmit -p tsconfig.http-queue-tests.json && tsc --noEmit -p tsconfig.capability-tests.json && tsc --noEmit -p tsconfig.domain-tests.json",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsc --noEmit -p tsconfig.secret-tests.json && tsc --noEmit -p tsconfig.capability-tests.json && tsc --noEmit -p tsconfig.domain-tests.json && tsc --noEmit -p tsconfig.model-tests.json",
 		"test": "vitest run",
 		"test:contract:consumer": "vitest run contracts/consumer"
 	}

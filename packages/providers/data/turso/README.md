@@ -160,3 +160,10 @@ projection, materialized view, snapshot or read store: the relay's event-driven
 state (GitHub as the system of record, queue messages for each lease step)
 lives above the port, and what is stored here is the loss-tolerant cache that
 design rebuilds from.
+
+## Alchemy stacks
+
+`@hobo/data-turso/alchemy` declares a Turso group and database for a stage with
+`declareTursoLibsqlStack` (delete protection on for `prod`/`production`), and one
+database per tenant with `declareTursoTenantDatabaseFleet`. The package root does
+not load Alchemy.

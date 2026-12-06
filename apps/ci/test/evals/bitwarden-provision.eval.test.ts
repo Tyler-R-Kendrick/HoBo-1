@@ -236,6 +236,18 @@ describe("EVAL Bitwarden provisioning: one approval, no copied token", () => {
 			expect(result.remediation.join(" ")).toMatch(/Approve login requests/u);
 	});
 
+	it("says a request that expired unapproved was not approved", async () => {
+		const { result } = await provision({ approve: "expire" });
+		expect(result).toMatchObject({
+			kind: "refused",
+			code: "HOBO_CD_BITWARDEN_NOT_APPROVED",
+		});
+		if (result.kind === "refused") {
+			expect(result.message).toMatch(/expired before it was approved/u);
+			expect(result.remediation.join(" ")).toMatch(/Approve login requests/u);
+		}
+	});
+
 	it("refuses an organization API key where it is read", () => {
 		expect(() =>
 			parseBitwardenApiKey(

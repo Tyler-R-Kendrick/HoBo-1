@@ -65,7 +65,7 @@ jobs:
       github.repository == 'Hobo-Labs/HoBo' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))
-    runs-on: ${{ needs.route.outputs.runner }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read

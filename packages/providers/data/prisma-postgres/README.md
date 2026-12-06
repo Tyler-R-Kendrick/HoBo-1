@@ -420,3 +420,9 @@ second create. The CLI journal is local evidence, so resolver reads report
 independent database probe. A locally computed TTL does not establish provider
 retirement or final charges. Deletion refuses without fresh authoritative
 retirement and final-usage evidence.
+
+## Alchemy stacks
+
+`@hobo/data-prisma-postgres/alchemy` declares a Prisma Postgres project and a
+database named after the stage's branch with `declarePrismaPostgresStack`. The
+package root does not load Alchemy.

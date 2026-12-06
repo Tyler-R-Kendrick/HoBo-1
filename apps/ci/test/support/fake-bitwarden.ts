@@ -29,7 +29,7 @@ export const OTHER_ORG_ID = "7c2a3b4d-5e6f-4071-9b8c-0d1e2f3a4b5c";
 
 export interface FakeBitwardenOptions {
 	/** What the owner's device does with the request. */
-	readonly approve?: "approve" | "deny" | "never";
+	readonly approve?: "approve" | "deny" | "never" | "expire";
 	readonly organizations?: number;
 	/** A project and machine account named `hobo` already exist. */
 	readonly existing?: boolean;
@@ -238,6 +238,11 @@ export function fakeBitwarden(
 		if (url.pathname === "/auth-requests/req-1/response") {
 			const request = state.requests[0];
 			requestSeen += 1;
+			if (options.approve === "expire" && requestSeen >= 2)
+				return Response.json(
+					{ message: "Resource not found." },
+					{ status: 404 },
+				);
 			if (
 				request === undefined ||
 				options.approve === "never" ||

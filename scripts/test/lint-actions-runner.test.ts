@@ -246,6 +246,22 @@ describe("Actions runner policy", () => {
 		);
 	});
 
+	it("allows the deps image publisher on GitHub-hosted, and only that job", () => {
+		assert.equal(
+			lintRunner("ci-deps-publish.yml", "publish", "ubuntu-24.04"),
+			0,
+		);
+		assert.notEqual(
+			lintRunner("ci-deps-publish.yml", "runner-image", "ubuntu-24.04"),
+			0,
+		);
+		assert.notEqual(lintRunner("hobo-ci.yml", "publish", "ubuntu-24.04"), 0);
+		assert.notEqual(
+			lintRunner("ci-deps-publish.yml", "publish", "ubuntu-slim"),
+			0,
+		);
+	});
+
 	it("rejects a fixed Agent37 merge-queue label on the release Pages browser-wit job", () => {
 		const pinned =
 			"${{ needs.route.outputs.tier == 'github' && (needs.route.outputs.runner || 'ubuntu-24.04') || (github.event_name == 'merge_group' && 'agent37' || (contains(fromJSON('[\"push\",\"workflow_dispatch\",\"merge_group\",\"workflow_run\"]'), github.event_name) && 'hobo-trunk' || 'hobo')) }}";

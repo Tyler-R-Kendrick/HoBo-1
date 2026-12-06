@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package hobo.data_planetscale;
+
+message PlanetscalePostgresStackSpecRecord {
+  string database_id = 1;
+  string database_name = 2;
+  string branch_id = 3;
+  string stage = 4;
+  string cluster_size = 5;
+  string arch = 6;
+  uint32 replicas = 7;
+  string migrations_dir = 8;
+}

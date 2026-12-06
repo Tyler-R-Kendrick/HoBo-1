@@ -372,6 +372,8 @@ trailers.
 | `contracts/*.consumer.test.ts` | The GitHub GraphQL adapter against its queue Pact, plus the AI SDK prompt and core resolver against the shared resolution engine Pact |
 | `test/ai-sdk-engine.test.ts`, `test/harness-engine.test.ts` | The engines over the AI SDK's mock model and harness |
 | `acceptance/` (`test:live`) | One pass with a real model against real `git`: an OpenAI-compatible server at `HOBO_CI_AGENT_LIVE_BASE_URL` (a local llama.cpp or Ollama server with an open-weights model costs nothing), or else the AI Gateway with `AI_GATEWAY_API_KEY`; `HOBO_CI_AGENT_LIVE_MODEL` picks the model |
+| `test/emulated-github.test.ts` | The daemon and the relay agent, unchanged, against an emulated GitHub: [`emulate`](https://github.com/vercel-labs/emulate)'s GitHub API for the App installation lookup and token minting (the App's JWT is verified), pull requests, labels, comments, check runs with annotations and branch protection; a real git remote the agent fetches from and pushes to, mirrored into the emulator at the same object ids; and every GraphQL operation the agent sends executed against GitHub's published schema (`contracts/github-schema.graphql.gz`) over the emulator's state. It covers enqueueing clean work in label order, resolving a base conflict on the pull request branch, a repair from failing check annotations, enqueueing once the checks pass, required checks set by a ruleset alone, waiting without a repair when checks failed only for infrastructure (a timed-out run and a status `error`), and the `suggest` fallback without required checks. The emulator has no merge queue, timeline events, rulesets or commit statuses, and does not move a pull request's head on a push, so `test/support/emulated-github.ts` keeps those itself, as GitHub would report them through the same schema, and takes a pull request's head from its branch |
+| `acceptance/live-github.live.test.ts` (`test:live`) | One `suggest` pass against a real GitHub repository at `HOBO_CI_AGENT_LIVE_GITHUB_REMOTE`, through git's own credentials, with a local model at `HOBO_CI_AGENT_LIVE_BASE_URL`. It pushes orphan scratch branches under `hobo-agent/live-test/`, lets the agent fetch them from GitHub and resolve their conflict, and reads the agent's merge commit back from `hobo-agent/resolve/…` on GitHub. It opens no pull request, so a queue entry's `refs/pull/<n>/head` is read from the head branch. It deletes the branches it pushed and the agent's result branch when it finishes |
 | `acceptance:live` | One `observe` pass against a real GitHub installation |
 
 ## Test it
@@ -389,3 +391,6 @@ AI_GATEWAY_API_KEY=... pnpm --filter @hobo/ci-agent test:live
 HOBO_CI_AGENT_LIVE_BASE_URL=http://127.0.0.1:8080/v1 HOBO_CI_AGENT_LIVE_MODEL=qwen2.5-coder-3b \
   pnpm --filter @hobo/ci-agent test:live
 ```
+
+With `HOBO_CI_AGENT_LIVE_GITHUB_REMOTE=https://github.com/<owner>/<repo>` as
+well, the same run also makes a pass against that GitHub repository.

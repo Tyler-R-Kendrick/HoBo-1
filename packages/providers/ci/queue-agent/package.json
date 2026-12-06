@@ -118,6 +118,7 @@
     "@ai-sdk/openai": "4.0.114",
     "@ai-sdk/openai-compatible": "3.0.90",
     "@ai-sdk/sandbox-just-bash": "1.0.180",
+    "emulate": "0.14.0",
     "graphql": "16.14.2"
   }
 }

@@ -183,3 +183,16 @@ Read this before assuming what the package does.
   duplicated and pinned by a test. If `@hobo/manifest-bindings` adds a scheme, this list
   must be updated by hand and the test will not catch the omission — only the
   drift within this package.
+
+## Alchemy runtime
+
+`@hobo/identity-better-auth/alchemy` wraps `@alchemy.run/better-auth` with a
+Node `node:sqlite` Kysely dialect (`createNodeSqliteBetterAuthDatabaseLayer`),
+schema migrations (`runHoboBetterAuthMigrations`), `Config.Redacted("HOBO_AUTH_SECRET")`
+signing (`createHoboBetterAuthLayer`, `fingerprintSigningSecret`), a 5-operation
+`SecondaryStorage` (`createMemorySecondaryStorageLayer`,
+`createSqliteSecondaryStorageLayer`) and fail-closed HTTP middleware
+(`createHoboBetterAuthHttpApp`: 401 when unauthenticated, 503 when the session
+lookup fails). `readHoboBetterAuthConfig` reads the signing secret, base URL,
+base path, trusted origins and optional GitHub App OAuth client from Effect
+`Config`. The package root does not load Alchemy.

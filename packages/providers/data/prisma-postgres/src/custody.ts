@@ -5,10 +5,10 @@
  * before anything else is done with it, and the driver carries only the
  * locator afterwards.
  */
-import {
-	type ParsedSecretRef,
-	type SecretRef,
-	type SecretValue,
+import type {
+	ParsedSecretRef,
+	SecretRef,
+	SecretValue,
 } from "@hobo/manifest-bindings";
 import { parseSecretRef } from "@hobo/secrets-locators";
 

@@ -2,13 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Domain from "@alchemy.run/domain";
-import type { PoolHost } from "@alchemy.run/rivet/Host";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
-import { setupTest } from "rivetkit/test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
 	CiFleetApi,
 	ExternalRunnerId,
@@ -21,17 +19,12 @@ import {
 	RunnerBackend,
 	RunnerLabel,
 	RunnerPoolId,
-	SlotId,
 	StationId,
 } from "../src/domain/ci/index.js";
 import {
-	type CiStationLeaseEvent,
 	createCiFleetInMemoryLayer,
-	createCiFleetRivetLayer,
 	createCiFleetSqliteLayer,
-	createCiStationLeaseRegistry,
 } from "../src/host/ci/index.js";
-import { startLocalRivetTestEngine } from "./support/ci-rivet-test-engine.js";
 import { createNodeSqliteDriver } from "./support/node-sqlite-driver.js";
 
 const tempDirs: string[] = [];
@@ -66,7 +59,7 @@ const RunnerBackendStub = RunnerBackend.toLayer(
 	}),
 );
 
-describe("@hobo/iac-alchemy/host/ci portable hosting (InMemory, HTTP, SQLite, Rivet)", () => {
+describe("@hobo/iac-alchemy/host/ci portable hosting (InMemory, HTTP, SQLite)", () => {
 	it("serves CiFleetApi in-process and over real HTTP transport via NodeHttpServer.layerTest + Domain.protocolHttp", async () => {
 		const stationId = StationId.make("station-http-1");
 		const jobId = JobDispatchId.make("job-http-1");
@@ -182,127 +175,4 @@ describe("@hobo/iac-alchemy/host/ci portable hosting (InMemory, HTTP, SQLite, Ri
 			reopened.close();
 		}
 	});
-
-	it("composes CiFleet with DomainRivet.layerDurableObjects via createCiFleetRivetLayer", () => {
-		const buildLayer = (pool: Layer.Layer<PoolHost>) =>
-			createCiFleetRivetLayer({
-				name: "CiFleet",
-				main: import.meta.url,
-				handler: "CiFleetLive",
-				pool,
-				runnerBackend: RunnerBackendStub,
-			});
-		expect(buildLayer).toBeTypeOf("function");
-	});
-
-	it("persists CI leases in RivetKit SQLite, broadcasts events, and expires scheduled leases via setupTest", async (testCtx) => {
-		const engine = await startLocalRivetTestEngine();
-		const registry = createCiStationLeaseRegistry({
-			endpoint: engine.endpoint,
-			token: engine.token,
-			httpHost: engine.httpHost,
-			httpPort: engine.httpPort,
-			startEngine: false,
-			noWelcome: true,
-			shutdown: { gracePeriodMs: 2_000, disableSignalHandlers: true },
-		});
-
-		try {
-			const { client } = await setupTest(testCtx, registry);
-			const leaseActor = client.stationLease.getOrCreate(["station-rivet-1"]);
-			const conn = leaseActor.connect();
-			const receivedEvents: CiStationLeaseEvent[] = [];
-			conn.on("leaseUpdated", (payload: CiStationLeaseEvent) => {
-				receivedEvents.push(payload);
-			});
-
-			try {
-				const acquired = await conn.acquireLease({
-					slotId: SlotId.make("slot-rivet-1"),
-					jobId: JobDispatchId.make("job-rivet-1"),
-					poolId: LOCAL_POOL.poolId,
-					tier: "local",
-					reservedMicros: NonNegativeMicros.make(5_000),
-					ttlMs: 10_000,
-				});
-				const deduped = await conn.acquireLease({
-					slotId: SlotId.make("slot-rivet-duplicate"),
-					jobId: JobDispatchId.make("job-rivet-1"),
-					poolId: LOCAL_POOL.poolId,
-					tier: "local",
-					reservedMicros: NonNegativeMicros.make(5_000),
-					ttlMs: 10_000,
-				});
-				expect(deduped.slotId).toBe(acquired.slotId);
-
-				const completed = await conn.completeLease({
-					slotId: SlotId.make("slot-rivet-1"),
-					settledMicros: NonNegativeMicros.make(3_000),
-				});
-				expect(completed?.status).toBe("completed");
-				expect(completed?.settledMicros).toBe(3_000);
-
-				await vi.waitFor(() => {
-					expect(
-						receivedEvents.some(
-							(entry) =>
-								entry.action === "completed" &&
-								entry.lease.slotId === "slot-rivet-1",
-						),
-					).toBe(true);
-				});
-
-				await conn.acquireLease({
-					slotId: SlotId.make("slot-rivet-premature-expire"),
-					jobId: JobDispatchId.make("job-rivet-premature-expire"),
-					poolId: LOCAL_POOL.poolId,
-					tier: "local",
-					reservedMicros: NonNegativeMicros.make(1_000),
-					ttlMs: 60_000,
-				});
-				const premature = await conn.expireLease(
-					SlotId.make("slot-rivet-premature-expire"),
-				);
-				expect(premature.expired).toBe(false);
-
-				await expect(
-					conn.acquireLease({
-						slotId: SlotId.make("slot-rivet-bad-micros"),
-						jobId: JobDispatchId.make("job-rivet-bad-micros"),
-						poolId: LOCAL_POOL.poolId,
-						tier: "local",
-						// @ts-expect-error exercises Rivet RPC decode when reservedMicros is negative
-						reservedMicros: -1,
-						ttlMs: 1_000,
-					}),
-				).rejects.toThrow();
-
-				await conn.acquireLease({
-					slotId: SlotId.make("slot-rivet-expiring"),
-					jobId: JobDispatchId.make("job-rivet-expiring"),
-					poolId: LOCAL_POOL.poolId,
-					tier: "local",
-					reservedMicros: NonNegativeMicros.make(1_000),
-					ttlMs: 60,
-				});
-
-				await expect
-					.poll(
-						async () => {
-							const leases = await conn.listLeases();
-							return leases.find(
-								(entry) => entry.slotId === "slot-rivet-expiring",
-							)?.status;
-						},
-						{ timeout: 5_000, interval: 25 },
-					)
-					.toBe("expired");
-			} finally {
-				await conn.dispose();
-			}
-		} finally {
-			await registry.shutdown();
-			await engine.stop();
-		}
-	}, 20_000);
 });

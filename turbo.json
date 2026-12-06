@@ -92,7 +92,7 @@
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"],
       "outputs": []
     },
-    "@hobo/iac-alchemy-rivet#test": { "dependsOn": ["build", "@hobo/stations#build", "@hobo/data-core#build", "@hobo/economics-pricing#build", "@hobo/economics-backend-routing#build", "@hobo/policy-cedar#build", "@hobo/policy-opa#build", "@hobo/contracts#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/iac-alchemy-rivet#test": { "dependsOn": ["build", "@hobo/stations#build", "@hobo/data-core#build", "@hobo/bindles#build", "@hobo/economics-broker#build", "@hobo/economics-dispatcher#build", "@hobo/economics-pricing#build", "@hobo/economics-backend-routing#build", "@hobo/policy-cedar#build", "@hobo/policy-opa#build", "@hobo/contracts#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/yard-aws#test": { "dependsOn": ["build", "@hobo/bindles#build", "@hobo/economics-broker#build", "@hobo/economics-dispatcher#build", "@hobo/economics-pricing#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/iac-alchemy#test": { "dependsOn": ["build", "@hobo/bindles#build",
 				"@hobo/economics-broker#build",
@@ -132,7 +132,10 @@
         "@hobo/fleet-authority#build",
         "@hobo/data-kv#build",
         "@hobo/cloud-vercel#build",
-        "@hobo/secrets-claim-adapters#build"
+        "@hobo/secrets-claim-adapters#build",
+        "@hobo/commands#build",
+        "@hobo/secrets-bitwarden#build",
+        "@hobo/cd-core#build"
       ],
       "inputs": ["tsconfig.json", "tsconfig.base.json", "scripts/**", "test/**"],
       "outputs": []

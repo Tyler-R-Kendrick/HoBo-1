@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package hobo.runners_boat;
+
+message BoatGoldenSnapshotSpecRecord {
+  string id = 1;
+  string name = 2;
+  repeated string setup_commands = 3;
+  string cwd = 4;
+  string size = 5;
+}
+
+message BoatForkSandboxSpecRecord {
+  string id = 1;
+  string name = 2;
+  bool no_env = 3;
+  uint32 auto_stop_seconds = 4;
+}

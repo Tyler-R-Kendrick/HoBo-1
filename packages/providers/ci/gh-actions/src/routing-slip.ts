@@ -92,6 +92,28 @@ function reasonFor(
 		: undefined;
 }
 
+const LEGACY_REFUSED_TIERS: ReadonlySet<string> = new Set(["local", "github"]);
+const LEGACY_REFUSED_REASONS: ReadonlySet<string> = new Set([
+	"no-node",
+	"no-capacity",
+	"stalled",
+]);
+
+function currentEntry(entry: {
+	runner: string;
+	tier: string;
+	reason: string;
+}): { runner: string; tier: string; reason: string } | undefined {
+	if (
+		!LEGACY_REFUSED_TIERS.has(entry.tier) ||
+		!LEGACY_REFUSED_REASONS.has(entry.reason)
+	)
+		return entry;
+	if (!LABEL.test(entry.runner) || GENERIC_RUNNER_LABELS.has(entry.runner))
+		return undefined;
+	return { runner: "", tier: "refused", reason: entry.reason };
+}
+
 const RoutingSlipWire = z
 	.object({
 		version: z.number(),
@@ -151,10 +173,12 @@ export function judgeRoutingSlip(
 	if (expiresAtMs - issuedAtMs > ROUTING_SLIP_LIFETIME_MS)
 		return refused("malformed");
 	const classes = new Map<RoutingSlipClassName, RoutingSlipRoute>();
-	for (const [name, entry] of entries) {
-		const tier = tierOf(entry?.tier ?? "");
-		const reason = tier && reasonFor(tier, entry?.reason ?? "");
-		const runner = entry?.runner ?? "";
+	for (const [name, wireEntry] of entries) {
+		const entry = wireEntry && currentEntry(wireEntry);
+		if (!entry) return refused("malformed");
+		const tier = tierOf(entry.tier);
+		const reason = tier && reasonFor(tier, entry.reason);
+		const runner = entry.runner;
 		if (
 			!tier ||
 			!reason ||

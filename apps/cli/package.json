@@ -144,7 +144,8 @@
 		"@hobo/secrets-locators": "workspace:*",
 		"@hobo/cloud-defaults": "workspace:*",
 		"@hobo/cd-source-adapters": "workspace:*",
-		"@hobo/yard-vercel": "workspace:*"
+		"@hobo/yard-vercel": "workspace:*",
+		"@hobo/identity-better-auth": "workspace:*"
 	},
 	"devDependencies": {
 		"@antithesishq/bombadil": "0.7.10",

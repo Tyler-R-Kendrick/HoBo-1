@@ -163,14 +163,29 @@ export async function syncTurboArtifacts(
 	return { uploaded, skipped, failed };
 }
 
+function readFlag(argv: readonly string[], name: string): string | undefined {
+	const prefix = `${name}=`;
+	const inline = argv.find((arg) => arg.startsWith(prefix));
+	if (inline !== undefined) return inline.slice(prefix.length).trim();
+	const index = argv.indexOf(name);
+	if (index >= 0 && index + 1 < argv.length) {
+		return argv[index + 1]?.trim();
+	}
+	return undefined;
+}
+
 async function runCli(argv: readonly string[]): Promise<void> {
 	if (argv.includes("--sync")) {
 		const cacheDir =
+			readFlag(argv, "--cache-dir") ||
 			process.env.TURBO_CACHE_DIR?.trim() ||
 			join(process.cwd(), ".turbo", "cache");
-		const api = process.env.TURBO_API?.trim() ?? "";
-		const token = process.env.TURBO_TOKEN?.trim() ?? "";
-		const team = process.env.TURBO_TEAM?.trim() ?? "";
+		const api = readFlag(argv, "--api") || process.env.TURBO_API?.trim() || "";
+		const team =
+			readFlag(argv, "--team") || process.env.TURBO_TEAM?.trim() || "";
+		const token = argv.includes("--token-stdin")
+			? readFileSync(0, "utf8").trim()
+			: "";
 		const result = await syncTurboArtifacts({ cacheDir, api, token, team });
 		console.log(
 			`cache-sync: uploaded=${result.uploaded} skipped=${result.skipped} failed=${result.failed}`,

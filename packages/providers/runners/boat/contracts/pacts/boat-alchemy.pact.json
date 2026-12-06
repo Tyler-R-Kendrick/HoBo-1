@@ -1,0 +1,25 @@
+{
+	"consumer": {
+		"name": "hobo-alchemy-boat"
+	},
+	"provider": {
+		"name": "boat-api"
+	},
+	"interactions": [
+		{
+			"description": "Alchemy forks a CI/CD sandbox from the golden snapshot",
+			"request": {
+				"method": "POST",
+				"path": "/sandboxes"
+			},
+			"response": {
+				"status": 201
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	}
+}

@@ -5,11 +5,9 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-	createHoboInfisicalSecrets,
 	createOwnerStoreSecretProvider,
 	createSecretlessStackSecrets,
 	describeHoboAuthProfile,
-	mapStageToInfisicalEnvironment,
 	readRedactedConfigSecret,
 	redactForProfileDetails,
 	validateAlchemyProfile,
@@ -97,15 +95,7 @@ describe("Alchemy Environments secret providers, stages, and profiles", () => {
 		await harness.destroy(stack, { stage: "prod" });
 	});
 
-	it("maps stages to Infisical environments and validates Alchemy stage/profile names", () => {
-		expect(mapStageToInfisicalEnvironment("prod")).toBe("prod");
-		expect(mapStageToInfisicalEnvironment("staging")).toBe("staging");
-		expect(mapStageToInfisicalEnvironment("pr-42")).toBe("dev");
-		expect(mapStageToInfisicalEnvironment("dev_alice")).toBe("dev");
-		expect(
-			mapStageToInfisicalEnvironment("pr-42", { "pr-42": "preview" }),
-		).toBe("preview");
-
+	it("validates Alchemy stage and profile names", () => {
 		expect(validateAlchemyStage("test_runner-1")).toBe("test_runner-1");
 		expect(() => validateAlchemyStage("INVALID_STAGE")).toThrow(
 			"invalid Alchemy stage name",
@@ -116,23 +106,12 @@ describe("Alchemy Environments secret providers, stages, and profiles", () => {
 		);
 	});
 
-	it("constructs stage-aware Infisical secrets with ProcessEnv disabled by default", () => {
-		const entries = createHoboInfisicalSecrets({
-			project: "hobo-ci",
-			path: "/runners",
-		});
-		expect(entries).toHaveLength(2);
-		expect(entries[0]).toMatchObject({
-			_tag: "alchemy/SecretProvider::ProcessEnv",
-		});
-		expect(entries[1]).toMatchObject({
-			_tag: "alchemy/SecretProvider::Infisical",
-		});
-
+	it("describes a HoBo auth profile without credential values", () => {
 		const details = describeHoboAuthProfile({
 			profile: "prod",
 			stage: "prod",
 			store: "Infisical",
+			environment: "prod",
 			project: "hobo-ci",
 			path: "/runners",
 			credentialKeys: ["HOSTINGER_API_KEY", "AGENT37_API_KEY"],

@@ -1,0 +1,25 @@
+{
+	"consumer": {
+		"name": "hobo-alchemy-planetscale"
+	},
+	"provider": {
+		"name": "planetscale-api"
+	},
+	"interactions": [
+		{
+			"description": "Alchemy creates the stage's Postgres branch from main",
+			"request": {
+				"method": "POST",
+				"path": "/v1/organizations/hobo/databases/hobo/branches"
+			},
+			"response": {
+				"status": 201
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	}
+}

@@ -29,6 +29,15 @@ The team-provider example implements an SDK Resource with `Provider.succeed`, ma
 
 `yardToContract` projects inventory to the topology wire format. `seedLocalhostYard` derives local inventory from capability observations. The catalog parser validates profile names, canonicalizes bindings and rejects duplicates or embedded credentials. [Yard binding contract](contracts/pacts/yard-binding-rows.pact.json)
 
+## Validate stage names
+
+`parseYardStage` accepts an Alchemy stage name (`^[a-z0-9][-_a-z0-9]*$`) and
+throws `YardStageError` for anything else; `isYardStage` returns a boolean
+instead. `isProductionYardStage` is true for `prod` and `production`, and
+`selectDatabaseBranchForStage` returns the production branch (default `main`)
+for those stages and `preview-<stage>` for the rest. Provider packages use these
+so a stage is checked the same way everywhere.
+
 ## Scripts
 
 ```sh

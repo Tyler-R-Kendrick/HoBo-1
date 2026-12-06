@@ -1,0 +1,70 @@
+{
+	"consumer": {
+		"name": "hobo-alchemy-effect-cluster"
+	},
+	"provider": {
+		"name": "HoboFleetClusterTopologyPort"
+	},
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		},
+		"note": "The cluster runner talks to its database, not to an HTTP API, so this contract models the package's own topology port: describeFleetClusterTopology. Each interaction's request body is the topology input and its response is the parsed topology or the typed rejection. test/topology-pact.test.ts replays every interaction against the real function."
+	},
+	"interactions": [
+		{
+			"description": "a fleet cluster topology fills the default shard group, replicas, database key and fleet workloads",
+			"request": {
+				"method": "POST",
+				"path": "/cluster/topology",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"stage": "prod",
+					"target": "kubernetes"
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"stage": "prod",
+					"target": "kubernetes",
+					"shardGroup": "fleet-default",
+					"replicas": 2,
+					"databaseUrlConfigKey": "CLUSTER_DATABASE_URL",
+					"entities": ["StationFleetCoordinator"],
+					"singletons": ["hobo-ci-fleet-lease-reaper"],
+					"crons": ["hobo-ci-fleet-health-sweep"]
+				}
+			}
+		},
+		{
+			"description": "a replica count outside 1 to 64 is refused with INVALID_REPLICAS",
+			"request": {
+				"method": "POST",
+				"path": "/cluster/topology",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"stage": "prod",
+					"target": "docker",
+					"replicas": 65
+				}
+			},
+			"response": {
+				"status": 422,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"code": "INVALID_REPLICAS"
+				}
+			}
+		}
+	]
+}

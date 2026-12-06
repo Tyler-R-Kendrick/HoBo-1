@@ -201,3 +201,12 @@ The live lane is read-only and skips visibly unless
 | "GitHub built tree … not the locally computed Freight tree" | GitHub and the local git object computation disagree. | Do not retry blindly; capture the tree index and file a bug — the realizer refuses rather than publish a tree it cannot predict. |
 | Outcome stays `lifecycleStatus: "building"` | Content is published; the Pages build has not finished. | Reconcile again later; a pass with no build of the head requests one. |
 | Rollout refused for traffic routing on a Pages Camp | The profile declares no TrafficRouting offering. | Express staged release as separate Pages sites (repositories) per stage instead. |
+
+## Alchemy repositories
+
+`@hobo/cloud-github/alchemy` exposes the GitHub App-only `GitHub` resources and
+`declareHoboGitHubRepositoryStack`, which declares a repository with an optional
+webhook and branch protection. `createHoboGitHubAppCredentialsLayer` reads the
+App private key through an `owner://<NAME>` locator, and
+`assertAllowedGitHubResourceKind` refuses Actions secrets, variables and personal
+access tokens.

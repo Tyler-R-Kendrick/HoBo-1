@@ -15,12 +15,10 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	AuthError,
-	createHoboDopplerSecrets,
 	createHoboSecretProviders,
 	createOwnerStoreConfigLayer,
 	describeHoboAuthProfile,
@@ -31,9 +29,7 @@ import {
 	type HoboAuthProfileConfig,
 	HoboAuthProviderLayer,
 	type HoboAuthResolvedCredentials,
-	mapStageToDopplerConfig,
 	NeedsReauth,
-	readHoboBetterAuthConfig,
 	renderHoboAuthProfileDetails,
 } from "../src/environments/index.js";
 
@@ -46,41 +42,7 @@ afterEach(() => {
 });
 
 describe("Alchemy AuthProvider, Profiles, and Secret Providers for HoBo Auth", () => {
-	it("constructs stage-aware Doppler and unified Hobo secret providers with ProcessEnv disabled", () => {
-		expect(mapStageToDopplerConfig("prod")).toBe("prd");
-		expect(mapStageToDopplerConfig("staging")).toBe("stg");
-		expect(mapStageToDopplerConfig("pr-12")).toBe("dev");
-		expect(mapStageToDopplerConfig("pr-12", { "pr-12": "preview" })).toBe(
-			"preview",
-		);
-
-		const dopplerEntries = createHoboDopplerSecrets({ project: "hobo-auth" });
-		expect(dopplerEntries).toHaveLength(2);
-		expect(dopplerEntries[0]).toMatchObject({
-			_tag: "alchemy/SecretProvider::ProcessEnv",
-		});
-		expect(dopplerEntries[1]).toMatchObject({
-			_tag: "alchemy/SecretProvider::Doppler",
-		});
-
-		const unifiedInfisical = createHoboSecretProviders({
-			kind: "infisical",
-			options: { project: "hobo-auth", path: "/auth" },
-		});
-		expect(unifiedInfisical).toHaveLength(2);
-		expect(unifiedInfisical[1]).toMatchObject({
-			_tag: "alchemy/SecretProvider::Infisical",
-		});
-
-		const unifiedDoppler = createHoboSecretProviders({
-			kind: "doppler",
-			options: { project: "hobo-auth" },
-		});
-		expect(unifiedDoppler).toHaveLength(2);
-		expect(unifiedDoppler[1]).toMatchObject({
-			_tag: "alchemy/SecretProvider::Doppler",
-		});
-
+	it("builds owner-store secret providers with ProcessEnv disabled", () => {
 		const unifiedOwner = createHoboSecretProviders({
 			kind: "owner-store",
 			options: {
@@ -90,6 +52,9 @@ describe("Alchemy AuthProvider, Profiles, and Secret Providers for HoBo Auth", (
 			},
 		});
 		expect(unifiedOwner).toHaveLength(2);
+		expect(unifiedOwner[0]).toMatchObject({
+			_tag: "alchemy/SecretProvider::ProcessEnv",
+		});
 		expect(unifiedOwner[1]).toMatchObject({
 			_tag: "hobo/SecretProvider::OwnerStore",
 		});
@@ -98,6 +63,7 @@ describe("Alchemy AuthProvider, Profiles, and Secret Providers for HoBo Auth", (
 			profile: "work",
 			stage: "prod",
 			store: "Doppler",
+			environment: "prd",
 			project: "hobo-auth",
 			path: "/auth",
 			credentialKeys: ["HOBO_AUTH_SECRET"],
@@ -106,42 +72,6 @@ describe("Alchemy AuthProvider, Profiles, and Secret Providers for HoBo Auth", (
 			key: "environment",
 			value: "prd",
 		});
-	});
-
-	it("reads Better Auth Effect Config values with Redacted signing secret and optional GitHub App OAuth", async () => {
-		const provider = ConfigProvider.fromUnknown({
-			HOBO_AUTH_SECRET: "synthetic-signing-secret-32-bytes-min!",
-			HOBO_AUTH_BASE_URL: "https://auth.hobo.test",
-			HOBO_AUTH_BASE_PATH: "/api/auth",
-			HOBO_AUTH_TRUSTED_ORIGINS:
-				"https://auth.hobo.test, https://box2.hobo.test",
-			HOBO_AUTH_GITHUB_APP_CLIENT_ID: "Iv23liTestClientId",
-			HOBO_AUTH_GITHUB_APP_CLIENT_SECRET: "synthetic-github-app-client-secret",
-		});
-
-		const resolved = await Effect.runPromise(
-			readHoboBetterAuthConfig.pipe(
-				Effect.provideService(ConfigProvider.ConfigProvider, provider),
-			),
-		);
-
-		expect(String(resolved.signingSecret)).toBe("<redacted>");
-		expect(Redacted.value(resolved.signingSecret)).toBe(
-			"synthetic-signing-secret-32-bytes-min!",
-		);
-		expect(resolved.baseUrl).toBe("https://auth.hobo.test");
-		expect(resolved.basePath).toBe("/api/auth");
-		expect(resolved.trustedOrigins).toEqual([
-			"https://auth.hobo.test",
-			"https://box2.hobo.test",
-		]);
-		expect(Option.isSome(resolved.githubAppOAuth)).toBe(true);
-		if (Option.isSome(resolved.githubAppOAuth)) {
-			expect(resolved.githubAppOAuth.value.clientId).toBe("Iv23liTestClientId");
-			expect(String(resolved.githubAppOAuth.value.clientSecret)).toBe(
-				"<redacted>",
-			);
-		}
 	});
 
 	it("registers HoboAuth in Alchemy AuthProviders, persists non-secret profiles, resolves lazily, and fails closed with NeedsReauth", async () => {

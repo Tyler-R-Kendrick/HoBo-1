@@ -311,8 +311,9 @@ fi
 
 echo "Verifying the job's offline install is already up to date"
 cp -a "$context/." "$verification/"
-mkdir -p "$verification/scripts/ci"
+mkdir -p "$verification/scripts/ci" "$verification/scripts/lib"
 cp scripts/ci/deps-layer.mts "$verification/scripts/ci/deps-layer.mts"
+cp scripts/lib/workspace-packages.mts "$verification/scripts/lib/workspace-packages.mts"
 tar -C "$verification" -cf - . \
   | docker run --rm -i --network=none \
     "${docker_memory_args[@]}" \

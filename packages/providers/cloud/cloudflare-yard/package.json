@@ -29,6 +29,10 @@
 		"./r2": {
 			"types": "./dist/cloudflare-native-r2.d.ts",
 			"default": "./dist/cloudflare-native-r2.js"
+		},
+		"./git": {
+			"types": "./dist/git-host.d.ts",
+			"default": "./dist/git-host.js"
 		}
 	},
 	"scripts": {
@@ -44,7 +48,8 @@
 		"@hobo/stations": "workspace:*",
 		"@hobo/yards": "workspace:*",
 		"@hobo/iac-alchemy": "workspace:*",
-		"@alchemy.run/cloudflare": "2.0.0-beta.87"
+		"@alchemy.run/cloudflare": "2.0.0-beta.87",
+		"@alchemy.run/git": "2.0.0-beta.87"
 	},
 	"devDependencies": {
 		"@types/node": "^24.13.2",

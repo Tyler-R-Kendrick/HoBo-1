@@ -333,13 +333,26 @@ describe("CI deps image build contract", () => {
 		includes(build, 'verification="$(mktemp -d)"');
 		includes(build, 'rm -rf "$context" "$verification" "$contract_log"');
 		includes(build, 'cp -a "$context/." "$verification/"');
-		includes(build, 'mkdir -p "$verification/scripts/ci"');
+		includes(
+			build,
+			'mkdir -p "$verification/scripts/ci" "$verification/scripts/lib"',
+		);
 		includes(
 			build,
 			'cp scripts/ci/deps-layer.mts "$verification/scripts/ci/deps-layer.mts"',
 		);
 		includes(build, 'tar -C "$verification" -cf - .');
 		assert.ok(!build.includes('tar -C "$context" -cf - .'));
+	});
+
+	it("stages every local module the link verification script imports", () => {
+		const linkScript = read("scripts/ci/deps-layer.mts");
+		const imports = [
+			...linkScript.matchAll(/from "(\.\.?\/[^"]+\.mts)"/gu),
+		].map((match) => join("scripts/ci", match[1] ?? ""));
+		assert.ok(imports.length > 0);
+		for (const path of imports)
+			includes(build, `cp ${path} "$verification/${path}"`);
 	});
 
 	it("requires an up-to-date offline contract before promoting a new build", () => {

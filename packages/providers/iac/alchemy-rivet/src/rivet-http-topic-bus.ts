@@ -9,23 +9,6 @@ import {
 	type BindleForAlchemy,
 	type PrimitiveDeclaration,
 } from "@hobo/iac-alchemy";
-import { bindRivetHttpSource } from "@hobo/iac-alchemy/rivet";
-import {
-	inspectRivetRegistry,
-	isRivetAsyncResult,
-	isRivetSynchronousTrue,
-} from "@hobo/iac-alchemy/rivet/composition";
-import {
-	createRivetMultiPoolPrimitiveMappers,
-	type RivetPoolSource,
-} from "@hobo/iac-alchemy/rivet/multi";
-import {
-	createRivetHttpActor,
-	isRivetHttpBinding,
-	type RivetHttpBinding,
-	type RivetHttpEntrypoint,
-	type RivetHttpRequestObservation,
-} from "@hobo/iac-alchemy/rivet/runtime";
 import {
 	type BindleTopicProvisionOperation,
 	compileBindleTopicGrants,
@@ -46,6 +29,23 @@ import {
 	type RivetDurableTopicClientOptions,
 } from "@hobo/runtime-rivet";
 import * as Effect from "effect/Effect";
+import { bindRivetHttpSource } from "./rivet.js";
+import {
+	inspectRivetRegistry,
+	isRivetAsyncResult,
+	isRivetSynchronousTrue,
+} from "./rivet-composition-support.js";
+import {
+	createRivetMultiPoolPrimitiveMappers,
+	type RivetPoolSource,
+} from "./rivet-multi.js";
+import {
+	createRivetHttpActor,
+	isRivetHttpBinding,
+	type RivetHttpBinding,
+	type RivetHttpEntrypoint,
+	type RivetHttpRequestObservation,
+} from "./rivet-runtime.js";
 import { rivetTopicUnavailable } from "./rivet-topic-unavailable.js";
 
 const isProxy = types.isProxy;
