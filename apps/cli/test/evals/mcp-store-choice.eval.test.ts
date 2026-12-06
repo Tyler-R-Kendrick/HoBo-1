@@ -370,6 +370,39 @@ describe("EVAL choose_secret_store: a private owner ceremony", () => {
 		}
 	});
 
+	it("says why a store sign-in was refused, without any credential", async () => {
+		const stderr = stderrSpy();
+		const { sessions } = fakeSessions({
+			status: "sign-in-needed",
+			store: "Bitwarden",
+			code: "HOBO_CI_BITWARDEN_API",
+			reason: "Bitwarden refused listing projects (HTTP 404).",
+		});
+		const client = connect(
+			{ elicitation: {} },
+			{ saved: { HOBO_SECRET_STORE: "bitwarden" }, sessions },
+		);
+		try {
+			await client.init();
+			const done = toolResult.parse(
+				(await client.answer(client.choose())).result,
+			);
+			expect(done).toMatchObject({
+				isError: true,
+				structuredContent: {
+					status: "sign-in-needed",
+					code: "HOBO_CI_BITWARDEN_API",
+					reason: "the store refused listing projects (HTTP 404).",
+				},
+			});
+			expect(JSON.stringify(done)).toContain("listing projects (HTTP 404)");
+			expect(JSON.stringify(done)).not.toContain("Bitwarden");
+			agentVisible(client.trace(), stderr());
+		} finally {
+			await client.close();
+		}
+	});
+
 	it("asks again on reselect and keeps the 1Password fields out of every result", async () => {
 		const stderr = stderrSpy();
 		const { sessions } = fakeSessions({

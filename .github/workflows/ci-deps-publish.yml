@@ -20,7 +20,7 @@ jobs:
     needs: [runner-image]
     concurrency:
       group: ci-deps-publish-${{ github.repository }}-${{ github.event.workflow_run.conclusion == 'cancelled' && 'cancelled' || github.event_name }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     # Runs when the runner-image job succeeded, failed or skipped, but not when it was cancelled:
     # a waiting runner-image job that a newer run replaced is cancelled, and this run's deps
     # build would then race the build still running (the newer run publishes deps instead).

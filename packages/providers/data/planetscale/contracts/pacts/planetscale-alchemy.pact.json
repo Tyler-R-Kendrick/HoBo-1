@@ -3,23 +3,94 @@
 		"name": "hobo-alchemy-planetscale"
 	},
 	"provider": {
-		"name": "planetscale-api"
+		"name": "HoboPlanetscaleBranchPlanPort"
 	},
-	"interactions": [
-		{
-			"description": "Alchemy creates the stage's Postgres branch from main",
-			"request": {
-				"method": "POST",
-				"path": "/v1/organizations/hobo/databases/hobo/branches"
-			},
-			"response": {
-				"status": 201
-			}
-		}
-	],
 	"metadata": {
 		"pactSpecification": {
 			"version": "3.0.0"
+		},
+		"note": "HoBo does not call the PlanetScale API itself; Alchemy's PlanetScale provider does. This contract models the package's own port, planPlanetscalePostgresBranch, which declarePlanetscalePostgresStack passes to Alchemy. test/branch-plan-pact.test.ts replays every interaction against the function."
+	},
+	"interactions": [
+		{
+			"description": "a production stage uses the main branch with the default cluster",
+			"request": {
+				"method": "POST",
+				"path": "/planetscale/branch-plan",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"databaseId": "HoboPsDb",
+					"branchId": "HoboPsBranch",
+					"stage": "prod"
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"branchName": "main",
+					"parentBranch": "main",
+					"clusterSize": "PS_10",
+					"arch": "arm"
+				}
+			}
+		},
+		{
+			"description": "a preview stage branches from main and keeps its migrations directory",
+			"request": {
+				"method": "POST",
+				"path": "/planetscale/branch-plan",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"databaseId": "HoboPsDb",
+					"branchId": "HoboPsBranch",
+					"stage": "pr-42",
+					"migrationsDir": "./migrations"
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"branchName": "preview-pr-42",
+					"parentBranch": "main",
+					"clusterSize": "PS_10",
+					"arch": "arm",
+					"migrationsDir": "./migrations"
+				}
+			}
+		},
+		{
+			"description": "an invalid stage name is refused",
+			"request": {
+				"method": "POST",
+				"path": "/planetscale/branch-plan",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"databaseId": "HoboPsDb",
+					"branchId": "HoboPsBranch",
+					"stage": "Not A Stage"
+				}
+			},
+			"response": {
+				"status": 422,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"code": "YARD_STAGE_INVALID"
+				}
+			}
 		}
-	}
+	]
 }

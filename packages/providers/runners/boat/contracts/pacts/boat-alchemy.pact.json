@@ -3,23 +3,106 @@
 		"name": "hobo-alchemy-boat"
 	},
 	"provider": {
-		"name": "boat-api"
+		"name": "HoboBoatSandboxPlanPort"
 	},
-	"interactions": [
-		{
-			"description": "Alchemy forks a CI/CD sandbox from the golden snapshot",
-			"request": {
-				"method": "POST",
-				"path": "/sandboxes"
-			},
-			"response": {
-				"status": 201
-			}
-		}
-	],
 	"metadata": {
 		"pactSpecification": {
 			"version": "3.0.0"
+		},
+		"note": "HoBo does not call the Boat API itself; Alchemy's Boat provider does. This contract models the package's own port, planBoatCiCdSandbox, which declareBoatCiCdSnapshotAndSandbox passes to Alchemy. test/sandbox-plan-pact.test.ts replays every interaction against the function."
+	},
+	"interactions": [
+		{
+			"description": "a forked CI sandbox has no environment, keeps snapshots and stops after five minutes by default",
+			"request": {
+				"method": "POST",
+				"path": "/boat/sandbox-plan",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"snapshot": {
+						"id": "BoatGolden",
+						"name": "hobo-ci-golden",
+						"setupCommands": [
+							"git clone repo ~/repo",
+							"pnpm install"
+						]
+					},
+					"sandbox": {
+						"id": "BoatPrSandbox",
+						"name": "pr-42-boat"
+					}
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"snapshot": {
+						"name": "hobo-ci-golden",
+						"run": [
+							"git clone repo ~/repo",
+							"pnpm install"
+						]
+					},
+					"sandbox": {
+						"name": "pr-42-boat",
+						"noEnv": true,
+						"snapshots": true,
+						"autoStop": "300 seconds"
+					}
+				}
+			}
+		},
+		{
+			"description": "explicit environment and stop settings are kept",
+			"request": {
+				"method": "POST",
+				"path": "/boat/sandbox-plan",
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"snapshot": {
+						"id": "BoatGolden",
+						"name": "hobo-ci-golden",
+						"setupCommands": [
+							"pnpm install"
+						],
+						"cwd": "~/repo"
+					},
+					"sandbox": {
+						"id": "BoatPrSandbox",
+						"name": "pr-43-boat",
+						"noEnv": false,
+						"autoStopSeconds": 60
+					}
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"Content-Type": "application/json"
+				},
+				"body": {
+					"snapshot": {
+						"name": "hobo-ci-golden",
+						"run": [
+							"pnpm install"
+						],
+						"cwd": "~/repo"
+					},
+					"sandbox": {
+						"name": "pr-43-boat",
+						"noEnv": false,
+						"snapshots": true,
+						"autoStop": "60 seconds"
+					}
+				}
+			}
 		}
-	}
+	]
 }

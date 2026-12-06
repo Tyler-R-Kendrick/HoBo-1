@@ -17,3 +17,11 @@ with `parseYardStage` from `@hobo/yards`.
 
 The Doppler service token is read by Alchemy's Doppler provider from its own
 credentials, never from this package.
+
+## Contract
+
+HoBo does not call the Doppler API itself; Alchemy's Doppler provider does.
+`contracts/pacts/doppler-alchemy.pact.json` therefore models the package's own port,
+`mapStageToDopplerConfig`, which decides the Doppler config a stage reads. Each interaction's request body
+is the function's input and its response is the result or the typed rejection.
+`test/stage-config-pact.test.ts` replays every interaction against the function.

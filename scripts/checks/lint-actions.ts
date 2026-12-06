@@ -313,6 +313,8 @@ const TRUNK_RUNS_ON =
 	'${{ contains(fromJSON(\'["push","workflow_dispatch","merge_group","workflow_run"]\'), github.event_name) && \'hobo-trunk\' || \'hobo\' }}';
 
 const ROUTED_RUNS_ON = "${{ needs.route.outputs.runner }}";
+const DATA_LIVE_RUNS_ON =
+	"${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}";
 
 const SHARD_RUNS_ON =
 	"${{ needs.main-gate-plan.outputs.shard_runner || needs.route.outputs.shard_runner }}";
@@ -708,6 +710,31 @@ function isHostedReleaseIntegrationJob(
 		runsOn === "ubuntu-24.04" &&
 		((file === "release-hobo-pr.yml" && jobId === "release-integration") ||
 			(file === "release-hobo.yml" && jobId === "release-hobo-integration"))
+	);
+}
+
+export const HOSTED_RELEASE_TRAIN_JOBS: ReadonlySet<string> = new Set([
+	"release-toolchain-image",
+	"release-oci-build-tag",
+	"release-oci-build-cli",
+	"release-oci-build-mcp",
+	"release-publish",
+	"release-attest",
+	"release-service-images",
+	"release-tag",
+	"release-github",
+]);
+
+function isHostedReleaseTrainJob(
+	file: string,
+	jobLine: string,
+	runsOn: string | undefined,
+): boolean {
+	const jobId = /^ {2}([a-z][a-z0-9-]+):/.exec(jobLine)?.[1] ?? "";
+	return (
+		runsOn === HOSTED_RUNS_ON &&
+		file === "release-hobo.yml" &&
+		HOSTED_RELEASE_TRAIN_JOBS.has(jobId)
 	);
 }
 
@@ -1225,6 +1252,7 @@ function lintRelayRoutes(errors: string[], file: string, text: string): void {
 				permissions === undefined ||
 				Object.keys(permissions).length > 0 ||
 				asText(asObject(job.with)?.github) !== "ubuntu-24.04" ||
+				Object.keys(asObject(job.with) ?? {}).join(",") !== "github" ||
 				needsList(job.needs).join(",") !==
 					needsList(target.needs)
 						.filter((need) => need !== id)
@@ -1233,7 +1261,7 @@ function lintRelayRoutes(errors: string[], file: string, text: string): void {
 				asText(target.if) !== relayIf(id)
 			) {
 				errors.push(
-					`${file}: ${id} must be a pinned RelayRunner relay with permissions: {} and github: ubuntu-24.04, for job ${id.slice("relay-".length)} with the same needs, which runs on ${relayRunsOn(id)} if ${relayIf(id)}`,
+					`${file}: ${id} must be a pinned RelayRunner relay with permissions: {} and only github: ubuntu-24.04 (a general os request can pick a provider with no credit), for job ${id.slice("relay-".length)} with the same needs, which runs on ${relayRunsOn(id)} if ${relayIf(id)}`,
 				);
 			}
 			continue;
@@ -1314,8 +1342,13 @@ function lintWorkflowYaml(
 		);
 		const alwaysHosted = isAlwaysHostedJob(jobLine, block, runsOn);
 		const depsPublishHosted = isHostedDepsPublishJob(file, jobLine, runsOn);
+		const releaseTrainHosted = isHostedReleaseTrainJob(file, jobLine, runsOn);
 		const relayRoute =
 			runsOn === relayRunsOn(`relay-${jobLine.trim().slice(0, -1)}`);
+		const dataLiveRoute =
+			file === "hobo-ci.yml" &&
+			jobLine.trim() === "data-live:" &&
+			runsOn === DATA_LIVE_RUNS_ON;
 		const depsImageBuild = buildsDepsImage(block);
 		const depsRoute =
 			runsOn === DEPS_IMAGE_RUNS_ON &&
@@ -1329,9 +1362,11 @@ function lintWorkflowYaml(
 			runsOn !== SHARD_RUNS_ON &&
 			!relayRoute &&
 			!depsRoute &&
+			!dataLiveRoute &&
 			!npmOidcHosted &&
 			!releaseIntegrationHosted &&
 			!depsPublishHosted &&
+			!releaseTrainHosted &&
 			!alwaysHosted
 		) {
 			errors.push(
@@ -1345,7 +1380,10 @@ function lintWorkflowYaml(
 			);
 		}
 		if (
-			(runsOn === ROUTED_RUNS_ON || runsOn === SHARD_RUNS_ON || depsRoute) &&
+			(runsOn === ROUTED_RUNS_ON ||
+				runsOn === SHARD_RUNS_ON ||
+				depsRoute ||
+				dataLiveRoute) &&
 			!needsRoute(block)
 		) {
 			errors.push(
@@ -1362,7 +1400,8 @@ function lintWorkflowYaml(
 			runsOn === TRUNK_RUNS_ON ||
 			runsOn === ROUTED_RUNS_ON ||
 			runsOn === SHARD_RUNS_ON ||
-			depsRoute
+			depsRoute ||
+			dataLiveRoute
 		) {
 			for (const [index, line] of block.entries()) {
 				if (!/^\s*- uses: actions\/checkout@/.test(line)) continue;

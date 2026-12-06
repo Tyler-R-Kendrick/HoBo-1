@@ -978,7 +978,7 @@ jobs:
         needs.release-contract.result == 'success'
       )
     needs: [route, release-main-train-gate, release-contract]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -1036,12 +1036,14 @@ jobs:
       contents: read
       packages: read
     env:
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      HOBO_CI_DEPS_DOCKER: "0"
       HOBO_RELEASE_VERSION: ${{ needs.release-main-train-gate.outputs.release_ref != '' && needs.release-main-train-gate.outputs.release_ref || github.ref_name || inputs.release_version }}
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.image_id }}
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-${{ matrix.image_id }}-${{ github.run_attempt }}
       HOBO_CI_DEPS_MATERIALIZE_BUDGET_MS: "900000"
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -1063,6 +1065,28 @@ jobs:
           ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
           sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
           submodules: "false"
+      - name: Free GitHub-hosted disk for the deps and toolchain images
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell || true
+          df -h /
+      - name: Use the containerd image store (compressed release layers)
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          conf=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -s "$conf"; then current="$(sudo cat "$conf")"; fi
+          jq '.features["containerd-snapshotter"] = true' <<<"$current" | sudo tee "$conf" >/dev/null
+          sudo systemctl restart docker
+          for attempt in $(seq 1 15); do docker info >/dev/null 2>&1 && break; sleep 2; done
+          driver="$(docker info --format '{{json .DriverStatus}}')"
+          echo "docker DriverStatus: $driver"
+          if ! grep -q io.containerd.snapshotter <<<"$driver"; then
+            echo "::error::docker did not switch to the containerd image store; release layers would be saved uncompressed"
+            sudo journalctl -u docker --no-pager -n 50 || true
+            exit 1
+          fi
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/ci-deps-recovery
@@ -1121,11 +1145,13 @@ jobs:
       contents: read
       packages: read
     env:
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      HOBO_CI_DEPS_DOCKER: "0"
       HOBO_RELEASE_VERSION: ${{ needs.release-main-train-gate.outputs.release_ref != '' && needs.release-main-train-gate.outputs.release_ref || github.ref_name || inputs.release_version }}
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-hobo-cli
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-hobo-cli-${{ github.run_attempt }}
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Bootstrap repo-local composite actions
@@ -1142,6 +1168,28 @@ jobs:
           ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
           sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
           submodules: "false"
+      - name: Free GitHub-hosted disk for the deps and toolchain images
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell || true
+          df -h /
+      - name: Use the containerd image store (compressed release layers)
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          conf=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -s "$conf"; then current="$(sudo cat "$conf")"; fi
+          jq '.features["containerd-snapshotter"] = true' <<<"$current" | sudo tee "$conf" >/dev/null
+          sudo systemctl restart docker
+          for attempt in $(seq 1 15); do docker info >/dev/null 2>&1 && break; sleep 2; done
+          driver="$(docker info --format '{{json .DriverStatus}}')"
+          echo "docker DriverStatus: $driver"
+          if ! grep -q io.containerd.snapshotter <<<"$driver"; then
+            echo "::error::docker did not switch to the containerd image store; release layers would be saved uncompressed"
+            sudo journalctl -u docker --no-pager -n 50 || true
+            exit 1
+          fi
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/ci-deps-recovery
@@ -1209,12 +1257,14 @@ jobs:
       contents: read
       packages: read
     env:
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      HOBO_CI_DEPS_DOCKER: "0"
       HOBO_RELEASE_VERSION: ${{ needs.release-main-train-gate.outputs.release_ref != '' && needs.release-main-train-gate.outputs.release_ref || github.ref_name || inputs.release_version }}
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-hobo-mcp
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-hobo-mcp-${{ github.run_attempt }}
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Bootstrap repo-local composite actions
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1230,6 +1280,28 @@ jobs:
           ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
           sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
           submodules: "false"
+      - name: Free GitHub-hosted disk for the deps and toolchain images
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell || true
+          df -h /
+      - name: Use the containerd image store (compressed release layers)
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          conf=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -s "$conf"; then current="$(sudo cat "$conf")"; fi
+          jq '.features["containerd-snapshotter"] = true' <<<"$current" | sudo tee "$conf" >/dev/null
+          sudo systemctl restart docker
+          for attempt in $(seq 1 15); do docker info >/dev/null 2>&1 && break; sleep 2; done
+          driver="$(docker info --format '{{json .DriverStatus}}')"
+          echo "docker DriverStatus: $driver"
+          if ! grep -q io.containerd.snapshotter <<<"$driver"; then
+            echo "::error::docker did not switch to the containerd image store; release layers would be saved uncompressed"
+            sudo journalctl -u docker --no-pager -n 50 || true
+            exit 1
+          fi
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/ci-deps-recovery
@@ -1345,7 +1417,7 @@ jobs:
       ) &&
       needs.release-hobo-cli.result == 'success'
     needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-images, release-hobo-cli, release-hobo-integration]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
     strategy:
@@ -1379,6 +1451,11 @@ jobs:
           ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
           sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
           submodules: "false"
+      - name: Free GitHub-hosted disk for the deps and toolchain images
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell || true
+          df -h /
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
@@ -1468,7 +1545,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
     needs: [route, release-main-train-gate, release-publish, release-images]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -1484,6 +1561,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           clean: false
+      - uses: $/.github/actions/ci-runner-preflight
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-digest-${{ matrix.image_id }}
@@ -1527,7 +1605,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
     needs: [release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
     strategy:
@@ -1541,6 +1619,7 @@ jobs:
       id-token: write
       attestations: write
     env:
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
       HOBO_RELEASE_TURBO_BASE: ""
       HOBO_RELEASE_VERSION: ${{ needs.release-main-train-gate.outputs.release_ref != '' && needs.release-main-train-gate.outputs.release_ref || github.ref_name || inputs.release_version }}
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
@@ -1560,6 +1639,28 @@ jobs:
           ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
           sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
           submodules: "false"
+      - name: Free GitHub-hosted disk for the deps and toolchain images
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell || true
+          df -h /
+      - name: Use the containerd image store (compressed release layers)
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          conf=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -s "$conf"; then current="$(sudo cat "$conf")"; fi
+          jq '.features["containerd-snapshotter"] = true' <<<"$current" | sudo tee "$conf" >/dev/null
+          sudo systemctl restart docker
+          for attempt in $(seq 1 15); do docker info >/dev/null 2>&1 && break; sleep 2; done
+          driver="$(docker info --format '{{json .DriverStatus}}')"
+          echo "docker DriverStatus: $driver"
+          if ! grep -q io.containerd.snapshotter <<<"$driver"; then
+            echo "::error::docker did not switch to the containerd image store; release layers would be saved uncompressed"
+            sudo journalctl -u docker --no-pager -n 50 || true
+            exit 1
+          fi
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
@@ -1577,9 +1678,10 @@ jobs:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
         run: node --no-warnings scripts/release/materialize-release-version.mts
       - name: Ensure digest-pinned content-keyed toolchain image
-        timeout-minutes: 5
+        timeout-minutes: 11
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOBO_CI_WORKER_PULL_BUDGET_SEC: "540"
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -2012,7 +2114,7 @@ jobs:
       contains(fromJSON('["success","skipped","cancelled"]'), needs.release-pages-stable.result) &&
       needs.release-hobo-cli.result == 'success'
     needs: [route, release-main-train-gate, release-publish, release-npm, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -2116,7 +2218,7 @@ jobs:
       needs.release-attest.result == 'success' &&
       needs.release-hobo-cli.result == 'success'
     needs: [route, release-publish, release-npm, release-attest, release-hobo-cli]
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write

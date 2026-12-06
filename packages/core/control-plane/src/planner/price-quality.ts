@@ -44,17 +44,56 @@ const NON_COST_OBJECTIVES: ReadonlySet<string> = new Set([
 	"single-provider",
 	"maximize-credits",
 ]);
+const CATALOG_DECIMAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
+const MAX_CATALOG_DECIMAL_LENGTH = 128;
+
+export function compareCatalogDecimals(
+	left: string,
+	right: string,
+): number | undefined {
+	if (
+		left.length > MAX_CATALOG_DECIMAL_LENGTH ||
+		right.length > MAX_CATALOG_DECIMAL_LENGTH ||
+		!CATALOG_DECIMAL.test(left) ||
+		!CATALOG_DECIMAL.test(right)
+	)
+		return undefined;
+	const [leftInteger = "", leftFraction = ""] = left.split(".");
+	const [rightInteger = "", rightFraction = ""] = right.split(".");
+	if (leftInteger.length !== rightInteger.length)
+		return leftInteger.length < rightInteger.length ? -1 : 1;
+	if (leftInteger !== rightInteger) return leftInteger < rightInteger ? -1 : 1;
+	const length = Math.max(leftFraction.length, rightFraction.length);
+	const leftPadded = leftFraction.padEnd(length, "0");
+	const rightPadded = rightFraction.padEnd(length, "0");
+	return leftPadded === rightPadded ? 0 : leftPadded < rightPadded ? -1 : 1;
+}
 
 type CatalogPrice =
 	| { quality: "priced"; amount: Decimal }
 	| { quality: "unpriced" | "unparseable" };
 
 function catalogPrice(cost: DeclaredCost): CatalogPrice {
-	if (cost.pricingStatus === "unknown" || cost.marginalPrice.trim() === "")
-		return { quality: "unpriced" };
-	const amount = parseDecimal(cost.marginalPrice);
-	if (amount === undefined || amount.coefficient < 0n)
+	if (cost.pricingStatus === "unknown") return { quality: "unpriced" };
+	if (
+		cost.pricingStatus !== undefined &&
+		cost.pricingStatus !== "estimate" &&
+		cost.pricingStatus !== "verified-zero"
+	)
 		return { quality: "unparseable" };
+	if (
+		cost.sku.trim().length === 0 ||
+		cost.unit.trim().length === 0 ||
+		cost.unit === "unknown" ||
+		cost.marginalPrice.length === 0
+	)
+		return { quality: "unpriced" };
+	const amount =
+		cost.marginalPrice.length > MAX_CATALOG_DECIMAL_LENGTH ||
+		!CATALOG_DECIMAL.test(cost.marginalPrice)
+			? undefined
+			: parseDecimal(cost.marginalPrice);
+	if (amount === undefined) return { quality: "unparseable" };
 	if (amount.coefficient === 0n) {
 		return cost.pricingStatus === "verified-zero"
 			? { quality: "priced", amount }

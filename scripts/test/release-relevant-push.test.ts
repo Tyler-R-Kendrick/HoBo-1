@@ -10,14 +10,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	anyPathMatchesReleaseHoboFilters,
+	parseReleaseHoboPullRequestPathFilters,
+} from "../lib/release-path-filters.mts";
+import {
 	lastReleaseTag,
 	releaseScopeBetween,
 	releaseScopeSinceLastRelease,
 } from "../release/check-release-relevant-push.mts";
-import {
-	anyPathMatchesReleaseHoboFilters,
-	parseReleaseHoboPullRequestPathFilters,
-} from "../lib/release-path-filters.mts";
 
 const repos: string[] = [];
 afterEach(() => {
@@ -28,10 +28,11 @@ afterEach(() => {
 function repo() {
 	const dir = mkdtempSync(join(tmpdir(), "hobo-release-scope-"));
 	repos.push(dir);
-	const git = (...args: string[]) => {
+	const gitWithInput = (input: string | undefined, ...args: string[]) => {
 		const run = spawnSync("git", args, {
 			cwd: dir,
 			encoding: "utf8",
+			input,
 			env: {
 				...process.env,
 				GIT_CONFIG_GLOBAL: "/dev/null",
@@ -42,6 +43,7 @@ function repo() {
 			throw new Error(`git ${args.join(" ")}: ${run.stderr}`);
 		return run.stdout.trim();
 	};
+	const git = (...args: string[]) => gitWithInput(undefined, ...args);
 	git("init", "-q", "-b", "main");
 	git("config", "user.email", "t@example.com");
 	git("config", "user.name", "t");
@@ -55,21 +57,29 @@ function repo() {
 		git("commit", "-q", "-m", `change ${path}`);
 		return git("rev-parse", "HEAD");
 	};
-	return { dir, git, commit };
+	return { dir, git, gitWithInput, commit };
 }
 
 describe("main train release scope", () => {
 	it("reads a file list since the last release larger than the default child output buffer", () => {
-		const { dir, git, commit } = repo();
+		const { dir, git, gitWithInput, commit } = repo();
 		commit("README.md");
 		git("tag", "-a", "v0.0.0-alpha.5", "-m", "release");
-		const segment = "x".repeat(180);
-		for (let index = 0; index < 6000; index++) {
-			const file = join(dir, "bulk", segment, `${index}.txt`);
-			mkdirSync(dirname(file), { recursive: true });
-			writeFileSync(file, `${index}\n`);
-		}
-		const head = commit("apps/site/index.html");
+		const longPathSegment = "x".repeat(180);
+		const blob = gitWithInput("fixture\n", "hash-object", "-w", "--stdin");
+		const largeDiffIndexEntries = Array.from(
+			{ length: 6000 },
+			(_, index) => `100644 ${blob}\tbulk/${longPathSegment}/${index}.txt\n`,
+		).join("");
+		gitWithInput(
+			`${largeDiffIndexEntries}100644 ${blob}\tapps/site/index.html\n`,
+			"update-index",
+			"--add",
+			"--index-info",
+		);
+		const tree = git("write-tree");
+		const head = git("commit-tree", tree, "-p", "HEAD", "-m", "large change");
+		git("update-ref", "HEAD", head);
 		const listed = spawnSync(
 			"git",
 			["diff", "--name-only", "-z", "v0.0.0-alpha.5", head],

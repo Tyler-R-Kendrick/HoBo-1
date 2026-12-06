@@ -150,6 +150,7 @@ jobs:
         uses: ./.github/actions/route-runner
         with:
           token: ${{ github.token }}
+          route: github
 
   pricing-gate:
     name: "@hobo/economics-pricing affected gate"
@@ -301,6 +302,7 @@ jobs:
           JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
         run: |
           node --experimental-strip-types scripts/checks/iac-models.ts
+          node --experimental-strip-types packages/economics/broker/model/check-catalog-pricing.mts
           node --experimental-strip-types packages/providers/iac/alchemy/model/check-aws-vite.mts
           node --experimental-strip-types packages/providers/iac/alchemy/model/check-aws-static-schedule.mts
           node --experimental-strip-types scripts/checks/durable-topic-model.ts
@@ -320,7 +322,9 @@ jobs:
           node --experimental-strip-types packages/runtime/core/model/check-atomic-topic-dead-letter.mts
           node --experimental-strip-types packages/providers/iac/alchemy-rivet/model/check-bindle-topic-mapping.mts
           node --experimental-strip-types packages/providers/iac/alchemy-rivet/model/check-bindle-messaging-mapping.mts
+          node --experimental-strip-types packages/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts
           node --experimental-strip-types packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts
+          node --experimental-strip-types packages/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts
           node --experimental-strip-types packages/core/kernel/model/check-messaging-settlement.mts
           node --experimental-strip-types packages/core/kernel/model/check-notification-submission.mts
           node --experimental-strip-types packages/providers/iac/alchemy/model/check-aws-crypto.mts

@@ -1216,7 +1216,17 @@ async function materializeFromRegistry(input: {
 	) {
 		throw new Error(`unsupported deps manifest ${parsed.mediaType}`);
 	}
-	const layers = readDescriptors(manifest, "layers");
+	const layers = depsPayloadLayers(
+		readDescriptors(manifest, "layers"),
+		await registryConfig({
+			manifest,
+			registryBase: input.registryBase,
+			repositoryPath,
+			bearer,
+			fetchImpl,
+			signal,
+		}),
+	);
 	input.onPayloadReset();
 	rmSync(input.payloadDir, { recursive: true, force: true });
 	mkdirSync(input.payloadDir, { recursive: true });
@@ -1225,29 +1235,90 @@ async function materializeFromRegistry(input: {
 		`.hobo-deps-layer-${process.pid}`,
 	);
 	mkdirSync(scratch, { recursive: true });
+	const fileFor = (index: number): string => join(scratch, `${index}.layer`);
+	const download = async (index: number): Promise<void> => {
+		const layer = layers[index];
+		if (!layer) return;
+		if (layer.size !== undefined && layer.size > input.maxBytes) {
+			throw new Error("deps layer exceeds its byte cap");
+		}
+		await downloadBlob({
+			url: `${input.registryBase.replace(/\/$/u, "")}/v2/${repositoryPath}/blobs/${layer.digest}`,
+			bearer,
+			file: fileFor(index),
+			digest: layer.digest,
+			maxBytes: input.maxBytes,
+			fetchImpl,
+			signal,
+			stallMs: input.blobStallMs,
+		});
+	};
+	let next: Promise<void> | undefined;
 	try {
+		next = layers.length > 0 ? download(0) : undefined;
 		for (const [index, layer] of layers.entries()) {
-			if (layer.size !== undefined && layer.size > input.maxBytes) {
-				throw new Error("deps layer exceeds its byte cap");
-			}
-			const file = join(scratch, `${index}.layer`);
 			input.progress?.setStage("registry-blob");
-			await downloadBlob({
-				url: `${input.registryBase.replace(/\/$/u, "")}/v2/${repositoryPath}/blobs/${layer.digest}`,
-				bearer,
-				file,
-				digest: layer.digest,
-				maxBytes: input.maxBytes,
-				fetchImpl,
-				signal,
-				stallMs: input.blobStallMs,
-			});
+			await next;
+			next = index + 1 < layers.length ? download(index + 1) : undefined;
+			next?.catch(() => undefined);
 			input.progress?.setStage("extract-layer");
-			await extractLayerFile(file, layer.mediaType, input.payloadDir);
-			rmSync(file, { force: true });
+			await extractLayerFile(fileFor(index), layer.mediaType, input.payloadDir);
+			rmSync(fileFor(index), { force: true });
 		}
 	} finally {
+		await next?.catch(() => undefined);
 		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+export const DEPS_PAYLOAD_ROOT = "/opt/hobo-deps";
+
+export function depsPayloadLayers(
+	layers: readonly Descriptor[],
+	config: Json | undefined,
+): readonly Descriptor[] {
+	if (!isObject(config) || !isArray(config.history)) return layers;
+	const built = config.history.filter(
+		(entry) => !(isObject(entry) && entry.empty_layer === true),
+	);
+	if (built.length !== layers.length) return layers;
+	const first = built.findIndex(
+		(entry) =>
+			isObject(entry) &&
+			isString(entry.created_by) &&
+			entry.created_by.includes(DEPS_PAYLOAD_ROOT),
+	);
+	return first <= 0 ? layers : layers.slice(first);
+}
+
+async function registryConfig(input: {
+	manifest: JsonObject;
+	registryBase: string;
+	repositoryPath: string;
+	bearer: string;
+	fetchImpl: typeof fetch;
+	signal: AbortSignal;
+}): Promise<Json | undefined> {
+	const descriptor = descriptorFrom(input.manifest.config ?? null);
+	if (!descriptor) return undefined;
+	try {
+		const request = {
+			url: `${input.registryBase.replace(/\/$/u, "")}/v2/${input.repositoryPath}/blobs/${descriptor.digest}`,
+			bearer: input.bearer,
+			accept: descriptor.mediaType,
+			fetchImpl: input.fetchImpl,
+			signal: input.signal,
+			digest: descriptor.digest,
+		};
+		const document = await registryDocument(
+			descriptor.size === undefined
+				? request
+				: { ...request, size: descriptor.size },
+		);
+		if (document.status !== 200) return undefined;
+		return parseUnknownJson(JSON.parse(document.body.toString("utf8")));
+	} catch {
+		return undefined;
 	}
 }
 
@@ -1292,6 +1363,10 @@ export async function materializePublishedDepsLayer(
 		}
 		input.progress?.setStage("docker-manifest-probe");
 		const probe = input.docker.remoteManifest(ref);
+		if (probe === "hit" && token) {
+			dockerHit = true;
+			return undefined;
+		}
 		if (probe === "hit") {
 			input.docker.pull(ref);
 			copyChecked(ref);
@@ -1302,6 +1377,7 @@ export async function materializePublishedDepsLayer(
 		}
 		return undefined;
 	};
+	let dockerHit = false;
 	let dockerMiss: { ok: false; kind: "miss"; detail: string } | undefined;
 	let payloadReset = false;
 	try {
@@ -1344,6 +1420,17 @@ export async function materializePublishedDepsLayer(
 		input.progress?.setStage("complete");
 		return { ok: true, source: "ghcr" };
 	} catch (error) {
+		let fallbackDetail = "";
+		if (dockerHit && input.docker && !(error instanceof RegistryManifestMiss)) {
+			try {
+				input.docker.pull(ref);
+				copyChecked(ref);
+				input.progress?.setStage("complete");
+				return { ok: true, source: "ghcr" };
+			} catch (fallback) {
+				fallbackDetail = `; docker fallback: ${fallback instanceof Error ? fallback.message : "failed"}`;
+			}
+		}
 		const blobStall =
 			input.progress?.lastStage() === "registry-blob"
 				? "GHCR blob fetch may stall on redirect handling (overlap PR #3377)"
@@ -1352,11 +1439,9 @@ export async function materializePublishedDepsLayer(
 			error instanceof Error
 				? error
 				: new Error("deps layer materialize failed");
-		const detail = enrichMaterializeError(
-			input.progress,
-			failure,
-			blobStall,
-		).message;
+		const detail = `${
+			enrichMaterializeError(input.progress, failure, blobStall).message
+		}${fallbackDetail}`;
 		if (error instanceof RegistryManifestMiss) {
 			return { ok: false, kind: "miss", detail: redact(detail, token) };
 		}

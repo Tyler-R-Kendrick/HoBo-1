@@ -5,6 +5,10 @@ import type {
 	ResourceIntent,
 } from "../plan-types.js";
 import type { ResourceDefinition } from "../registry/catalog.js";
+import {
+	classifyPriceQuality,
+	compareCatalogDecimals,
+} from "./price-quality.js";
 
 export interface DecidedPlacement {
 	resource: string;
@@ -23,7 +27,10 @@ export function emptyPlacementContext(): PlacementContext {
 
 function parseNumber(raw: string | undefined): number | undefined {
 	if (raw === undefined) return undefined;
-	const value = Number.parseFloat(raw);
+	const text = raw.trim();
+	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(text))
+		return undefined;
+	const value = Number(text);
 	return Number.isFinite(value) ? value : undefined;
 }
 
@@ -43,7 +50,15 @@ function numericCompare(
 	actual: string[],
 	operand: string | undefined,
 	satisfied: (delta: number) => boolean,
+	exactCost: boolean,
 ): boolean {
+	if (exactCost) {
+		if (operand === undefined) return false;
+		return actual.some((raw) => {
+			const comparison = compareCatalogDecimals(raw, operand);
+			return comparison !== undefined && satisfied(comparison);
+		});
+	}
 	const bound = parseNumber(operand);
 	if (bound === undefined) return false;
 	return actual.some((raw) => {
@@ -56,6 +71,8 @@ export function selectorRejection(
 	def: ResourceDefinition,
 	selector: PlacementPropertySelector,
 ): string | undefined {
+	if (selector.key === "cost" && classifyPriceQuality(def.cost) !== "priced")
+		return "placement: cost selector requires an available, valid price";
 	const actual = resolveProperty(def, selector.key);
 	const operand = selector.values[0];
 	const describe = () =>
@@ -78,19 +95,39 @@ export function selectorRejection(
 				? undefined
 				: describe();
 		case "lt":
-			return numericCompare(actual, operand, (delta) => delta < 0)
+			return numericCompare(
+				actual,
+				operand,
+				(delta) => delta < 0,
+				selector.key === "cost",
+			)
 				? undefined
 				: describe();
 		case "lte":
-			return numericCompare(actual, operand, (delta) => delta <= 0)
+			return numericCompare(
+				actual,
+				operand,
+				(delta) => delta <= 0,
+				selector.key === "cost",
+			)
 				? undefined
 				: describe();
 		case "gt":
-			return numericCompare(actual, operand, (delta) => delta > 0)
+			return numericCompare(
+				actual,
+				operand,
+				(delta) => delta > 0,
+				selector.key === "cost",
+			)
 				? undefined
 				: describe();
 		case "gte":
-			return numericCompare(actual, operand, (delta) => delta >= 0)
+			return numericCompare(
+				actual,
+				operand,
+				(delta) => delta >= 0,
+				selector.key === "cost",
+			)
 				? undefined
 				: describe();
 		default:

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
+import { depsContextPaths } from "../lib/deps-key.mts";
 
 const WORKER_STORAGE_FS =
 	"packages/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts";
@@ -351,8 +352,13 @@ describe("CI deps image build contract", () => {
 			...linkScript.matchAll(/from "(\.\.?\/[^"]+\.mts)"/gu),
 		].map((match) => join("scripts/ci", match[1] ?? ""));
 		assert.ok(imports.length > 0);
-		for (const path of imports)
+		for (const path of imports) {
 			includes(build, `cp ${path} "$verification/${path}"`);
+			assert.ok(
+				depsContextPaths(root).includes(path),
+				`${path} is staged for the mounted-job contract`,
+			);
+		}
 	});
 
 	it("requires an up-to-date offline contract before promoting a new build", () => {
@@ -883,6 +889,23 @@ describe("CI deps publisher contract", () => {
 		"packages/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh",
 	);
 
+	it("frees hosted runner disk before building, and only on GitHub-hosted runners", () => {
+		const hosted = publish.indexOf(
+			'if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then',
+		);
+		const build = publish.indexOf("build-deps.sh");
+		assert.ok(hosted > -1);
+		assert.ok(build > hosted);
+		for (const path of [
+			"/usr/share/dotnet",
+			"/usr/local/lib/android",
+			"/opt/ghc",
+			"/opt/hostedtoolcache/CodeQL",
+		])
+			includes(publish.slice(hosted, build), path);
+		includes(publish, "df -h /");
+	});
+
 	it("runs after a finished main fabric run, green or failed, or manually", () => {
 		includes(workflow, 'workflows: ["HoBo CI Fabric"]');
 		includes(workflow, "types: [completed]");
@@ -890,7 +913,8 @@ describe("CI deps publisher contract", () => {
 		includes(workflow, "workflow_dispatch:");
 		includes(workflow, "timeout-minutes: 40");
 		includes(workflow, "timeout-minutes: 20");
-		includes(workflow, "cancel-in-progress: true");
+		includes(workflow, "cancel-in-progress: false");
+		assert.equal(workflow.includes("cancel-in-progress: true"), false);
 		includes(
 			workflow,
 			`contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)`,

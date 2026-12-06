@@ -391,6 +391,25 @@ export function classifyRelease(
 	return undefined;
 }
 
+export const RELEASE_RETRYABLE_BLOCK_PASSES = 5;
+
+export const RELEASE_RETRYABLE_BLOCK_CODES: ReadonlySet<string> = new Set([
+	"RESOLVER_PROVIDER_REJECTED",
+	"reconcile-cancelled",
+]);
+
+export function isRetryableReleaseBlock(
+	at: ReleaseDriveState | undefined,
+): boolean {
+	if (!at || at.observed !== "RECONCILE_STATUS_BLOCKED") return false;
+	if (TERMINAL.has(at.state)) return false;
+	const codes = codesOf(at.observedReasons);
+	return (
+		codes.length > 0 &&
+		codes.every((code) => RELEASE_RETRYABLE_BLOCK_CODES.has(code))
+	);
+}
+
 /** The `hobo deploy` composition opened on one HOBO_HOME with the release topology. */
 export type ReleaseCd = Readonly<{
 	home: string;
@@ -973,6 +992,7 @@ export async function promoteReleaseFreight(
 		} else {
 			const drivePasses = async (): Promise<ReleaseVerdict | undefined> => {
 				let settled: ReleaseVerdict | undefined;
+				let retryableBlocks = 0;
 				for (let pass = 0; pass < drive.passes && !settled; pass++) {
 					const at = await cd.drive(promotionId, camp);
 					if (pages && pass % logEveryPasses === 0)
@@ -980,6 +1000,20 @@ export async function promoteReleaseFreight(
 							`${camp} pass ${pass + 1}/${drive.passes}: ${at.state}`,
 						);
 					settled = classifyRelease(promotionId, at);
+					retryableBlocks = isRetryableReleaseBlock(at)
+						? retryableBlocks + 1
+						: 0;
+					if (
+						settled &&
+						retryableBlocks > 0 &&
+						retryableBlocks < RELEASE_RETRYABLE_BLOCK_PASSES &&
+						pass + 1 < drive.passes
+					) {
+						console.error(
+							`release Freight ${input.family} -> ${camp}: reconcile blocked (${settled.codes.join(", ")}), reconciling again (${retryableBlocks}/${RELEASE_RETRYABLE_BLOCK_PASSES})`,
+						);
+						settled = undefined;
+					}
 					if (!settled && pass + 1 < drive.passes)
 						await delay(drive.intervalMs);
 				}

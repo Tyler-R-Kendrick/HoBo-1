@@ -8,9 +8,12 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+	closeSync,
 	existsSync,
 	mkdirSync,
+	openSync,
 	readFileSync,
+	readSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -485,6 +488,28 @@ function descriptors(value: Json | undefined): LayoutDescriptor[] {
 	return out;
 }
 
+const HASH_CHUNK_BYTES = 8 * 1024 * 1024;
+
+export type FileSha256 = Readonly<{ hex: string; size: number }>;
+
+export function hashFileSha256(path: string): FileSha256 {
+	const hash = createHash("sha256");
+	const chunk = Buffer.allocUnsafe(HASH_CHUNK_BYTES);
+	const fd = openSync(path, "r");
+	let size = 0;
+	try {
+		for (;;) {
+			const read = readSync(fd, chunk, 0, chunk.byteLength, null);
+			if (read === 0) break;
+			hash.update(chunk.subarray(0, read));
+			size += read;
+		}
+	} finally {
+		closeSync(fd);
+	}
+	return { hex: hash.digest("hex"), size };
+}
+
 /**
  * Read an OCI image layout directory (`oci-layout`, `index.json`,
  * `blobs/sha256/*`) into the root the release publishes. Every blob is
@@ -508,11 +533,11 @@ export function readOciLayout(dir: string): ReleaseOciLayout {
 		const path = pathOf(digest);
 		if (!existsSync(path)) return undefined;
 		if (!verified.has(digest)) {
-			const bytes = readFileSync(path);
-			const actual = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+			const { hex, size } = hashFileSha256(path);
+			const actual = `sha256:${hex}`;
 			if (actual !== digest)
 				throw new Error(`OCI layout blob ${digest} hashes to ${actual}`);
-			verified.set(digest, bytes.byteLength);
+			verified.set(digest, size);
 		}
 		const size = verified.get(digest) ?? -1;
 		if (descriptor.size !== undefined && descriptor.size !== size)
@@ -653,7 +678,30 @@ export function exportReleaseOciLayout(
 	run("docker", ["save", "--output", archive, localTag]);
 	run("tar", ["-xf", archive, "-C", dir]);
 	rmSync(archive, { force: true });
-	return readOciLayout(dir);
+	const layout = readOciLayout(dir);
+	assertReleaseOciBlobsFit(layout, support.compressedLayers);
+	return layout;
+}
+
+export const RELEASE_OCI_MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
+const NODE_MAX_WHOLE_READ_BYTES = 2 ** 31 - 1;
+const RELEASE_OCI_READABLE_BLOB_BYTES = Math.min(
+	RELEASE_OCI_MAX_BLOB_BYTES,
+	NODE_MAX_WHOLE_READ_BYTES,
+);
+
+export function assertReleaseOciBlobsFit(
+	layout: Pick<ReleaseOciLayout, "blobs">,
+	compressedLayers: boolean,
+): void {
+	const over = layout.blobs.filter(
+		(blob) => blob.size > RELEASE_OCI_READABLE_BLOB_BYTES,
+	);
+	if (over.length === 0) return;
+	const list = over.map((blob) => `${blob.digest} (${blob.size} bytes)`);
+	throw new Error(
+		`release OCI layout has ${over.length} blob(s) over the ${RELEASE_OCI_READABLE_BLOB_BYTES}-byte bound the oci-candidate publish path reads whole: ${list.join(", ")}. Remediation: ${compressedLayers ? "shrink the image layer" : "enable the containerd image store (features.containerd-snapshotter) so docker save writes compressed layers"}`,
+	);
 }
 
 function main(): void {

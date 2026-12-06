@@ -36,7 +36,12 @@ function localDefinition(port: string, host: string): BrokerCatalogDefinition {
 		port,
 		features: [],
 		regions: [LOCAL_HOST_REGION],
-		cost: { sku: `local-host-${host}`, unit: "hour", marginalPrice: "0.00" },
+		cost: {
+			sku: `local-host-${host}`,
+			unit: "hour",
+			marginalPrice: "0.00",
+			pricingStatus: "verified-zero",
+		},
 		satisfies: (req) =>
 			req.port === port ? { kind: "full" } : { kind: "none" },
 	};
@@ -57,6 +62,7 @@ export function createLocalHostCatalog(
 				sku: `local-host-${machineName}`,
 				unit: "hour",
 				marginalPrice: "0.00",
+				pricingStatus: "verified-zero",
 			},
 			satisfies: () => ({ kind: "full" }),
 		} satisfies BrokerCatalogDefinition,

@@ -22,7 +22,7 @@ const RIVET_GAPS: Readonly<Record<string, string>> = Object.freeze({
 		"No verified Rivet durable topic mapping was supplied. Rivet DurableStream supplies append and replay, but not the consumer-group leases, acknowledgements and dead-letter behavior of HoBo messaging.",
 	secret:
 		"HoBo secret creation, access and configuration bindings are not implemented for Rivet.",
-	data: "Rivet DurableObject state is available, but HoBo data read, write, query and administration are not bound.",
+	data: "No verified Rivet document mapper was supplied. The selected mapper supports scoped reads and atomic writes; query and administration remain unsupported.",
 	schedule:
 		"Rivet DurableObject alarms do not by themselves bind the dynamic HoBo scheduler port.",
 	project:

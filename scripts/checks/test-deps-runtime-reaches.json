@@ -212,6 +212,36 @@
 				"@hobo/runtime-rivet#build"
 			],
 			"why": "loads the topic journal and Rivet runtime through computed paths in the live bindle messaging fixture"
+		},
+		{
+			"from": "packages/providers/iac/alchemy-rivet/test/rivet-http-document-alchemy-live.mjs",
+			"needs": [
+				"@hobo/data-core#build",
+				"@hobo/data-sqlite#build",
+				"@hobo/runtime-core#build",
+				"@hobo/runtime-rivet#build"
+			],
+			"why": "loads the document actor and runtime sources through computed paths in the live application fixture"
+		},
+		{
+			"from": "packages/providers/iac/alchemy-rivet/test/rivet-composed-live.mjs",
+			"needs": [
+				"@hobo/data-core#build",
+				"@hobo/data-sqlite#build",
+				"@hobo/runtime-core#build",
+				"@hobo/runtime-rivet#build"
+			],
+			"why": "loads the document and messaging runtime sources through computed paths in the composed Rivet fixture"
+		},
+		{
+			"from": "packages/providers/iac/alchemy-rivet/test/rivet-document-live.mjs",
+			"needs": [
+				"@hobo/data-core#build",
+				"@hobo/data-sqlite#build",
+				"@hobo/runtime-core#build",
+				"@hobo/runtime-rivet#build"
+			],
+			"why": "loads document actor and runtime sources through computed paths in the live Rivet fixture"
 		}
 	]
 }

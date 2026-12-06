@@ -124,6 +124,17 @@ function catalogHashOf(definitions: ResourceDefinition[]): string {
 	return `sha256:${digest}`;
 }
 
+function normalizedPricingStatus(
+	sku: string,
+	unit: string,
+	price: string,
+	status: JsonValue | undefined,
+): ResourceDefinition["cost"]["pricingStatus"] {
+	if (!sku.trim() || !unit.trim() || unit === "unknown" || !price.trim())
+		return "unknown";
+	return parsePricingStatus(status) ?? "estimate";
+}
+
 export function definitionsFor(
 	provider: RegistrableProvider,
 ): ResourceDefinition[] {
@@ -138,8 +149,15 @@ export function definitionsFor(
 		const manifestEntry = capsArray.find(
 			(entry) => entry.port === capability.port,
 		);
-		const costFact = costFacts.find((fact) => fact.port === capability.port);
-		const estimate = capability.estimateCost({ port: capability.port });
+		const matchingCosts = costFacts.filter(
+			(fact) => fact.port === capability.port,
+		);
+		if (matchingCosts.length > 1)
+			throw new Error(
+				`registry: ${provider.id}:${capability.port} has multiple price facts; select one complete price per capability`,
+			);
+		const source =
+			matchingCosts[0] ?? capability.estimateCost({ port: capability.port });
 		const features = Array.isArray(manifestEntry?.features)
 			? manifestEntry.features.filter(isJsonString)
 			: [];
@@ -147,7 +165,17 @@ export function definitionsFor(
 			? manifestEntry.regions.filter(isJsonString)
 			: [...provider.regions];
 
-		const marginalPrice = costFact?.marginalPrice ?? estimate.marginalPrice;
+		const { marginalPrice, sku, unit } = source;
+		const safeSku = isJsonString(sku) ? sku : "";
+		const safeUnit = isJsonString(unit) ? unit : "unknown";
+		const safePrice = isJsonString(marginalPrice) ? marginalPrice : "";
+		const providerStatus = parsePricingStatus(manifest.cost.pricingStatus);
+		const status =
+			source.pricingStatus !== undefined
+				? source.pricingStatus
+				: providerStatus === "verified-zero"
+					? undefined
+					: providerStatus;
 		return {
 			id: `${provider.id}:${capability.port}`,
 			...(isJsonString(manifestEntry?.productId) &&
@@ -161,13 +189,14 @@ export function definitionsFor(
 			specificity: 10,
 			priority: 0,
 			cost: {
-				sku: (costFact?.sku as string) ?? estimate.sku,
-				unit: (costFact?.unit as string) ?? estimate.unit,
-				marginalPrice: isJsonString(marginalPrice) ? marginalPrice : "",
-				pricingStatus: parsePricingStatus(
-					costFact?.pricingStatus ??
-						estimate.pricingStatus ??
-						manifest.cost.pricingStatus,
+				sku: safeSku,
+				unit: safeUnit,
+				marginalPrice: safePrice,
+				pricingStatus: normalizedPricingStatus(
+					safeSku,
+					safeUnit,
+					safePrice,
+					status,
 				),
 			},
 			satisfies: (req) => normalizeVerdict(capability.satisfies(req)),
@@ -249,6 +278,12 @@ export function parseRegisteredDefinitions<T>(data: T): ResourceDefinition[] {
 			? rec.regions.filter((r): r is string => isJsonString(r))
 			: [];
 		const cost = isJsonObject(rec.cost) ? rec.cost : {};
+		const sku = isJsonString(cost.sku)
+			? cost.sku
+			: `${body.providerId}-${rec.port}`;
+		const unit = isJsonString(cost.unit) ? cost.unit : "unknown";
+		const price = isJsonString(cost.marginalPrice) ? cost.marginalPrice : "";
+
 		parsed.push({
 			...(isJsonString(rec.productId) && rec.productId.length > 0
 				? { productId: rec.productId }
@@ -264,14 +299,15 @@ export function parseRegisteredDefinitions<T>(data: T): ResourceDefinition[] {
 			specificity: isJsonNumber(rec.specificity) ? rec.specificity : 10,
 			priority: isJsonNumber(rec.priority) ? rec.priority : 0,
 			cost: {
-				sku: isJsonString(cost.sku)
-					? cost.sku
-					: `${body.providerId}-${rec.port}`,
-				unit: isJsonString(cost.unit) ? cost.unit : "hour",
-				marginalPrice: isJsonString(cost.marginalPrice)
-					? cost.marginalPrice
-					: "",
-				pricingStatus: parsePricingStatus(cost.pricingStatus),
+				sku,
+				unit,
+				marginalPrice: price,
+				pricingStatus: normalizedPricingStatus(
+					isJsonString(cost.sku) ? sku : "",
+					unit,
+					price,
+					cost.pricingStatus,
+				),
 			},
 			satisfies: negotiateFromEntry(rec.port, features),
 		});

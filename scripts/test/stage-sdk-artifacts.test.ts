@@ -228,6 +228,7 @@ describe("stage-sdk-artifacts", () => {
 		const root = join(import.meta.dirname, "..", "..");
 		const map = loadNpmScopeMap();
 		for (const [name, directory, published] of [
+			["@hobo/data-sqlite", "packages/data/sqlite", "@hobo-labs/data-sqlite"],
 			[
 				"@hobo/runtime-rivet",
 				"packages/providers/runtime/rivet",

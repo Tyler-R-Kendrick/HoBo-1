@@ -123,6 +123,7 @@ function definitionEntry(options: {
 	readonly port: string;
 	readonly features?: readonly string[];
 	readonly marginalPrice: string;
+	readonly pricingStatus: "estimate" | "verified-zero";
 }): BrokerCatalogDefinition {
 	return {
 		id: options.id,
@@ -134,6 +135,7 @@ function definitionEntry(options: {
 			sku: options.providerId,
 			unit: "hour",
 			marginalPrice: options.marginalPrice,
+			pricingStatus: options.pricingStatus,
 		},
 		satisfies: (req) =>
 			req.port === options.port || options.port === "*"
@@ -152,18 +154,21 @@ export function createYardBrokerCatalog(options: {
 			providerId: LOCAL_HOST_PROVIDER_ID,
 			port: "hobo:http-service",
 			marginalPrice: "0.00",
+			pricingStatus: "verified-zero",
 		}),
 		definitionEntry({
 			id: `${LOCAL_HOST_PROVIDER_ID}:web`,
 			providerId: LOCAL_HOST_PROVIDER_ID,
 			port: "hobo:web-app",
 			marginalPrice: "0.00",
+			pricingStatus: "verified-zero",
 		}),
 		definitionEntry({
 			id: `${LOCAL_HOST_PROVIDER_ID}:*`,
 			providerId: LOCAL_HOST_PROVIDER_ID,
 			port: "*",
 			marginalPrice: "0.00",
+			pricingStatus: "verified-zero",
 		}),
 	];
 	if (options.includeWasmSandbox) {
@@ -174,6 +179,7 @@ export function createYardBrokerCatalog(options: {
 				port: "hobo:http-service",
 				features: ["wasm-sandbox"],
 				marginalPrice: "0.00",
+				pricingStatus: "verified-zero",
 			}),
 			definitionEntry({
 				id: `${RUNTIME_PROVIDER_IDS.wasm}:web`,
@@ -181,6 +187,7 @@ export function createYardBrokerCatalog(options: {
 				port: "hobo:web-app",
 				features: ["wasm-sandbox"],
 				marginalPrice: "0.00",
+				pricingStatus: "verified-zero",
 			}),
 			definitionEntry({
 				id: `${RUNTIME_PROVIDER_IDS.wasm}:*`,
@@ -188,6 +195,7 @@ export function createYardBrokerCatalog(options: {
 				port: "*",
 				features: ["wasm-sandbox", "component-host"],
 				marginalPrice: "0.00",
+				pricingStatus: "verified-zero",
 			}),
 		);
 	}
@@ -199,6 +207,7 @@ export function createYardBrokerCatalog(options: {
 				port: "hobo:http-service",
 				features: ["kubernetes-oci", "container"],
 				marginalPrice: "0.01",
+				pricingStatus: "estimate",
 			}),
 			definitionEntry({
 				id: `${RUNTIME_PROVIDER_IDS.oci}:*`,
@@ -206,6 +215,7 @@ export function createYardBrokerCatalog(options: {
 				port: "*",
 				features: ["kubernetes-oci", "container", "component-host"],
 				marginalPrice: "0.01",
+				pricingStatus: "estimate",
 			}),
 		);
 	}

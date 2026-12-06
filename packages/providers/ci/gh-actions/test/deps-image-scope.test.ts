@@ -145,7 +145,7 @@ describe("CI deps image push scope", () => {
 		// the CI run's conclusion (finding 113): a skipped completion must not
 		// cancel a publish a green run started.
 		expect(publisher.concurrency).toBeUndefined();
-		expect(job.concurrency["cancel-in-progress"]).toBe(true);
+		expect(job.concurrency["cancel-in-progress"]).toBe(false);
 		expect(job.concurrency.group).toContain("ci-deps-publish-");
 		expect(job.concurrency.group).toContain("github.repository");
 		expect(publisherGroup(job.concurrency.group, "cancelled")).not.toBe(
@@ -154,7 +154,7 @@ describe("CI deps image push scope", () => {
 		expect(job.concurrency).toEqual({
 			group:
 				"ci-deps-publish-${{ github.repository }}-${{ github.event.workflow_run.conclusion == 'cancelled' && 'cancelled' || github.event_name }}",
-			"cancel-in-progress": true,
+			"cancel-in-progress": false,
 		});
 		expect(job["timeout-minutes"]).toBe(40);
 		// PR validation follows the chosen fleet or hosted runner; the publisher

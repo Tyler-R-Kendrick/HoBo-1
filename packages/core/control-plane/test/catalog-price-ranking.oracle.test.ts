@@ -67,7 +67,8 @@ const examples = {
 	negative: { marginalPrice: "-1", quality: "unparseable" },
 	negativeZero: { marginalPrice: "-0.00", quality: "unparseable" },
 	scientific: { marginalPrice: "1e-400", quality: "unparseable" },
-	tiny: { marginalPrice: `0.${"0".repeat(400)}1`, quality: "priced", order: 1 },
+	tiny: { marginalPrice: `0.${"0".repeat(125)}1`, quality: "priced", order: 1 },
+	overlong: { marginalPrice: `0.${"0".repeat(400)}1`, quality: "unparseable" },
 	large: { marginalPrice: "9007199254740992", quality: "priced", order: 4 },
 	larger: { marginalPrice: "9007199254740993", quality: "priced", order: 5 },
 } satisfies Record<string, Example>;
@@ -125,6 +126,7 @@ oracleProperty({
 				["inexact float tie", ["larger", "large"]],
 				["fractional tie", ["equalHalf", "half"]],
 				["subnormal decimal", ["unverified", "tiny", "fraction"]],
+				["overlong decimal", ["overlong", "tiny"]],
 				[
 					"mixed missing and malformed",
 					[
@@ -215,7 +217,7 @@ oracleProperty({
 								port: "compute",
 								features: ["http"],
 								regions: ["us"],
-								cost,
+								cost: { sku: `${id}-compute`, unit: "hour", ...cost },
 							},
 						],
 					},

@@ -10,6 +10,7 @@
 		"@hobo/economics-backend-routing": "@hobo-labs/economics-backend-routing",
 		"@hobo/economics-broker": "@hobo-labs/economics-broker",
 		"@hobo/data-core": "@hobo-labs/data-core",
+		"@hobo/data-sqlite": "@hobo-labs/data-sqlite",
 		"@hobo/economics-dispatcher": "@hobo-labs/economics-dispatcher",
 		"@hobo/fleet-core": "@hobo-labs/fleet-core",
 		"@hobo/policy-cedar": "@hobo-labs/policy-cedar",
