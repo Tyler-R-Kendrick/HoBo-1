@@ -17,6 +17,11 @@ const requirementsZ3 = join(
 );
 
 function baseDir(): string {
+	const cached = process.env.HOBO_FORMAL_CACHE_DIR?.trim();
+	if (cached) {
+		mkdirSync(cached, { recursive: true, mode: 0o700 });
+		return resolve(cached);
+	}
 	const fromEnv = process.env.RUNNER_TEMP ?? process.env.TMPDIR;
 	const base = fromEnv ? resolve(fromEnv) : tmpdir();
 	const dir = join(base, "hobo-formal-verification");

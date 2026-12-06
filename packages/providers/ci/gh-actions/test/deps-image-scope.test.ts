@@ -29,6 +29,8 @@ function publisherInputs(conclusion: string, event = "workflow_run") {
 				return event;
 			case "github.event.workflow_run.conclusion":
 				return conclusion;
+			case "needs.route.result":
+				return "success";
 			case "needs.runner-image.result":
 				return "success";
 			default:
@@ -162,7 +164,9 @@ describe("CI deps image push scope", () => {
 		expect(depsJob.if).toContain("github.event_name == 'pull_request'");
 		expect(depsJob["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
 		expect(depsJob.if).toContain("needs.route.result == 'success'");
-		expect(job["runs-on"]).not.toContain("needs.route.outputs.runner");
+		expect(job.needs).toEqual(["route", "runner-image"]);
+		expect(job["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
+		expect(job.if).toContain("needs.route.result == 'success'");
 		expect(mainPlan["runs-on"]).toBe("${{ needs.route.outputs.runner }}");
 		expect(JSON.stringify(mainPlan.steps)).toContain(
 			'\\"${HOBO_CI_PNPM_STORE_MOUNTED:-}\\" != \\"1\\"',
@@ -246,9 +250,9 @@ describe("CI deps image push scope", () => {
 		expect(build.env.HOBO_CI_WORKER_BUILD_BUDGET_SEC).toBe("900");
 		expect(publisher.jobs["runner-image"]["timeout-minutes"]).toBe(20);
 		// The deps build waits, so it pulls the image instead of racing build.sh.
-		expect(publisher.jobs.publish.needs).toEqual(["runner-image"]);
+		expect(publisher.jobs.publish.needs).toEqual(["route", "runner-image"]);
 		expect(publisher.jobs.publish.if).toMatch(
-			/^!cancelled\(\) && needs\.runner-image\.result != 'cancelled' &&/u,
+			/^!cancelled\(\)\s*&&\s*needs\.route\.result == 'success'\s*&&\s*needs\.runner-image\.result != 'cancelled'\s*&&/u,
 		);
 		expect(build.run).toContain("HOBO_CI_SKIP_GHCR_PULL=1");
 		expect(named("Fail unless GHCR now has it").run).toContain("ghcr=true");
@@ -302,7 +306,11 @@ describe("CI deps image push scope", () => {
 			merge_tests: "${{ steps.merge-group-base.outputs.tests }}",
 			merge_scope: "${{ steps.merge-group-base.outputs.scope }}",
 			pr_base: "${{ steps.scm-base.outputs.base }}",
+			scripts_needed: "${{ steps.scripts-scope.outputs.needed }}",
+			scripts_shards: "${{ steps.scripts-scope.outputs.shards }}",
 			shards: "${{ steps.shard-plan.outputs.shards }}",
+			state_machine_shards: "${{ steps.state-machine-scope.outputs.shards }}",
+			state_machine_skills: "${{ steps.state-machine-scope.outputs.skills }}",
 			state_machines: "${{ steps.state-machine-scope.outputs.needed }}",
 		});
 		for (const name of [

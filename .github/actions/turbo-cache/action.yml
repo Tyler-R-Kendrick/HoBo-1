@@ -48,6 +48,14 @@ inputs:
     description: Name the saved cache under instead of the job id
     required: false
     default: ""
+  cache-tier:
+    description: Preferred cache backend tier selected by route-runner or caller
+    required: false
+    default: ""
+  cache-api:
+    description: Optional HTTPS remote cache base URL fallback when .hobo/ci.json does not specify one
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -58,6 +66,8 @@ runs:
         INPUT_TOKEN: ${{ inputs.turbo-token }}
         INPUT_TEAM: ${{ inputs.turbo-team }}
         INPUT_SHARED_RUN: ${{ inputs.shared-run }}
+        INPUT_CACHE_TIER: ${{ inputs.cache-tier }}
+        INPUT_CACHE_API: ${{ inputs.cache-api }}
         REMOTE_MODE: ${{ inputs.remote-mode }}
         # Same repository by name, not `head.repo.fork`: a deleted fork's head
         # repo is null, and null.fork reads as "not a fork".
@@ -95,9 +105,15 @@ runs:
           fi
         }
         api="$(committed_turbo_cache api)"
+        if [ -z "${api}" ] && [ "${SAME_REPO}" = "true" ] && [ -n "${INPUT_CACHE_API:-}" ]; then
+          api="${INPUT_CACHE_API:-}"
+        fi
         auth="$(committed_turbo_cache auth)"
         token="${INPUT_TOKEN}"
         team="${INPUT_TEAM}"
+        if [ -n "${INPUT_CACHE_TIER:-}" ]; then
+          echo "HOBO_TURBO_CACHE_TIER=${INPUT_CACHE_TIER:-}" >> "$GITHUB_ENV"
+        fi
         if [ "${auth}" = "oidc" ]; then
           token=""
           team=""
@@ -148,9 +164,9 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.sha }}
+        key: turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-
+          turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-main-build-
     - name: Restore same-run prerequisite Turbo cache
       id: shared-prerequisite
@@ -158,28 +174,28 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ inputs.preferred-job }}-
+        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ inputs.preferred-job }}-
         restore-keys: |
-          turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-
+          turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-
     - name: Restore prerequisite Turbo cache
       id: prerequisite
       if: inputs.mode == 'restore' && inputs.shared-run != 'true' && inputs.preferred-job != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.sha }}-${{ github.run_attempt }}
+        key: turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.sha }}-
-          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-
+          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-
+          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-${{ inputs.preferred-job }}-
     - name: Restore Turbo local cache fallback
       if: inputs.mode == 'restore' && env.HOBO_TURBO_CACHE_SHARED != '1' && steps.shared-prerequisite.outputs.cache-hit != 'true' && steps.prerequisite.outputs.cache-hit != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.sha }}
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-
+          turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-${{ github.job }}-
           turbo-${{ runner.os }}-
     # Inside a composite action a bare `if:` still implies the job's success(),
@@ -191,10 +207,18 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.job }}-${{ strategy.job-index }}
+        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.job }}-${{ strategy.job-index }}
     - name: Save Turbo local cache fallback
       if: always() && inputs.mode == 'save' && inputs.shared-run != 'true' && env.TURBO_TOKEN == '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ inputs.cache-name || github.job }}-${{ hashFiles('pnpm-lock.yaml', 'mise.lock') }}-${{ github.sha }}-${{ github.run_attempt }}
+        key: turbo-${{ runner.os }}-${{ inputs.cache-name || github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+    - name: Sync Turbo delta across cache providers
+      if: always() && inputs.mode == 'save' && env.TURBO_TOKEN != '' && env.TURBO_API != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
+      continue-on-error: true
+      shell: bash
+      run: |
+        if [ -f scripts/ci/cache-sync.mts ] && command -v node >/dev/null 2>&1; then
+          node --experimental-strip-types --no-warnings scripts/ci/cache-sync.mts --sync || true
+        fi

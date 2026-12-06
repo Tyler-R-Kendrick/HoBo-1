@@ -96,9 +96,9 @@ runs:
       id: playwright_browser_cache
       with:
         path: ${{ runner.temp }}/hobo-pw-browsers
-        key: playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
+        key: playwright-chromium-headless-shell-${{ hashFiles('scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
         restore-keys: |
-          playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-
+          playwright-chromium-headless-shell-${{ hashFiles('scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-
     - name: Install Playwright headless shell (fallback)
       if: inputs.browser == 'true' && steps.playwright_browser_select.outputs.install == 'true'
       shell: bash
@@ -115,7 +115,7 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ${{ runner.temp }}/hobo-pw-browsers
-        key: playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
+        key: playwright-chromium-headless-shell-${{ hashFiles('scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
     - name: Scope the job's mise tools
       shell: bash
       env:

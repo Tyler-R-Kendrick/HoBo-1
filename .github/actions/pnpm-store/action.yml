@@ -16,6 +16,10 @@ inputs:
     description: Allow an Actions cache restore when no shared store is mounted
     required: false
     default: "false"
+outputs:
+  cache-hit:
+    description: Whether the exact lockfile store cache was hit on restore
+    value: ${{ steps.restore.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -68,6 +72,7 @@ runs:
           use_actions_cache
         fi
     - name: Restore pnpm store seeded by main
+      id: restore
       if: steps.store.outputs.use-cache == 'true' && inputs.mode == 'restore'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:

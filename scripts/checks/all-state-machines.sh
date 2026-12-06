@@ -12,10 +12,14 @@ shard_count=1
 shard_seen=false
 jobs=1
 jobs_seen=false
+skills_csv=""
 while (( $# > 0 )); do
 	case "$1" in
 		--) shift ;;
 		--list) list_only=true; shift ;;
+		--skills=*)
+			skills_csv="${1#--skills=}"
+			shift ;;
 		--shard=*)
 			if [[ "$shard_seen" == true || ! "${1#--shard=}" =~ ^(0|[1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
 				echo 'Shard must be a single zero-based INDEX/COUNT.' >&2
@@ -43,7 +47,18 @@ while (( $# > 0 )); do
 done
 
 shopt -s nullglob
-if (( $# == 0 )); then
+if [[ -n "$skills_csv" ]] && (( $# == 0 )); then
+	IFS=',' read -r -a requested_skills <<<"$skills_csv"
+	skills=()
+	for name in "${requested_skills[@]}"; do
+		[[ -z "$name" ]] && continue
+		if [[ ! "$name" =~ ^verify-[a-z0-9-]+$ || ! -d "$repo_dir/.agents/skills/$name" ]]; then
+			echo "Unknown verification skill: $name" >&2
+			exit 2
+		fi
+		skills+=("$repo_dir/.agents/skills/$name")
+	done
+elif (( $# == 0 )); then
 	skills=("$repo_dir"/.agents/skills/verify-*)
 else
 	skills=()
@@ -123,8 +138,18 @@ fi
 
 run_skill() {
 	local skill="$1" name="${1##*/}" started="$SECONDS" status=0
+	if [[ -n "${HOBO_SM_CACHE_DIR:-}" ]] && [[ -f "$repo_dir/scripts/ci/state-machine-cache.mts" ]]; then
+		if node --experimental-strip-types --no-warnings "$repo_dir/scripts/ci/state-machine-cache.mts" --check "$HOBO_SM_CACHE_DIR" "$skill" >/dev/null 2>&1; then
+			printf '0 0\n' >"$scratch_dir/$name.result"
+			printf 'cached hit %s\n' "$name" >"$scratch_dir/$name.log"
+			return 0
+		fi
+	fi
 	timeout --kill-after=60s --signal=TERM "$FORMAL_SKILL_TIMEOUT_SEC" \
 		bash scripts/checks/state-machine.sh "$skill" >"$scratch_dir/$name.log" 2>&1 || status=$?
+	if (( status == 0 )) && [[ -n "${HOBO_SM_CACHE_DIR:-}" ]] && [[ -f "$repo_dir/scripts/ci/state-machine-cache.mts" ]]; then
+		node --experimental-strip-types --no-warnings "$repo_dir/scripts/ci/state-machine-cache.mts" --record "$HOBO_SM_CACHE_DIR" "$skill" >/dev/null 2>&1 || true
+	fi
 	printf '%s %s\n' "$status" "$((SECONDS - started))" >"$scratch_dir/$name.result"
 }
 

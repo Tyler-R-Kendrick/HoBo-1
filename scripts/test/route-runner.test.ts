@@ -1647,7 +1647,7 @@ describe("the script as a whole", () => {
 			);
 			assert.equal(
 				readFileSync(output, "utf8"),
-				"box_runner=\nrunner=hobo-trunk\ntier=fleet\nshard_runner=hobo-trunk\n",
+				"box_runner=\nrunner=hobo-trunk\ntier=fleet\nshard_runner=hobo-trunk\ncache_tier=host-shared\ncache_api=\n",
 			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -4115,6 +4115,7 @@ describe("a slip whose reasons came from the fleet's verdict (O32)", () => {
 		try {
 			for (const path of [
 				"packages/ci/core/src/pool-authorization.ts",
+				"scripts/ci/cache-sync.mts",
 				"scripts/ci/route-runner.mts",
 				"scripts/ci/runner-routing.mts",
 				"scripts/ci/pool-routing.mts",
@@ -4190,11 +4191,13 @@ describe("the workflows that route", () => {
 		const needed = loadedBy("scripts/ci/route-runner.mts");
 		assert.deepEqual([...needed].sort(), [
 			"packages/ci/core/src/pool-authorization.ts",
+			"scripts/ci/cache-sync.mts",
 			"scripts/ci/pool-routing.mts",
 			"scripts/ci/route-runner.mts",
 			"scripts/ci/runner-routing.mts",
 		]);
 		assert.deepEqual([...routed].sort(), [
+			".github/workflows/ci-deps-publish.yml",
 			".github/workflows/fleet-enrollment.yml",
 			".github/workflows/hobo-ci.yml",
 			".github/workflows/pricing-ci.yml",

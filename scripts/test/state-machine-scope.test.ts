@@ -9,6 +9,7 @@ import {
 	type SkillTree,
 	stateMachineReach,
 	stateMachineScope,
+	stateMachineSkillPlan,
 } from "../ci/state-machine-scope.mts";
 import { testRunner } from "./support/test-runner.ts";
 
@@ -337,5 +338,47 @@ describe("state-machine-scope", () => {
 				.needed,
 			true,
 		);
+	});
+
+	it("scopes skills independently per skill and emits JSON plan under --plan", () => {
+		const multiTree = memoryTree({
+			".agents/skills/verify-a/SKILL.md":
+				"- `packages/economics/pricing/src/quote.ts`",
+			".agents/skills/verify-b/SKILL.md":
+				"- `packages/core/kernel/src/index.ts`",
+			".agents/skills/verify-b/tests/check.mts": "",
+			"packages/core/kernel/src/index.ts": "export {};",
+		});
+		const single = stateMachineSkillPlan(
+			["packages/economics/pricing/src/quote.ts"],
+			multiTree,
+			4,
+		);
+		assert.equal(single.needed, true);
+		assert.deepEqual(single.skills, ["verify-a"]);
+		assert.deepEqual(single.shards, [0]);
+
+		const none = stateMachineSkillPlan(["packages/site/src/a.ts"], multiTree, 4);
+		assert.equal(none.needed, false);
+		assert.deepEqual(none.skills, []);
+		assert.deepEqual(none.shards, []);
+
+		const cliOut = execFileSync(
+			process.execPath,
+			[
+				"--experimental-strip-types",
+				"--no-warnings",
+				"scripts/ci/state-machine-scope.mts",
+				"--plan",
+			],
+			{
+				input: "docs/a.md\n",
+				encoding: "utf8",
+				stdio: ["pipe", "pipe", "ignore"],
+			},
+		);
+		const parsed = JSON.parse(cliOut);
+		assert.equal(parsed.needed, false);
+		assert.deepEqual(parsed.shards, []);
 	});
 });

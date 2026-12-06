@@ -82,6 +82,15 @@ outputs:
   proven-pr:
     description: The pull request number of proven-base, or empty.
     value: ${{ steps.pr-fabric.outputs.proven-pr || '' }}
+  cache-tier:
+    description: Best available cache tier selected by route-runner.
+    value: ${{ steps.route.outputs.cache_tier || 'actions' }}
+  cache-api:
+    description: Resolved HTTPS Turbo remote cache API URL when configured.
+    value: ${{ steps.route.outputs.cache_api || '' }}
+  phase-reuse-green:
+    description: "`true` when an earlier green run of this workflow matches the target tree SHA."
+    value: ${{ steps.phase-reuse.outputs.reuse || 'false' }}
 runs:
   using: composite
   steps:
@@ -256,3 +265,37 @@ runs:
           || [ "$(wc -c < "$GITHUB_OUTPUT")" = "${outputs_before}" ]; then
           no_reuse "the reuse check failed"
         fi
+    - id: phase-reuse
+      if: inputs.attest != 'false'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        TARGET_SHA: ${{ github.sha }}
+        TARGET_TREE: ${{ github.event.head_commit.tree_id }}
+        CURRENT_RUN_ID: ${{ github.run_id }}
+      run: |
+        set -uo pipefail
+        if [ -z "${GITHUB_ACTION_PATH:-}" ] || ! action_root="$(cd "${GITHUB_ACTION_PATH}/../../.." && pwd -P)"; then
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        reuse_script="${action_root}/scripts/ci/phase-reuse.mts"
+        if [ ! -f "${reuse_script}" ]; then
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        cache="${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}"
+        node_bin=""
+        for candidate in "$(command -v node || true)" \
+          "${cache}"/node/24.*/*/bin/node "${cache}"/node/22.*/*/bin/node; do
+          [ -x "${candidate}" ] || continue
+          if "${candidate}" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)'; then
+            node_bin="${candidate}"
+            break
+          fi
+        done
+        if [ -z "${node_bin}" ]; then
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        "${node_bin}" --no-warnings "${reuse_script}" || echo "reuse=false" >> "$GITHUB_OUTPUT"

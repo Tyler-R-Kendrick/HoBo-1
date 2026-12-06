@@ -491,6 +491,26 @@ function isAlwaysHostedJob(
 				/^\s*-?\s*run: node scripts\/ci\/pr-supersession\.mts$/.test(line),
 			)
 		);
+	if (/^ {2}pnpm-store-actions-cache:$/.test(jobLine))
+		return (
+			runsOn === HOSTED_RUNS_ON &&
+			block.some((line) =>
+				/^\s*-?\s*uses:\s*(?:\$\/|\.\/)\.github\/actions\/pnpm-store$/.test(line),
+			)
+		);
+	if (/^ {2}pr_gate_plan:$/.test(jobLine))
+		return (
+			runsOn === LIGHT_HOSTED_RUNS_ON &&
+			block.some((line) =>
+				/scripts\/dev\/bootstrap-siblings\.mts --status --offline/.test(line),
+			) &&
+			!block.some((line) => /scripts\/ci\/pnpm-install\.mts/.test(line))
+		);
+	if (/^ {2}scope:$/.test(jobLine))
+		return (
+			runsOn === LIGHT_HOSTED_RUNS_ON &&
+			block.some((line) => /scripts\/ci\/job-scope\.mts/.test(line))
+		);
 	const stepsAt = block.findIndex((line) => line === "    steps:");
 	const header = block.slice(0, stepsAt === -1 ? block.length : stepsAt);
 	const gateIf = header.join("\n");
@@ -976,7 +996,9 @@ export function draftGateEntryJobs(
 			? ["relay-actions-lock"]
 			: ["actions-lock"];
 	if (file === "release-hobo-pr.yml")
-		return ["release-integration", ...aggregateJobs];
+		return jobIds.includes("scope")
+			? ["scope", ...aggregateJobs]
+			: ["release-integration", ...aggregateJobs];
 	if (
 		file === "dev-env-smoke.yml" ||
 		file === "examples-e2e.yml" ||

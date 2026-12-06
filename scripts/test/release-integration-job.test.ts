@@ -183,7 +183,7 @@ function runScope(root: string, base: string, path = process.env.PATH) {
 		[
 			"-c",
 			namedStep(
-				job(pr, "release-integration"),
+				job(pr, "scope"),
 				"Decide whether the diff reaches the slow integration suites",
 			).run,
 		],
@@ -334,12 +334,18 @@ describe("release integration pull-request and merge-queue lane", () => {
 
 	it("scopes merge groups from base_sha and skips only a successfully computed out-of-scope diff", () => {
 		const scope = namedStep(
-			job(pr, "release-integration"),
+			job(pr, "scope"),
 			"Decide whether the diff reaches the slow integration suites",
 		);
 		assert.equal(
 			scope.env.MERGE_GROUP_BASE_SHA,
 			"${{ github.event.merge_group.base_sha }}",
+		);
+		assert.equal(job(pr, "scope").runsOn, "ubuntu-slim");
+		assert.deepEqual(job(pr, "release-integration").needs, ["scope"]);
+		assert.match(
+			job(pr, "release-integration").if,
+			/needs\.scope\.result == 'success' && needs\.scope\.outputs\.run == 'true' && needs\.scope\.outputs\.reused != 'true'/u,
 		);
 		for (const [, workflow, id] of integrationJobs.slice(1))
 			assert.equal(
@@ -363,7 +369,7 @@ describe("release integration pull-request and merge-queue lane", () => {
 			"HoBo slow integration suites",
 		])
 			assert.equal(
-				namedStep(job(pr, "release-integration"), name).if,
+				namedStep(job(train, "release-hobo-integration"), name).if,
 				"steps.scope.outputs.run == 'true'",
 			);
 	});
@@ -414,7 +420,8 @@ describe("release integration pull-request and merge-queue lane", () => {
 			jobName(train, "release-integration-measure-gate"),
 			"HoBo release integration PR gate",
 		);
-		assert.deepEqual(newGate.needs, ["release-integration"]);
+		assert.deepEqual(newGate.needs, ["scope", "release-integration"]);
+		assert.equal(newGate.runsOn, "ubuntu-slim");
 		assert.deepEqual(measureGate.needs, ["release-hobo-integration"]);
 		assert.match(newGate.if, /always\(\)/u);
 		assert.match(measureGate.if, /always\(\)/u);
@@ -428,74 +435,138 @@ describe("release integration pull-request and merge-queue lane", () => {
 		);
 	});
 
-	it("rejects skipped release integration shards even for a draft", () => {
+	it("rejects skipped release integration shards unless scope succeeded with out-of-scope or phase reuse", () => {
 		const run = (script: string, env: Record<string, string>) =>
 			spawnSync("bash", ["-c", script], {
 				encoding: "utf8",
 				env: { ...process.env, ...env },
 			});
-		for (const [workflow, id] of [
-			[pr, "release-integration-gate"],
-			[train, "release-integration-measure-gate"],
-		] as const) {
-			const gate = namedStep(
-				job(workflow, id),
-				"Require successful release integration shards",
-			);
-			for (const env of [
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "skipped",
-				},
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "false",
-					INTEGRATION_RESULT: "skipped",
-				},
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "failure",
-				},
-				{
-					GITHUB_EVENT_NAME: "merge_group",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "skipped",
-				},
-			]) {
-				const rejected = run(gate.run, env);
-				assert.notEqual(rejected.status, 0, `${id}: ${JSON.stringify(env)}`);
-				assert.match(rejected.stdout, /must pass/u);
-			}
+		const prGate = namedStep(
+			job(pr, "release-integration-gate"),
+			"Require successful release integration shards",
+		);
+		for (const env of [
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "true",
+				SCOPE_RESULT: "skipped",
+				SCOPE_RUN: "",
+				SCOPE_REUSED: "",
+				INTEGRATION_RESULT: "skipped",
+			},
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "false",
+				SCOPE_RESULT: "success",
+				SCOPE_RUN: "true",
+				SCOPE_REUSED: "false",
+				INTEGRATION_RESULT: "skipped",
+			},
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "true",
+				SCOPE_RESULT: "failure",
+				SCOPE_RUN: "",
+				SCOPE_REUSED: "",
+				INTEGRATION_RESULT: "failure",
+			},
+			{
+				GITHUB_EVENT_NAME: "merge_group",
+				PULL_REQUEST_DRAFT: "true",
+				SCOPE_RESULT: "failure",
+				SCOPE_RUN: "",
+				SCOPE_REUSED: "",
+				INTEGRATION_RESULT: "skipped",
+			},
+		]) {
+			const rejected = run(prGate.run, env);
+			assert.notEqual(rejected.status, 0, JSON.stringify(env));
+			assert.match(rejected.stdout, /must pass/u);
+		}
+		for (const env of [
+			{
+				SCOPE_RESULT: "success",
+				SCOPE_RUN: "false",
+				SCOPE_REUSED: "false",
+				INTEGRATION_RESULT: "skipped",
+			},
+			{
+				SCOPE_RESULT: "success",
+				SCOPE_RUN: "true",
+				SCOPE_REUSED: "true",
+				INTEGRATION_RESULT: "skipped",
+			},
+		]) {
+			const accepted = run(prGate.run, env);
+			assert.equal(accepted.status, 0, accepted.stderr);
+		}
+		const trainGate = namedStep(
+			job(train, "release-integration-measure-gate"),
+			"Require successful release integration shards",
+		);
+		for (const env of [
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "true",
+				INTEGRATION_RESULT: "skipped",
+			},
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "false",
+				INTEGRATION_RESULT: "skipped",
+			},
+			{
+				GITHUB_EVENT_NAME: "pull_request",
+				PULL_REQUEST_DRAFT: "true",
+				INTEGRATION_RESULT: "failure",
+			},
+			{
+				GITHUB_EVENT_NAME: "merge_group",
+				PULL_REQUEST_DRAFT: "true",
+				INTEGRATION_RESULT: "skipped",
+			},
+		]) {
+			const rejected = run(trainGate.run, env);
+			assert.notEqual(rejected.status, 0, JSON.stringify(env));
+			assert.match(rejected.stdout, /must pass/u);
 		}
 	});
 
-	it("fails both integration-only gates on cancelled, skipped, failed, or missing results", () => {
-		for (const [workflow, id] of [
-			[pr, "release-integration-gate"],
-			[train, "release-integration-measure-gate"],
-		] as const) {
-			const gate = namedStep(
-				job(workflow, id),
-				"Require successful release integration shards",
-			);
-			for (const result of ["success", "failure", "cancelled", "skipped", ""]) {
-				const run = spawnSync("bash", ["-c", gate.run], {
-					encoding: "utf8",
-					env: {
-						...process.env,
-						GITHUB_EVENT_NAME: "pull_request",
-						PULL_REQUEST_DRAFT: "false",
-						INTEGRATION_RESULT: result,
-					},
-				});
-				assert.equal(
-					run.status === 0,
-					result === "success",
-					`${id}: ${result}`,
-				);
-			}
+	it("fails both integration-only gates on cancelled, failed, or missing results", () => {
+		const prGate = namedStep(
+			job(pr, "release-integration-gate"),
+			"Require successful release integration shards",
+		);
+		for (const result of ["success", "failure", "cancelled", "skipped", ""]) {
+			const run = spawnSync("bash", ["-c", prGate.run], {
+				encoding: "utf8",
+				env: {
+					...process.env,
+					GITHUB_EVENT_NAME: "pull_request",
+					PULL_REQUEST_DRAFT: "false",
+					SCOPE_RESULT: "success",
+					SCOPE_RUN: "true",
+					SCOPE_REUSED: "false",
+					INTEGRATION_RESULT: result,
+				},
+			});
+			assert.equal(run.status === 0, result === "success", `pr: ${result}`);
+		}
+		const trainGate = namedStep(
+			job(train, "release-integration-measure-gate"),
+			"Require successful release integration shards",
+		);
+		for (const result of ["success", "failure", "cancelled", "skipped", ""]) {
+			const run = spawnSync("bash", ["-c", trainGate.run], {
+				encoding: "utf8",
+				env: {
+					...process.env,
+					GITHUB_EVENT_NAME: "pull_request",
+					PULL_REQUEST_DRAFT: "false",
+					INTEGRATION_RESULT: result,
+				},
+			});
+			assert.equal(run.status === 0, result === "success", `train: ${result}`);
 		}
 	});
 

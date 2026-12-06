@@ -30,3 +30,38 @@ jobs:
             scripts/ci/prewarm-runner-store.mts
       - name: Fetch the lockfile into the shared store
         run: node --experimental-strip-types --no-warnings scripts/ci/prewarm-runner-store.mts
+
+  pnpm-store-actions-cache:
+    name: Prewarm GitHub Actions pnpm store cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: runner-cache-prewarm-actions-${{ github.repository }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/actions/pnpm-store
+            .github/actions/setup-pnpm
+            pnpm-lock.yaml
+            package.json
+            pnpm-workspace.yaml
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+      - uses: $/.github/actions/setup-pnpm
+      - id: restore-store
+        uses: $/.github/actions/pnpm-store
+        with:
+          mode: restore
+      - name: Fetch packages into the pnpm store
+        if: steps.restore-store.outputs.cache-hit != 'true'
+        run: pnpm fetch --frozen-lockfile
+      - if: steps.restore-store.outputs.cache-hit != 'true'
+        uses: $/.github/actions/pnpm-store
+        with:
+          mode: save

@@ -212,6 +212,7 @@ describe("base-controlled attestation verification", () => {
 			mkdirSync(actionDir, { recursive: true });
 			for (const path of [
 				"scripts/ci/route-runner.mts",
+				"scripts/ci/cache-sync.mts",
 				"scripts/ci/runner-routing.mts",
 				"scripts/ci/pool-routing.mts",
 				"packages/ci/core/src/pool-authorization.ts",

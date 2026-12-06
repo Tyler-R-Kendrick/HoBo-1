@@ -69,11 +69,12 @@ describe("merge-group required gate", () => {
 			verification,
 			/needs: \[route, ci-runner-image, pr_gate_plan\]/u,
 		);
-		assert.doesNotMatch(verification, /matrix:|--shard=|FORMAL_SHARD/u);
-		assert.match(
-			verification,
-			/verify:state-machines -- "--jobs=\$\(nproc\)"/u,
-		);
+		assert.match(verification, /matrix:/u);
+		assert.match(verification, /--shard=\$\{SM_SHARD_INDEX\}\/\$\{SM_SHARD_TOTAL\}/u);
+		assert.match(verification, /--jobs=\$\(nproc\)/u);
+		assert.match(verification, /--skills=\$\{SM_SKILLS\}/u);
+		assert.match(verification, /\.hobo-cache\/state-machines/u);
+		assert.match(verification, /~\/\.cache\/hobo-formal/u);
 		assert.match(verification, /prefetch-formal-verification-tools\.mts/u);
 		assert.match(verification, /FORMAL_MODEL_TIMEOUT_SEC: 600/u);
 		assert.match(verification, /FORMAL_SKILL_TIMEOUT_SEC: 900/u);
@@ -96,9 +97,13 @@ describe("merge-group required gate", () => {
 			condition,
 		);
 		assert.ok(
-			condition.endsWith(
-				"&& !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}",
+			condition.includes(
+				"&& !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group')",
 			),
+			condition,
+		);
+		assert.ok(
+			condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
 			condition,
 		);
 		assert.doesNotMatch(condition, /attested/u);
@@ -120,11 +125,7 @@ describe("merge-group required gate", () => {
 		assert.match(decide, /needed=true/u);
 		assert.match(
 			decide,
-			/scripts\/ci\/state-machine-scope\.mts\)" \|\| answer=""/u,
-		);
-		assert.match(
-			decide,
-			/if \[ "\$answer" = "false" \]; then needed=false; fi/u,
+			/scripts\/ci\/state-machine-scope\.mts --plan\)" \|\| plan_json=""/u,
 		);
 		const directory = mkdtempSync(join(tmpdir(), "hobo-state-machine-plan-"));
 		try {
@@ -148,7 +149,7 @@ describe("merge-group required gate", () => {
 				assert.equal(run.status, 0, run.stderr);
 				assert.equal(
 					readFileSync(output, "utf8"),
-					"needed=true\n",
+					"needed=true\nskills=\nshards=[0, 1, 2, 3]\n",
 					`${event} pr=${prBase} merge=${mergeBase}`,
 				);
 			}
@@ -598,9 +599,13 @@ describe("merge-group required gate", () => {
 		for (const [block, id] of [[affected, "pr_affected"]] as const) {
 			const condition = block.match(/^ {4}if: (.*)$/mu)?.[1] ?? "";
 			assert.ok(
-				condition.endsWith(
-					`&& !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '"${id}"')) }}`,
+				condition.includes(
+					`&& !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '"${id}"'))`,
 				),
+				id,
+			);
+			assert.ok(
+				condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
 				id,
 			);
 		}
@@ -617,17 +622,31 @@ describe("merge-group required gate", () => {
 				id,
 			);
 			assert.ok(
-				condition.endsWith(
-					"&& !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}",
+				condition.includes(
+					"&& !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group')",
 				),
+				id,
+			);
+			assert.ok(
+				condition.endsWith("&& needs.route.outputs.phase-reuse-green != 'true' }}"),
 				id,
 			);
 		}
 		const scriptsCondition =
 			job("scripts-tests").match(/^ {4}if: (.*)$/mu)?.[1] ?? "";
 		assert.ok(
+			scriptsCondition.includes(
+				"&& !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"scripts-tests\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group')",
+			),
+		);
+		assert.ok(
+			scriptsCondition.includes(
+				"&& !(needs.pr_gate_plan.result == 'success' && needs.pr_gate_plan.outputs.scripts_needed == 'false')",
+			),
+		);
+		assert.ok(
 			scriptsCondition.endsWith(
-				"&& !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"scripts-tests\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}",
+				"&& needs.route.outputs.phase-reuse-green != 'true' }}",
 			),
 		);
 		for (const condition of [validation, workspace, job("scripts-tests")])

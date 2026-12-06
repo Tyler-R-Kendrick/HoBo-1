@@ -176,7 +176,7 @@ test("Fabric workspace shards use a pinned Chromium or install one", async () =>
 	);
 	assert.match(
 		preflight,
-		/playwright-chromium-headless-shell-\$\{\{ hashFiles\('pnpm-lock.yaml', 'scripts\/lib\/ci-runner-contract\.mts', 'scripts\/lib\/playwright-headless-shell-install\.mts', 'scripts\/lib\/playwright-headless-shell-archive\.mts', 'scripts\/ci\/install-hosted-playwright-browser\.mts'\) \}\}/,
+		/playwright-chromium-headless-shell-\$\{\{ hashFiles\('scripts\/lib\/ci-runner-contract\.mts', 'scripts\/lib\/playwright-headless-shell-install\.mts', 'scripts\/lib\/playwright-headless-shell-archive\.mts', 'scripts\/ci\/install-hosted-playwright-browser\.mts'\) \}\}/,
 	);
 	assert.doesNotMatch(
 		preflight,
@@ -713,6 +713,51 @@ test("every trunk-capable CI and release job requests the trunk label by default
 				);
 				continue;
 			}
+			if (file === "hobo-ci.yml" && (lines[start] ?? "") === "  pr_gate_plan:") {
+				assert.equal(runsOn, "ubuntu-slim", `${file}: pr_gate_plan`);
+				assert.match(
+					block,
+					/^ {4}needs: (route|\[route[,\]])/m,
+					`${file}: pr_gate_plan must need route`,
+				);
+				assert.doesNotMatch(
+					block,
+					/pnpm-install\.mts/,
+					`${file}: pr_gate_plan must not run pnpm-install`,
+				);
+				const usesMatches = [...block.matchAll(/uses:\s*([^\s]+)/g)].map(
+					(match) => match[1] ?? "",
+				);
+				assert.ok(usesMatches.length > 0, `${file}: pr_gate_plan must checkout`);
+				for (const target of usesMatches) {
+					assert.match(
+						target,
+						/^(?:actions\/checkout@[0-9a-f]{40}|(?:[$.]\/\.github|\.\/\.ci-trusted\/\.github)\/actions\/ci-trace)$/,
+						`${file}: pr_gate_plan disallowed action ${target}`,
+					);
+				}
+				continue;
+			}
+			if (file === "release-hobo-pr.yml" && (lines[start] ?? "") === "  scope:") {
+				assert.equal(runsOn, "ubuntu-slim", `${file}: scope`);
+				assert.doesNotMatch(
+					block,
+					/pnpm-install\.mts/,
+					`${file}: scope must not run pnpm-install`,
+				);
+				const usesMatches = [...block.matchAll(/uses:\s*([^\s]+)/g)].map(
+					(match) => match[1] ?? "",
+				);
+				assert.ok(usesMatches.length > 0, `${file}: scope must checkout`);
+				for (const target of usesMatches) {
+					assert.match(
+						target,
+						/^actions\/checkout@[0-9a-f]{40}$/,
+						`${file}: scope disallowed action ${target}`,
+					);
+				}
+				continue;
+			}
 			// A required gate runs no action on GitHub-hosted too. `always()` is for
 			// PR gates that still summarize upstream jobs; `!cancelled()` is for
 			// release train gates that must drop when the run is cancelled.
@@ -730,8 +775,7 @@ test("every trunk-capable CI and release job requests the trunk label by default
 			if (
 				runsOn === routedRunsOn ||
 				(file === "hobo-ci.yml" &&
-					(lines[start] === "  scripts-tests:" ||
-						lines[start] === "  pr_gate_plan:") &&
+					lines[start] === "  scripts-tests:" &&
 					runsOn ===
 						"${{ needs.route.result == 'success' && (needs.route.outputs.runner || 'ubuntu-24.04') || 'ubuntu-24.04' }}")
 			) {
