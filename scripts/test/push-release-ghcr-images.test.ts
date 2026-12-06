@@ -586,6 +586,146 @@ describe("readOciLayout (the image the oci-candidate realizer pushes)", () => {
 	});
 });
 
+describe("hashFileSha256 (layout blobs past the 2 GiB readFileSync limit)", () => {
+	it("hashes a file in chunks to the same digest and size as a whole read", async () => {
+		const { hashFileSha256 } = await import(
+			"../release/build-release-oci-image.mts"
+		);
+		const { createHash, randomBytes } = await import("node:crypto");
+		const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+		const { tmpdir } = await import("node:os");
+		const { join } = await import("node:path");
+		const dir = mkdtempSync(join(tmpdir(), "hobo-hash-"));
+		try {
+			const bytes = randomBytes(8 * 1024 * 1024 * 2 + 12345);
+			const path = join(dir, "blob");
+			writeFileSync(path, bytes);
+			expect(hashFileSha256(path)).toEqual({
+				hex: createHash("sha256").update(bytes).digest("hex"),
+				size: bytes.byteLength,
+			});
+			writeFileSync(path, "");
+			expect(hashFileSha256(path)).toEqual({
+				hex: createHash("sha256").digest("hex"),
+				size: 0,
+			});
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("never reads a whole layout blob into memory to verify it", async () => {
+		const { readFileSync } = await import("node:fs");
+		const { join } = await import("node:path");
+		const source = readFileSync(
+			join(import.meta.dirname, "..", "release/build-release-oci-image.mts"),
+			"utf8",
+		);
+		const body = source.slice(
+			source.indexOf("export function readOciLayout"),
+			source.indexOf("export type DockerOciSaveSupport"),
+		);
+		expect(body).toMatch(/hashFileSha256\(path\)/u);
+		expect(body).not.toMatch(/readFileSync\(path\)/u);
+	});
+});
+
+describe("assertReleaseOciBlobsFit (the realizer's per-blob bound)", () => {
+	it("refuses an export whose blob is over the bound, naming the store fix on the classic store", async () => {
+		const { assertReleaseOciBlobsFit, RELEASE_OCI_MAX_BLOB_BYTES } =
+			await import("../release/build-release-oci-image.mts");
+		const blob = (size: number) => ({
+			digest: `sha256:${"a".repeat(64)}`,
+			path: "/x",
+			size,
+		});
+		expect(() =>
+			assertReleaseOciBlobsFit(
+				{ blobs: [blob(RELEASE_OCI_MAX_BLOB_BYTES - 1)] },
+				false,
+			),
+		).not.toThrow();
+		expect(() =>
+			assertReleaseOciBlobsFit(
+				{ blobs: [blob(RELEASE_OCI_MAX_BLOB_BYTES)] },
+				false,
+			),
+		).toThrow(/2147483647-byte bound/u);
+		expect(() =>
+			assertReleaseOciBlobsFit({ blobs: [blob(2_322_602_496)] }, false),
+		).toThrow(/2322602496 bytes.*containerd-snapshotter/u);
+		expect(() =>
+			assertReleaseOciBlobsFit({ blobs: [blob(2_322_602_496)] }, true),
+		).toThrow(/shrink the image layer/u);
+	});
+
+	it("matches the bound the CLI's oci-registry realizer refuses over", async () => {
+		const { RELEASE_OCI_MAX_BLOB_BYTES } = await import(
+			"../release/build-release-oci-image.mts"
+		);
+		const { readFileSync } = await import("node:fs");
+		const { join } = await import("node:path");
+		const catalog = readFileSync(
+			join(
+				import.meta.dirname,
+				"..",
+				"..",
+				"apps/cli/src/provider-hosting-catalog.ts",
+			),
+			"utf8",
+		);
+		const bound = /export const CATALOG_OCI_MAX_BLOB_BYTES = ([\d* ]+);/u.exec(
+			catalog,
+		)?.[1];
+		expect(bound).toBeDefined();
+		const product = (bound ?? "0")
+			.split("*")
+			.reduce((total, factor) => total * Number(factor.trim()), 1);
+		expect(RELEASE_OCI_MAX_BLOB_BYTES).toBe(product);
+	});
+});
+
+describe("release image jobs on GitHub-hosted runners", () => {
+	it("switch docker to the containerd image store before any image is pulled or built", async () => {
+		const { readFileSync } = await import("node:fs");
+		const { join } = await import("node:path");
+		const workflow = readFileSync(
+			join(
+				import.meta.dirname,
+				"..",
+				"..",
+				".github/workflows/release-hobo.yml",
+			),
+			"utf8",
+		);
+		const job = (id: string, next: string) =>
+			workflow.slice(
+				workflow.indexOf(`\n  ${id}:\n`),
+				workflow.indexOf(`\n  ${next}:\n`),
+			);
+		for (const [id, next] of [
+			["release-oci-build-tag", "release-oci-build-cli"],
+			["release-oci-build-cli", "release-oci-build-mcp"],
+			["release-oci-build-mcp", "release-images"],
+			["release-service-images", "release-npm"],
+		] as const) {
+			const body = job(id, next);
+			const store = body.indexOf(
+				"- name: Use the containerd image store (compressed release layers)",
+			);
+			expect(store, id).toBeGreaterThan(0);
+			expect(body.slice(store)).toMatch(
+				/if: runner\.environment == 'github-hosted'[\s\S]*containerd-snapshotter[\s\S]*systemctl restart docker[\s\S]*io\.containerd\.snapshotter/u,
+			);
+			expect(body, id).toContain('BUILDX_NO_DEFAULT_ATTESTATIONS: "1"');
+			expect(store, id).toBeLessThan(body.indexOf("ci-runner-preflight"));
+			expect(store, id).toBeLessThan(
+				body.indexOf("scripts/ci/ensure-ci-worker-image.mts"),
+			);
+		}
+	});
+});
+
 describe("dockerOciSaveSupport (the host docker save must run on)", () => {
 	it("refuses a daemon older than Docker 25, whose save is not an OCI layout", async () => {
 		const { dockerOciSaveSupport } = await import(

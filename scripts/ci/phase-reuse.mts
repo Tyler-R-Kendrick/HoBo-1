@@ -188,10 +188,136 @@ function workflowBasenameFromEnv(env: NodeJS.ProcessEnv): string {
 	return match?.[1] ?? "hobo-ci.yml";
 }
 
-async function githubJson(
+type JsonValue =
+	| null
+	| boolean
+	| number
+	| string
+	| readonly JsonValue[]
+	| JsonObject;
+interface JsonObject {
+	readonly [key: string]: JsonValue;
+}
+
+const tagOf = Object.prototype.toString;
+
+function asObject(value: JsonValue | undefined): JsonObject | undefined {
+	return tagOf.call(value) === "[object Object]"
+		? (value as JsonObject)
+		: undefined;
+}
+
+function asText(value: JsonValue | undefined): string | undefined {
+	return tagOf.call(value) === "[object String]"
+		? (value as string)
+		: undefined;
+}
+
+function asNumber(value: JsonValue | undefined): number | undefined {
+	return tagOf.call(value) === "[object Number]"
+		? (value as number)
+		: undefined;
+}
+
+function asBoolean(value: JsonValue | undefined): boolean | undefined {
+	return tagOf.call(value) === "[object Boolean]"
+		? (value as boolean)
+		: undefined;
+}
+
+function asList(value: JsonValue | undefined): readonly JsonValue[] | undefined {
+	return Array.isArray(value) ? value : undefined;
+}
+
+function parseJson(text: string): JsonValue | undefined {
+	try {
+		return JSON.parse(text) as JsonValue;
+	} catch {
+		return undefined;
+	}
+}
+
+function decodeRepoRef(
+	value: JsonValue | undefined,
+): Readonly<{ full_name?: string | undefined }> | null | undefined {
+	if (value === null) return null;
+	const obj = asObject(value);
+	if (!obj) return undefined;
+	return { full_name: asText(obj.full_name) };
+}
+
+function decodeWorkflowRunsResponse(
+	root: JsonValue,
+): readonly PhaseWorkflowRun[] {
+	const obj = asObject(root);
+	const rows = obj ? asList(obj.workflow_runs) : undefined;
+	if (!rows) return [];
+	const runs: PhaseWorkflowRun[] = [];
+	for (const entry of rows) {
+		const row = asObject(entry);
+		if (!row) continue;
+		const headCommit = asObject(row.head_commit);
+		runs.push({
+			id: asNumber(row.id),
+			event: asText(row.event),
+			status: row.status === null ? null : asText(row.status),
+			conclusion: row.conclusion === null ? null : asText(row.conclusion),
+			path: asText(row.path),
+			head_sha: asText(row.head_sha),
+			head_tree_id: headCommit ? asText(headCommit.tree_id) : undefined,
+			repository: decodeRepoRef(row.repository),
+			head_repository: decodeRepoRef(row.head_repository),
+		});
+	}
+	return runs;
+}
+
+function decodeCommitTree(root: JsonValue): string | undefined {
+	const obj = asObject(root);
+	const tree = obj ? asObject(obj.tree) : undefined;
+	return tree ? asText(tree.sha) : undefined;
+}
+
+function decodeRunJobsResponse(root: JsonValue): PhaseRunJob[] | undefined {
+	const obj = asObject(root);
+	const rows = obj ? asList(obj.jobs) : undefined;
+	if (!rows) return undefined;
+	const jobs: PhaseRunJob[] = [];
+	for (const entry of rows) {
+		const row = asObject(entry);
+		if (!row) continue;
+		jobs.push({
+			name: asText(row.name),
+			status: row.status === null ? null : asText(row.status),
+			conclusion: row.conclusion === null ? null : asText(row.conclusion),
+		});
+	}
+	return jobs;
+}
+
+function decodeRunArtifactsResponse(
+	root: JsonValue,
+): PhaseRunArtifact[] | undefined {
+	const obj = asObject(root);
+	const rows = obj ? asList(obj.artifacts) : undefined;
+	if (!rows) return undefined;
+	const artifacts: PhaseRunArtifact[] = [];
+	for (const entry of rows) {
+		const row = asObject(entry);
+		if (!row) continue;
+		artifacts.push({
+			name: asText(row.name),
+			expired: asBoolean(row.expired),
+		});
+	}
+	return artifacts;
+}
+
+async function fetchGitHubParsed<T>(
 	url: string,
 	token: string,
-): Promise<Readonly<Record<string, unknown>> | undefined> {
+	decode: (root: JsonValue) => T,
+): Promise<T | undefined> {
 	const response = await fetch(url, {
 		signal: AbortSignal.timeout(10_000),
 		headers: {
@@ -201,79 +327,8 @@ async function githubJson(
 		},
 	});
 	if (!response.ok) return undefined;
-	const data = await response.json();
-	return typeof data === "object" && data !== null && !Array.isArray(data)
-		? data
-		: undefined;
-}
-
-function readRepoFullName(
-	record: Readonly<Record<string, unknown>>,
-	key: string,
-): Readonly<{ full_name?: string | undefined }> | undefined {
-	const raw = record[key];
-	if (typeof raw !== "object" || raw === null) return undefined;
-	if ("full_name" in raw && typeof raw.full_name === "string") {
-		return { full_name: raw.full_name };
-	}
-	return undefined;
-}
-
-function extractRuns(
-	payload: Readonly<Record<string, unknown>> | undefined,
-): PhaseWorkflowRun[] {
-	if (!payload) return [];
-	const raw = payload.workflow_runs;
-	if (!Array.isArray(raw)) return [];
-	const list: PhaseWorkflowRun[] = [];
-	for (const item of raw) {
-		if (typeof item !== "object" || item === null) continue;
-		const record = item;
-		const id =
-			"id" in record && typeof record.id === "number" ? record.id : undefined;
-		const event =
-			"event" in record && typeof record.event === "string"
-				? record.event
-				: undefined;
-		const status =
-			"status" in record && typeof record.status === "string"
-				? record.status
-				: undefined;
-		const conclusion =
-			"conclusion" in record && typeof record.conclusion === "string"
-				? record.conclusion
-				: undefined;
-		const path =
-			"path" in record && typeof record.path === "string"
-				? record.path
-				: undefined;
-		const headSha =
-			"head_sha" in record && typeof record.head_sha === "string"
-				? record.head_sha
-				: undefined;
-		let headTree: string | undefined;
-		if (
-			"head_commit" in record &&
-			typeof record.head_commit === "object" &&
-			record.head_commit !== null &&
-			"tree_id" in record.head_commit &&
-			typeof record.head_commit.tree_id === "string"
-		) {
-			headTree = record.head_commit.tree_id;
-		}
-		list.push({
-			id,
-			event,
-			status,
-			conclusion,
-			path,
-			head_sha: headSha,
-			head_tree_id: headTree,
-			repository: readRepoFullName(record, "repository"),
-			head_repository: readRepoFullName(record, "head_repository"),
-		});
-	}
-	return list;
+	const parsed = parseJson(await response.text());
+	return parsed === undefined ? undefined : decode(parsed);
 }
 
 async function resolveCommitTreeFromApi(
@@ -282,21 +337,11 @@ async function resolveCommitTreeFromApi(
 	token: string,
 	sha: string,
 ): Promise<string | undefined> {
-	const payload = await githubJson(
+	return await fetchGitHubParsed(
 		`${apiUrl}/repos/${repository}/git/commits/${sha}`,
 		token,
+		decodeCommitTree,
 	);
-	if (!payload) return undefined;
-	const tree = payload.tree;
-	if (
-		typeof tree === "object" &&
-		tree !== null &&
-		"sha" in tree &&
-		typeof tree.sha === "string"
-	) {
-		return tree.sha;
-	}
-	return undefined;
 }
 
 async function readRunJobsFromApi(
@@ -305,24 +350,11 @@ async function readRunJobsFromApi(
 	token: string,
 	runId: number,
 ): Promise<PhaseRunJob[] | undefined> {
-	const payload = await githubJson(
+	return await fetchGitHubParsed(
 		`${apiUrl}/repos/${repository}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
 		token,
+		decodeRunJobsResponse,
 	);
-	if (!payload || !Array.isArray(payload.jobs)) return undefined;
-	const jobs: PhaseRunJob[] = [];
-	for (const row of payload.jobs) {
-		if (typeof row !== "object" || row === null) continue;
-		const name = "name" in row && typeof row.name === "string" ? row.name : undefined;
-		const status =
-			"status" in row && typeof row.status === "string" ? row.status : undefined;
-		const conclusion =
-			"conclusion" in row && typeof row.conclusion === "string"
-				? row.conclusion
-				: undefined;
-		jobs.push({ name, status, conclusion });
-	}
-	return jobs;
 }
 
 async function readRunArtifactsFromApi(
@@ -331,22 +363,11 @@ async function readRunArtifactsFromApi(
 	token: string,
 	runId: number,
 ): Promise<PhaseRunArtifact[] | undefined> {
-	const payload = await githubJson(
+	return await fetchGitHubParsed(
 		`${apiUrl}/repos/${repository}/actions/runs/${runId}/artifacts?per_page=50`,
 		token,
+		decodeRunArtifactsResponse,
 	);
-	if (!payload || !Array.isArray(payload.artifacts)) return undefined;
-	const artifacts: PhaseRunArtifact[] = [];
-	for (const row of payload.artifacts) {
-		if (typeof row !== "object" || row === null) continue;
-		const name = "name" in row && typeof row.name === "string" ? row.name : undefined;
-		const expired =
-			"expired" in row && typeof row.expired === "boolean"
-				? row.expired
-				: undefined;
-		artifacts.push({ name, expired });
-	}
-	return artifacts;
 }
 
 async function runCli(): Promise<void> {
@@ -383,11 +404,12 @@ async function runCli(): Promise<void> {
 		process.env.TARGET_TREE?.trim() ||
 		(await resolveCommitTreeFromApi(apiUrl, repository, token, targetSha)) ||
 		"";
-	const runsPayload = await githubJson(
-		`${apiUrl}/repos/${repository}/actions/workflows/${encodeURIComponent(workflowBasename)}/runs?status=success&per_page=20`,
-		token,
-	);
-	const runs = extractRuns(runsPayload);
+	const runs =
+		(await fetchGitHubParsed(
+			`${apiUrl}/repos/${repository}/actions/workflows/${encodeURIComponent(workflowBasename)}/runs?status=success&per_page=20`,
+			token,
+			decodeWorkflowRunsResponse,
+		)) ?? [];
 	const decision = await decidePhaseReuse({
 		eventName,
 		workflowBasename,

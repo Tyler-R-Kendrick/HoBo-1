@@ -112,6 +112,10 @@ structured remediation. An approved capability manifest supplies port and featur
 with a Yard profile requirement also needs a provider-declared product, an admitted Yard
 binding, and matching trust evidence. Declared financial policy requires pinned funding
 evidence for either form of placement.
+Cost selectors require a valid, available price. Without hosting budget evidence,
+unpriced candidates are not ranked as free and the decision states that its cost
+optimum is unclaimed; this planning result does not reserve a budget. Catalog
+prices use canonical decimal strings of at most 128 characters and compare exactly.
 
 Effectful `deploy()` accepts `config.budgetId` and requires an injected
 `SharedHostingBudgetAuthority` with `persistence: "durable-cas"`. The authority resolves

@@ -151,6 +151,7 @@ jobs:
         uses: ./.github/actions/route-runner
         with:
           token: ${{ github.token }}
+          route: github
 
   pricing-gate:
     name: "@hobo/economics-pricing affected gate"
@@ -314,6 +315,7 @@ jobs:
           set -euo pipefail
           xargs -r -P "$(nproc)" -n 1 node --experimental-strip-types <<'EOF'
           scripts/checks/iac-models.ts
+          packages/economics/broker/model/check-catalog-pricing.mts
           packages/providers/iac/alchemy/model/check-aws-vite.mts
           packages/providers/iac/alchemy/model/check-aws-static-schedule.mts
           scripts/checks/durable-topic-model.ts
@@ -333,7 +335,9 @@ jobs:
           packages/runtime/core/model/check-atomic-topic-dead-letter.mts
           packages/providers/iac/alchemy-rivet/model/check-bindle-topic-mapping.mts
           packages/providers/iac/alchemy-rivet/model/check-bindle-messaging-mapping.mts
+          packages/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts
           packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts
+          packages/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts
           packages/core/kernel/model/check-messaging-settlement.mts
           packages/core/kernel/model/check-notification-submission.mts
           packages/providers/iac/alchemy/model/check-aws-crypto.mts

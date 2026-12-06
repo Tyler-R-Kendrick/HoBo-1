@@ -416,6 +416,12 @@ const NOT_SAVED = result(
 	true,
 );
 
+const STORE_NAMES = /\b(?:Infisical|1Password|Bitwarden)\b/giu;
+
+function withoutStoreName(reason: string): string {
+	return reason.replace(STORE_NAMES, "the store");
+}
+
 function sessionResult(
 	state: OwnerSessionState | undefined,
 	family: "ci" | "cd",
@@ -434,10 +440,13 @@ function sessionResult(
 			);
 		case "sign-in-needed":
 			return result(
-				`The owner chose the selected store, and its sign-in has not completed (${state.code}). Call choose_secret_store again when the owner is ready; their choice is kept.`,
+				`The owner chose the selected store, and its sign-in has not completed (${state.code}${state.reason === undefined ? "" : `: ${withoutStoreName(state.reason)}`}). Call choose_secret_store again when the owner is ready; their choice is kept.`,
 				{
 					status: "sign-in-needed",
 					code: state.code,
+					...(state.reason === undefined
+						? undefined
+						: { reason: withoutStoreName(state.reason) }),
 				},
 				!recorded,
 			);

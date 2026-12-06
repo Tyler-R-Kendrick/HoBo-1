@@ -6,6 +6,7 @@ import type { JsonValue } from "@hobo/core";
 
 import {
 	deepFreeze,
+	isString,
 	requireNonEmptyString,
 	requireRecord,
 	SdkDeclarationError,
@@ -22,7 +23,12 @@ export interface ResourceRealization {
 	providerId?: string;
 	definitionId?: string;
 	regions?: string[];
-	cost?: { sku: string; unit: string; marginalPrice: string };
+	cost?: {
+		sku: string;
+		unit: string;
+		marginalPrice: string;
+		pricingStatus?: "unknown" | "estimate" | "verified-zero";
+	};
 	/** Provider-specific realization properties (ha: true, consistency: …). */
 	properties?: Record<string, JsonValue>;
 }
@@ -45,6 +51,23 @@ export interface SdkResourceDefinition extends ResourceDefinition {
 	readonly schema: string;
 	readonly match: Readonly<Record<string, string>>;
 	readonly properties: Readonly<Record<string, JsonValue>>;
+}
+
+function resourcePricingStatus(cost: NonNullable<ResourceRealization["cost"]>) {
+	if (
+		!isString(cost.sku) ||
+		cost.sku.trim() === "" ||
+		!isString(cost.marginalPrice) ||
+		cost.marginalPrice.trim() === "" ||
+		!isString(cost.unit) ||
+		cost.unit.trim() === "" ||
+		cost.unit === "unknown"
+	)
+		return "unknown" as const;
+	if (cost.pricingStatus !== undefined) return cost.pricingStatus;
+	return /^0(?:\.0+)?$/u.test(cost.marginalPrice)
+		? ("unknown" as const)
+		: ("estimate" as const);
 }
 
 function providerIdOf(realization: ResourceRealization): string {
@@ -103,11 +126,18 @@ export function defineResource(
 	// An authored definition outscores the provider's `{}` default by carrying
 	// every match selector and feature as specificity.
 	const specificity = Object.keys(match).length + features.length;
-	const cost = realization.cost ?? {
-		sku: id,
-		unit: "month",
-		marginalPrice: "0",
-	};
+	const suppliedCost = realization.cost;
+	const cost = suppliedCost
+		? {
+				...suppliedCost,
+				pricingStatus: resourcePricingStatus(suppliedCost),
+			}
+		: {
+				sku: id,
+				unit: "unknown",
+				marginalPrice: "",
+				pricingStatus: "unknown" as const,
+			};
 	const featureSet = new Set(features);
 
 	return deepFreeze({

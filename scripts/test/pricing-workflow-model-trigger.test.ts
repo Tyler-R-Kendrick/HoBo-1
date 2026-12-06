@@ -27,6 +27,9 @@ it("runs pricing models and affected suites for stacked pull requests", () => {
 			"packages/economics/pricing/src/quote.ts",
 			"packages/economics/pricing/src/fixed-charge-coverage.ts",
 			"packages/economics/broker/model/IacBudget.tla",
+			"packages/economics/broker/model/CatalogPricing.tla",
+			"packages/economics/broker/model/CatalogPricing.cfg",
+			"packages/economics/broker/model/check-catalog-pricing.mts",
 			"packages/economics/broker/model/IacPricedReceipt.tla",
 			"packages/economics/broker/model/IacPricedReceipt.cfg",
 			"packages/economics/broker/src/iac-target.ts",
@@ -50,9 +53,15 @@ it("runs pricing models and affected suites for stacked pull requests", () => {
 			"packages/runtime/core/model/TopicProvisioning.tla",
 			"packages/runtime/core/model/TopicProvisioning.cfg",
 			"packages/runtime/core/model/check-topic-provisioning.mts",
+			"packages/providers/iac/alchemy-rivet/model/RivetDocumentBinding.tla",
+			"packages/providers/iac/alchemy-rivet/model/RivetDocumentBinding.cfg",
+			"packages/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts",
 			"packages/providers/iac/alchemy-rivet/model/RivetMessagingBudget.tla",
 			"packages/providers/iac/alchemy-rivet/model/RivetMessagingBudget.cfg",
 			"packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts",
+			"packages/providers/iac/alchemy-rivet/model/BindleComposedMapping.tla",
+			"packages/providers/iac/alchemy-rivet/model/BindleComposedMapping.cfg",
+			"packages/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts",
 			"packages/providers/iac/alchemy-rivet/model/BindleMessagingMapping.tla",
 			"packages/providers/iac/alchemy-rivet/model/BindleMessagingMapping.cfg",
 			"packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts",
@@ -221,6 +230,10 @@ it("runs pricing models and affected suites for stacked pull requests", () => {
 			);
 	}
 	const jobs = asObject(workflow.jobs);
+	const routeStep = asList(asObject(jobs?.route)?.steps)?.find(
+		(step) => asText(asObject(step)?.uses) === "./.github/actions/route-runner",
+	);
+	assert.equal(asText(asObject(asObject(routeStep)?.with)?.route), "github");
 	const pricingSteps = asList(asObject(jobs?.["pricing-gate"])?.steps);
 	assert.ok(
 		pricingSteps?.some((step) =>
@@ -319,6 +332,7 @@ it("runs pricing models and affected suites for stacked pull requests", () => {
 	for (const checker of [
 		"scripts/test/bounded-tlc.test.ts",
 		"scripts/checks/iac-models.ts",
+		"packages/economics/broker/model/check-catalog-pricing.mts",
 		"scripts/checks/durable-topic-model.ts",
 		"packages/runtime/core/model/check-topic-provisioning.mts",
 		"packages/data/core/model/check-document-record-scope.mts",
@@ -329,8 +343,10 @@ it("runs pricing models and affected suites for stacked pull requests", () => {
 		"packages/runtime/core/model/check-topic-journal.mts",
 		"packages/runtime/core/model/check-atomic-topic-journal.mts",
 		"packages/runtime/core/model/check-atomic-topic-dead-letter.mts",
+		"packages/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts",
 		"packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts",
 		"packages/providers/iac/alchemy-rivet/model/check-bindle-messaging-mapping.mts",
+		"packages/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts",
 		"packages/providers/iac/alchemy-rivet/model/check-bindle-topic-mapping.mts",
 		"packages/core/kernel/model/check-messaging-settlement.mts",
 		"packages/core/kernel/model/check-notification-submission.mts",

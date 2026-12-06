@@ -409,6 +409,31 @@ test("the queue mapper refuses unsupported verbs and unbound dependencies", () =
 		dependencyDeclarations: {},
 	};
 	expect(() => mapper.validate?.(input)).toThrow("PRIMITIVE_UNSUPPORTED");
+	const forged = ["purge", "purge"];
+	Object.defineProperty(forged, "some", { value: () => false });
+	Object.defineProperty(forged, "includes", { value: () => true });
+	expect(() =>
+		mapper.validate?.({
+			...input,
+			declaration: { ...input.declaration, declaredAllow: forged },
+		}),
+	).toThrow("PRIMITIVE_UNSUPPORTED");
+	let invoked = false;
+	const accessor = ["enqueue", "dequeue"];
+	Object.defineProperty(accessor, "0", {
+		enumerable: true,
+		get() {
+			invoked = true;
+			return "enqueue";
+		},
+	});
+	expect(() =>
+		mapper.validate?.({
+			...input,
+			declaration: { ...input.declaration, declaredAllow: accessor },
+		}),
+	).toThrow("PRIMITIVE_UNSUPPORTED");
+	expect(invoked).toBe(false);
 	expect(() =>
 		mapper.validate?.({
 			...input,

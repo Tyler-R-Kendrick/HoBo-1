@@ -127,6 +127,7 @@ function relayFixture({
 	relayNeeds = "route",
 	runsOn = "${{ needs.relay-build.result == 'success' && needs.relay-build.outputs.runner || 'ubuntu-24.04' }}",
 	condition = "    if: ${{ !cancelled() && needs.relay-build.result != 'skipped' }}\n",
+	osRequest = "",
 }: {
 	relay?: string;
 	permissions?: string;
@@ -135,8 +136,9 @@ function relayFixture({
 	relayNeeds?: string;
 	runsOn?: string;
 	condition?: string;
+	osRequest?: string;
 }): string {
-	return `${routeJob}  ${relay}:\n    needs: ${relayNeeds}\n${permissions}    uses: ${uses}\n    with:\n      os: linux\n${github}  build:\n    needs: [relay-build, route]\n${condition}    runs-on: ${runsOn}\n    steps:\n      - run: echo ok\n`;
+	return `${routeJob}  ${relay}:\n    needs: ${relayNeeds}\n${permissions}    uses: ${uses}\n    with:\n${osRequest}${github}  build:\n    needs: [relay-build, route]\n${condition}    runs-on: ${runsOn}\n    steps:\n      - run: echo ok\n`;
 }
 
 describe("Actions runner policy", () => {
@@ -148,6 +150,23 @@ describe("Actions runner policy", () => {
 				"hobo-ci.yml",
 				workflow("workspace_tests", "[route, pr_gate_validation]"),
 			),
+			0,
+		);
+	});
+	it("allows the hosted fallback only for the routed live-data job", () => {
+		const runner =
+			"${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}";
+		const workflow = (
+			id: string,
+			needs = "    needs: route\n",
+			selected = runner,
+		) =>
+			`name: fixture\n${pullRequestOn}jobs:\n${routeJob}  ${id}:\n${needs}    runs-on: ${selected}\n    steps:\n      - run: echo ok\n  another-routed:\n    needs: route\n    runs-on: \${{ needs.route.outputs.runner }}\n    steps:\n      - run: echo ok\n`;
+		assert.equal(lintFile("hobo-ci.yml", workflow("data-live")), 0);
+		assert.notEqual(lintFile("hobo-ci.yml", workflow("other")), 0);
+		assert.notEqual(lintFile("hobo-ci.yml", workflow("data-live", "")), 0);
+		assert.notEqual(
+			lintFile("hobo-ci.yml", workflow("data-live", undefined, "ubuntu-24.04")),
 			0,
 		);
 	});
@@ -246,6 +265,33 @@ describe("Actions runner policy", () => {
 		);
 	});
 
+	it("allows the main-train release jobs that pull images or sign on GitHub-hosted, and only there", () => {
+		for (const id of [
+			"release-toolchain-image",
+			"release-oci-build-tag",
+			"release-oci-build-cli",
+			"release-oci-build-mcp",
+			"release-publish",
+			"release-attest",
+			"release-service-images",
+			"release-tag",
+			"release-github",
+		])
+			assert.equal(lintRunner("release-hobo.yml", id, "ubuntu-24.04"), 0, id);
+		assert.notEqual(
+			lintRunner("release-hobo-pr.yml", "release-tag", "ubuntu-24.04"),
+			0,
+		);
+		assert.notEqual(
+			lintRunner("release-hobo.yml", "release-tag", "ubuntu-22.04"),
+			0,
+		);
+		assert.notEqual(
+			lintRunner("release-hobo.yml", "release-pages", "ubuntu-24.04"),
+			0,
+		);
+	});
+
 	it("allows the deps image publisher on GitHub-hosted, and only that job", () => {
 		assert.equal(
 			lintRunner("ci-deps-publish.yml", "publish", "ubuntu-24.04"),
@@ -307,6 +353,7 @@ describe("Actions runner policy", () => {
 			{ runsOn: "${{ needs.relay-build.outputs.runner }}" },
 			{ condition: "" },
 			{ relay: "relay-other" },
+			{ osRequest: "      os: linux\n" },
 		])
 			assert.notEqual(
 				lintJobs(relayFixture(broken)),

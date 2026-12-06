@@ -104,6 +104,13 @@ describe("createYardBrokerCatalog", () => {
 		expect(priceOf(RUNTIME_PROVIDER_IDS.wasm)).toBe(0);
 		expect(priceOf(LOCAL_HOST_PROVIDER_ID)).toBe(0);
 		expect(priceOf(RUNTIME_PROVIDER_IDS.oci)).toBeGreaterThan(0);
+		for (const definition of catalog.definitions()) {
+			expect(definition.cost.pricingStatus).toBe(
+				definition.providerId === RUNTIME_PROVIDER_IDS.oci
+					? "estimate"
+					: "verified-zero",
+			);
+		}
 	});
 
 	it("matches a definition to its own port and refuses another", () => {

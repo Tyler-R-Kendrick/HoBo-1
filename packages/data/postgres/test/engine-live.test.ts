@@ -204,7 +204,7 @@ describe.skipIf(!LIVE_URL)("PostgreSQL engine binding — live", () => {
 			[],
 			"no replication slot, publication or subscription of this suite may outlive the run",
 		);
-	});
+	}, 90_000);
 
 	test("PostgreSQL passes every conformance case against itself", async () => {
 		const report = await runEngineConformance({

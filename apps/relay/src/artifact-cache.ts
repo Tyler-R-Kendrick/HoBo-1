@@ -32,6 +32,18 @@ export interface ArtifactCacheBackend {
 	): Promise<void>;
 }
 
+export type ArtifactRouterStatusSummary = Readonly<{
+	enabled: boolean;
+	primary?: string;
+	backends: readonly ArtifactBackendStatus[];
+}>;
+
+export type ArtifactStatusPayload = Readonly<{
+	status: "enabled" | "disabled";
+	primary?: string;
+	backends: readonly ArtifactBackendStatus[];
+}>;
+
 export type ArtifactCacheRouterOptions = Readonly<{
 	onReplicationError?: (backendId: string, error: Error) => void;
 	waitUntil?: (task: Promise<void>) => void;
@@ -48,13 +60,7 @@ export type ArtifactCacheRouter = Readonly<{
 		meta?: ArtifactMetadata,
 	): Promise<Readonly<{ primaryId: string; replicatedTo: readonly string[] }>>;
 	syncMissing(team: string, hashes: readonly string[]): Promise<number>;
-	status(): Promise<
-		Readonly<{
-			enabled: boolean;
-			primary?: string;
-			backends: readonly ArtifactBackendStatus[];
-		}>
-	>;
+	status(): Promise<ArtifactRouterStatusSummary>;
 }>;
 
 export type ArtifactBearerVerifier = (token: string) => Promise<boolean>;
@@ -82,10 +88,6 @@ function compositeKey(team: string, hash: string): string {
 	return `${team}:${hash}`;
 }
 
-function toError(value: unknown): Error {
-	return value instanceof Error ? value : new Error(String(value));
-}
-
 function parseDurationHeader(raw: string | null): number | undefined {
 	if (!raw) return undefined;
 	const parsed = Number(raw);
@@ -96,10 +98,12 @@ function buildMetadata(
 	durationMs: number | undefined,
 	tag: string | undefined,
 ): ArtifactMetadata {
-	const meta: { durationMs?: number; tag?: string } = {};
-	if (durationMs !== undefined) meta.durationMs = durationMs;
-	if (tag !== undefined && tag.length > 0) meta.tag = tag;
-	return meta;
+	const hasDuration = durationMs !== undefined;
+	const hasTag = tag !== undefined && tag.length > 0;
+	if (hasDuration && hasTag) return { durationMs, tag };
+	if (hasDuration) return { durationMs };
+	if (hasTag) return { tag };
+	return {};
 }
 
 function buildStoredArtifact(
@@ -107,12 +111,12 @@ function buildStoredArtifact(
 	durationMs: number | undefined,
 	tag: string | undefined,
 ): StoredArtifact {
-	const artifact: { body: Uint8Array; durationMs?: number; tag?: string } = {
-		body,
-	};
-	if (durationMs !== undefined) artifact.durationMs = durationMs;
-	if (tag !== undefined && tag.length > 0) artifact.tag = tag;
-	return artifact;
+	const hasDuration = durationMs !== undefined;
+	const hasTag = tag !== undefined && tag.length > 0;
+	if (hasDuration && hasTag) return { body, durationMs, tag };
+	if (hasDuration) return { body, durationMs };
+	if (hasTag) return { body, tag };
+	return { body };
 }
 
 export function createMemoryArtifactBackend(
@@ -165,8 +169,8 @@ export function createHttpArtifactBackend(
 	const send = options.fetchImpl ?? fetch;
 	const timeoutMs = options.timeoutMs ?? 5000;
 	const root = options.baseUrl.replace(/\/+$/u, "");
-	const authHeaders = (extra: Record<string, string> = {}): Headers => {
-		const headers = new Headers(extra);
+	const authHeaders = (extra: readonly [string, string][] = []): Headers => {
+		const headers = new Headers([...extra]);
 		if (options.token) headers.set("authorization", `Bearer ${options.token}`);
 		return headers;
 	};
@@ -220,14 +224,14 @@ export function createHttpArtifactBackend(
 			body: Uint8Array,
 			meta?: ArtifactMetadata,
 		) {
-			const extra: Record<string, string> = {
-				"content-type": "application/octet-stream",
-			};
+			const extra: [string, string][] = [
+				["content-type", "application/octet-stream"],
+			];
 			if (meta?.durationMs !== undefined) {
-				extra["x-artifact-duration"] = String(meta.durationMs);
+				extra.push(["x-artifact-duration", String(meta.durationMs)]);
 			}
 			if (meta?.tag) {
-				extra["x-artifact-tag"] = meta.tag;
+				extra.push(["x-artifact-tag", meta.tag]);
 			}
 			const response = await send(endpoint(team, hash), {
 				method: "PUT",
@@ -297,7 +301,7 @@ export function createArtifactCacheRouter(
 						return true;
 					}
 				} catch (error) {
-					recordFailure(backend.id, toError(error));
+					recordFailure(backend.id, error instanceof Error ? error : new Error(String(error)));
 				}
 			}
 			return false;
@@ -321,13 +325,13 @@ export function createArtifactCacheRouter(
 									if (primaryStats) primaryStats.writes += 1;
 								})
 								.catch((error) => {
-									recordFailure(primary.id, toError(error));
+									recordFailure(primary.id, error instanceof Error ? error : new Error(String(error)));
 								}),
 						);
 					}
 					return found;
 				} catch (error) {
-					recordFailure(backend.id, toError(error));
+					recordFailure(backend.id, error instanceof Error ? error : new Error(String(error)));
 				}
 			}
 			return undefined;
@@ -351,7 +355,7 @@ export function createArtifactCacheRouter(
 					if (entry) entry.writes += 1;
 					break;
 				} catch (error) {
-					recordFailure(candidate.id, toError(error));
+					recordFailure(candidate.id, error instanceof Error ? error : new Error(String(error)));
 				}
 			}
 			if (!writtenPrimary) {
@@ -371,7 +375,7 @@ export function createArtifactCacheRouter(
 								const entry = stats.get(secondary.id);
 								if (entry) entry.writes += 1;
 							} catch (error) {
-								recordFailure(secondary.id, toError(error));
+								recordFailure(secondary.id, error instanceof Error ? error : new Error(String(error)));
 							}
 						}),
 					).then(() => undefined),
@@ -404,25 +408,20 @@ export function createArtifactCacheRouter(
 		async status() {
 			const healthy = await orderedHealthy();
 			const primary = healthy[0];
-			const summary: {
-				enabled: boolean;
-				primary?: string;
-				backends: readonly ArtifactBackendStatus[];
-			} = {
-				enabled: healthy.length > 0,
-				backends: sorted.map((backend) => {
-					const entry = stats.get(backend.id);
-					return {
-						id: backend.id,
-						priority: backend.priority,
-						healthy: entry?.healthy ?? false,
-						failures: entry?.failures ?? 0,
-						hits: entry?.hits ?? 0,
-						writes: entry?.writes ?? 0,
-					};
-				}),
-			};
-			if (primary) summary.primary = primary.id;
+			const backends = sorted.map((backend) => {
+				const entry = stats.get(backend.id);
+				return {
+					id: backend.id,
+					priority: backend.priority,
+					healthy: entry?.healthy ?? false,
+					failures: entry?.failures ?? 0,
+					hits: entry?.hits ?? 0,
+					writes: entry?.writes ?? 0,
+				};
+			});
+			const summary: ArtifactRouterStatusSummary = primary
+				? { enabled: true, primary: primary.id, backends }
+				: { enabled: healthy.length > 0, backends };
 			return summary;
 		},
 	};
@@ -468,15 +467,17 @@ export function createArtifactCacheHandler(
 		const pathname = url.pathname;
 		if (request.method === "GET" && pathname === "/v8/artifacts/status") {
 			const status = await router.status();
-			const payload: {
-				status: "enabled" | "disabled";
-				primary?: string;
-				backends: readonly ArtifactBackendStatus[];
-			} = {
-				status: status.enabled ? "enabled" : "disabled",
-				backends: status.backends,
-			};
-			if (status.primary) payload.primary = status.primary;
+			const statusText = status.enabled ? "enabled" : "disabled";
+			const payload: ArtifactStatusPayload = status.primary
+				? {
+						status: statusText,
+						primary: status.primary,
+						backends: status.backends,
+					}
+				: {
+						status: statusText,
+						backends: status.backends,
+					};
 			return Response.json(payload, { status: status.enabled ? 200 : 503 });
 		}
 		if (request.method === "POST" && pathname === "/v8/artifacts/events") {

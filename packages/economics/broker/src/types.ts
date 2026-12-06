@@ -176,7 +176,12 @@ export interface BrokerCatalogDefinition {
 	port: string;
 	features: readonly string[];
 	regions: readonly string[];
-	cost: { sku: string; unit: string; marginalPrice: string };
+	cost: {
+		sku: string;
+		unit: string;
+		marginalPrice: string;
+		pricingStatus?: "unknown" | "estimate" | "verified-zero";
+	};
 	satisfies(req: { port: string; features?: string[] }): {
 		kind: string;
 		missing?: string[];

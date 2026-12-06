@@ -229,7 +229,16 @@ How the self-hosted HoBo CI keeps PR gates fast, and where to look when it slows
   non-empty directory, or `pnpm store path` already has entries. A confirmed miss does not start a cold
   registry install. Other materialize failures with no warm store still fail as
   `hobo-ci-deps-layer-unavailable` while the 20-minute limit still has time, instead of a cold
-  registry install. Turbo-cache input   `main-build: "true"`
+  registry install.
+  When GHCR has the deps tag but the runner does not, materialize streams it from the
+  registry instead of running `docker pull` and then `docker cp`, which unpacked every file
+  twice. On 2026-12-06 that took 855–887 s of the 900 s budget on `hobo-trunk` pods
+  (340–390 s pull, then 510–550 s copy), and timed out the `hobo-sdk` release image build.
+  The registry path reads the image config and fetches only the layers built under
+  `/opt/hobo-deps`, skipping the toolchain base. It falls back to every layer when the
+  history does not line up, and downloads the next layer while the current one unpacks.
+  If the registry fails after a Docker hit, materialize falls back to pull and copy.
+  Turbo-cache input   `main-build: "true"`
   restores the newest one before the job's own caches; PR impact validation, the workspace shards,
   PR affected package lanes and both scripts-test jobs set it. A merge-queue-reused push still runs
   this job. The release workflow's `release-pages-browser-wit-smoke` job runs on the runner its
@@ -789,11 +798,22 @@ deps tag was missing. The deps key names only the platform (`linux/amd64`), so a
 hosted build publishes the tag that trunk consumers look up. The Actions runner
 lint (`scripts/checks/lint-actions.ts`) allows `ubuntu-24.04` for that one job
 (`ci-deps-publish.yml`'s `publish`) and no other job in the workflow.
+The main-train release jobs that consume that image left `hobo-trunk` for the same reason: those pods pulled it for 15 minutes and failed every image leg at the 900-second materialize budget, so they run on `ubuntu-24.04` too (see the [release pipelines](../release/pipelines.md)).
 Before tagging, `build-deps.sh` runs `scripts/ci/deps-layer.mts link` in the new
 image with only the deps context and the files it stages. It stages that script and
 every local module it imports (`scripts/lib/workspace-packages.mts`). Without that
 module the check failed with `ERR_MODULE_NOT_FOUND` on 2026-12-05, after the first
 hosted build finished, so no tag was pushed.
+The mounted-job check that follows stages the deps context from
+`depsContextPaths` (`scripts/ci/deps-key.mts --stage`), so that list carries the
+same imports (`DEPS_LAYER_SCRIPT_IMPORT_PATHS`). They are staged, not hashed, and
+the deps key is unchanged.
+On a GitHub-hosted runner, `publish-deps.sh` prints `df -h /` and removes the
+preinstalled .NET, Android, GHC and CodeQL toolchains before a cold build. On
+2026-12-06, three hosted publishes received a runner shutdown signal (exit 143)
+two and a half minutes into `exporting layers`, while runs that exported in
+about 13 seconds went on to the image checks. The `df` lines show the free space
+on the next run.
 Release OCI hand-offs compare the image's version label with the release semver
 without the tag's `v` prefix, the form the image build writes.
 Each `Build all OCI images on tag` leg pulls the published deps layer before it

@@ -7,6 +7,7 @@
 		]
 	},
 	"include": [
+		"test/document-actor.test.ts",
 		"test/durable-topic-client.test.ts",
 		"test/durable-topic-client-actor.test.ts",
 		"test/durable-topic-live.test.ts",

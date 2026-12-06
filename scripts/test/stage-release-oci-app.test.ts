@@ -563,6 +563,7 @@ describe("release OCI app staging", () => {
 			"@hobo/aws-sigv4",
 			"@hobo/economics-backend-routing",
 			"@hobo/data-core",
+			"@hobo/data-sqlite",
 			"@hobo/policy-cedar",
 			"@hobo/policy-opa",
 			"@hobo/stations",

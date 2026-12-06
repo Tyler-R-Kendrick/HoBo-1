@@ -180,6 +180,45 @@ describe("owner store session", () => {
 		await sessions.close();
 	});
 
+	it.each([
+		["an approval that lapsed", "HOBO_CI_BITWARDEN_NOT_APPROVED", "kept"],
+		["a refused API key", "HOBO_CI_BITWARDEN_API_KEY_REJECTED", undefined],
+	])("after %s, the next sign-in has the API key the owner entered: %s", async (_case, code, expected) => {
+		const kept = createTrustedVault();
+		const seen: (string | undefined)[] = [];
+		const sessions = createOwnerStoreSessions({
+			keptFor: () => kept,
+			signIn: async ({ vault }) => {
+				seen.push(vault.reveal("BW_CLIENTSECRET"));
+				vault.put("BW_CLIENTID", "user.synthetic-client");
+				vault.put("BW_CLIENTSECRET", "kept");
+				return { kind: "refused", code, message: "Not yet.", remediation: [] };
+			},
+		});
+		await sessions.establish(CWD, undefined, "ci");
+		await sessions.establish(CWD, undefined, "ci");
+		expect(seen).toEqual([undefined, expected]);
+		await sessions.close();
+	});
+
+	it("says what failed when a sign-in throws, without its links or identifiers", async () => {
+		const sessions = createOwnerStoreSessions({
+			signIn: async () => {
+				throw new TypeError(
+					`fetch failed for https://vault.bitwarden.com/api/auth-requests/${PRIVATE_PROJECT}`,
+				);
+			},
+		});
+		const state = await sessions.establish(CWD);
+		expect(state).toMatchObject({
+			status: "sign-in-needed",
+			code: "HOBO_OWNER_STORE_UNAVAILABLE",
+			reason: "TypeError: fetch failed for <link>",
+		});
+		expect(JSON.stringify(state)).not.toContain(PRIVATE_PROJECT);
+		await sessions.close();
+	});
+
 	it("discards a selected store and refuses an older sign-in that finishes later", async () => {
 		const owner = ownerStoreFor({
 			chosen: true,
