@@ -462,16 +462,15 @@ function stageSite(
 	);
 }
 
-/**
- * Build noise left out of a deploy image's context: source maps, test
- * directories and named documents. Two wider rules are left out on purpose.
- * A file-name infix (`*.test.*`, `*.spec.*`) also drops data a package ships
- * to be read at run time, such as the `app.test.ts.tpl` starter templates in
- * `@hobo/patterns`. Every `*.md` also drops the `LICENSE.md` texts that have
- * to travel with the third-party code in the image.
- */
 const DEPLOY_CONTEXT_NOISE = [
 	"app/**/*.map",
+	"app/pnpm-lock.yaml",
+	"app/node_modules/**/*.d.ts",
+	"app/node_modules/**/*.d.mts",
+	"app/node_modules/**/*.d.cts",
+	"!app/node_modules/**/@hobo/**/*.d.ts",
+	"!app/node_modules/**/@hobo/**/*.d.mts",
+	"!app/node_modules/**/@hobo/**/*.d.cts",
 	"app/**/dist/**/*.d.ts",
 	"app/**/dist/**/*.d.mts",
 	"app/**/dist/**/*.d.cts",
@@ -483,6 +482,14 @@ const DEPLOY_CONTEXT_NOISE = [
 	"app/**/CHANGELOG.md",
 	"app/**/HISTORY.md",
 	"app/**/DESIGN.md",
+	"app/node_modules/**/.github/**",
+	"app/node_modules/**/docs/**",
+	"app/node_modules/**/*.flow",
+	"app/node_modules/**/*.c",
+	"app/node_modules/**/*.h",
+	"app/node_modules/**/*.cc",
+	"app/node_modules/**/@distilled.cloud/*/src/**",
+	"app/node_modules/**/typescript/lib/*/diagnosticMessages.generated.json",
 ] as const;
 
 export function releaseOciDockerignore(spec: ReleaseOciStageSpec): string {
