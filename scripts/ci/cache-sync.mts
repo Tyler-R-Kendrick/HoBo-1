@@ -67,16 +67,12 @@ export function warmCacheCompletionBonus(
 
 function readDurationMs(metaPath: string): number | undefined {
 	try {
-		const raw = JSON.parse(readFileSync(metaPath, "utf8"));
-		if (
-			typeof raw === "object" &&
-			raw !== null &&
-			"duration" in raw &&
-			typeof raw.duration === "number" &&
-			Number.isFinite(raw.duration) &&
-			raw.duration >= 0
-		) {
-			return raw.duration;
+		const raw: unknown = JSON.parse(readFileSync(metaPath, "utf8"));
+		if (raw instanceof Object && !Array.isArray(raw) && "duration" in raw) {
+			const { duration } = raw;
+			if (Number.isFinite(duration) && Number(duration) >= 0) {
+				return Number(duration);
+			}
 		}
 	} catch {
 		return undefined;
@@ -134,12 +130,12 @@ export async function syncTurboArtifacts(
 				const duration = readDurationMs(
 					join(options.cacheDir, `${hash}-meta.json`),
 				);
-				const headers: Record<string, string> = {
+				const headers = new Headers({
 					authorization: `Bearer ${options.token}`,
 					"content-type": "application/octet-stream",
-				};
+				});
 				if (duration !== undefined) {
-					headers["x-artifact-duration"] = String(duration);
+					headers.set("x-artifact-duration", String(duration));
 				}
 				const put = await send(url.href, {
 					method: "PUT",
