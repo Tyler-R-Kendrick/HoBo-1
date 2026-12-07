@@ -66,7 +66,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts --published-status
-      - name: Build, publish, and verify the worker image in GHCR
+      - name: Build the worker image from this commit and publish it
         if: steps.status.outputs.ghcr != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
