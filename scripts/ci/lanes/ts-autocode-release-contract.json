@@ -1,0 +1,33 @@
+{
+  "id": "ts-autocode-release-contract",
+  "name": "ts-autocode pin cone + npm dry-run",
+  "from": [
+    ".github/workflows/release-ts-autocode.yml#ts-autocode-release-contract",
+    ".github/workflows/release-ts-autocode.yml#route"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "tools/pins/siblings.json",
+    "scripts/dev/bootstrap-siblings.mts",
+    "scripts/test/ts-autocode-consumer-surface.test.ts",
+    "scripts/lib/ci-runner-contract.mts",
+    "scripts/ci/runner-preflight.mts",
+    ".github/actions/ci-runner-preflight/**",
+    ".github/workflows/release-ts-autocode.yml"
+  ],
+  "turbo": false,
+  "seconds": 10,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Old pull_request trigger was limited to branches: [main]. Old job used a sparse hobo-checkout (TS_AUTOCODE_SPARSE_PATHS, fetch-depth 1, submodules recursive) and pins:fetch ts-autocode sparse cone; the bucket's full recursive checkout is a superset. Needs tsx from the install. seconds is the old job's time less setup at p75 over 40 successful runs (median 9 s, p90 11 s; p75 run 47473053085, job 145526251893)."
+}

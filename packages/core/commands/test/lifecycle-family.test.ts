@@ -11,6 +11,7 @@ import {
 	type IacProvider,
 } from "@hobo/control-plane";
 import { createTrustedVault } from "@hobo/core";
+import { isJsonObject, parseJsonObject } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -18,7 +19,6 @@ import {
 	type RuntimeLocalEventStore,
 } from "@hobo/runtime-local";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	createDownCommand,
 	createHoboCli,
@@ -30,7 +30,6 @@ import {
 	resolveFamilyProject,
 	type YardRuntime,
 } from "../src/index.js";
-import { isJsonObject, parseJsonObject } from "../src/json.js";
 
 // Normalized lifecycles: `hobo cd up|down|plan|status` is the same engine as
 // `hobo up|down|plan`, pointed at the family's own project. Idempotent re-run,

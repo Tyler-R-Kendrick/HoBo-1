@@ -16,9 +16,21 @@
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
 		},
+		"./json": {
+			"types": "./dist/json.d.ts",
+			"default": "./dist/json.js"
+		},
+		"./json-value": {
+			"types": "./dist/json-value.d.ts",
+			"default": "./dist/json-value.js"
+		},
 		"./job": {
 			"types": "./dist/ports/job.d.ts",
 			"default": "./dist/ports/job.js"
+		},
+		"./sqlite": {
+			"types": "./dist/ports/sqlite.d.ts",
+			"default": "./dist/ports/sqlite.js"
 		},
 		"./notification": {
 			"types": "./dist/ports/notification.d.ts",
@@ -41,7 +53,7 @@
 		"access": "public"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"test": "pnpm run build && vitest run test/",

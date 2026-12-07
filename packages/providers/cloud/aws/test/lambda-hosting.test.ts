@@ -3,9 +3,9 @@ import {
 	parseResolveRequest,
 	type TransportRequest,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { AWS_LAMBDA_PRODUCT_ID, awsResolverRegistry } from "../src/index.js";
-import { type JsonObject, parseJsonObject } from "../src/json.js";
 
 const region = "us-east-1";
 const account = "123456789012";

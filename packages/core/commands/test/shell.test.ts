@@ -1,15 +1,14 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	CANONICAL_VERBS,
 	createHoboCli,
 	helpText,
 	runHobo,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const canonicalVerbNames = [
 	"up",

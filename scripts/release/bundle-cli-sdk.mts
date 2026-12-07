@@ -59,10 +59,10 @@ const expectedDependencies = {
 	"@hobo/runtime-componentize": "workspace:*",
 	"@hobo/core": "workspace:*",
 	"@hobo/patterns": "workspace:*",
-	esbuild: "^0.25.0",
+	esbuild: "0.28.1",
 	"ts-autocode-grounding": "workspace:*",
 	"ts-autocode-training": "workspace:*",
-	typescript: "^5.9.3",
+	typescript: "^6.0.3",
 } satisfies Record<string, string>;
 const expectedExternal = new Set([
 	"@bufbuild/protobuf",
@@ -71,11 +71,11 @@ const expectedExternal = new Set([
 	"@hobo/bindles",
 	"@hobo/contracts",
 	"@hobo/core",
+	"@hobo/core/json",
 	"@hobo/data-eventstore-sqlite",
 	"@hobo/secrets-locators/credential-patterns",
 	"esbuild",
 	"typescript",
-	"typescript-patterns",
 	"zod",
 ]);
 const expectedComputedImports = [
@@ -139,9 +139,8 @@ export function prepareCliSdkManifest(
 			"@hobo/data-eventstore-sqlite": "workspace:*",
 			"@hobo/secrets-locators": "workspace:*",
 			"@types/node": "^22.15.29",
-			esbuild: "^0.25.0",
-			typescript: "^5.9.3",
-			"typescript-patterns": "npm:typescript@6.0.3",
+			esbuild: "0.28.1",
+			typescript: "^6.0.3",
 			zod: "^4.4.3",
 		},
 	};
@@ -243,7 +242,15 @@ export async function bundleCliSdk(
 	if (trainingUses.length !== 1 || trainingUses[0] !== "discoverInSource")
 		throw new Error("CLI training importer contract changed");
 	let trainingImports = 0;
-	let patternsTypeScriptImports = 0;
+	let groundingTypeScriptImports = 0;
+	const groundingScanner = join(
+		root,
+		"external/ts-autocode/packages/grounding/dist/scan.js",
+	);
+	const lazyTypeScript = join(
+		root,
+		"packages/core/commands/dist/lazy-typescript.js",
+	);
 	const result = await build({
 		absWorkingDir: root,
 		entryPoints: [
@@ -266,10 +273,10 @@ export async function bundleCliSdk(
 							return { path: args.path, external: true };
 						if (
 							args.path === "typescript" &&
-							args.importer.startsWith(join(root, "packages/core/patterns/"))
+							args.importer === groundingScanner
 						) {
-							patternsTypeScriptImports++;
-							return { path: "typescript-patterns", external: true };
+							groundingTypeScriptImports++;
+							return { path: lazyTypeScript };
 						}
 						const parts = args.path.split("/");
 						const name = args.path.startsWith("@")
@@ -318,7 +325,7 @@ export async function bundleCliSdk(
 			},
 		],
 	});
-	if (trainingImports !== 1 || patternsTypeScriptImports < 1)
+	if (trainingImports !== 1 || groundingTypeScriptImports !== 1)
 		throw new Error("CLI bundle import contract changed");
 	const observedExternal = new Set<string>();
 	for (const output of Object.values(result.metafile.outputs))
@@ -422,6 +429,7 @@ export async function bundleCliSdk(
 		"packages/core/patterns/dist/catalog.js:import.meta.url",
 		"packages/core/patterns/dist/catalog.js:import.meta.url",
 		"packages/core/patterns/dist/vocabulary.js:import.meta.url",
+		"packages/core/commands/dist/lazy-typescript.js:import.meta.url",
 	];
 	if (
 		packages.size !== inputs.size ||

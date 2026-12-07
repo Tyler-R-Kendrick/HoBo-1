@@ -121,6 +121,7 @@ export interface OciRegistryResolverOptions extends ResolverTelemetryOptions {
 	readonly maxBlobBytes?: number;
 	/** Upload chunk size; larger blobs use chunked upload (latin1 only). Default 8 MiB. */
 	readonly chunkBytes?: number;
+	readonly monolithicBytes?: number;
 }
 
 const DESIRED_KEYS = new Set([
@@ -178,6 +179,10 @@ interface Copy {
 type ManifestState =
 	| { readonly present: true; readonly digest: string }
 	| { readonly present: false };
+
+function uploadStatusUnserved(status: number): boolean {
+	return (status >= 300 && status < 400) || status === 404 || status === 405;
+}
 
 /** An HTTP status the realizer did not expect, as a typed refusal. */
 function unexpected(
@@ -272,6 +277,11 @@ export function createOciRegistryResolvers(
 		"maxBlobBytes",
 	);
 	const chunkBytes = bounded(options.chunkBytes, 8 * 1024 * 1024, "chunkBytes");
+	const monolithicBytes = bounded(
+		options.monolithicBytes,
+		chunkBytes,
+		"monolithicBytes",
+	);
 	const limits = {
 		timeoutMs,
 		maxResponseBytes: Math.max(maxBlobBytes, MAX_MANIFEST_BYTES),
@@ -676,7 +686,7 @@ export function createOciRegistryResolvers(
 		const scopes = push(copy.repository);
 		let location = session;
 		if (location === undefined) location = await startBlobUpload(copy);
-		if (bytes.byteLength <= chunkBytes) {
+		if (bytes.byteLength <= monolithicBytes) {
 			await monolithicBlobUpload(copy, blob, bytes, location);
 			return;
 		}
@@ -711,25 +721,30 @@ export function createOciRegistryResolvers(
 					path: location,
 					scopes,
 				});
-				if (status.status !== 204)
+				if (status.status === 204) {
+					const range = /^0-(\d+)$/u.exec(header(status, "range") ?? "");
+					const end = Number(range?.[1]);
+					if (
+						!range ||
+						!Number.isSafeInteger(end) ||
+						end >= bytes.byteLength ||
+						end >= start + chunk.byteLength
+					)
+						unparseable("blob upload status has an invalid Range");
+					location = repositoryUploadLocation(copy, status);
+					start = end + 1;
+					continue;
+				}
+				if (!uploadStatusUnserved(status.status))
 					unexpected(status, "GET", "read blob upload status");
-				const range = /^0-(\d+)$/u.exec(header(status, "range") ?? "");
-				const end = Number(range?.[1]);
-				if (
-					!range ||
-					!Number.isSafeInteger(end) ||
-					end >= bytes.byteLength ||
-					end >= start + chunk.byteLength
-				)
-					unparseable("blob upload status has an invalid Range");
-				location = repositoryUploadLocation(copy, status);
-				start = end + 1;
-				continue;
 			}
 			if (patched.status === 416 && !restarted) {
 				if (
 					bytes.byteLength <=
-					Math.min(2 * chunkBytes, MAX_MONOLITHIC_FALLBACK_BYTES)
+					Math.min(
+						Math.max(2 * chunkBytes, monolithicBytes),
+						MAX_MONOLITHIC_FALLBACK_BYTES,
+					)
 				) {
 					await monolithicBlobUpload(copy, blob, bytes, undefined);
 					return;

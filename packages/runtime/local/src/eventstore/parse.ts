@@ -9,7 +9,7 @@ import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
 
 export type ParsedStreamId = string & { readonly __brand: "ParsedStreamId" };
 

@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -429,20 +430,57 @@ describe("turbo-cache action on the box", () => {
 	});
 
 	it("takes no cache address from a repository variable at any call site", () => {
+		const workflowDir = new URL("../../.github/workflows/", import.meta.url);
+		const callers = readdirSync(workflowDir)
+			.filter((name) => /\.ya?ml$/u.test(name))
+			.filter((name) =>
+				readFileSync(new URL(name, workflowDir), "utf8").includes(
+					"/.github/actions/turbo-cache",
+				),
+			);
 		for (const name of [
 			"hobo-ci.yml",
 			"pricing-ci.yml",
 			"release-hobo.yml",
-			"release-hobo-pr.yml",
 			"release-pricing.yml",
 		]) {
-			const workflow = readFileSync(
-				new URL(`../../.github/workflows/${name}`, import.meta.url),
-				"utf8",
-			);
-			const tokens = workflow.split("          turbo-token: ");
-			assert.ok(tokens.length > 1, name);
-			assert.doesNotMatch(workflow, /turbo-api:|HOBO_CI_TURBO_API/u, name);
+			assert.ok(callers.includes(name), name);
+			const workflow = readFileSync(new URL(name, workflowDir), "utf8");
+			assert.ok(workflow.split("          turbo-token: ").length > 1, name);
 		}
+		for (const name of callers)
+			assert.doesNotMatch(
+				readFileSync(new URL(name, workflowDir), "utf8"),
+				/turbo-api:|HOBO_CI_TURBO_API/u,
+				name,
+			);
+		const hoboCi = readFileSync(new URL("hobo-ci.yml", workflowDir), "utf8");
+		for (const job of ["lanes", "lanes-privileged"]) {
+			const block =
+				hoboCi
+					.split(`\n  ${job}:\n`)[1]
+					?.split(/\n {2}[A-Za-z0-9_-]+:\n/u)[0] ?? "";
+			assert.match(
+				block,
+				/^ {4}uses: \.\/\.github\/workflows\/lane-bucket\.yml$/mu,
+				job,
+			);
+			assert.doesNotMatch(block, /turbo-token|TURBO_TOKEN/u, job);
+		}
+		assert.ok(callers.includes("lane-bucket.yml"));
+		const laneBucket = readFileSync(
+			new URL("lane-bucket.yml", workflowDir),
+			"utf8",
+		);
+		assert.doesNotMatch(laneBucket, /turbo-token|TURBO_TOKEN/u);
+		const laneDir = new URL("../../scripts/ci/lanes/", import.meta.url);
+		for (const name of readdirSync(laneDir).filter((file) =>
+			file.endsWith(".sh"),
+		))
+			assert.doesNotMatch(
+				readFileSync(new URL(name, laneDir), "utf8"),
+				/turbo-api|HOBO_CI_TURBO_API|TURBO_API=/u,
+				name,
+			);
 	});
 });

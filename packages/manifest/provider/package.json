@@ -20,7 +20,7 @@
 	},
 	"scripts": {
 		"codegen": "pnpm --dir ../../.. exec node --import tsx tools/schema-tools/src/cli.ts --packages-root packages --filter packages/manifest/provider",
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../scripts/dev/ensure-built.mts",

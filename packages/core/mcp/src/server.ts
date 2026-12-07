@@ -1,6 +1,7 @@
 import type { HoboCli } from "@hobo/commands";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { CREDENTIAL_AUDIT_RETENTION } from "@hobo/identity-core";
-
 import {
 	type AuthContext,
 	type AuthDecisionEvent,
@@ -12,7 +13,6 @@ import {
 	observeToolOutput,
 	type ToolDecision,
 } from "./auth.js";
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
 import {
 	createRateLimiter,
 	createThrottleEvent,

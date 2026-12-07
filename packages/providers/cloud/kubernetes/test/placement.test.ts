@@ -1,3 +1,4 @@
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	formatMemoryQuantity,
@@ -8,7 +9,6 @@ import {
 	parseWorkloadPlacement,
 	renderDeploymentManifest,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 const VALID = {
 	name: "try-site",

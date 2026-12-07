@@ -1,4 +1,4 @@
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 
 // public-contract: provider target accepted by authoring options.
 export const PROVIDER_TARGET = "netlify";

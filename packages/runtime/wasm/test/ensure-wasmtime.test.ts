@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	applyHoboMeshEnvHeaders,
@@ -22,6 +22,7 @@ import {
 const dirs: string[] = [];
 
 afterEach(() => {
+	vi.unstubAllGlobals();
 	for (const dir of dirs.splice(0))
 		rmSync(dir, { recursive: true, force: true });
 });
@@ -81,7 +82,11 @@ describe("download staging", () => {
 				writeFileSync(join(commands, name), `#!/bin/sh\n${script}\n`, {
 					mode: 0o755,
 				});
-			command("curl", failure === "download" ? "exit 1" : ': > "$3"');
+			vi.stubGlobal("fetch", async () =>
+				failure === "download"
+					? new Response(null, { status: 404 })
+					: new Response(""),
+			);
 			command(
 				"tar",
 				failure === "extract"

@@ -55,7 +55,10 @@ export const RUNNER_LABELS: ReadonlySet<string> = new Set([
 	"hobo",
 	"hobo-trunk",
 ]);
-export const HOSTED_LABEL = "ubuntu-24.04";
+export const PAID_HOSTED_LABELS: ReadonlySet<string> = new Set([
+	"ubuntu-24.04",
+	"ubuntu-26.04",
+]);
 
 export const NOTICE_TITLE = "hobo-ci-route";
 export const FALLBACK_TITLE = "hobo-ci-route-fallback";
@@ -469,7 +472,7 @@ export function runRefusal(entry: RouteEvidence): Refusal {
 }
 
 export function paidMinutes(job: WorkflowJob): number {
-	if (!job.labels.includes(HOSTED_LABEL)) return 0;
+	if (!job.labels.some((label) => PAID_HOSTED_LABELS.has(label))) return 0;
 	if (PAID_EXCLUDED_JOBS.has(job.name) || !job.runnerName) return 0;
 	const started = ms(job.startedAt);
 	const completed = ms(job.completedAt);

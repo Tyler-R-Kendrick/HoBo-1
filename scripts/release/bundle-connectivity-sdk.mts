@@ -10,7 +10,7 @@ const ports = {
 	},
 	"@hobo/cloud-cloudflare": {
 		exports: { dns: "dns", "traffic-routing": "traffic-routing" },
-		helpers: ["json", "traffic-routing-offerings"],
+		helpers: ["traffic-routing-offerings"],
 		types: [],
 	},
 	"@hobo/cloud-lakebed": {
@@ -25,7 +25,7 @@ const ports = {
 	},
 	"@hobo/cloud-vercel": {
 		exports: { "traffic-routing": "traffic-routing" },
-		helpers: ["json", "traffic-routing-offerings"],
+		helpers: ["traffic-routing-offerings"],
 		types: ["delivery-coverage"],
 	},
 } as const;

@@ -6,7 +6,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
 
 export const MANIFEST_SCHEMA = "hobo.manifest/v1" as const;
 

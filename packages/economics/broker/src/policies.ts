@@ -10,7 +10,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 import {
 	type BillingPolicy,

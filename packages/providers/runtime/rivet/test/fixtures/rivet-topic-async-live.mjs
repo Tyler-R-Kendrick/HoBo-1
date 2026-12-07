@@ -374,13 +374,7 @@ try {
 	if ((await messaging.ensureTopic(ownerProbe)).status !== "committed")
 		throw new Error("owner fence recovery failed");
 	providerMetadataGrant.revoke();
-	let revokedLimits = false;
-	try {
-		await host.limits();
-	} catch {
-		revokedLimits = true;
-	}
-	if (!revokedLimits)
+	if ((await host.limits()).tag !== "unavailable")
 		throw new Error("revoked provider metadata remained visible");
 	const revoked = await host.ensureTopic({
 		operation: {

@@ -1,3 +1,4 @@
+import { isJsonString, type JsonObject } from "@hobo/core/json";
 import { BINDING_UNAVAILABLE_REMEDIATION } from "@hobo/manifest-bindings";
 import {
 	createCapabilityProfileRegistry,
@@ -15,7 +16,6 @@ import {
 	type YardBindingContext,
 	type YardBindingRow,
 } from "../src/index.js";
-import { isJsonString, type JsonObject } from "../src/json.js";
 
 import { definition, NOW, semantics } from "./support/profile-definition.js";
 

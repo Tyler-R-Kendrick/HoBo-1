@@ -1,5 +1,5 @@
 // public-contract: environment network isolation class labels.
-import { isJsonString } from "../json.js";
+import { isJsonString } from "@hobo/core/json";
 
 export const ISOLATION_CLASSES = Object.freeze([
 	"local-dev",

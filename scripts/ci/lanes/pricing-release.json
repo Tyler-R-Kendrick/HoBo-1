@@ -1,0 +1,35 @@
+{
+  "id": "pricing-release",
+  "name": "HoBo Pricing release (npm dry-run): contract, build, pack",
+  "from": [
+    ".github/workflows/release-pricing.yml#pricing-release-contract",
+    ".github/workflows/release-pricing.yml#pricing-release-build",
+    ".github/workflows/release-pricing.yml#pricing-release-pack",
+    ".github/workflows/release-pricing.yml#route"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "packages/economics/pricing/**",
+    "deploy/release/npm-scope-map.json",
+    "scripts/release/npm-publish-scope.mts",
+    "scripts/release/pricing-release.mts",
+    "scripts/test/pricing-release.test.ts",
+    "scripts/test/npm-publish-scope.test.ts",
+    ".github/workflows/release-pricing.yml"
+  ],
+  "turbo": true,
+  "seconds": 20,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 40,
+  "notes": "Runs contract, build+test, pack in sequence (old timeouts 10+20+10). Old pull_request trigger was limited to branches: [main]; planner must keep that base-branch restriction. No merge_group trigger. The pack step's GITHUB_OUTPUT sha256 is printed instead (only the tag-only publish job consumed it); upload-artifact was tag-only and is not ported; pricing-release-publish stays tag-only in the workflow. Requires LANE_TMP outside the pnpm workspace, otherwise the consumer pnpm add resolves the workspace root. RELEASE_REF is GITHUB_REF (refs/pull/N/merge on PRs, so verify is skipped as before). seconds is the three old jobs' combined time less setup at p75 over 40 successful runs (median 17 s, p90 27 s; p75 run 47743733107, jobs 146386098789, 146389904486 and 146395239640)."
+}

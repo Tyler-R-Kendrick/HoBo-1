@@ -1,4 +1,5 @@
 import type { SlotBindingError } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	cronJob,
@@ -14,7 +15,6 @@ import {
 	statefulSet,
 	statefulSetWorker,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 /** The code core refused a call with, or undefined if it did not refuse. */
 function refusalCode(call: () => void): string | undefined {

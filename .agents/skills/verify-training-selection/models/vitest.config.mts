@@ -1,1 +1,1 @@
-export default { test: { include: ['test/optimizer-selection.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/optimizer-selection.test.ts'] } };

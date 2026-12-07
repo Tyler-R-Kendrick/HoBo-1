@@ -12,8 +12,20 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import {
 	awsEmulatorRunArgs,
+	motoEmulatorEnvironment,
 	prepareAwsEmulatorImage,
 } from "./aws-emulator-container.mts";
+
+it("routes KMS and Batch to the started Moto instance, or skips both in official-only mode", () => {
+	expect(motoEmulatorEnvironment("http://127.0.0.1:5000")).toEqual({
+		HOBO_ALCHEMY_KMS_EMULATOR: "http://127.0.0.1:5000",
+		HOBO_ALCHEMY_MOTO_ENDPOINT: "http://127.0.0.1:5000",
+	});
+	expect(motoEmulatorEnvironment(undefined)).toEqual({
+		HOBO_ALCHEMY_KMS_EMULATOR: undefined,
+		HOBO_ALCHEMY_MOTO_ENDPOINT: undefined,
+	});
+});
 
 it("stages the verified emulator for a Docker daemon without the runner's filesystem", () => {
 	const directory = mkdtempSync(join(tmpdir(), "hobo-aws-context-test-"));
@@ -41,6 +53,18 @@ it("stages the verified emulator for a Docker daemon without the runner's filesy
 		expect(args).toContain("/tmp:rw,noexec,nosuid,size=128m");
 		expect(args).toContain("127.0.0.1::9297");
 		expect(args).toContain("hobo-aws-test-fixture");
+		const shared = awsEmulatorRunArgs("fixture", {
+			executable,
+			image: "base@sha256:abc",
+		});
+		expect(shared).toContain("--mount");
+		expect(shared).toContain(
+			`type=bind,source=${executable},target=/usr/local/bin/aws-emulator,readonly`,
+		);
+		expect(shared).toContain("base@sha256:abc");
+		expect(() =>
+			awsEmulatorRunArgs("fixture", { executable: "/tmp/a,b", image: "base" }),
+		).toThrow("cannot contain a comma");
 	} finally {
 		rmSync(directory, { recursive: true, force: true });
 	}

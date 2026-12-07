@@ -15,7 +15,7 @@ Follow the repository rules in `AGENTS.md` for every task and harness.
 
 ## Landing
 
-- A workstream has at most one open pull request. Review and validate locally while it is draft, then mark it ready to run GitHub Actions. If a gate fails, return it to draft and fix the same branch. A stack lands as one unit through the pull request for its top layer, based on `main`; do not open a pull request per layer.
+- A workstream has at most one open pull request. Review and validate locally while it is draft, then mark it ready to run GitHub Actions. If a gate fails, keep it ready and push the fix to the same branch; never convert it back to draft. A stack lands as one unit through the pull request for its top layer, based on `main`; do not open a pull request per layer.
 - Update a pushed branch by merging `origin/main` in (`git merge origin/main`). Never rebase a pushed branch and never force-push; `gh stack rebase` and `gh stack sync` are only for unpushed local layers.
 - Land with a squash merge (`gh pr merge <n> --squash`, or the merge queue configured for squash); never rebase-merge. Verify the combined diff on `main` before treating stack layers as delivered: their original commits are not ancestors of the squash commit.
 - Before opening a pull request and before landing, check for supersession. Ancestry alone does not prove the carrier kept the work: compare the PR's changed paths and modes with the proposed carrier, and recheck both heads before closing. Review distinct stack layers before landing the combined work, and keep any pull request open if the original changes cannot be established or the carrier differs.

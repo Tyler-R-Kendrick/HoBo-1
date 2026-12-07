@@ -22,7 +22,7 @@ computed and their numbers are not reused.
 | Script (node builtins only, runs straight from a checkout) | [`scripts/ci/ci-health.mts`](../../scripts/ci/ci-health.mts) |
 | Tests and recorded fixtures | `scripts/test/ci-health.test.ts`, `scripts/test/fixtures/ci-health/` |
 | Workflow (every two hours and on dispatch; a push to `main` runs only the transport probe) | [`.github/workflows/ci-health.yml`](../../.github/workflows/ci-health.yml) |
-| Lint allowance: one GitHub-hosted job, `ci-health`, that runs the monitor and nothing else, beside the pinned `routing-slip-probe` job | `scripts/checks/lint-actions.ts` (`lintHealthWorkflow`) |
+| Lint allowance: one job, `ci-health`, routed through its RelayRunner relay like every other job | `scripts/checks/lint-actions.ts` (`lintRelayRoutes`) |
 
 The workflow holds `actions: read`, `checks: read`, `issues: write`, and `contents: read` for its sparse
 checkout of the monitor, `.hobo/ci.json`, `pnpm-lock.yaml` and the relay's input closure
@@ -58,7 +58,7 @@ an unreadable comparison, or a comparison past GitHub's 300-file list with no re
 | **H2** routing slip unusable | route notices with `slip: refused` for any reason but `no routing slip` or `slip expired`, over those plus `slip: used` | more than 5% of at least 20, or all of at least 5 | The `why` in the evidence: a malformed slip or an unknown label points at the box relay's writer; an HTTP status or `not read in time` at the Git API |
 | **H3** no routing slip | route notices with `slip: refused` and `why` `no routing slip` or `slip expired` | any | The box relay: down, not restarted onto code that writes slips, or not the mesh leader |
 | **H6** stall | jobs on `hobo` or `hobo-trunk` that waited, or have been queued, more than `CI_HEALTH_STALL_MINUTES` (default 30) for a runner; **Main full gate** is left out (it waits on its concurrency group) | any | The fleet and the slip that assigned the queued job |
-| **H8** paid minutes | per job on `ubuntu-24.04`, started to completed rounded up to the minute, leaving out the route job, the fleet probe's `local box enrolled` gate, the gates and this monitor; split by the route (`pin`, `fleet`, `fallback`, `unrouted`) | more than `CI_HEALTH_PAID_MINUTES_PER_WINDOW` (default 150) | Which split carries the minutes |
+| **H8** paid minutes | per job on `ubuntu-24.04` or `ubuntu-26.04` (`PAID_HOSTED_LABELS`), started to completed rounded up to the minute, leaving out the route job, the fleet probe's `local box enrolled` gate, the gates and this monitor; split by the route (`pin`, `fleet`, `fallback`, `unrouted`) | more than `CI_HEALTH_PAID_MINUTES_PER_WINDOW` (default 150) | Which split carries the minutes |
 | **H11** relay stale | `/healthz` commit against the default branch, filtered to the relay's source directories | any relay source changed since the served commit | Deploy the relay from an owner store session |
 
 `unrouted` minutes belong to runs without an authorized runner, including workflows without a route job, and every run before
@@ -72,15 +72,6 @@ repository`, `slip malformed`, an HTTP status, `the routing slip was not read in
 step summary, and the absent-slip counts in H3's summary, for example `3 runs refused with no current routing
 slip (no routing slip 2, slip expired 1)`. A box relay that stopped writing shows as `no routing slip` or
 `slip expired` climbing from one report to the next.
-
-**The transport itself** is proved by the workflow's second job, **Routing slip transport**
-(`routing-slip-probe`): it runs `scripts/ci/routing-slip-probe.mts --write` with its own `GITHUB_TOKEN` and
-`contents: write` (that job only), writing `refs/hobo/routing-slip-probe` through the same Git Data API calls
-the box relay uses, reading it back as the route job does, and deleting it. It fails when the read-back is
-not a valid slip or the probe ref cannot be deleted, so a GitHub change that breaks the slip's transport
-shows as a failed run, not as `no routing slip`. It runs on every push to `main` (where it is the only job
-that runs, in its own concurrency group) as well as on the schedule, one probe at a time. It never touches
-`refs/hobo/routing-slip`.
 
 ## Issues
 

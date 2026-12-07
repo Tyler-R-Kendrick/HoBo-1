@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString, type JsonObject } from "../json.js";
+import { isJsonObject, isJsonString, type JsonObject } from "@hobo/core/json";
 
 export const TOPOLOGY_CONTRACT_VERSION = "hobo.topology-objects/v1" as const;
 

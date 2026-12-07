@@ -5,8 +5,8 @@ import {
 	parseMinAvailabilitySpec,
 	parseTenantId,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { test } from "vitest";
-import type { JsonValue } from "../src/json.js";
 
 import { synthesizeRoutingPlan } from "../src/traffic-routing/synthesize.js";
 

@@ -84,12 +84,12 @@ function egressDispatcher(
 		egress.caFile === undefined && trustedCertificates === undefined
 			? undefined
 			: {
-					ca: [
+					secureContext: trustContext([
 						...(trustedCertificates ?? egressDefaultCaCertificates()),
 						...(egress.caFile === undefined
 							? []
 							: [readFileSync(egress.caFile, "utf8")]),
-					],
+					]),
 				};
 	if (egress.proxy === undefined && tls === undefined) return undefined;
 	return egress.proxy === undefined
@@ -138,6 +138,17 @@ function limitedProxyClientFactory(
 		});
 		return client;
 	};
+}
+
+const trustContexts = new Map<string, tls.SecureContext>();
+
+function trustContext(ca: readonly string[]): tls.SecureContext {
+	const key = ca.join("\n");
+	const known = trustContexts.get(key);
+	if (known !== undefined) return known;
+	const created = tls.createSecureContext({ ca: [...ca] });
+	trustContexts.set(key, created);
+	return created;
 }
 
 function egressDefaultCaCertificates(): readonly string[] {

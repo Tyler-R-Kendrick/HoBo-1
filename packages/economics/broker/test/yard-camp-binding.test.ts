@@ -1,6 +1,6 @@
+import { cloneAsJson } from "@hobo/core/json";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { cloneAsJson } from "../src/json.js";
 import {
 	createLocalHostCatalog,
 	LOCAL_HOST_PROVIDER_ID,

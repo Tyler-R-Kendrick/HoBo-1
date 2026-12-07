@@ -1,4 +1,5 @@
-import { isJsonArray, type JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonArray } from "@hobo/core/json-value";
 
 export const AWS_EVENT_STORE_RESOLVER_ID = "aws.yard.event-store/v1" as const;
 

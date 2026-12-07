@@ -38,16 +38,22 @@ const mainGate = workflow.slice(
 );
 const mainGateFinish = workflow.slice(
 	workflow.indexOf("\n  main_gate_finish:"),
-	workflow.indexOf("\n  data-live:"),
+	workflow.indexOf("\n  hobo_freight:"),
 );
 const mainGatePlan = workflow.slice(
 	workflow.indexOf("\n  main-gate-plan:"),
-	workflow.indexOf("\n  main-gate:"),
+	workflow.indexOf("\n  relay-main-gate:"),
 );
-const pullRequestSecretScan =
-	workflow
-		.slice(workflow.indexOf("\n  secret-scan:"))
-		.split(/\n {2}[a-z0-9_-]+:\n/u)[1] ?? "";
+const laneFile = (name: string): string =>
+	readFileSync(
+		join(import.meta.dirname, "..", "..", "scripts/ci/lanes", name),
+		"utf8",
+	);
+const pullRequestSecretScan = laneFile("secret-scan.sh");
+const laneBuckets =
+	readFileSync(".github/workflows/lane-bucket.yml", "utf8")
+		.split("\n  lane:\n")[1]
+		?.split(/\n {2}[a-z0-9_-]+:\n/u)[0] ?? "";
 
 describe("planMainBetterleaksScan", () => {
 	it("bounds a main push to the landed range without fetching every blob", () => {
@@ -602,8 +608,20 @@ describe("pull request secret scan wiring", () => {
 	it("prefetches the PR range before betterleaks so a reused partial clone cannot scan zero bytes", () => {
 		assert.match(
 			pullRequestSecretScan,
-			/scripts\/ci\/betterleaks-main-scan\.mts\s+--range "\$\{\{ github\.event\.pull_request\.base\.sha \}\}\.\.\$\{\{ github\.sha \}\}"/u,
+			/scripts\/ci\/betterleaks-main-scan\.mts[\s\\]+--range "\$\{PR_BASE_SHA:-\}\.\.\$\(git rev-parse HEAD\)"/u,
 		);
 		assert.equal(pullRequestSecretScan.includes("betterleaks git"), false);
+		assert.ok(
+			pullRequestSecretScan.indexOf("secret-scan.scope.sh") <
+				pullRequestSecretScan.indexOf("betterleaks-main-scan.mts"),
+		);
+		assert.match(
+			laneBuckets,
+			/^ {6}PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$/mu,
+		);
+		const lane = JSON.parse(laneFile("secret-scan.json"));
+		assert.deepEqual(lane.events, ["pull_request"]);
+		assert.deepEqual(lane.needs.tools, ["betterleaks"]);
+		assert.deepEqual(lane.jobs, ["secret-scan"]);
 	});
 });

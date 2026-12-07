@@ -1,4 +1,6 @@
 import type { BindleRequirements } from "@hobo/bindles";
+import type { JsonObject, JsonValue } from "@hobo/core";
+import type { JsonBag } from "@hobo/core/json";
 import {
 	BINDING_UNAVAILABLE_REMEDIATION,
 	type BindingResolvedEvent,
@@ -19,7 +21,6 @@ import {
 	type TrustPolicy,
 	tryParseProfileId,
 } from "@hobo/manifest-profiles";
-import type { JsonBag, JsonObject, JsonValue } from "../json.js";
 import type { PlanRemediation } from "../plan-types.js";
 import type { ResourceDefinition } from "../registry/catalog.js";
 import { profileCatalogHash } from "../registry/profile-receipt.js";

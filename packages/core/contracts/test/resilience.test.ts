@@ -17,10 +17,10 @@
  * `Math.random` in there would make the facts unreproducible and every replay
  * a new set of timings.
  */
-import { describe, expect, it } from "vitest";
 
+import type { JsonObject } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import type { EffectSpec } from "../src/effects.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	applyResilienceProfile,
 	computeDelay,

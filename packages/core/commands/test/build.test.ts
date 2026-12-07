@@ -1,6 +1,7 @@
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { runCodegen } from "../src/codegen/run-codegen.js";
 import {
@@ -9,7 +10,6 @@ import {
 	createHoboCli,
 	writeBuildFixtureProject,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 function createFixtureCli() {
 	return createHoboCli({

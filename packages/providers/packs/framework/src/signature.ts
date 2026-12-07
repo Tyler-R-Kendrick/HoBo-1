@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
-
-import { PackError } from "./errors.js";
 import {
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { PackError } from "./errors.js";
 
 export const PACK_SIGNATURE_ALGORITHMS = [
 	"ed25519",

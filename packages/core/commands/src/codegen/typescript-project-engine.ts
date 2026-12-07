@@ -11,9 +11,10 @@ import {
 	sep,
 } from "node:path";
 import { create } from "@bufbuild/protobuf";
-import { type BuildOptions, build as bundle } from "esbuild";
+import type { BuildOptions } from "esbuild";
 import { stableStringify } from "ts-autocode-grounding";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 import {
 	type AmbientTrainableClass,
 	scanAmbientTrainableSources,
@@ -87,7 +88,7 @@ export function sourceCandidate(
 
 function diagnosticsText(diagnostics: readonly ts.Diagnostic[]): string[] {
 	return diagnostics.map((diagnostic) => {
-		const message = ts.flattenDiagnosticMessageText(
+		const message = typescript.flattenDiagnosticMessageText(
 			diagnostic.messageText,
 			"\n",
 		);
@@ -117,11 +118,17 @@ function sourceOverlay(
 	return files;
 }
 
-const sharedDeclarations = createDeclarationCache();
+let sharedDeclarations: DeclarationCache | undefined;
+
+function sharedDeclarationCache(): DeclarationCache {
+	sharedDeclarations ??= createDeclarationCache();
+	return sharedDeclarations;
+}
 
 function isDefaultLibrary(file: string, options: ts.CompilerOptions): boolean {
 	return (
-		dirname(resolve(file)) === dirname(ts.getDefaultLibFilePath(options)) &&
+		dirname(resolve(file)) ===
+			dirname(typescript.getDefaultLibFilePath(options)) &&
 		/^lib\..*\.d\.ts$/u.test(basename(file))
 	);
 }
@@ -140,13 +147,13 @@ function isSharedDeclaration(
 export function overlayCompilerHost(
 	options: ts.CompilerOptions,
 	files: ReadonlyMap<string, string>,
-	declarations: DeclarationCache = sharedDeclarations,
+	declarations: DeclarationCache = sharedDeclarationCache(),
 ): ts.CompilerHost {
-	const host = ts.createCompilerHost(options, true);
+	const host = typescript.createCompilerHost(options, true);
 	const readFile = host.readFile.bind(host);
 	const fileExists = host.fileExists.bind(host);
 	const directoryExists =
-		host.directoryExists?.bind(host) ?? ts.sys.directoryExists;
+		host.directoryExists?.bind(host) ?? typescript.sys.directoryExists;
 	const getSourceFile = host.getSourceFile.bind(host);
 	host.readFile = (file) => files.get(resolve(file)) ?? readFile(file);
 	host.fileExists = (file) => files.has(resolve(file)) || fileExists(file);
@@ -161,7 +168,7 @@ export function overlayCompilerHost(
 	) => {
 		const content = files.get(resolve(file));
 		if (content !== undefined)
-			return ts.createSourceFile(file, content, languageVersion, true);
+			return typescript.createSourceFile(file, content, languageVersion, true);
 		if (shouldCreateNewSourceFile || !isSharedDeclaration(file, options))
 			return getSourceFile(
 				file,
@@ -191,22 +198,22 @@ function loadProgram(
 ): ts.Program {
 	const configFile = join(root, "tsconfig.json");
 	let options: ts.CompilerOptions = {
-		target: ts.ScriptTarget.ES2022,
-		module: ts.ModuleKind.NodeNext,
-		moduleResolution: ts.ModuleResolutionKind.NodeNext,
+		target: typescript.ScriptTarget.ES2022,
+		module: typescript.ModuleKind.NodeNext,
+		moduleResolution: typescript.ModuleResolutionKind.NodeNext,
 		strict: true,
 		types: [],
 		noEmit: true,
 	};
 	let files: readonly string[];
 	if (existsSync(configFile)) {
-		const parsed = ts.getParsedCommandLineOfConfigFile(
+		const parsed = typescript.getParsedCommandLineOfConfigFile(
 			configFile,
 			{},
 			{
-				...ts.sys,
+				...typescript.sys,
 				readFile(file) {
-					const text = ts.sys.readFile(file);
+					const text = typescript.sys.readFile(file);
 					if (text !== undefined) configurationInputs?.add(resolve(file));
 					return text;
 				},
@@ -224,7 +231,7 @@ function loadProgram(
 				"HOBO_CODEGEN_SOURCE_PARSE",
 				"Could not read tsconfig.json",
 			);
-		const errors = ts
+		const errors = typescript
 			.getConfigFileParsingDiagnostics(parsed)
 			.filter((diagnostic) => diagnostic.code !== 18003);
 		if (errors.length)
@@ -236,7 +243,7 @@ function loadProgram(
 		options = { ...parsed.options, noEmit: true };
 		files = parsed.fileNames;
 	} else {
-		files = ts.sys.readDirectory(
+		files = typescript.sys.readDirectory(
 			root,
 			[".ts", ".tsx", ".mts", ".cts"],
 			["**/node_modules/**", "**/.git/**"],
@@ -260,7 +267,7 @@ function loadProgram(
 				)),
 	];
 	const overlay = sourceOverlay(root, overrides);
-	return ts.createProgram(
+	return typescript.createProgram(
 		[...new Set([...roots, ...overlay.keys()])],
 		options,
 		overlayCompilerHost(options, overlay),
@@ -270,12 +277,14 @@ function loadProgram(
 function isErasedDeclaration(declaration: ts.Declaration): boolean {
 	if (declaration.getSourceFile().isDeclarationFile) return false;
 	let node: ts.Node | undefined = declaration;
-	while (node && !ts.isSourceFile(node)) {
+	while (node && !typescript.isSourceFile(node)) {
 		if (
-			ts.canHaveModifiers(node) &&
-			ts
+			typescript.canHaveModifiers(node) &&
+			typescript
 				.getModifiers(node)
-				?.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword)
+				?.some(
+					(modifier) => modifier.kind === typescript.SyntaxKind.DeclareKeyword,
+				)
 		)
 			return true;
 		node = node.parent;
@@ -294,10 +303,10 @@ function erasedExportNames(
 	const names: string[] = [];
 	for (const symbol of checker.getExportsOfModule(module)) {
 		const target =
-			symbol.flags & ts.SymbolFlags.Alias
+			symbol.flags & typescript.SymbolFlags.Alias
 				? checker.getAliasedSymbol(symbol)
 				: symbol;
-		if (!(target.flags & ts.SymbolFlags.Value)) continue;
+		if (!(target.flags & typescript.SymbolFlags.Value)) continue;
 		const declarations = target.declarations ?? [];
 		if (!declarations.length || !declarations.every(isErasedDeclaration))
 			continue;
@@ -325,7 +334,8 @@ function erasedExportNames(
 function commonJsExport(source: ts.SourceFile): ts.Expression | undefined {
 	return source.statements.find(
 		(statement): statement is ts.ExportAssignment =>
-			ts.isExportAssignment(statement) && statement.isExportEquals === true,
+			typescript.isExportAssignment(statement) &&
+			statement.isExportEquals === true,
 	)?.expression;
 }
 
@@ -340,7 +350,7 @@ function runtimeExports(
 	const commonJs = commonJsExport(source);
 	if (commonJs) {
 		let target = checker.getSymbolAtLocation(commonJs);
-		if (target && target.flags & ts.SymbolFlags.Alias)
+		if (target && target.flags & typescript.SymbolFlags.Alias)
 			target = checker.getAliasedSymbol(target);
 		if (
 			target?.declarations?.length &&
@@ -363,7 +373,7 @@ function runtimeExports(
 				{ file: relative(root, source.fileName) },
 			);
 		}
-		if (target && !(target.flags & ts.SymbolFlags.Value))
+		if (target && !(target.flags & typescript.SymbolFlags.Value))
 			throw new CodegenError(
 				"HOBO_CODEGEN_SOURCE_PARSE",
 				"CommonJS export assignment names a type with no runtime value",
@@ -373,11 +383,12 @@ function runtimeExports(
 	const erased = new Set(erasedExportNames(checker, source, root, ambient));
 	return checker.getExportsOfModule(module).filter((symbol) => {
 		const target =
-			symbol.flags & ts.SymbolFlags.Alias
+			symbol.flags & typescript.SymbolFlags.Alias
 				? checker.getAliasedSymbol(symbol)
 				: symbol;
 		return (
-			Boolean(target.flags & ts.SymbolFlags.Value) && !erased.has(symbol.name)
+			Boolean(target.flags & typescript.SymbolFlags.Value) &&
+			!erased.has(symbol.name)
 		);
 	});
 }
@@ -426,14 +437,14 @@ function ambientDecoratorDiagnostic(
 	let within = false;
 	const visit = (node: ts.Node): void => {
 		if (
-			ts.isClassDeclaration(node) &&
+			typescript.isClassDeclaration(node) &&
 			node.name &&
 			names.has(node.name.text) &&
 			position >= node.getStart() &&
 			position < node.end
 		)
 			within = true;
-		ts.forEachChild(node, visit);
+		typescript.forEachChild(node, visit);
 	};
 	visit(diagnostic.file);
 	return within;
@@ -491,7 +502,7 @@ function applicationSources(
 				compilerOptions.outDir ?? inputRoot,
 				emittedPath(
 					relative(inputRoot, source.fileName),
-					compilerOptions.jsx === ts.JsxEmit.Preserve,
+					compilerOptions.jsx === typescript.JsxEmit.Preserve,
 				),
 			);
 			if (emitted === absolute) return source;
@@ -499,7 +510,7 @@ function applicationSources(
 				resolve(
 					emittedPath(
 						source.fileName,
-						compilerOptions.jsx === ts.JsxEmit.Preserve,
+						compilerOptions.jsx === typescript.JsxEmit.Preserve,
 					),
 				) === absolute
 			)
@@ -509,7 +520,7 @@ function applicationSources(
 	};
 	const metadataPath = join(root, "package.json");
 	if (existsSync(metadataPath)) {
-		const metadata = ts.parseJsonText(
+		const metadata = typescript.parseJsonText(
 			metadataPath,
 			readFileSync(metadataPath, "utf8"),
 		).statements[0];
@@ -517,12 +528,13 @@ function applicationSources(
 			value: ts.Expression | undefined,
 			name: string,
 		): ts.Expression | undefined => {
-			if (!value || !ts.isObjectLiteralExpression(value)) return undefined;
+			if (!value || !typescript.isObjectLiteralExpression(value))
+				return undefined;
 			for (const member of value.properties) {
 				if (
-					ts.isPropertyAssignment(member) &&
-					(ts.isIdentifier(member.name) ||
-						ts.isStringLiteralLike(member.name)) &&
+					typescript.isPropertyAssignment(member) &&
+					(typescript.isIdentifier(member.name) ||
+						typescript.isStringLiteralLike(member.name)) &&
 					member.name.text === name
 				)
 					return member.initializer;
@@ -533,18 +545,19 @@ function applicationSources(
 			value: ts.Expression | undefined,
 		): ts.SourceFile | undefined => {
 			if (!value) return undefined;
-			if (ts.isStringLiteralLike(value)) return resolveEntry(value.text);
-			if (ts.isArrayLiteralExpression(value)) {
+			if (typescript.isStringLiteralLike(value))
+				return resolveEntry(value.text);
+			if (typescript.isArrayLiteralExpression(value)) {
 				for (const target of value.elements) {
 					const selected = collect(target);
 					if (selected) return selected;
 				}
-			} else if (ts.isObjectLiteralExpression(value)) {
+			} else if (typescript.isObjectLiteralExpression(value)) {
 				for (const member of value.properties) {
 					if (
-						ts.isPropertyAssignment(member) &&
-						(ts.isIdentifier(member.name) ||
-							ts.isStringLiteralLike(member.name)) &&
+						typescript.isPropertyAssignment(member) &&
+						(typescript.isIdentifier(member.name) ||
+							typescript.isStringLiteralLike(member.name)) &&
 						["node", "import", "default"].includes(member.name.text)
 					) {
 						const selected = collect(member.initializer);
@@ -555,7 +568,7 @@ function applicationSources(
 			return undefined;
 		};
 		const object =
-			metadata && ts.isExpressionStatement(metadata)
+			metadata && typescript.isExpressionStatement(metadata)
 				? metadata.expression
 				: undefined;
 		const exports = property(object, "exports");
@@ -600,24 +613,30 @@ function applicationSources(
 		const edges = graph.get(resolve(source.fileName));
 		const visit = (node: ts.Node): void => {
 			let specifier: ts.Expression | undefined;
-			if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+			if (
+				typescript.isImportDeclaration(node) ||
+				typescript.isExportDeclaration(node)
+			)
 				specifier = node.moduleSpecifier;
 			else if (
-				ts.isImportEqualsDeclaration(node) &&
-				ts.isExternalModuleReference(node.moduleReference)
+				typescript.isImportEqualsDeclaration(node) &&
+				typescript.isExternalModuleReference(node.moduleReference)
 			)
 				specifier = node.moduleReference.expression;
 			else if (
-				ts.isCallExpression(node) &&
-				(node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-					(ts.isIdentifier(node.expression) &&
+				typescript.isCallExpression(node) &&
+				(node.expression.kind === typescript.SyntaxKind.ImportKeyword ||
+					(typescript.isIdentifier(node.expression) &&
 						node.expression.text === "require"))
 			)
 				specifier = node.arguments[0];
-			else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+			else if (
+				typescript.isImportTypeNode(node) &&
+				typescript.isLiteralTypeNode(node.argument)
+			)
 				specifier = node.argument.literal;
-			if (specifier && ts.isStringLiteralLike(specifier)) {
-				const target = ts.resolveModuleName(
+			if (specifier && typescript.isStringLiteralLike(specifier)) {
+				const target = typescript.resolveModuleName(
 					specifier.text,
 					source.fileName,
 					compilerOptions,
@@ -626,7 +645,7 @@ function applicationSources(
 				if (target && graph.has(resolve(target.resolvedFileName)))
 					edges?.add(resolve(target.resolvedFileName));
 			}
-			ts.forEachChild(node, visit);
+			typescript.forEachChild(node, visit);
 		};
 		visit(source);
 	}
@@ -770,7 +789,7 @@ async function bundleRuntimeModules(
 									: undefined;
 							if (direct && overlay.has(direct)) return { path: direct };
 							if (!args.importer) return undefined;
-							const resolved = ts.resolveModuleName(
+							const resolved = typescript.resolveModuleName(
 								args.path,
 								args.importer,
 								program.getCompilerOptions(),
@@ -806,6 +825,7 @@ async function bundleRuntimeModules(
 		};
 		if (existsSync(join(root, "tsconfig.json")))
 			bundleOptions.tsconfig = join(root, "tsconfig.json");
+		const { build: bundle } = await import("esbuild");
 		const result = await bundle(bundleOptions);
 		if (!result.outputFiles)
 			throw new CodegenError(

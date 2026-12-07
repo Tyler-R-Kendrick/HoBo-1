@@ -21,8 +21,9 @@
  * over a name, "the source now resolves to something else" is a scenario with a
  * mechanism behind it rather than a hypothetical.
  */
+
+import { parseJsonValue } from "@hobo/core/json";
 import { redactProviderText, TtlShProviderError } from "./errors.js";
-import { parseJsonValue } from "./json.js";
 import {
 	type ArtifactPayload,
 	isAcknowledgedTemporaryHandoff,

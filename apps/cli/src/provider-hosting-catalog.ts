@@ -1469,6 +1469,13 @@ export const GHCR_BLOB_REDIRECT_HOSTS = Object.freeze([
 
 export const CATALOG_OCI_MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
 export const CATALOG_OCI_CHUNK_BYTES = 32 * 1024 * 1024;
+export const CATALOG_OCI_GHCR_CHUNK_BYTES = 4 * 1024 * 1024;
+
+export function catalogOciChunkBytes(host: string): number {
+	return host === "ghcr.io"
+		? CATALOG_OCI_GHCR_CHUNK_BYTES
+		: CATALOG_OCI_CHUNK_BYTES;
+}
 
 export const CATALOG_REALIZED_PRODUCTS = Object.freeze({
 	npm: NPM_PACKAGE_VERSION_PRODUCT_ID,
@@ -1707,7 +1714,8 @@ export function catalogCampBinding(
 					// artifact store, in chunks past CATALOG_OCI_CHUNK_BYTES.
 					transportBodyEncoding: "latin1",
 					maxBlobBytes: CATALOG_OCI_MAX_BLOB_BYTES,
-					chunkBytes: CATALOG_OCI_CHUNK_BYTES,
+					chunkBytes: catalogOciChunkBytes(host),
+					monolithicBytes: CATALOG_OCI_CHUNK_BYTES,
 					resolveCredential: async (ref: string) => {
 						const secret = await token(ref);
 						return username

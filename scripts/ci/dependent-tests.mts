@@ -144,14 +144,20 @@ export function vitestShardsForUnit(
 	repo?: Repo,
 ): number {
 	if (!VITEST_SHARDABLE_PACKAGES.has(dir)) return 1;
-	if (plan.mode === "scoped" && !plan.full.includes(dir)) return 1;
 	if (repo !== undefined) {
 		const manifest = parseManifest(repo.read(`${dir}/package.json`));
 		const scripts = manifest?.scripts;
 		const test = isObject(scripts) ? scripts.test : undefined;
 		if (!isString(test) || !PLAIN_VITEST.test(test.trim())) return 1;
 	}
-	return vitestShardCountForWeight(workspaceTestSeconds(dir, durations), true);
+	const count = vitestShardCountForWeight(
+		planUnitLoadSeconds(plan, dir, repo, durations),
+		true,
+	);
+	const subset = plan.mode === "scoped" ? plan.subsets.get(dir) : undefined;
+	return subset === undefined
+		? count
+		: Math.min(count, Math.max(1, subset.length));
 }
 
 const SHARD_UNIT_SEPARATOR = "\u0000";
@@ -1166,9 +1172,7 @@ export function planCommands(
 		[...plan.subsets.keys(), ...slices.keys()].map((dir) => `${dir}\0test`),
 	);
 	const planned = graph([
-		...plan.full,
-		...plan.subsets.keys(),
-		...slices.keys(),
+		...new Set([...plan.full, ...plan.subsets.keys(), ...slices.keys()]),
 	]);
 	buildPass(planned);
 	const tasks = planned
@@ -1185,15 +1189,16 @@ export function planCommands(
 			...turboArgs,
 		]);
 	for (const [dir, files] of plan.subsets)
-		commands.push([
-			...test,
-			`--filter=./${dir}`,
-			"--only",
-			parallel,
-			"--",
-			...passWithNoTests(dir),
-			...files,
-		]);
+		if (!slices.has(dir))
+			commands.push([
+				...test,
+				`--filter=./${dir}`,
+				"--only",
+				parallel,
+				"--",
+				...passWithNoTests(dir),
+				...files,
+			]);
 	for (const [dir, spec] of [...slices].sort(([a], [b]) => a.localeCompare(b)))
 		for (const index of [...spec.indexes].sort((a, b) => a - b))
 			commands.push([
@@ -1204,6 +1209,7 @@ export function planCommands(
 				"--",
 				...passWithNoTests(dir),
 				`--shard=${index + 1}/${spec.count}`,
+				...(plan.subsets.get(dir) ?? []),
 			]);
 	return commands;
 }
@@ -1275,11 +1281,7 @@ export function intersectScopedPlanWithTurboAffected(
 	const vitestShards =
 		plan.vitestShards === undefined
 			? undefined
-			: new Map(
-					[...plan.vitestShards].filter(
-						([dir]) => keep(dir) && !subsets.has(dir),
-					),
-				);
+			: new Map([...plan.vitestShards].filter(([dir]) => keep(dir)));
 	for (const dir of affected) {
 		if (!workspaceDirs.has(dir) || full.includes(dir) || subsets.has(dir))
 			continue;

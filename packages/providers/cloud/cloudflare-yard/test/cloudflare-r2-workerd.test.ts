@@ -18,17 +18,24 @@ it("runs the actual bounded object client and proxy over workerd R2 and service 
 		"cloudflare-native-await",
 		"cloudflare-byte-stream",
 		"cloudflare-web-options",
+		"cloudflare-wit-bytes",
 	].map((name) => ({
 		type: "ESModule" as const,
 		path: `${name}.js`,
 		contents: source(name),
 	}));
 	const app = `import { createCloudflareR2Store } from './cloudflare-r2-client.js';
+	import { createCloudflareR2WitHost } from './cloudflare-r2-wit.js';
 	import { cloudflareR2Digest } from './cloudflare-r2-protocol.js';
 	export default {async fetch(request,env) {
 		const path=new URL(request.url).pathname;
 		const store=createCloudflareR2Store(env.PROXY,['read','write','delete']);
+		const wit=createCloudflareR2WitHost(store);
 		try {
+			if(path==='/wit-write') {const body=new Uint8Array([3,4]); return Response.json(await wit.write({name:'wit',contentType:'text/plain',size:2n,digest:await cloudflareR2Digest(body.buffer),body}));}
+			if(path==='/wit-read') {const result=await wit.read('wit'); return Response.json(result.tag==='ok'&&result.val?{tag:result.tag,size:String(result.val.size),body:[...result.val.body]}:result);}
+			if(path==='/wit-delete') return Response.json(await wit.delete('wit'));
+			if(path==='/wit-denied') return Response.json(await createCloudflareR2WitHost(createCloudflareR2Store(env.PROXY,['read'])).delete('wit'));
 			if(path==='/write') {const body=new Uint8Array([0,255,7]); await store.write({name:'雪',contentType:'text/plain; charset=utf-8',size:body.byteLength,digest:await cloudflareR2Digest(body.buffer),body});return new Response(null,{status:204});}
 			if(path==='/read') {const value=await store.read('雪');return Response.json(value&&{...value,body:[...value.body]});}
 			if(path==='/without-content-type') {await store.read('missing-type');return new Response('unexpected');}
@@ -60,6 +67,11 @@ it("runs the actual bounded object client and proxy over workerd R2 and service 
 						type: "ESModule",
 						path: "cloudflare-r2-client.js",
 						contents: source("cloudflare-r2-client"),
+					},
+					{
+						type: "ESModule",
+						path: "cloudflare-r2-wit.js",
+						contents: source("cloudflare-r2-wit"),
 					},
 					protocol,
 					...dependencies,
@@ -94,6 +106,17 @@ it("runs the actual bounded object client and proxy over workerd R2 and service 
 		});
 		const get = (path: string) =>
 			workerd.dispatchFetch(`http://localhost${path}`);
+		expect(await (await get("/wit-write")).json()).toEqual({ tag: "ok" });
+		expect(await (await get("/wit-read")).json()).toEqual({
+			tag: "ok",
+			size: "2",
+			body: [3, 4],
+		});
+		expect(await (await get("/wit-denied")).json()).toEqual({
+			tag: "denied",
+			val: "forbidden",
+		});
+		expect(await (await get("/wit-delete")).json()).toEqual({ tag: "ok" });
 		const written = await get("/write");
 		expect(written.status, await written.clone().text()).toBe(204);
 		expect(await (await get("/read")).json()).toMatchObject({

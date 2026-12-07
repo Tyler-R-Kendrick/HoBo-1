@@ -1,1 +1,1 @@
-export default { test: { include: ['test/authoring/workflow-context-validation.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/authoring/workflow-context-validation.test.ts'] } };

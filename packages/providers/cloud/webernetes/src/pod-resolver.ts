@@ -29,11 +29,12 @@ import {
 	ResolverError,
 	type ResourceResolver,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import {
 	instrumentResolvers,
 	type ResolverTelemetryOptions,
 } from "./delivery-coverage.js";
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
 import {
 	parseWebernetesLocalEndpoint,
 	parseWebernetesStationId,

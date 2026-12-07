@@ -118,12 +118,17 @@ describe("runner store prewarm", () => {
 		assert.equal(calls.length, 0);
 	});
 
-	it("runs on the trunk label for each push to main that changes the lockfile", () => {
+	it("runs on the relay runner for each push to main that changes the lockfile", () => {
 		assert.match(
 			workflow,
 			/push:\n\s+branches: \[main\]\n\s+paths: \[pnpm-lock\.yaml\]/u,
 		);
-		assert.match(workflow, /&& 'hobo-trunk' \|\| 'hobo' \}\}/u);
+		assert.ok(
+			workflow.includes(
+				"    needs: [relay-pnpm-store]\n    if: ${{ !cancelled() && needs.relay-pnpm-store.result == 'success' }}\n    runs-on: ${{ needs.relay-pnpm-store.outputs.runner }}\n",
+			),
+		);
+		assert.doesNotMatch(workflow, /hobo-trunk/u);
 		assert.match(workflow, /permissions:\n\s+contents: read\n/u);
 		assert.doesNotMatch(workflow, /secrets\.|vars\./u);
 		for (const path of [

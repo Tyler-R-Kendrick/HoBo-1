@@ -4,7 +4,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const AUTH_ADAPTER_CONTRACT = "hobo.auth-adapter/v1";
 

@@ -1,6 +1,6 @@
 import type { ProviderPort } from "@hobo/core";
 import { createPortDescriptor } from "@hobo/core";
-import type { JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
 
 export const IAC_TERRAFORM_INTERFACE = "hobo:iac/provider";
 

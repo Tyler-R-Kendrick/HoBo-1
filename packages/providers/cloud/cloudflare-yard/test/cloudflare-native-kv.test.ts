@@ -809,6 +809,36 @@ describe("Cloudflare eventual KV JavaScript subset", () => {
 		expect(native.calls).toEqual([]);
 	});
 
+	it("routes the async WIT host through the scoped KV proxy", async () => {
+		const native = nativeNamespace();
+		const app = appFor("write-only", ["set"], (context) => async () => {
+			const kv = cloudflareBindings(context).kvWit("cache");
+			expect(await kv.set("ok", new Uint8Array([4]))).toEqual({ tag: "ok" });
+			expect(await kv.get("ok")).toEqual({ tag: "denied", val: "forbidden" });
+			expect(await kv.delete("ok")).toEqual({
+				tag: "denied",
+				val: "forbidden",
+			});
+			expect(await kv.set("", new Uint8Array())).toEqual({
+				tag: "denied",
+				val: "invalid-argument",
+			});
+			return new Response("ok");
+		});
+		await bindleCloudflareWorker(app, "web").fetch(
+			new Request("https://app.test"),
+			{
+				HOBO_RESOURCE_0: service({
+					HOBO_KV_MODE: "write-only",
+					HOBO_KV_ALLOW: "set",
+					HOBO_KV_NAMESPACE: native.binding,
+				}),
+			},
+		);
+		expect(native.values.get("ok")).toEqual(new Uint8Array([4]));
+		expect(native.calls).toEqual(["put:ok"]);
+	});
+
 	it("maps and applies real Alchemy Namespace and private proxy Worker resources", async () => {
 		const directory = mkdtempSync(join(tmpdir(), "hobo-cf-kv-"));
 		const before = process.env.ALCHEMY_HOME;
@@ -1444,6 +1474,65 @@ describe("Cloudflare eventual KV JavaScript subset", () => {
 			retiredAndDrained = true;
 			await nextProvider.preview(updatedProgram);
 			await nextProvider.applyWithAdmission(updatedProgram, "update");
+			const writerProxy = created.find(
+				(entry) =>
+					"env" in entry.news &&
+					(entry.news.env as { HOBO_KV_MODE?: string }).HOBO_KV_MODE ===
+						"write-only",
+			);
+			if (writerProxy === undefined)
+				throw new Error("mapped writer proxy missing");
+			const writerBundle = join(directory, "writer-bundle");
+			await Effect.runPromise(
+				Bundle.build(
+					{
+						input: writerMain,
+						platform: "node",
+						resolve: { conditionNames: [...Bundle.NODE_CONDITION_NAMES] },
+						plugins: [],
+					},
+					{
+						dir: writerBundle,
+						format: "esm",
+						entryFileNames: "main.js",
+						codeSplitting: false,
+					},
+				),
+			);
+			const writerWorkerd = new Miniflare({
+				compatibilityDate: "2026-01-01",
+				compatibilityFlags: ["nodejs_compat"],
+				workers: [
+					{
+						name: appWorker.fqn,
+						compatibilityDate: "2026-01-01",
+						compatibilityFlags: ["nodejs_compat"],
+						modules: true,
+						modulesRoot: writerBundle,
+						scriptPath: join(writerBundle, "main.js"),
+						serviceBindings: { HOBO_RESOURCE_0: writerProxy.fqn },
+					},
+					{
+						name: writerProxy.fqn,
+						compatibilityDate: "2026-01-01",
+						modules,
+						kvNamespaces: { HOBO_KV_NAMESPACE: physicalNamespace.fqn },
+						bindings: { HOBO_KV_MODE: "write-only", HOBO_KV_ALLOW: "set" },
+					},
+				],
+			});
+			try {
+				const writerWorker = await writerWorkerd.getWorker(appWorker.fqn);
+				const response = await writerWorker.fetch("https://app.test/");
+				expect(response.status, await response.clone().text()).toBe(200);
+				const namespace = await writerWorkerd.getKVNamespace(
+					"HOBO_KV_NAMESPACE",
+					writerProxy.fqn,
+				);
+				expect(await namespace.get("greeting")).toBe("written");
+			} finally {
+				await writerWorkerd.dispose();
+			}
 			const staleWrite = new Request("https://hobo-kv.internal/set", {
 				method: "POST",
 				headers: { "x-hobo-kv-key": "greeting" },

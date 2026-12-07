@@ -1,4 +1,5 @@
-import { isJsonObject, type JsonObject, type JsonValue } from "../json.js";
+import type { JsonObject, JsonValue } from "@hobo/core";
+import { isJsonObject } from "@hobo/core/json";
 import type { CliFlags } from "../shell/parse.js";
 import type { CliContext } from "../types/envelope.js";
 import { BuildError } from "./errors.js";

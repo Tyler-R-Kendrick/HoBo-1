@@ -1,4 +1,5 @@
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 
 export function sourceDiagnostics(
 	program: ts.Program,
@@ -8,12 +9,12 @@ export function sourceDiagnostics(
 	const keep = (diagnostic: ts.Diagnostic) =>
 		!diagnostic.file || isSource(diagnostic.file.fileName);
 	return [
-		...ts.sortAndDeduplicateDiagnostics(
+		...typescript.sortAndDeduplicateDiagnostics(
 			files
 				.filter((source) => isSource(source.fileName))
 				.flatMap((source) => program.getSyntacticDiagnostics(source)),
 		),
-		...ts.sortAndDeduplicateDiagnostics(
+		...typescript.sortAndDeduplicateDiagnostics(
 			files
 				.filter((source) => !source.isDeclarationFile)
 				.flatMap((source) => program.getSemanticDiagnostics(source)),

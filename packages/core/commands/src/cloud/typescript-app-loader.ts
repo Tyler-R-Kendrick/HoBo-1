@@ -11,15 +11,11 @@ import {
 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type BindleDefinition, bindle } from "@hobo/bindles";
+import type { JsonValue } from "@hobo/core";
+import { isJsonObject, isJsonString, parseJsonValue } from "@hobo/core/json";
 import { textDigest } from "ts-autocode-grounding";
 import { sha256Bytes } from "../build/events.js";
 import { parseBuildManifest } from "../build/parse.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-	parseJsonValue,
-} from "../json.js";
 import { BindleImportError } from "../shell/errors.js";
 
 type AppFetchHandler = (request: Request) => Response | Promise<Response>;

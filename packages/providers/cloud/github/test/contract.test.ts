@@ -16,13 +16,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { HttpTransport } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	GITHUB_PAGES_SITE_PRODUCT_ID,
 	GithubPagesRefusal,
 	githubResolverRegistry,
 } from "../src/index.js";
-import { isJsonObject, isJsonString, type JsonValue } from "../src/json.js";
 import { type Exchange, recordLifecycle } from "./support/lifecycle.js";
 import {
 	githubWorld,

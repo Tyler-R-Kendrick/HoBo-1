@@ -99,7 +99,7 @@ import {
 } from "@hobo/fleet-core";
 import { mintDpopProof } from "@hobo/fleet-core/keys";
 import { createTestAuthority } from "@hobo/fleet-core/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { agentRealizer } from "../src/cd-agent.js";
 import {
 	CD_RUNNER_HOST_ENV,
@@ -114,12 +114,13 @@ import {
 import { agentReconciler, openCdRuntime } from "../src/cd-runtime.js";
 import { openCdStore } from "../src/cd-store.js";
 import { isJsonArray, isJsonObject } from "../src/json.js";
+import { startTlsWorld } from "./evals/support/tls-world.js";
 import {
 	digestOf,
 	imageAt,
 	runnerHostResolvedSet,
 } from "./fixtures/runner-host-fake.js";
-import { agentRunDuration, slow } from "./support/slow.js";
+import { slow } from "./support/slow.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const REPO = join(PACKAGE, "..", "..");
@@ -128,7 +129,7 @@ const MODULE = join(
 	REPO,
 	"packages/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
 );
-const AGENT_RUN_MS = agentRunDuration();
+const AGENT_STOP_BACKSTOP_MS = slow(60_000);
 // SAFETY: the runner fleet's Camp id for host `box` (hobo-ci-runners/<host id>).
 const BOX = "hobo-ci-runners/box" as CampId;
 const FLEET = "hobo-ci-runner-fleet";
@@ -182,14 +183,37 @@ const AGENT_CONFIG = {
 	credentialRef: "owner://HOBO_CI_GHCR_READ_TOKEN",
 };
 
-const dirs: string[] = [];
-afterEach(async () => {
-	for (const dir of dirs.splice(0))
-		await rm(dir, { recursive: true, force: true });
-});
-async function freshDir(): Promise<string> {
+async function stationFeed() {
+	let reached = () => {};
+	let contacted = false;
+	const firstRequest = new Promise<void>((resolve) => {
+		reached = resolve;
+	});
+	const world = await startTlsWorld({
+		"station.invalid": (_request, response) => {
+			contacted = true;
+			reached();
+			response.writeHead(503).end();
+		},
+	});
+	return {
+		firstRequest,
+		contacted: () => contacted,
+		env: {
+			HTTPS_PROXY: world.proxyUrl,
+			HTTP_PROXY: world.proxyUrl,
+			NO_PROXY: "",
+			NODE_EXTRA_CA_CERTS: world.caBundle,
+		},
+		close: () => world.close(),
+	};
+}
+
+async function freshDir(
+	onFinished: typeof onTestFinished = onTestFinished,
+): Promise<string> {
 	const dir = await mkdtemp(join(tmpdir(), "cd-runner-fleet-"));
-	dirs.push(dir);
+	onFinished(() => rm(dir, { recursive: true, force: true }));
 	return dir;
 }
 
@@ -314,6 +338,7 @@ function deploy(
 					PATH: process.env.PATH ?? "",
 					HOME: home,
 					HOBO_HOME: home,
+					TMPDIR: home,
 					NODE_NO_WARNINGS: "1",
 					HOBO_CD_TOPOLOGY: MODULE,
 					...env,
@@ -349,6 +374,7 @@ function runAgentFor(
 	argv: readonly string[],
 	env: Readonly<Record<string, string>>,
 	ms: number,
+	ready?: Promise<void>,
 ): Promise<Envelope & { exitedEarly: boolean }> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(
@@ -360,6 +386,7 @@ function runAgentFor(
 					PATH: process.env.PATH ?? "",
 					HOME: home,
 					HOBO_HOME: home,
+					TMPDIR: home,
 					NODE_NO_WARNINGS: "1",
 					...env,
 				},
@@ -369,10 +396,13 @@ function runAgentFor(
 		let stdout = "";
 		let stderr = "";
 		let exitedEarly = true;
-		const timer = setTimeout(() => {
+		const stop = () => {
+			if (child.exitCode !== null || child.signalCode !== null) return;
 			exitedEarly = false;
 			child.kill("SIGTERM");
-		}, ms);
+		};
+		const timer = setTimeout(stop, ms);
+		void ready?.then(stop);
 		child.stdout.on("data", (chunk: Buffer) => {
 			stdout += chunk.toString();
 		});
@@ -416,69 +446,21 @@ it.runIf(Boolean(process.env.CI) && !existsSync(BIN))(
 	},
 );
 
-describe.skipIf(!existsSync(BIN))(
-	"the runner fleet through the built binary",
-	{ timeout: slow(Math.max(180_000, AGENT_RUN_MS * 2 + 60_000)) },
-	() => {
-		it("refuses agent enrollment without a fleet authority and a token on the command line, and decides the fleet's Placement fail-closed", async () => {
-			const home = await freshDir();
-			const applied = await deploy(home, [
-				"pipeline",
-				"apply",
-				"--file",
-				MODULE,
-			]);
-			expect(applied.ok, applied.message).toBe(true);
-
-			const token = await deploy(home, [
-				"agent",
-				"token",
-				"--camp-set",
-				FLEET,
-				"--camp",
-				BOX,
-			]);
-			expect(token.ok).toBe(false);
-			expect(token.code).toBe("fleet-unavailable");
-
-			// The module's Rail approves the fleet's provider: placement no longer
-			// refuses rail-providers-unknown. The box has not contacted the Station
-			// yet, so it is tainted unreachable and nothing is placed: fail closed.
-			const decided = await deploy(home, [
-				"placement",
-				"decide",
-				FLEET,
-				"--pipeline",
-				FLEET,
-				"--node",
-				"fleet",
-				"--station",
-				"local",
-			]);
-			expect(decided.ok).toBe(false);
-			expect(decided.code).toBe("placement-unsatisfiable");
-
-			// The same Camps without the module's Rail: placement fails closed.
-			const camps = join(home, "camps-only.json");
-			const hosts = parseRunnerHosts(
-				await readFile(
-					join(
-						REPO,
-						"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
-					),
-					"utf8",
-				),
-			);
-			if (!hosts.ok) throw new Error("hosts.json does not parse");
-			await writeFile(
-				camps,
-				JSON.stringify({
-					camps: runnerFleetTopology(hosts.value, { stationId: "" }),
-				}),
-			);
-			const railless = await deploy(
-				home,
-				[
+describe
+	.skipIf(!existsSync(BIN))
+	.concurrent(
+		"the runner fleet through the built binary",
+		{ timeout: slow(180_000) },
+		() => {
+			it("refuses agent enrollment without a fleet authority and a token on the command line, and decides the fleet's Placement fail-closed", async ({
+				onTestFinished,
+			}) => {
+				const [home, tokenHome, raillessHome] = await Promise.all([
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+				]);
+				const decideArgs = [
 					"placement",
 					"decide",
 					FLEET,
@@ -488,81 +470,143 @@ describe.skipIf(!existsSync(BIN))(
 					"fleet",
 					"--station",
 					"local",
-				],
-				{ HOBO_CD_TOPOLOGY: camps },
-			);
-			expect(railless.code).toBe("rail-providers-unknown");
-		});
+				];
+				const camps = join(raillessHome, "camps-only.json");
+				const hosts = parseRunnerHosts(
+					await readFile(
+						join(
+							REPO,
+							"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
+						),
+						"utf8",
+					),
+				);
+				if (!hosts.ok) throw new Error("hosts.json does not parse");
+				await writeFile(
+					camps,
+					JSON.stringify({
+						camps: runnerFleetTopology(hosts.value, { stationId: "" }),
+					}),
+				);
+				const applyThen = (where: string, next: () => Promise<Envelope>) =>
+					deploy(where, ["pipeline", "apply", "--file", MODULE]).then(
+						async (applied) => [applied, await next()] as const,
+					);
+				const [[applied, decided], [tokenApplied, token], [, railless]] =
+					await Promise.all([
+						applyThen(home, () => deploy(home, decideArgs)),
+						applyThen(tokenHome, () =>
+							deploy(tokenHome, [
+								"agent",
+								"token",
+								"--camp-set",
+								FLEET,
+								"--camp",
+								BOX,
+							]),
+						),
+						applyThen(raillessHome, () =>
+							deploy(raillessHome, decideArgs, { HOBO_CD_TOPOLOGY: camps }),
+						),
+					]);
+				expect(tokenApplied.ok, tokenApplied.message).toBe(true);
+				expect(applied.ok, applied.message).toBe(true);
 
-		it("agent run on a box worker wires the worker's job ports and runs, and so does a local runner", async () => {
-			const home = await freshDir();
-			const keys = agentKeys();
-			const keyFile = join(home, "agent.jwk.json");
-			const svidFile = join(home, "agent.svid");
-			const config = join(home, "agent.runner-host.json");
-			const workerDir = join(home, "worker");
-			await mkdir(workerDir);
-			await writeFile(keyFile, JSON.stringify(keys.privateJwk));
-			await writeFile(svidFile, "");
-			await writeFile(
-				config,
-				JSON.stringify({
-					...AGENT_CONFIG,
-					worker: { database: join(workerDir, "worker.sqlite") },
-				}),
-			);
-			const argv = [
-				"agent",
-				"run",
-				"--feed",
-				"https://station.invalid/v1/cd/",
-				"--reconciler",
-				"rec_box",
-				"--key-file",
-				keyFile,
-				"--svid-file",
-				svidFile,
-				"--camp",
-				BOX,
-			];
-			const without = await deploy(home, argv);
-			expect(without.code).toBe("compose-realizer-missing");
-			// The box worker: every port is wired, so the agent loop starts (the
-			// Station here is unreachable, so it never converges) and stops
-			// cleanly on SIGTERM rather than refusing.
-			const runner = await runAgentFor(
-				home,
-				argv.slice(2),
-				{ HOBO_CD_TOPOLOGY: MODULE, [CD_RUNNER_HOST_ENV]: config },
-				AGENT_RUN_MS,
-			);
-			expect(runner.exitedEarly, runner.message).toBe(false);
-			expect(runner.ok, runner.message).toBe(true);
-			expect(pick(runner.data, "reconcilerId")).toBe("rec_box");
+				expect(token.ok).toBe(false);
+				expect(token.code, token.message).toBe("fleet-unavailable");
 
-			// A local runner: its controller is a process its supervisor runs,
-			// and its runner's GitHub presence is read from its state directory
-			// (runner-presence.json). Every port is wired, so the loop starts.
-			await writeFile(
-				config,
-				JSON.stringify({
-					...AGENT_CONFIG,
-					hostKind: "developer-device",
-					worker: { directory: workerDir },
-					controller: { mode: "process", releases: join(home, "releases") },
-				}),
-			);
-			const local = await runAgentFor(
-				home,
-				argv.slice(2),
-				{ HOBO_CD_TOPOLOGY: MODULE, [CD_RUNNER_HOST_ENV]: config },
-				AGENT_RUN_MS,
-			);
-			expect(local.exitedEarly, local.message).toBe(false);
-			expect(local.ok, local.message).toBe(true);
-		});
-	},
-);
+				expect(decided.ok).toBe(false);
+				expect(decided.code).toBe("placement-unsatisfiable");
+
+				expect(railless.code).toBe("rail-providers-unknown");
+			});
+
+			it("agent run on a box worker wires the worker's job ports and runs, and so does a local runner", async ({
+				onTestFinished,
+			}) => {
+				const home = await freshDir(onTestFinished);
+				const keys = agentKeys();
+				const keyFile = join(home, "agent.jwk.json");
+				const svidFile = join(home, "agent.svid");
+				const config = join(home, "agent.runner-host.json");
+				const workerDir = join(home, "worker");
+				await mkdir(workerDir);
+				await writeFile(keyFile, JSON.stringify(keys.privateJwk));
+				await writeFile(svidFile, "");
+				await writeFile(
+					config,
+					JSON.stringify({
+						...AGENT_CONFIG,
+						worker: { database: join(workerDir, "worker.sqlite") },
+					}),
+				);
+				const argv = [
+					"agent",
+					"run",
+					"--feed",
+					"https://station.invalid/v1/cd/",
+					"--reconciler",
+					"rec_box",
+					"--key-file",
+					keyFile,
+					"--svid-file",
+					svidFile,
+					"--camp",
+					BOX,
+				];
+				const localConfig = join(home, "agent.local-runner.json");
+				await writeFile(
+					localConfig,
+					JSON.stringify({
+						...AGENT_CONFIG,
+						hostKind: "developer-device",
+						worker: { directory: workerDir },
+						controller: { mode: "process", releases: join(home, "releases") },
+					}),
+				);
+				const [boxFeed, localFeed, boxHome, localHome] = await Promise.all([
+					stationFeed(),
+					stationFeed(),
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+				]);
+				const [without, runner, local] = await Promise.all([
+					deploy(home, argv),
+					runAgentFor(
+						boxHome,
+						argv.slice(2),
+						{
+							HOBO_CD_TOPOLOGY: MODULE,
+							[CD_RUNNER_HOST_ENV]: config,
+							...boxFeed.env,
+						},
+						AGENT_STOP_BACKSTOP_MS,
+						boxFeed.firstRequest,
+					).finally(boxFeed.close),
+					runAgentFor(
+						localHome,
+						argv.slice(2),
+						{
+							HOBO_CD_TOPOLOGY: MODULE,
+							[CD_RUNNER_HOST_ENV]: localConfig,
+							...localFeed.env,
+						},
+						AGENT_STOP_BACKSTOP_MS,
+						localFeed.firstRequest,
+					).finally(localFeed.close),
+				]);
+				expect(without.code).toBe("compose-realizer-missing");
+				expect(runner.exitedEarly, runner.message).toBe(false);
+				expect(runner.ok, runner.message).toBe(true);
+				expect(pick(runner.data, "reconcilerId")).toBe("rec_box");
+				expect(boxFeed.contacted()).toBe(true);
+
+				expect(local.exitedEarly, local.message).toBe(false);
+				expect(local.ok, local.message).toBe(true);
+				expect(localFeed.contacted()).toBe(true);
+			});
+		},
+	);
 
 /** A loopback "HTTPS" transport into the Station's own delivery feed. */
 function loopback(

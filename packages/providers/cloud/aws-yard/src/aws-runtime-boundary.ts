@@ -2,6 +2,7 @@ import type { Credentials } from "@distilled.cloud/aws/Credentials";
 import {
 	type BoundaryBox,
 	createBoundaryDeferred,
+	observeBoundary,
 	raceBoundary,
 } from "@hobo/iac-alchemy/node-runtime-boundary";
 import * as Effect from "effect/Effect";
@@ -16,6 +17,7 @@ const cancel = clearTimeout;
 const freeze = Object.freeze;
 const runCallback = Effect.runCallback;
 const isSuccess = Exit.isSuccess;
+const now = performance.now.bind(performance);
 
 export function createAwsRuntimeBoundary<Operation extends string>(options: {
 	readonly layer: Layer.Layer<Credentials | HttpClient.HttpClient>;
@@ -39,6 +41,31 @@ export function createAwsRuntimeBoundary<Operation extends string>(options: {
 		inFlight++;
 		const completion = createBoundaryDeferred<T>();
 		const deadline = createBoundaryDeferred<T>();
+		const pending = raceBoundary(completion.promise, deadline.promise);
+		const expiresAt = now() + AWS_RUNTIME_DEADLINE_MS;
+		let expired = false;
+		let armed = false;
+		let timer: ReturnType<typeof schedule>;
+		try {
+			timer = schedule(() => {
+				expired = true;
+				if (armed) deadline.reject(undefined);
+			}, AWS_RUNTIME_DEADLINE_MS);
+			armed = true;
+		} catch {
+			inFlight--;
+			throw options.unavailable(operation);
+		}
+		const cancelTimer = () => {
+			try {
+				cancel(timer);
+			} catch {}
+		};
+		if (expired || now() >= expiresAt) {
+			inFlight--;
+			cancelTimer();
+			throw options.unavailable(operation);
+		}
 		try {
 			runCallback(effect.pipe(Effect.provide(options.layer)), {
 				onExit(exit) {
@@ -48,20 +75,23 @@ export function createAwsRuntimeBoundary<Operation extends string>(options: {
 				},
 			});
 		} catch {
+			cancelTimer();
+			observeBoundary(
+				pending,
+				() => {},
+				() => {},
+			);
 			throw options.unavailable(operation);
 		}
-		const timer = schedule(
-			() => deadline.reject(undefined),
-			AWS_RUNTIME_DEADLINE_MS,
-		);
 		try {
-			const result = await raceBoundary(completion.promise, deadline.promise);
+			const result = await pending;
+			if (expired || now() >= expiresAt) throw options.unavailable(operation);
 			beforeReturn(operation, key);
 			return result;
 		} catch {
 			throw options.unavailable(operation);
 		} finally {
-			cancel(timer);
+			cancelTimer();
 		}
 	};
 	return freeze({ run, beforeReturn });

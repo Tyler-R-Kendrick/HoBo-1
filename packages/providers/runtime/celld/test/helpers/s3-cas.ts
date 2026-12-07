@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { isJsonString } from "../../src/json.js";
+import { isJsonString } from "@hobo/core/json";
 
 export interface S3Object {
 	bytes: Buffer;

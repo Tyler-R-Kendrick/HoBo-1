@@ -1,18 +1,17 @@
 import { createClaimableOperationKeyDeriver } from "@hobo/core";
+import { parseJsonValue } from "@hobo/core/json";
 /**
  * The one test that would catch every other mistake in this package: take the
  * artifacts that actually leave — plan, receipt, facts, binding, errors — and
  * scan the serialized bytes for anything credential-shaped.
  */
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryIdempotencyStore,
 	createNeonClient,
 } from "../src/client.js";
 import { createNeonClaimableDatabaseDriver } from "../src/driver.js";
 import { NeonProviderError } from "../src/errors.js";
-import { parseJsonValue } from "../src/json.js";
 import {
 	scanForCredentialMaterial,
 	toProviderFacts,

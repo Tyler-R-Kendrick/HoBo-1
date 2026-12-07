@@ -70,9 +70,9 @@ import {
 	runOrchestrator,
 } from "@hobo/control-plane";
 import type { EventEnvelope, EventStore, PrincipalRef } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { stableStringify } from "../src/build/events.js";
 import { campIdOf } from "../src/cloud/yard-client.js";
-import type { JsonValue } from "../src/json.js";
 
 export type DeliverySlice = Pick<
 	ContinuousDelivery,

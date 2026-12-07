@@ -4,6 +4,8 @@ import type {
 	TransportRequest,
 	TransportResponse,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	createRailwayDeploymentClient,
@@ -11,13 +13,6 @@ import {
 	RAILWAY_SERVICE_PRODUCT_ID,
 	railwayResolverRegistry,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-} from "../src/json.js";
 
 const TOKEN = "private-test-project-token";
 const options = {

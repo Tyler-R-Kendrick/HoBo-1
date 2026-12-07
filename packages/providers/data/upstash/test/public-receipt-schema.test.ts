@@ -3,13 +3,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	createInMemoryIdempotencyStore,
 	createUpstashClient,
 } from "../src/client.js";
 import { createUpstashTemporaryRedisDriver } from "../src/driver.js";
-import { isJsonObject, type JsonValue, parseJsonValue } from "../src/json.js";
 import { toProviderFacts, toProvisionReceipt } from "../src/receipt.js";
 import {
 	createStubCustody,

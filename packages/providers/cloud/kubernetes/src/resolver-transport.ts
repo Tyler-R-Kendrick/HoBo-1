@@ -47,8 +47,8 @@ import {
 	type HttpTransport,
 	type TransportGuardPolicy,
 } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json";
 import { KubernetesProviderError } from "./errors.js";
-import { isJsonString } from "./json.js";
 
 /**
  * The API roots the resolvers address. Written out rather than derived, so

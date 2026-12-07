@@ -1,0 +1,25 @@
+{
+  "id": "pr-gate-validation",
+  "name": "PR impact validation",
+  "from": ".github/workflows/hobo-ci.yml#pr_gate_validation",
+  "events": [
+    "pull_request",
+    "merge_group"
+  ],
+  "turbo": true,
+  "seconds": 130,
+  "needs": {
+    "install": true,
+    "browser": true,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 35,
+  "notes": "Attestation job id pr_gate_validation. Old job if: pr_gate_plan succeeded and, on merge_group, route output pr-fabric-green != 'true'. Merge-group S0 scope is recomputed from CI_BASE via lib/bases.sh; the proven-tree narrowing needs PROVEN_BASE/PROVEN_TREE/PROVEN_RUN/PROVEN_PR (route outputs proven-*) exported to the lane, otherwise it falls back to the full merge-group base (wider, never narrower). DCO check is advisory (continue-on-error) and reads GITHUB_BASE_REF. Old job waited for ci-runner-image. seconds is the old job's time less setup at p75 over 35 successful runs (median 64 s, p90 196 s; p75 run 47702472802, job 146249980861).",
+  "jobs": [
+    "pr_gate_validation"
+  ]
+}

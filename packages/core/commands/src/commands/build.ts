@@ -9,6 +9,7 @@ import {
 	FREIGHT_MANIFEST_SCHEMA,
 	FreightManifestRecordSchema,
 } from "@hobo/cd-core";
+import type { JsonObject } from "@hobo/core";
 import { BuildError, remediationFor } from "../build/errors.js";
 import type {
 	ArtifactKind as BuildArtifactKind,
@@ -25,7 +26,6 @@ import {
 	type YardDelivery,
 	type YardSession,
 } from "../cloud/yard-client.js";
-import type { JsonObject } from "../json.js";
 import type { CommandModule } from "../shell/registry.js";
 import type { CommandResult } from "../types/envelope.js";
 

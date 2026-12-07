@@ -17,6 +17,12 @@ import {
 	type TransportResponse,
 } from "@hobo/core";
 import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
+import {
 	type RailwayDeploymentIdentity,
 	RailwayDeploymentIdentitySchema,
 } from "./_generated/deployment_identity_pb.js";
@@ -24,14 +30,6 @@ import {
 	instrumentResolvers,
 	type ResolverTelemetryOptions,
 } from "./delivery-coverage.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "./json.js";
 
 // public-contract: Railway's authenticated service product, keyed by the resolver registry.
 export const RAILWAY_SERVICE_PRODUCT_ID = "railway.service/v1";

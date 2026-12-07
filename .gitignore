@@ -48,6 +48,7 @@ sandboxes/
 packages/providers/ci/gh-actions/deploy/ci-runner/oci-layout/
 packages/providers/ci/gh-actions/deploy/ci-runner/base/playwright-cache/*
 !packages/providers/ci/gh-actions/deploy/ci-runner/base/playwright-cache/.gitkeep
+packages/providers/ci/gh-actions/deploy/ci-runner/base/mise
 # Local mise install cache (commit turbo lock sidecars under .mise/locks/)
 .mise/*
 !.mise/locks/

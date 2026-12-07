@@ -34,17 +34,12 @@ import {
 	type ResourceResolver,
 	type TransportResponse,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import {
 	instrumentResolvers,
 	type ResolverTelemetryOptions,
 } from "./delivery-coverage.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 
 // public-contract: the Convex Cloud deployment hosting product id.
 export const CONVEX_CLOUD_DEPLOYMENT_PRODUCT_ID = "convex.cloud-deployment/v1";

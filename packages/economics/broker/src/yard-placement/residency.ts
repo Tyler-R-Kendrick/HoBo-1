@@ -1,5 +1,5 @@
 import { parseDataClassification, parseJurisdictionId } from "@hobo/core";
-import { isJsonString, type JsonValue } from "../json.js";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 import type { YardLayout } from "./types.js";
 
 export function parseYardResidencyTag(entry: JsonValue | undefined) {

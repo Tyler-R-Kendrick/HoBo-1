@@ -39,7 +39,7 @@ const JOB_CLASSES = {
 	"CI fabric contract guard": "light",
 	"Secret scan": "light",
 	"Pricing release contract (static)": "light",
-	"Attest GHCR images": "light",
+	"Attest GHCR OCI images": "light",
 	"Attest hobo-code GHCR image": "light",
 	"CI runner image (mise oci)": "heavy",
 	// Planning is Node-only (turbo plan + cache upload); light admission avoids a 4096 MiB hold on thin main runs.

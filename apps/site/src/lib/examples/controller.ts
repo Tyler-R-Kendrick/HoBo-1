@@ -93,7 +93,7 @@ export const SHIP_LOCKED_DEPLOY_LABEL = "Locked — deploy stations first";
 export const SHIP_GATE_PLAN_LINE = "Deploy at least one station in Pool first.";
 export const SHIP_RUNTIME_MISSING_LABEL = "Pick a local-bridge app";
 export const SHIP_RUNTIME_MISSING_LINE =
-	"Browser WIT runtime is not on this host (Pages omits ~25MB wasm). Pick OpenSaaS or Swaghaus, run `pnpm --filter @hobo/site run examples:bridge`, then reload with ?bridge=http://127.0.0.1:8787.";
+	"Browser WIT runtime is not on this host (Pages omits ~12MB wasm). Pick OpenSaaS or Swaghaus, run `pnpm --filter @hobo/site run examples:bridge`, then reload with ?bridge=http://127.0.0.1:8787.";
 
 export function shipStationsReady(stationCount: number): boolean {
 	return stationCount > 0;

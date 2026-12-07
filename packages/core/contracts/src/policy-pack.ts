@@ -1,3 +1,4 @@
+import type { JsonObject } from "@hobo/core/json";
 import { mustGet } from "@hobo/core/total-access";
 import {
 	createDecision,
@@ -6,7 +7,6 @@ import {
 	POLICY_DECIDED_EVENT_TYPE,
 	POLICY_IR_SCHEMA_VERSION,
 } from "@hobo/policy";
-import type { JsonObject } from "./json.js";
 
 // public-contract: stable exported contract literal
 export const POLICY_PACK_ENGINE_ID = "hobo.contracts/policy-pack@0.1.0";

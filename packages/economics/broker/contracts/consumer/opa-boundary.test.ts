@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import type { JsonValue } from "../../src/json.js";
 
 import { createOpaGatePlane } from "../../src/opa.js";
 import type { FetchLike } from "../../src/planes.js";

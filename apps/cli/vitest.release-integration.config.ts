@@ -7,8 +7,9 @@ export default mergeConfig(
 	rootConfig,
 	defineConfig({
 		test: {
-			fileParallelism: false,
-			maxWorkers: capVitestWorkers(1),
+			pool: "forks",
+			fileParallelism: true,
+			maxWorkers: capVitestWorkers(undefined),
 			server: {
 				deps: {
 					external: [

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isJsonObject } from "../json.js";
+import { isJsonObject } from "@hobo/core/json";
 import { OSCAL_VERSION } from "../oscal-export.js";
 import type { PostureState } from "./evaluate.js";
 

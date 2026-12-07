@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 import type { ComponentBinding, ProviderAnnotation } from "./types.js";
 
 export const WEBAPP_OPTION = "webapp" as const;

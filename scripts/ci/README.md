@@ -55,9 +55,9 @@ workflow carries `github.event_name != 'pull_request' || github.event.pull_reque
 (for example `pr-gate` in `hobo-ci.yml`) run only when the pull request is not a
 draft; their scripts fail closed if prerequisites were skipped without an
 attestation or merge-group PR Fabric reuse. A ready pull request whose gates are
-all green may enter the merge queue; any required failure sends the pull request
-back to draft for in-place fixes, then it is marked ready for review again to
-re-run CI. `decidePrFabricReuse` treats a green workflow conclusion without an
+all green lands (through the admin bypass while the merge queue or the runners are
+broken); a required failure is fixed in place by a push to the same branch, which
+re-runs CI, and the pull request stays ready. `decidePrFabricReuse` treats a green workflow conclusion without an
 executed route job or `pr-fabric-tested` artifact as non-reuseable evidence.
 Contract tests: `scripts/test/draft-pull-request-workflows.test.ts`,
 `scripts/test/pr-fabric-reuse.test.ts`, `scripts/test/merge-group-gate.test.ts`.
@@ -143,41 +143,6 @@ most 30 of that workflow's own runs, read within 15 seconds), else the push's
 answer counts as no green run, never an error. A scheduled run gets no base and
 runs repo-wide.
 
-## Stranded-run reroute
-
-A run routed to a self-hosted or external pool that then stops picking jobs up
-keeps its jobs queued on that label until someone cancels it: the route
-decision is in the route job's output, and re-running failed jobs reuses it.
-`reroute-stranded.mts`, the `reroute` job of
-`.github/workflows/merge-queue-reaper.yml`, runs on a GitHub-hosted runner
-with `actions: write` whenever a `HoBo CI Fabric` run is requested or
-completes, as well as on the five-minute schedule. The schedule alone is not
-enough: in the 24 hours to 2026-12-01 23:30 UTC GitHub started 2 of the
-reaper's 288 scheduled runs, and no fleet probe run in the two hours after the
-probe became schedule-only. The job reads every unfinished routed run
-(the workflows in `ROUTED_WORKFLOW_PATHS`, never the fleet probe) and its jobs,
-plus the fleet probe's newest runs. When the newest fleet probe run is more
-than five minutes old it dispatches one on the default branch
-(`workflow_dispatch`, which the probe workflow's lint allows), so pool health
-evidence stays fresh at no more than one probe per five minutes and never one
-per pull request. It does the same for the provider ledger
-(`ledger-refresh.mts`): when no ledger run is queued or running and the newest
-successful one started more than 50 minutes ago, it dispatches
-`provider-ledger.yml` on the default branch. Routing refuses a ledger older
-than `LEDGER_MAX_AGE_MS`, and between 18:24 and 00:06 UTC on 2026-12-04 GitHub
-started no hourly ledger run, so Blacksmith and Depot were refused for most of
-that time. Its reads of the Actions API retry up to four attempts, waiting 1, 2 and
-4 seconds, on a 5xx or 429 answer or a dropped connection, so one 502 does not fail the job;
-any other 4xx answer fails at once, and writes are never retried. A run is stranded when a job of it has
-waited on a swept label (`runnerRouting.labels` except GitHub-hosted, and every
-external candidate) for five minutes while no job on that label started in the
-last five minutes, or for ten minutes on any swept label. The sweep cancels
-it, waits for the cancel to settle, and re-runs the whole run, so its route job
-chooses again with the abandoned jobs on record, which takes that pool's
-traffic share to 0 until a runner there picks a job up on time. Merge-group
-runs are left to the merge queue; a run already on its third attempt is only
-reported. Each run is recorded as a `hobo-ci-reroute` warning. A manual
-dispatch is a dry run unless `dry-run` is false.
 
 ## Routing replay
 
@@ -316,8 +281,10 @@ run unless `dry-run` is false.
   one at a time, on the full release train only (an `sdk-v` or `cli-v` tag
   ships none of them).
 - The authority and the witness are staged from `@hobo/fleet-authority` with
-  `pnpm deploy`, as `hobo-ci-serve` is. The relay has an empty build context:
-  its Dockerfile fetches the pinned, checksum-verified `iroh-relay` itself.
+  `pnpm deploy`, as `hobo-ci-serve` is. The relay's context holds only the
+  pinned `iroh-relay`, downloaded and checked against its SHA-256 at staging.
+  All three are assembled from the toolchain image without `docker build`
+  (see `docs/release/pipelines.md`).
 - Each image is exported as an OCI image layout and published as release
   Freight through `hobo deploy`, like the train's other images. The realizer is
   the only thing that pushes.
@@ -356,11 +323,7 @@ packages (`RELEASE_CONTRACT_SCRIPT_BUILD_FILTERS` in
 `scripts/lib/release-contract-script-build.mts`) before its vitest list so sparse
 checkouts can load release diagnostics from the compiled `@hobo/cd-release` package
 and compare the broker and core delivery policies using the built broker package.
-When `scripts/ci/attested-jobs.json` changes, bump `SHADOW_PLAN_BLOB` in
-`attestation.mts` to the git blob id
-`scripts/test/attested-jobs.test.ts` asserts. When
-`.github/workflows/hobo-ci.yml` changes, bump `SHADOW_WORKFLOW_BLOB` in
-`attestation.mts` to `git hash-object` of that file; the same test pins it. The
+The
 main-gate **Verify agent plugin attestation** step passes the job
 `GITHUB_TOKEN` (`github.token`) into `agent-plugin:check --verify-attestation`.
 That check shells out to `gh`, which the Agent37 runners do not have on PATH (Fabric
@@ -401,7 +364,8 @@ componentize fails indicates a **host vs WASI/preview2-shim view mismatch** (not
 #2995–#2997 still materialize and byte-compare before componentize). PR job
 `release-pages-browser-wit-smoke` on the **`hobo`** runner runs
 [`build-release-browser-wit-on-runner.mts`](../release/build-release-browser-wit-on-runner.mts) — the same
-prebuild + `examples:runtime` chain as Pages publish, without pushing gh-pages.
+`examples:runtime` script Pages publish runs (the site's `astro build` runs it from an
+`astro:build:start` hook, sharing the examples catalog with page generation), without pushing gh-pages.
 The smoke purges `apps/site/public/examples/runtime`, sets `HOBO_BROWSER_WIT_FORCE_COMPONENTIZE=1`,
 and requires `.cache/browser-wit-componentize/componentize-proof.json` after build (cold
 componentize, not a verified runtime cache hit). Spawn results fail closed on `error`,

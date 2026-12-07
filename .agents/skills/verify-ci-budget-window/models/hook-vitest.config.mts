@@ -1,6 +1,6 @@
 export default {
 	test: {
-		include: [
+		experimental: { fsModuleCache: true }, include: [
 			"test/fleet-start-hook-receipt.test.ts",
 			"test/strict-github-assignment.test.ts",
 			"test/fleet-start-handler.test.ts",

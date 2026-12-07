@@ -10,9 +10,9 @@ import type {
 	ProviderDescriptor,
 	WasmtimeEngine,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { createInProcessWasmtimeEngine } from "./engine/wasmtime.js";
 import { ComponentHostError, ComponentTrapError } from "./errors.js";
-import type { JsonValue } from "./json.js";
 import type { ParsedLinkRequest, ParsedProviderDescriptor } from "./parse.js";
 import { parseLinkRequest, parseProviderDescriptor } from "./parse.js";
 

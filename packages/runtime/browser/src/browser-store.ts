@@ -13,12 +13,12 @@ import type {
 	Subscription,
 } from "@hobo/core";
 import { PersistenceUnavailableError } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	createMemoryNodeSqliteDriver,
 	SqliteJournal,
 } from "@hobo/data-eventstore-sqlite";
 import { detectBrowserPersistence, hasOpfs } from "./detect.js";
-import type { JsonValue } from "./json.js";
 import type {
 	BrowserPersistenceMode,
 	BrowserStorageOpenOptions,

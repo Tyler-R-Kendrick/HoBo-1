@@ -961,20 +961,12 @@ describe("which runs the provider ledger reads", () => {
 	it("reads every workflow that routes runners or names a metered label, and skips the rest", () => {
 		for (const path of [
 			".github/workflows/hobo-ci.yml",
-			".github/workflows/pricing-ci.yml",
-			".github/workflows/provider-ledger.yml",
+			".github/workflows/release-hobo.yml",
 		])
 			assert.equal(unrouted.has(path), false, path);
 		assert.equal(unrouted.has(".github/workflows/actions-lock.yml"), true);
+		assert.equal(unrouted.has(".github/workflows/pricing-ci.yml"), true);
 		assert.ok(unrouted.size > 0);
-	});
-
-	it("checks the workflow files out for the scan", () => {
-		const workflow = readFileSync(
-			new URL(".github/workflows/provider-ledger.yml", root),
-			"utf8",
-		);
-		assert.match(workflow, /^\s+\.github\/workflows\/$/mu);
 	});
 
 	it("advances past skipped runs without reading their jobs or spending the run budget", async () => {

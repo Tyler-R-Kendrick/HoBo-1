@@ -34,6 +34,13 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Stop when a self-hosted runner took a GitHub-hosted job
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: bash "${GITHUB_ACTION_PATH}/runner-binding.sh"
     - name: >-
         Prune job disk on self-hosted when the docker data root or workspace
         has less than HOBO_CI_RUNNER_DISK_HEADROOM_GB free (default 12 GiB)

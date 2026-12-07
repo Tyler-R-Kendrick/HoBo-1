@@ -12,6 +12,7 @@ import {
 	type IacProgram,
 	type IacProvider,
 } from "@hobo/control-plane";
+import type { JsonObject } from "@hobo/core/json";
 import { at, first } from "@hobo/core/total-access";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
@@ -25,7 +26,6 @@ import {
 	createYardClient,
 	type YardRuntime,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const pactPath = join(
 	dirname(fileURLToPath(import.meta.url)),

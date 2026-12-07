@@ -12,8 +12,10 @@
  * trivia: which event types are produced, in what order, and that `occurredAt`
  * is honoured rather than re-stamped.
  */
+
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, type JsonObject } from "../src/json.js";
 
 import {
 	DIGITALOCEAN_EVENT_STORE_RESOLVER_ID,

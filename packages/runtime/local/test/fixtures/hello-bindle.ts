@@ -1,4 +1,4 @@
-import type { JsonValue } from "../../src/json.js";
+import type { JsonValue } from "@hobo/core/json";
 
 export const HELLO_BINDLE_CAPABILITY = "hobo:examples/health-capability@0.1.0";
 

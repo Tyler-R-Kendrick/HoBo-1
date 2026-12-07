@@ -33,8 +33,8 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, ResolverError } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	HETZNER_CLOUD_SERVER_PRODUCT_ID,
 	HETZNER_LOAD_BALANCER_PRODUCT_ID,
@@ -45,7 +45,6 @@ import {
 	hetznerResolverRegistry,
 	redactHetznerText,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 type Rec = JsonObject;
 

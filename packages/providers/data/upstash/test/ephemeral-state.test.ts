@@ -20,7 +20,8 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { type AddressInfo, createServer, Socket } from "node:net";
-
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonString } from "@hobo/core/json-value";
 import {
 	createManualClock,
 	createMemoryRedisExecutor,
@@ -34,19 +35,12 @@ import {
 } from "@hobo/data-kv";
 import { createRespExecutor, type RespExecutor } from "@hobo/data-kv/resp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
 import {
 	createUpstashEphemeralState,
 	resolveUpstashRestEnv,
 	UPSTASH_REST_ENV_PAIRS,
 } from "../src/ephemeral-state.js";
 import { isProviderError } from "../src/errors.js";
-import {
-	isJsonArray,
-	isJsonString,
-	type JsonValue,
-	parseJsonValue,
-} from "../src/json.js";
 import { createUpstashRestExecutor } from "../src/rest-executor.js";
 import {
 	createFetchTransport,

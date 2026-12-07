@@ -5,6 +5,7 @@ export {
 export {
 	AcquireGhMachineSlot,
 	ConnectGhMachine,
+	GhHostedLabelAdvertised,
 	GhMachineConnected,
 	GhMachineNotFound,
 	GhMachinePaused,

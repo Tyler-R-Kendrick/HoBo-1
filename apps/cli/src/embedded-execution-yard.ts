@@ -9,6 +9,7 @@ import * as Provider from "alchemy/Provider";
 import {
 	isResourceOfType,
 	Resource,
+	type ResourceClass,
 	type ResourceLike,
 } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
@@ -45,7 +46,8 @@ type EmbeddedService = Resource<
 	LocalServiceProps,
 	LocalServiceOutput
 >;
-const EmbeddedService = Resource<EmbeddedService>("Hobo.EmbeddedService");
+const EmbeddedService: ResourceClass<EmbeddedService> =
+	Resource<EmbeddedService>("Hobo.EmbeddedService");
 const nativeHosts = new WeakMap<ProviderYard, NativeHost>();
 
 export function embeddedExecutionYard(

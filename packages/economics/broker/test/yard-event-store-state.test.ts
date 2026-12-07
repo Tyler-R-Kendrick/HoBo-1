@@ -27,6 +27,7 @@
  * from a projection it never built.
  */
 
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	emptyYardEventStoreState,
@@ -39,7 +40,6 @@ import {
 	YARD_EVENTS,
 	yardEvent,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const yardOf = (yardId: string) =>
 	localYardInstance({ yardId, ownerTenantId: "t1", providerId: "local" });

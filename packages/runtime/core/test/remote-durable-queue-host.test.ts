@@ -231,3 +231,16 @@ test("the client captures transport methods at construction", async () => {
 		await host.enqueue({ operation: op("abcdefghijklmn01"), message }),
 	).toMatchObject({ tag: "committed" });
 });
+
+test("a remote invalid attempt does not resolve an earlier uncertain operation", async () => {
+	const remote = createDurableQueueWitHost(provider, options);
+	const host = createRemoteDurableQueueWitHost(
+		{ ...remote, enqueue: async () => ({ tag: "invalid-request" }) },
+		options,
+	);
+	const operation = op("abcdefghijklmn09");
+	expect(await host.enqueue({ operation, message })).toEqual({
+		tag: "unknown",
+		val: operation,
+	});
+});

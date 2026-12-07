@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { snapshotDefaultTrust } from "../../src/tls-trust.js";
+import { nodeCaStore, snapshotDefaultTrust } from "../../src/tls-trust.js";
 
 it("uses the effective roots when the runtime exposes them", () => {
 	const read = vi.fn((source: "default" | "bundled" | "extra") => {
 		if (source === "default") return ["fixture-bundled", "fixture-extra"];
 		return source === "bundled" ? ["fixture-bundled"] : ["fixture-extra"];
 	});
-	expect(snapshotDefaultTrust(read)).toEqual([
+	expect(snapshotDefaultTrust(read, "22.23.4", "bundled")).toEqual([
 		"fixture-bundled",
 		"fixture-extra",
 	]);
@@ -16,7 +16,10 @@ it("uses the effective roots when the runtime exposes them", () => {
 it("accepts duplicate roots when all occurrences are accounted for", () => {
 	const read = (source: "default" | "bundled" | "extra") =>
 		source === "default" ? ["fixture-root", "fixture-root"] : ["fixture-root"];
-	expect(snapshotDefaultTrust(read)).toEqual(["fixture-root", "fixture-root"]);
+	expect(snapshotDefaultTrust(read, "22.23.4", "bundled")).toEqual([
+		"fixture-root",
+		"fixture-root",
+	]);
 });
 
 it("refuses when the runtime cannot inspect its effective trust", () => {
@@ -39,9 +42,11 @@ it.each([
 	const read = (source: "default" | "bundled" | "extra") =>
 		source === "extra" ? [] : ["fixture-root"];
 	if (supported)
-		expect(snapshotDefaultTrust(read, version)).toEqual(["fixture-root"]);
+		expect(snapshotDefaultTrust(read, version, "bundled")).toEqual([
+			"fixture-root",
+		]);
 	else
-		expect(() => snapshotDefaultTrust(read, version)).toThrow(
+		expect(() => snapshotDefaultTrust(read, version, "bundled")).toThrow(
 			"This Node runtime has not been verified for effective TLS trust.",
 		);
 });
@@ -72,7 +77,43 @@ it.each([
 		if (source === "default") return effective;
 		return source === "bundled" ? bundled : extra;
 	};
-	expect(() => snapshotDefaultTrust(read)).toThrow(
+	expect(() => snapshotDefaultTrust(read, "22.23.4", "bundled")).toThrow(
 		"This Node runtime cannot verify its effective TLS trust.",
 	);
+});
+
+it("under --use-openssl-ca, takes OpenSSL's roots plus the extra ones as the effective trust", () => {
+	const read = vi.fn((source: "default" | "bundled" | "extra") => {
+		if (source === "default") return ["fixture-openssl", "fixture-extra"];
+		return source === "bundled" ? ["fixture-bundled"] : ["fixture-extra"];
+	});
+	expect(snapshotDefaultTrust(read, "22.23.4", "openssl")).toEqual([
+		"fixture-openssl",
+		"fixture-extra",
+	]);
+	expect(read).not.toHaveBeenCalledWith("bundled");
+});
+
+it.each([
+	{ effective: [], extra: [] },
+	{ effective: ["fixture-openssl"], extra: ["fixture-missing-extra"] },
+])("under --use-openssl-ca, still refuses an empty or incomplete trust", ({
+	effective,
+	extra,
+}) => {
+	const read = (source: "default" | "bundled" | "extra") =>
+		source === "default" ? effective : source === "extra" ? extra : [];
+	expect(() => snapshotDefaultTrust(read, "22.23.4", "openssl")).toThrow(
+		"This Node runtime cannot verify its effective TLS trust.",
+	);
+});
+
+it.each([
+	[[], "", "bundled"],
+	[[], "--use-openssl-ca --max-old-space-size=8192", "openssl"],
+	[["--use-openssl-ca"], "", "openssl"],
+	[["--use-bundled-ca"], "--use-openssl-ca", "bundled"],
+	[["--use-openssl-ca", "--use-bundled-ca"], "", "bundled"],
+] as const)("reads the CA store Node was started with (%j, %s)", (execArgv, options, store) => {
+	expect(nodeCaStore(execArgv, options)).toBe(store);
 });

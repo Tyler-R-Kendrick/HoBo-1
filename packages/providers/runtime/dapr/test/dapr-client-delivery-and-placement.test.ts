@@ -1,10 +1,9 @@
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryDaprClient,
 	resolveDaprClientFromEnv,
 } from "../src/dapr-client.js";
-import type { JsonValue } from "../src/json.js";
 
 async function publishAll(
 	client: ReturnType<typeof createInMemoryDaprClient>,

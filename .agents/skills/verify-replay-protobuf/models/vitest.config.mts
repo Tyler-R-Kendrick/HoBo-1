@@ -1,1 +1,1 @@
-export default { test: { include: ['test/replay/protobuf-adapter.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/replay/protobuf-adapter.test.ts'] } };

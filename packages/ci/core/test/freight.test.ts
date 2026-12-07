@@ -343,10 +343,14 @@ describe("the HoBo CI Fabric workflow writes HoBo's own Freight", () => {
 		expect(write).toContain("--pipeline hobo-ci");
 		expect(write).toContain('--deliverable "sdk=');
 		expect(write).toContain('--deliverable "cli=');
-		expect(freight).toMatch(/^ {4}needs: \[route, main_gate_finish\]$/m);
-		expect(freight).toContain("github.event_name == 'push'");
-		expect(freight).toContain("github.ref == 'refs/heads/main'");
-		expect(freight).toContain("needs.main_gate_finish.result == 'success'");
+		expect(freight).toMatch(
+			/^ {4}needs: \[relay-hobo_freight, route, main_gate_finish\]$/m,
+		);
+		const relay = jobBlock("relay-hobo_freight");
+		expect(relay).toMatch(/^ {4}needs: \[route, main_gate_finish\]$/m);
+		expect(relay).toContain("github.event_name == 'push'");
+		expect(relay).toContain("github.ref == 'refs/heads/main'");
+		expect(relay).toContain("needs.main_gate_finish.result == 'success'");
 		// The finish gate requires the plan job, which runs the secret scan.
 		expect(jobBlock("main_gate_finish")).toMatch(
 			/needs: \[[^\]]*main-gate-plan/,

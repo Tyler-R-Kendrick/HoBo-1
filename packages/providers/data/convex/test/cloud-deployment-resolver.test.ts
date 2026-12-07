@@ -13,6 +13,8 @@ import {
 	ResolverError,
 	type TransportRequest,
 } from "@hobo/core";
+import { type JsonValue, parseJsonObject } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	CONVEX_CLOUD_DEPLOYMENT_PRODUCT_ID,
@@ -26,13 +28,6 @@ import {
 	convexResolverRegistry,
 	type ResolverMetricPoint,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 import { cueVet } from "./support/cue-vet.js";
 import { describeResolverConformance } from "./support/resolver-conformance.js";
 

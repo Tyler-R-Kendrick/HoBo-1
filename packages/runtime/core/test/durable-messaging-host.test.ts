@@ -228,23 +228,24 @@ describe("durable messaging WIT host boundary", () => {
 			...options,
 			portMetadataGrant: grant,
 		});
-		expect((await host.limits()).nameBytes).toBe(
-			DURABLE_MESSAGING_LIMITS.nameBytes,
-		);
+		expect(await host.limits()).toMatchObject({
+			tag: "available",
+			val: { nameBytes: DURABLE_MESSAGING_LIMITS.nameBytes },
+		});
 		expect(await host.ensureTopic({ operation, topic: "orders" })).toEqual({
 			tag: "committed",
 			val: { topic: "orders" },
 		});
 		expect(reads).toBe(0);
 		active = false;
-		await expect(host.limits()).rejects.toThrow();
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
 		expect(await host.ensureTopic({ operation, topic: "orders" })).toEqual({
 			tag: "unknown",
 			val: operation,
 		});
 		active = true;
 		grant.revoke();
-		await expect(host.limits()).rejects.toThrow();
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
 		expect(await host.ensureTopic({ operation, topic: "orders" })).toEqual({
 			tag: "unknown",
 			val: operation,
@@ -356,7 +357,7 @@ describe("durable messaging WIT host boundary", () => {
 		});
 		expect(receivedUnexpectedReceiver).toBe(false);
 		grant.revoke();
-		await expect(host.limits()).rejects.toThrow();
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
 	});
 
 	it("uses captured intrinsics for provider binding and typed-array copying", async () => {
@@ -420,7 +421,7 @@ describe("durable messaging WIT host boundary", () => {
 		} finally {
 			Reflect.deleteProperty(bufferGetter, "call");
 		}
-		expect(await blocked).toEqual({ tag: "unknown", val: operation });
+		expect(await blocked).toEqual({ tag: "invalid-request" });
 		expect(vi.mocked(port.publish)).not.toHaveBeenCalled();
 		Object.defineProperty(Uint8Array.prototype.set, "call", {
 			configurable: true,
@@ -481,7 +482,7 @@ describe("durable messaging WIT host boundary", () => {
 		grant.revoke();
 		release();
 		expect(await result).toEqual({ tag: "unknown", val: operation });
-		await expect(host.limits()).rejects.toThrow();
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
 	});
 
 	it("rechecks permanent revocation performed inside a verifier", async () => {
@@ -505,8 +506,8 @@ describe("durable messaging WIT host boundary", () => {
 			authorize: () => true,
 		});
 		trigger = true;
-		await expect(host.limits()).rejects.toThrow();
-		await expect(host.limits()).rejects.toThrow();
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
 	});
 
 	it("rechecks metadata after the final asynchronous provider continuation", async () => {
@@ -602,6 +603,16 @@ describe("durable messaging WIT host boundary", () => {
 				}),
 			).rejects.toThrow("durable_messaging.async_component_unverified");
 			expect(instantiate).not.toHaveBeenCalled();
+			await expect(
+				instantiateDurableMessagingAsync(host, {
+					component,
+					verify: vi
+						.fn()
+						.mockRejectedValue(new Error("asynchronous verifier failed")),
+				}),
+			).rejects.toThrow("durable_messaging.async_component_unverified");
+			await new Promise((resolve) => setImmediate(resolve));
+			expect(instantiate).not.toHaveBeenCalled();
 			const wrongHost = fixture().host;
 			await expect(
 				instantiateDurableMessagingAsync(wrongHost, { component, verify }),
@@ -693,9 +704,7 @@ describe("durable messaging WIT host boundary", () => {
 				tag: "unknown",
 				val: operation,
 			});
-			await expect(other.limits()).rejects.toThrow(
-				"durable_messaging.unauthorized",
-			);
+			await expect(other.limits()).resolves.toEqual({ tag: "unavailable" });
 			expect(
 				await instantiateDurableMessagingAsync(other, {
 					component,
@@ -829,8 +838,11 @@ describe("durable messaging WIT host boundary", () => {
 	it("translates each async operation, u64, optional value and outcome", async () => {
 		const { host, port } = fixture();
 		expect(await host.limits()).toMatchObject({
-			leaseMs: BigInt(DURABLE_MESSAGING_LIMITS.leaseMs),
-			topics: DURABLE_MESSAGING_LIMITS.topics,
+			tag: "available",
+			val: {
+				leaseMs: BigInt(DURABLE_MESSAGING_LIMITS.leaseMs),
+				topics: DURABLE_MESSAGING_LIMITS.topics,
+			},
 		});
 		expect(await host.ensureTopic({ operation, topic: "orders" })).toEqual({
 			tag: "committed",
@@ -964,20 +976,19 @@ describe("durable messaging WIT host boundary", () => {
 				},
 			},
 		);
-		expect(await host.ensureTopic(getter)).toEqual({
-			tag: "unknown",
-			val: operation,
+		expect(await host.ensureTopic(getter)).toEqual({ tag: "invalid-request" });
+		await expect(host.ensureTopic(proxy)).resolves.toEqual({
+			tag: "invalid-request",
 		});
-		await expect(host.ensureTopic(proxy)).rejects.toThrow();
 		await expect(
 			host.ensureTopic({
 				operation: { ...operation, expiresAtMs: 9_007_199_254_740_992n },
 				topic: "orders",
 			}),
-		).rejects.toThrow();
+		).resolves.toEqual({ tag: "invalid-request" });
 		await expect(
 			host.ensureTopic({ operation, topic: "bad\ud800" }),
-		).resolves.toEqual({ tag: "unknown", val: operation });
+		).resolves.toEqual({ tag: "invalid-request" });
 		const sparse: { key: string; value: string }[] = [];
 		sparse.length = 1;
 		await expect(
@@ -986,7 +997,7 @@ describe("durable messaging WIT host boundary", () => {
 				topic: "orders",
 				message: { ...message, attributes: sparse },
 			}),
-		).resolves.toEqual({ tag: "unknown", val: operation });
+		).resolves.toEqual({ tag: "invalid-request" });
 		expect(traps).toBe(0);
 		expect(port.ensureTopic).not.toHaveBeenCalled();
 		expect(port.publish).not.toHaveBeenCalled();
@@ -1095,8 +1106,7 @@ describe("durable messaging WIT host boundary", () => {
 			messageId: message.id,
 		});
 		expect(await host.publish({ ...request, topic: "bad\ud800" })).toEqual({
-			tag: "unknown",
-			val: operation,
+			tag: "invalid-request",
 		});
 		expect(attempts).toBe(1);
 		expect(await host.publish(request)).toEqual({
@@ -1142,6 +1152,8 @@ describe("durable messaging WIT host boundary", () => {
 					message,
 				});
 				expect(response).toEqual({ tag: "unknown", val: operation });
+				if (response.tag !== "unknown")
+					throw new Error("expected unknown outcome");
 				expect(Object.keys(response.val)).toEqual(["id", "expiresAtMs"]);
 			}
 		}
@@ -1255,25 +1267,36 @@ describe("durable messaging WIT host boundary", () => {
 			lifecycle,
 			limitsGrant: oldGrant,
 		});
-		expect((await oldHost.limits()).nameBytes).toBe(
-			DURABLE_MESSAGING_LIMITS.nameBytes,
-		);
+		expect(await oldHost.limits()).toMatchObject({
+			tag: "available",
+			val: { nameBytes: DURABLE_MESSAGING_LIMITS.nameBytes },
+		});
 		const pendingLimits = oldHost.limits();
 		oldGrant.revoke();
-		await expect(pendingLimits).rejects.toThrow(
-			"durable_messaging.unauthorized",
-		);
+		await expect(pendingLimits).resolves.toEqual({ tag: "unavailable" });
 		const newHost = createDurableMessagingWitHost(port, {
 			authorize: () => true,
 			lifecycle,
 			limitsGrant: createDurableMessagingLimitsGrant(),
 		});
-		await expect(oldHost.limits()).rejects.toThrow(
-			"durable_messaging.unauthorized",
-		);
-		expect((await newHost.limits()).nameBytes).toBe(
-			DURABLE_MESSAGING_LIMITS.nameBytes,
-		);
+		await expect(oldHost.limits()).resolves.toEqual({ tag: "unavailable" });
+		expect(await newHost.limits()).toMatchObject({
+			tag: "available",
+			val: { nameBytes: DURABLE_MESSAGING_LIMITS.nameBytes },
+		});
+	});
+
+	it("does not disclose limits revoked after computation but before delivery", async () => {
+		const grant = createDurableMessagingLimitsGrant();
+		const host = createDurableMessagingWitHost(fixture().port, {
+			authorize: () => true,
+			lifecycle: createDurableMessagingLifecycle(),
+			limitsGrant: grant,
+		});
+		const pending = host.limits();
+		await Promise.resolve();
+		grant.revoke();
+		expect(await pending).toEqual({ tag: "unavailable" });
 	});
 
 	it("bounds concurrent asynchronous limits calls", async () => {
@@ -1283,10 +1306,11 @@ describe("durable messaging WIT host boundary", () => {
 			limitsGrant: createDurableMessagingLimitsGrant(),
 		});
 		const first = host.limits();
-		await expect(host.limits()).rejects.toThrow(
-			"durable_messaging.host_capacity",
-		);
-		await expect(first).resolves.toMatchObject({ nameBytes: 128 });
+		await expect(host.limits()).resolves.toEqual({ tag: "unavailable" });
+		await expect(first).resolves.toMatchObject({
+			tag: "available",
+			val: { nameBytes: 128 },
+		});
 	});
 
 	it("refuses subscriptions, consume and nack when the dead-letter write is unauthorized", async () => {
@@ -1453,7 +1477,7 @@ describe("durable messaging WIT host boundary", () => {
 					topic: "orders",
 					message: { ...message, payload },
 				}),
-			).resolves.toEqual({ tag: "unknown", val: operation });
+			).resolves.toEqual({ tag: "invalid-request" });
 		}
 		expect(getters).toBe(0);
 		expect(port.publish).not.toHaveBeenCalled();
@@ -1662,8 +1686,7 @@ describe("durable messaging WIT host boundary", () => {
 			"é".repeat(DURABLE_MESSAGING_LIMITS.reasonBytes),
 		]) {
 			expect(await host.nack({ ...request, reason: malformed })).toEqual({
-				tag: "unknown",
-				val: operation,
+				tag: "invalid-request",
 			});
 			returnedReason = malformed;
 			expect(await host.consume(read)).toEqual({

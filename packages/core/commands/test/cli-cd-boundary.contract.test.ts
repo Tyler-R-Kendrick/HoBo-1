@@ -11,6 +11,7 @@ import {
 	createRegistryFromProviders,
 	type IacProvider,
 } from "@hobo/control-plane";
+import { isJsonObject, type JsonObject, type JsonValue } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -20,7 +21,6 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { createYardClient, type YardClient } from "../src/cloud/yard-client.js";
 import { createFixtureSession } from "../src/index.js";
-import { isJsonObject, type JsonObject, type JsonValue } from "../src/json.js";
 import {
 	createFakeDelivery,
 	type FakeDelivery,

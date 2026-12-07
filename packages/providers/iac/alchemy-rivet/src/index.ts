@@ -229,6 +229,32 @@ function matchesQueueAllow(
 }
 
 export {
+	bindRivetBindleBucketEntrypoint,
+	createRivetBindleBucketApplication,
+	type RivetBindleBucketApplication,
+	type RivetBindleBucketApplicationOptions,
+} from "./rivet-bindle-bucket.js";
+export {
+	createRivetBindleBucketMappers,
+	type RivetBindleBucketMapperOptions,
+} from "./rivet-bindle-bucket-mapper.js";
+export {
+	bindRivetBindleKvEntrypoint,
+	createRivetBindleKvApplication,
+	type RivetBindleKvApplication,
+	type RivetBindleKvApplicationOptions,
+} from "./rivet-bindle-kv.js";
+export {
+	createRivetBindleKvMappers,
+	type RivetBindleKvMapperOptions,
+} from "./rivet-bindle-kv-mapper.js";
+export {
+	createRivetBucketRecordBinding,
+	isRivetBucketRecordBinding,
+	type RivetBucketRecordBinding,
+	type RivetBucketRecordOptions,
+} from "./rivet-bucket-record.js";
+export {
 	bindRivetDocumentSource,
 	createRivetDocumentMapper,
 	type RivetDocumentSource,
@@ -260,3 +286,9 @@ export {
 	createRivetHttpWitQueueMappers,
 	type RivetHttpWitQueueMapperOptions,
 } from "./rivet-http-wit-queue-mapper.js";
+export {
+	createRivetKvRecordBinding,
+	isRivetKvRecordBinding,
+	type RivetKvRecordBinding,
+	type RivetKvRecordOptions,
+} from "./rivet-kv-record.js";

@@ -330,3 +330,5 @@ must fence previous incarnations before replacing the actor or its storage.
 The local Rivet engine test exercises a canonical document-engine round trip
 through the actor and checked client, including tenant separation. The test does
 not establish production deployment, provider availability or billing behavior.
+
+JSON parsing and guards come from `@hobo/core/json`; this package keeps no copy of its own.

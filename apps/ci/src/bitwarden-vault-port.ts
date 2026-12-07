@@ -51,6 +51,7 @@ const syncCiphers = z.object({
 			notes: z.string().nullish(),
 			key: z.string().nullish(),
 			revisionDate: z.string(),
+			creationDate: z.string().nullish(),
 			deletedDate: z.string().nullish(),
 		}),
 	),
@@ -62,6 +63,7 @@ interface Note {
 	readonly id: string;
 	readonly name: string;
 	readonly revisionDate: string;
+	readonly creationDate: string;
 	/** Decrypt the value only when it is read. */
 	readonly value: () => string;
 }
@@ -118,7 +120,8 @@ export function createBitwardenVaultSecretsPort(
 				throw new Error(
 					`The Bitwarden server refused ${init.method ?? "GET"} ${path} (HTTP ${response.status}).`,
 				);
-			return schema.parse(await response.json());
+			const text = await response.text();
+			return schema.parse(text === "" ? undefined : JSON.parse(text));
 		}
 		throw new Error("The Bitwarden server refused the session.");
 	};
@@ -150,6 +153,7 @@ export function createBitwardenVaultSecretsPort(
 				id: cipher.id,
 				name: decrypt(cipher.name, key),
 				revisionDate: cipher.revisionDate,
+				creationDate: cipher.creationDate ?? cipher.revisionDate,
 				value: () =>
 					encryptedNotes === undefined ? "" : decrypt(encryptedNotes, key),
 			});
@@ -157,8 +161,16 @@ export function createBitwardenVaultSecretsPort(
 		return out;
 	};
 
-	const find = async (name: string) =>
-		(await notes()).find((note) => note.name === name);
+	const named = async (name: string) =>
+		(await notes())
+			.filter((note) => note.name === name)
+			.sort(
+				(a, b) =>
+					Date.parse(a.creationDate) - Date.parse(b.creationDate) ||
+					a.id.localeCompare(b.id),
+			);
+
+	const find = async (name: string) => (await named(name))[0];
 
 	const notFound: SecretsAccessResult = {
 		status: "denied",
@@ -185,8 +197,8 @@ export function createBitwardenVaultSecretsPort(
 		reprompt: 0,
 	});
 
-	const create = async (name: string, value: string) => {
-		const saved = await call(savedCipher, "/ciphers/create", {
+	const createNote = (name: string, value: string) =>
+		call(savedCipher, "/ciphers/create", {
 			method: "POST",
 			headers: { "Content-Type": "application/json; charset=utf-8" },
 			body: JSON.stringify({
@@ -194,6 +206,9 @@ export function createBitwardenVaultSecretsPort(
 				collectionIds: [options.collectionId],
 			}),
 		});
+
+	const create = async (name: string, value: string) => {
+		const saved = await createNote(name, value);
 		return { versionId: saved.revisionDate };
 	};
 
@@ -231,6 +246,17 @@ export function createBitwardenVaultSecretsPort(
 		async listVersions(name) {
 			const note = await find(name);
 			return note === undefined ? [] : [note.revisionDate];
+		},
+		async createOnly(name, value) {
+			if ((await find(name)) !== undefined) return { created: false };
+			const saved = await createNote(name, value);
+			const winner = await find(name);
+			if (winner === undefined)
+				throw new Error("The Bitwarden server did not list the created note.");
+			if (winner.id === saved.id)
+				return { created: true, versionId: saved.revisionDate };
+			await call(z.unknown(), `/ciphers/${saved.id}`, { method: "DELETE" });
+			return { created: false };
 		},
 	};
 }

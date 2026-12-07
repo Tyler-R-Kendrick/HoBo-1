@@ -21,13 +21,15 @@
  * — because a host that answered with an HTML error page has still told you
  * something, and dropping it leaves a status code and nothing else.
  */
+
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import { createHostAssetClient, errorForHostResponse } from "../src/client.js";
 import {
 	type BrowserWasmProviderError,
 	redactHostText,
 } from "../src/errors.js";
-import { isJsonString, type JsonObject, type JsonValue } from "../src/json.js";
 import { HOST_FAULT_SCHEMA } from "../src/manifest.js";
 import { guestManifestPath, HOST_CAPABILITIES_PATH } from "../src/placement.js";
 import type {

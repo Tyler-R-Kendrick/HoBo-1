@@ -18,20 +18,21 @@ import {
 	type TransportResponse,
 } from "@hobo/core";
 import {
-	createProviderRedactor,
-	type ProviderRedactionProfile,
-} from "@hobo/redaction";
-
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import {
+	createProviderRedactor,
+	type ProviderRedactionProfile,
+} from "@hobo/redaction";
 import { AWS_PROVIDER_TARGET } from "./options.js";
 import {
 	dynamodb,

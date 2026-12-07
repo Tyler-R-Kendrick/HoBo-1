@@ -55,15 +55,12 @@ export async function createBrowserWitStationHost(
 		);
 	}
 	const manifest = parseBrowserRuntimeManifest(await response.json());
-	await fetchVerifiedAsset("station.component.wasm", manifest, manifestUrl);
 	const entryBytes = await fetchVerifiedAsset(
 		manifest.entryModule,
 		manifest,
 		manifestUrl,
 	);
-	const wasmNames = manifest.assets.filter(
-		(name) => name.endsWith(".wasm") && !name.endsWith(".component.wasm"),
-	);
+	const wasmNames = manifest.assets.filter((name) => name.endsWith(".wasm"));
 	const wasmAssets = await Promise.all(
 		wasmNames.map(async (name) => {
 			const bytes = await fetchVerifiedAsset(name, manifest, manifestUrl);

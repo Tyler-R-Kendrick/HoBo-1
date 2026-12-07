@@ -256,6 +256,8 @@ shapes and failure handling are in
   the `[A13]` cases skip until recordings are committed under
   `test/minters/recorded/`. A13 is listed in the root `fleet-fallbacks.json`.
 
+In the published SDK, the Cloudflare and Vercel ports bundled under `dist/ports/` import their JSON helpers from `@hobo/core/json`; only Lakebed still ships a local `json.js`.
+
 ## How to test
 
 ```bash

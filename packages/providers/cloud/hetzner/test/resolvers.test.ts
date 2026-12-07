@@ -22,8 +22,13 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	guardedHetznerTransport,
 	guardedObjectStorageTransport,
@@ -43,12 +48,6 @@ import {
 	hetznerResolvers,
 	redactHetznerText,
 } from "../src/index.js";
-import {
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 const pact = parseJsonObject(

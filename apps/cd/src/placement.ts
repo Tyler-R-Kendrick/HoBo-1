@@ -1,7 +1,10 @@
 import { familySettings, type OpenedSecretStore } from "@hobo/ci";
 import { capability } from "@hobo/core";
 import { existingConnection } from "@hobo/iac-alchemy/existing-connection";
-import { configureYard } from "@hobo/iac-alchemy/yard";
+import {
+	type AlchemyProviderYard,
+	configureYard,
+} from "@hobo/iac-alchemy/yard";
 import { yard as yardCatalog } from "@hobo/yards/catalog";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -63,7 +66,7 @@ const config = existingConnection(
 	),
 );
 
-export const cdJournalYard = configureYard(
+export const cdJournalYard: AlchemyProviderYard = configureYard(
 	yardCatalog("hobo-cd-journal", {
 		provider: "neon",
 		labels: { project: "hobo-cd" },
@@ -75,7 +78,7 @@ export const cdJournalYard = configureYard(
 );
 
 /** The config Yard: the owner's secret store, read for one convergence. */
-export const cdConfigYard = configureYard(
+export const cdConfigYard: AlchemyProviderYard = configureYard(
 	yardCatalog("hobo-cd-config", {
 		provider: "secrets",
 		labels: { project: "hobo-cd" },
@@ -89,4 +92,6 @@ export const cdConfigYard = configureYard(
 	{ mappings: { secretRef: config.mapping }, providers: config.providers },
 );
 
-export const CD_PLACEMENT_YARDS = Object.freeze([cdJournalYard, cdConfigYard]);
+export const CD_PLACEMENT_YARDS: readonly AlchemyProviderYard[] = Object.freeze(
+	[cdJournalYard, cdConfigYard],
+);

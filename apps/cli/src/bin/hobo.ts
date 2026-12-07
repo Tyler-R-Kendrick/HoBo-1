@@ -1,15 +1,9 @@
 #!/usr/bin/env node
 import { join } from "node:path";
 import { applyEgressToProcess } from "@hobo/ci";
-// Register TypeScript bindle sources before composing the CLI so `hobo dev`
-// runs the flagship src/bindle.ts authoring path without a separate build.
-import { register } from "tsx/esm/api";
-import { defaultHoboHome } from "../bare-metal-yard.js";
-
-register();
-
 import { createCloudflareProvider } from "@hobo/cloud-cloudflare";
 import { createHoboCli, type HoboCli, parseArgv } from "@hobo/commands";
+import { defaultHoboHome } from "../bare-metal-yard.js";
 import { createCiCommand } from "../ci-command.js";
 import { openBrowser } from "../ci-github-connect.js";
 import { createComposedHoboCli } from "../cli.js";
@@ -81,6 +75,10 @@ function relayOwnerSessionFor(argv: readonly string[]) {
 	});
 }
 
+async function registerTypeScriptBindleSources(): Promise<void> {
+	(await import("tsx/esm/api")).register();
+}
+
 const argv = process.argv.slice(2);
 const args = argv[0] === "cd" ? withoutRelayFlag(argv) : argv;
 const relayOwnerSession =
@@ -109,6 +107,7 @@ async function runComposed(
 	} catch {
 		return writeResult(await createHoboCli().run(args));
 	}
+	if (!help) await registerTypeScriptBindleSources();
 	// Keys the owner keeps across runs (the retained Pulumi workspace's, the
 	// claim actions'), read from their secret store into this process's vault.
 	const keys = await loadOwnerKeys({

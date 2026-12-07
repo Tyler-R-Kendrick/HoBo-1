@@ -8,6 +8,7 @@ import {
 } from "@hobo/core";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { depositSecret, type SecretCustodyPort } from "./custody.js";
+
 /**
  * Receipts and facts — the serialized outputs that leave this package.
  *
@@ -16,6 +17,7 @@ import { depositSecret, type SecretCustodyPort } from "./custody.js";
  * which is Prisma's own credential-bearing URI scheme.
  */
 
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 import type {
 	PrismaClaimSummary as PrismaClaimSummaryWire,
 	PrismaNonSecretEndpoint as PrismaNonSecretEndpointWire,
@@ -24,7 +26,6 @@ import type {
 } from "./_generated/provider_prisma_postgres_pb.js";
 import type { PrismaClaimableDatabase, PrismaClaimState } from "./driver.js";
 import { PrismaProviderError } from "./errors.js";
-import { type JsonValue, parseJsonValue } from "./json.js";
 import type { DomainView, WireFields } from "./wire.js";
 
 export const PRISMA_BINDING_PROFILE_REFS = ["binding.postgresql/v1"] as const;

@@ -28,7 +28,7 @@ function isAllPackageTurbo(check: Check) {
 	return (
 		check.command === "pnpm" &&
 		check.args.join(" ") ===
-			"exec turbo run build typecheck lint test --filter=[HEAD^...HEAD] --concurrency=100%"
+			"exec turbo run build typecheck test --filter=[HEAD^...HEAD] --concurrency=100%"
 	);
 }
 
@@ -1311,4 +1311,19 @@ test("UI discovery manifest changes select the visual-token gate", () => {
 			file,
 		);
 	}
+});
+
+test("leaves formatting and the plugin check to the CI lane that already ran them", () => {
+	const files = ["scripts/ci/ci-lanes.mts", "apps/agent-plugin/src/index.ts"];
+	const own = plan(files).checks;
+	assert.ok(own.some(lintCodeCheck));
+	assert.ok(own.some((c) => c.args.join(" ") === "run agent-plugin:check"));
+	const covered = plan(files, {
+		formatCoveredExternally: true,
+		pluginCheckCoveredExternally: true,
+	}).checks;
+	assert.ok(!covered.some(lintCodeCheck));
+	assert.ok(
+		!covered.some((c) => c.args.join(" ") === "run agent-plugin:check"),
+	);
 });

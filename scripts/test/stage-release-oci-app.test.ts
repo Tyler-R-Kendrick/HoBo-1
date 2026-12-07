@@ -11,6 +11,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -18,18 +19,26 @@ import { z } from "zod";
 import { loadReleaseOciManifest } from "../lib/release-oci-contract.mts";
 import { listPackageDirs } from "../lib/workspace-packages.mts";
 import {
+	COMPILE_CACHE_DIR,
+	compileCacheEnv,
+	compileCacheForUser,
 	deployedWorkspacePackageDirs,
+	dropPackageFiles,
 	moveExtractedPackageDir,
+	RELEASE_IMAGE_UID,
 	RELEASE_OCI_STAGE_SPECS,
 	releaseOciAffectedImageIds,
+	releaseOciBundleArgs,
 	releaseOciDeployArgs,
 	releaseOciDockerignore,
 	releaseOciDockerignoreExcludes,
+	releaseOciPluginArgs,
 	releaseOciStagingLocation,
 	releaseOciTurboBuildArgs,
 	releasePnpmStore,
 	sdkOverlayExtractRoot,
 	stageReleaseOciApp,
+	stubPackages,
 } from "../release/stage-release-oci-app.mts";
 import { SDK_PACKAGES } from "../release/stage-sdk-artifacts.mts";
 
@@ -112,6 +121,101 @@ describe("release OCI app staging", () => {
 			buildFilter,
 			appPath: "app",
 		});
+	});
+
+	it.each([
+		["hobo-codegen", ["dist/cli.js"], ["@bufbuild/protoc-gen-es"]],
+		["hobo-ci-serve", ["dist/main.js"], undefined],
+		[
+			"hobo-cli",
+			["dist/bin/hobo-launcher.js", "dist/bin/hobo.js", "dist/bin/hobo-mcp.js"],
+			undefined,
+		],
+	])("bundles %s from its entry points", (imageId, entries, runtime) => {
+		const spec = Object.entries(RELEASE_OCI_STAGE_SPECS).find(
+			([id]) => id === imageId,
+		)?.[1];
+		expect(spec).toMatchObject({
+			bundle: runtime === undefined ? { entries } : { entries, runtime },
+		});
+	});
+
+	it("passes a bundle's entries and run-time packages to the bundler", () => {
+		expect(
+			releaseOciBundleArgs("/repo", "tools/schema-tools", "/stage/app", {
+				entries: ["dist/cli.js"],
+				runtime: ["@bufbuild/protoc-gen-es"],
+			}),
+		).toEqual([
+			"--experimental-strip-types",
+			"--no-warnings",
+			"/repo/scripts/release/bundle-workspace-app.mts",
+			"tools/schema-tools",
+			"/stage/app",
+			"--entry",
+			"dist/cli.js",
+			"--runtime",
+			"@bufbuild/protoc-gen-es",
+		]);
+	});
+
+	it("tells the bundler which packages to leave out", () => {
+		expect(
+			releaseOciBundleArgs("/repo", "apps/cli", "/stage/app", {
+				entries: ["dist/bin/hobo.js"],
+				exclude: ["@bytecodealliance/jco"],
+			}).slice(-2),
+		).toEqual(["--exclude", "@bytecodealliance/jco"]);
+		expect(RELEASE_OCI_STAGE_SPECS["hobo-cli"].bundle.exclude).toEqual([
+			"@bytecodealliance/jco",
+			"@1password/sdk",
+			"@bitwarden/sdk-napi",
+		]);
+		expect(
+			RELEASE_OCI_STAGE_SPECS["hobo-wasm-toolchain"].plugins.map(
+				(plugin) => plugin.name,
+			),
+		).toEqual([
+			"wasm-toolchain",
+			"secret-store-1password",
+			"secret-store-bitwarden",
+		]);
+	});
+
+	it("stages a plugin through the bundler's plugin mode", () => {
+		expect(
+			releaseOciPluginArgs(
+				"/repo",
+				"packages/runtime/wasm",
+				"/stage/plugins/wasm-toolchain",
+				["@bytecodealliance/jco"],
+			),
+		).toEqual([
+			"--experimental-strip-types",
+			"--no-warnings",
+			"/repo/scripts/release/bundle-workspace-app.mts",
+			"--plugin",
+			"packages/runtime/wasm",
+			"/stage/plugins/wasm-toolchain",
+			"@bytecodealliance/jco",
+		]);
+	});
+
+	it("hands the bundler the SDK overlay when the image has one", () => {
+		expect(
+			releaseOciBundleArgs(
+				"/repo",
+				"apps/cli",
+				"/stage/app",
+				{ entries: ["dist/bin/hobo.js"] },
+				"/stage/.sdk-overlay-x",
+			).slice(-4),
+		).toEqual([
+			"--entry",
+			"dist/bin/hobo.js",
+			"--overlay",
+			"/stage/.sdk-overlay-x",
+		]);
 	});
 
 	it("limits every deploy to the build host architecture", () => {
@@ -247,12 +351,13 @@ describe("release OCI app staging", () => {
 	it("stages executable wrappers for package entrypoints", () => {
 		expect(RELEASE_OCI_STAGE_SPECS["hobo-cli"]).toMatchObject({
 			wrappers: [
-				{ name: "hobo", entrypoint: "dist/bin/hobo.js" },
+				{ name: "hobo", entrypoint: "dist/bin/hobo-launcher.js" },
 				{ name: "hobo-mcp", entrypoint: "dist/bin/hobo-mcp.js" },
 			],
 		});
 		expect(RELEASE_OCI_STAGE_SPECS["hobo-codegen"]).toMatchObject({
 			wrappers: [{ name: "hobo-codegen", entrypoint: "dist/cli.js" }],
+			stub: ["typescript", "@typescript/vfs"],
 		});
 	});
 
@@ -264,7 +369,7 @@ describe("release OCI app staging", () => {
 		expect(RELEASE_OCI_STAGE_SPECS["hobo-site"]).toEqual({
 			kind: "site",
 			distPath: "dist",
-			serverPath: "server.mjs",
+			configPath: "httpd.conf",
 		});
 		expect(RELEASE_OCI_STAGE_SPECS["hobo-mcp"]).toEqual({
 			kind: "mcp",
@@ -399,7 +504,7 @@ describe("release OCI app staging", () => {
 			"*\n!.dockerignore\n!artifacts/\n!artifacts/**\n",
 		);
 		expect(releaseOciDockerignore(RELEASE_OCI_STAGE_SPECS["hobo-site"])).toBe(
-			"*\n!.dockerignore\n!dist/\n!dist/**\n!server.mjs\n",
+			"*\n!.dockerignore\n!dist/\n!dist/**\n!httpd.conf\n",
 		);
 		expect(releaseOciDockerignore(RELEASE_OCI_STAGE_SPECS["hobo-mcp"])).toBe(
 			"*\n!.dockerignore\n!.hobo-cli-candidate\n",
@@ -490,10 +595,17 @@ describe("release OCI app staging", () => {
 					staged.push(`${spec.artifactsPath}/hobo-labs-core-0.0.0.tgz`);
 					break;
 				case "site":
-					staged.push(`${spec.distPath}/docs/index.html`, spec.serverPath);
+					staged.push(`${spec.distPath}/docs/index.html`, spec.configPath);
 					break;
 				case "mcp":
 					staged.push(spec.markerPath);
+					break;
+				case "plugin":
+					for (const plugin of spec.plugins)
+						staged.push(
+							`plugins/${plugin.name}/node_modules/.pnpm/x@1/node_modules/x/index.js`,
+							`plugins/${plugin.name}/node_modules/x/core.wasm`,
+						);
 					break;
 			}
 			for (const path of staged)
@@ -760,5 +872,125 @@ describe("release OCI app staging", () => {
 			`rm:${pkgDir}:{"recursive":true,"force":true}`,
 		]);
 		rmSync(rootDir, { recursive: true, force: true });
+	});
+});
+
+describe("bundled app compile cache", () => {
+	it("points Node at a portable cache inside the app", () => {
+		expect(compileCacheEnv("/stage/app")).toEqual({
+			NODE_COMPILE_CACHE: join("/stage/app", COMPILE_CACHE_DIR),
+			NODE_COMPILE_CACHE_PORTABLE: "1",
+		});
+	});
+
+	it("keys the cache to the user the release image runs as", () => {
+		expect(
+			compileCacheForUser("v24.22.2-x64-964aae3f-0", 0, RELEASE_IMAGE_UID),
+		).toBe("v24.22.2-x64-964aae3f-1000");
+		expect(compileCacheForUser("v24.22.2-x64-964aae3f-1001", 1001, 1000)).toBe(
+			"v24.22.2-x64-964aae3f-1000",
+		);
+		expect(compileCacheForUser("v24.22.2-x64-964aae3f-10", 0, 1000)).toBe(
+			"v24.22.2-x64-964aae3f-10",
+		);
+	});
+
+	it("is enabled in every image that ships a bundled app", () => {
+		for (const image of [
+			"hobo-cli",
+			"hobo-mcp",
+			"hobo-codegen",
+			"hobo-ci-serve",
+			"hobo-fleet-authority",
+			"hobo-fleet-witness",
+		])
+			expect(
+				readFileSync(
+					join(root, "deploy", "release", "images", image, "Dockerfile"),
+					"utf8",
+				),
+			).toMatch(
+				new RegExp(
+					`^ENV NODE_COMPILE_CACHE=\\S+/${COMPILE_CACHE_DIR.replace(".", "\\.")} NODE_COMPILE_CACHE_PORTABLE=1$`,
+					"m",
+				),
+			);
+	});
+});
+
+describe("dropPackageFiles", () => {
+	it("drops staged package files and the bin links that pointed at them", () => {
+		const app = mkdtempSync(join(tmpdir(), "hobo-drop-"));
+		const store = join(app, "node_modules", ".pnpm");
+		const tool = join(store, "tool@1.0.0", "node_modules", "tool");
+		const nested = join(
+			store,
+			"@scope+inner@1.0.0",
+			"node_modules",
+			"@scope",
+			"inner",
+		);
+		mkdirSync(join(tool, "bin"), { recursive: true });
+		mkdirSync(join(nested, "lib"), { recursive: true });
+		writeFileSync(join(tool, "bin", "tool"), "binary\n");
+		writeFileSync(join(tool, "index.js"), "export {};\n");
+		writeFileSync(join(nested, "lib", "big.js"), "export {};\n");
+		symlinkSync(
+			join(".pnpm", "tool@1.0.0", "node_modules", "tool"),
+			join(app, "node_modules", "tool"),
+		);
+		mkdirSync(join(app, "node_modules", ".bin"));
+		symlinkSync(
+			join("..", "tool", "bin", "tool"),
+			join(app, "node_modules", ".bin", "tool"),
+		);
+		symlinkSync(
+			join("..", "tool", "index.js"),
+			join(app, "node_modules", ".bin", "tool-js"),
+		);
+		dropPackageFiles(app, ["tool/bin/tool", "@scope/inner/lib"]);
+		expect(existsSync(join(tool, "bin", "tool"))).toBe(false);
+		expect(existsSync(join(nested, "lib"))).toBe(false);
+		expect(existsSync(join(app, "node_modules", ".bin", "tool"))).toBe(false);
+		expect(existsSync(join(app, "node_modules", ".bin", "tool-js"))).toBe(true);
+		expect(() => dropPackageFiles(app, ["tool/bin/tool"])).toThrow(
+			/release drop path is not staged: tool\/bin\/tool/u,
+		);
+		rmSync(app, { recursive: true, force: true });
+	});
+});
+
+describe("stubPackages", () => {
+	it("replaces a staged package with a module that throws when used", () => {
+		const app = mkdtempSync(join(tmpdir(), "hobo-stub-"));
+		const pkg = join(
+			app,
+			"node_modules",
+			".pnpm",
+			"big@2.0.0",
+			"node_modules",
+			"big",
+		);
+		mkdirSync(join(pkg, "lib"), { recursive: true });
+		writeFileSync(
+			join(pkg, "package.json"),
+			'{"name":"big","version":"2.0.0"}',
+		);
+		writeFileSync(join(pkg, "lib", "big.js"), "module.exports = 1;\n");
+		mkdirSync(join(app, "node_modules", ".bin"));
+		symlinkSync(
+			join("..", ".pnpm", "big@2.0.0", "node_modules", "big", "lib", "big.js"),
+			join(app, "node_modules", ".bin", "big"),
+		);
+		stubPackages(app, ["big"]);
+		expect(existsSync(join(pkg, "lib"))).toBe(false);
+		expect(existsSync(join(app, "node_modules", ".bin", "big"))).toBe(false);
+		const stub = createRequire(join(app, "index.js"))(join(pkg, "index.cjs"));
+		expect(stub.__esModule).toBeUndefined();
+		expect(() => stub.transpile).toThrow(/big is not shipped in this image/u);
+		expect(() => stubPackages(app, ["absent"])).toThrow(
+			/release stub package is not staged: absent/u,
+		);
+		rmSync(app, { recursive: true, force: true });
 	});
 });

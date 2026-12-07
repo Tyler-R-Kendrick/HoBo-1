@@ -1,7 +1,6 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { parseStoredEnvelope } from "../../src/eventstore/parse.js";
-import type { JsonObject } from "../../src/json.js";
 
 const row = (overrides: JsonObject = {}) => ({
 	id: "01JQZX000000000000000EVT1",

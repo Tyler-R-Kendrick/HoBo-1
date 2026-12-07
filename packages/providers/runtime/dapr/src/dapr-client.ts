@@ -6,7 +6,7 @@
  * client against daprd. Never label fidelity `live` without a client.
  */
 
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 
 export interface DaprPublishRequest {
 	readonly pubsubName: string;

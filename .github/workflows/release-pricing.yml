@@ -1,17 +1,6 @@
 name: HoBo Pricing release (npm dry-run)
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - "packages/economics/pricing/**"
-      - "deploy/release/npm-scope-map.json"
-      - "scripts/release/npm-publish-scope.mts"
-      - "scripts/release/pricing-release.mts"
-      - "scripts/test/pricing-release.test.ts"
-      - "scripts/test/npm-publish-scope.test.ts"
-      - ".github/workflows/release-pricing.yml"
   push:
     tags:
       - "pricing-v*.*.*"
@@ -28,59 +17,23 @@ env:
   HOBO_TURBO_CONCURRENCY: "1"
 
 jobs:
-  route:
-    name: Route runners
+  relay-pricing-release-contract:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    # GitHub-hosted on purpose: the choice of runner must not wait on the fleet
-    # it is choosing against. The fleet while it takes jobs, an enrolled local
-    # box when it does not, GitHub-hosted when neither does (scripts/ci/route-runner.mts).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      runner: ${{ steps.route.outputs.runner }}
-      tier: ${{ steps.route.outputs.tier }}
-    steps:
-      - id: routing-base
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) base="$PR_BASE_SHA" ;;
-            merge_group) base="$MERGE_BASE_SHA" ;;
-            *) base="$GITHUB_SHA" ;;
-          esac
-          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The trusted routing base is unavailable"
-            exit 1
-          fi
-          echo "sha=$base" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ steps.routing-base.outputs.sha }}
-          persist-credentials: false
-          fetch-depth: 1
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            .github/actions/route-runner
-            scripts/ci/route-runner.mts
-            packages/ci/core/src/pool-authorization.ts
-            scripts/ci/runner-routing.mts
-            scripts/ci/pool-routing.mts
-            .hobo/ci.json
-      - id: route
-        uses: ./.github/actions/route-runner
-        with:
-          token: ${{ github.token }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
 
   pricing-release-contract:
     name: Pricing release contract (static)
-    needs: route
-    runs-on: ${{ needs.route.outputs.runner }}
+    needs: [relay-pricing-release-contract]
+    if: ${{ !cancelled() && needs.relay-pricing-release-contract.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-release-contract.outputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -95,10 +48,23 @@ jobs:
       - name: npm scope map contract
         run: pnpm exec vitest run scripts/test/npm-publish-scope.test.ts
 
+  relay-pricing-release-build:
+    needs: [pricing-release-contract]
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   pricing-release-build:
     name: Build and test @hobo/economics-pricing (release cone)
-    needs: [route, pricing-release-contract]
-    runs-on: ${{ needs.route.outputs.runner }}
+    needs: [relay-pricing-release-build, pricing-release-contract]
+    if: ${{ !cancelled() && needs.relay-pricing-release-build.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-release-build.outputs.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -123,10 +89,23 @@ jobs:
         with:
           mode: save
 
+  relay-pricing-release-pack:
+    needs: [pricing-release-build]
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   pricing-release-pack:
     name: Pack and verify @hobo-labs/economics-pricing
-    needs: [route, pricing-release-build]
-    runs-on: ${{ needs.route.outputs.runner }}
+    needs: [relay-pricing-release-pack, pricing-release-build]
+    if: ${{ !cancelled() && needs.relay-pricing-release-pack.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-release-pack.outputs.runner }}
     timeout-minutes: 10
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
@@ -177,11 +156,19 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  relay-pricing-release-publish:
+    needs: [pricing-release-pack]
+    if: ${{ !cancelled() && needs.pricing-release-pack.result == 'success' && startsWith(github.ref, 'refs/tags/pricing-v') }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
   pricing-release-publish:
     name: npm publish @hobo-labs/economics-pricing (tag only)
-    if: ${{ !cancelled() && needs.pricing-release-pack.result == 'success' && startsWith(github.ref, 'refs/tags/pricing-v') }}
-    needs: pricing-release-pack
-    runs-on: ubuntu-24.04
+    needs: [relay-pricing-release-publish, pricing-release-pack]
+    if: ${{ !cancelled() && needs.relay-pricing-release-publish.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-release-publish.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read

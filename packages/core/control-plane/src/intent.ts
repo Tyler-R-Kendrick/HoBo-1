@@ -1,6 +1,6 @@
 import type { HoboManifest } from "@hobo/bindles";
 
-import { isJsonString } from "./json.js";
+import { isJsonString } from "@hobo/core/json";
 import type { ResourceIntent } from "./plan-types.js";
 
 export interface LowerOptions {

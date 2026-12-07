@@ -4,7 +4,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const DRIZZLE_NAME_SYMBOL = Symbol.for("drizzle:Name");
 export const DRIZZLE_COLUMNS_SYMBOL = Symbol.for("drizzle:Columns");

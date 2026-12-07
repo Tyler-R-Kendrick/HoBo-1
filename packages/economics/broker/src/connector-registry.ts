@@ -1,11 +1,11 @@
-import { BROKER_EVENTS, type BrokerEvent, brokerEvent } from "./events.js";
 import {
 	cloneAsJson,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { BROKER_EVENTS, type BrokerEvent, brokerEvent } from "./events.js";
 import { BrokerParseError } from "./policies.js";
 import type { ConnectorConfig, ConnectorKind } from "./types.js";
 

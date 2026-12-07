@@ -258,7 +258,7 @@ export function cloudflareNativeKvBindleMappers<Requirements>(
 		annotations: ["cloudflare:eventual-kv"],
 		bindsEntrypoint: false,
 		limitations: [
-			"Worker JavaScript only; eventual visibility and read-only or write-only grants; WASI guests and read-your-writes are unsupported.",
+			"Eventual visibility and read-only or write-only grants; no read-your-writes. Async HoBo WIT requires a separately supplied component runtime.",
 		],
 		validate(input) {
 			base.kv.validate?.(input);

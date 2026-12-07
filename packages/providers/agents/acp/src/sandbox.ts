@@ -1,9 +1,5 @@
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 // The Executor sandbox posture every spawned agent subprocess must run
 // under (s3-07 guardrails): NO ambient credentials, workspace-scoped

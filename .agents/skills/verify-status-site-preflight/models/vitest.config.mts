@@ -1,1 +1,1 @@
-export default { test: { include: ['test/site-preflight.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/site-preflight.test.ts'] } };

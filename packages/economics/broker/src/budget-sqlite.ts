@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
+import { isJsonNumber, isJsonString } from "@hobo/core/json";
 import {
 	type BudgetAdmissionAuthority,
 	BudgetAuthorityEventSchema,
@@ -16,7 +17,6 @@ import {
 	type BudgetFenceTrust,
 	captureBudgetFenceTrust,
 } from "./budget-fence-settlement.js";
-import { isJsonNumber, isJsonString } from "./json.js";
 
 export function createSqliteBudgetAdmissionAuthority(options: {
 	path: string;

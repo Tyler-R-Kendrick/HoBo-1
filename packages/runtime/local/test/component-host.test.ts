@@ -1,4 +1,5 @@
 import type { ComponentHostEvent } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { first } from "@hobo/core/total-access";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +8,6 @@ import {
 	createInProcessWasmtimeEngine,
 	createRuntimeLocalComponentHost,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	helloBindleComponent,
 	helloBindleProvider,

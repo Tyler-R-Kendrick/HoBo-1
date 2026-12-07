@@ -1,0 +1,33 @@
+{
+  "id": "dev-env-docker-bootstrap",
+  "name": "Clean container bootstrap",
+  "from": [
+    ".github/workflows/dev-env-smoke.yml#docker-bootstrap"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "mise.toml",
+    "mise.lock",
+    "scripts/dev/bootstrap.sh",
+    "scripts/lib/mise-path.sh",
+    ".devcontainer/**",
+    ".cursor/Dockerfile",
+    ".cursor/install.sh",
+    ".github/workflows/dev-env-smoke.yml"
+  ],
+  "turbo": false,
+  "seconds": 220,
+  "needs": {
+    "install": false,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Needs a Docker engine (old job: self-hosted hobo label, docker-out-of-docker, ci-runner-preflight install-toolchain false). The old step streamed the whole checkout minus .git into node:24-bookworm; in the bucket the tree also holds node_modules and build outputs, so the lane streams git ls-files --recurse-submodules instead to keep the container clean. Pulls node:24-bookworm from Docker Hub. seconds is the old job's time less setup at p75 over 40 successful runs (median 83 s, p90 352 s; p75 run 46847924613, job 143344866300)."
+}

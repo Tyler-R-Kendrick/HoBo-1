@@ -11,7 +11,7 @@ import {
 	isJsonString,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export interface QueueMessageRecord {
 	messageId: string;

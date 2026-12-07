@@ -20,6 +20,7 @@ import {
 	GhAdvertKeyId,
 	GhCheckMixedStepsRefused,
 	GhDeliveryId,
+	GhHostedLabelAdvertised,
 	GhJobAutoRetryRecorded,
 	GhLintSandbox,
 	GhMachineConnected,
@@ -642,6 +643,78 @@ describe("@hobo/ci-gh-actions/domain GhRelay Alchemy Domain model", () => {
 						machineId: null,
 						skipped: [],
 						notInOrder: [],
+					}),
+				),
+			),
+		);
+	});
+
+	it("refuses a self-hosted machine that advertises a GitHub-hosted image label, so it can never take a hosted job (#3600)", async () => {
+		const connect = (
+			machine: string,
+			runsOnLabel: string,
+			labels: readonly string[],
+		) =>
+			new ConnectGhMachine({
+				machineId: GhMachineId.make(machine),
+				name: "box",
+				runsOnLabel: GhRunnerLabel.make(runsOnLabel),
+				labels: labels.map((label) => GhRunnerLabel.make(label)),
+				slots: PositiveSlots.make(1),
+				sharing: "only_me",
+				ownerId: ACTOR_OWNER,
+				advertKeyId: GhAdvertKeyId.make("key-box"),
+				isolatedContainer: true,
+				adopted: true,
+				nowMs: T0,
+			});
+
+		await Effect.runPromise(
+			story(
+				Story.when(
+					poolRef,
+					connect("m-box", "hobo-machine-m-box", [
+						"self-hosted",
+						"ubuntu-24.04",
+					]),
+				),
+				Story.rejected(
+					new GhHostedLabelAdvertised({
+						machineId: GhMachineId.make("m-box"),
+						label: GhRunnerLabel.make("ubuntu-24.04"),
+					}),
+				),
+				Story.when(
+					poolRef,
+					connect("m-latest", "Ubuntu-Latest", ["self-hosted"]),
+				),
+				Story.rejected(
+					new GhHostedLabelAdvertised({
+						machineId: GhMachineId.make("m-latest"),
+						label: GhRunnerLabel.make("Ubuntu-Latest"),
+					}),
+				),
+				Story.when(
+					poolRef,
+					connect("m-ok", "hobo-machine-m-ok", ["self-hosted", "boat"]),
+				),
+				Story.then(
+					poolRef,
+					new GhMachineConnected({
+						machineId: GhMachineId.make("m-ok"),
+						name: "box",
+						runsOnLabel: GhRunnerLabel.make("hobo-machine-m-ok"),
+						labels: [
+							GhRunnerLabel.make("self-hosted"),
+							GhRunnerLabel.make("boat"),
+						],
+						slots: PositiveSlots.make(1),
+						sharing: "only_me",
+						ownerId: ACTOR_OWNER,
+						advertKeyId: GhAdvertKeyId.make("key-box"),
+						isolatedContainer: true,
+						adopted: true,
+						connectedAtMs: T0,
 					}),
 				),
 			),

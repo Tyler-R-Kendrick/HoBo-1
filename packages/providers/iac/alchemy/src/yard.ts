@@ -11,6 +11,7 @@ import type * as Effect from "effect/Effect";
 import type * as Layer from "effect/Layer";
 
 type ResourceMappings = YardPrimitiveMappings<ResourceLike>;
+export type AlchemyProviderYard = ProviderYard<ResourceMappings>;
 type RequiredProviders<M extends ResourceMappings> = Extract<
 	Effect.Services<ReturnType<NonNullable<M[keyof M]>["build"]>>,
 	ProviderServices

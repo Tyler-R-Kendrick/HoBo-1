@@ -10,9 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  relay-pnpm-store:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   pnpm-store:
     name: Prewarm the runner's shared pnpm store
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-pnpm-store]
+    if: ${{ !cancelled() && needs.relay-pnpm-store.result == 'success' }}
+    runs-on: ${{ needs.relay-pnpm-store.outputs.runner }}
     timeout-minutes: 15
     concurrency:
       group: runner-cache-prewarm-${{ github.repository }}

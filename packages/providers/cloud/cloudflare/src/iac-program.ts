@@ -1,11 +1,9 @@
 import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 export const IAC_PROGRAM_API_VERSION = "hobo.iac-program/v1";
 export const IAC_PROGRAM_KIND = "iac-program";

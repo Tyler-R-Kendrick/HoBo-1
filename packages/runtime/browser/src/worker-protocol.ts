@@ -4,7 +4,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import type { BrowserStorageRequest, BrowserStorageResponse } from "./types.js";
 
 export function parseBrowserStorageRequest(

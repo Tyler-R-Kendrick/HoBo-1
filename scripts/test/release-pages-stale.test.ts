@@ -29,9 +29,10 @@ import {
 	shouldRetryGithubResponse,
 } from "../lib/release-pages-stale.mts";
 import {
-	loadReleaseHoboPullRequestPathFilters,
 	loadReleasePagesPathFilters,
+	loadReleasePathFilters,
 	parseReleasePagesPathFilters,
+	RELEASE_PATHS_LANE,
 } from "../lib/release-path-filters.mts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -152,13 +153,31 @@ describe("decidePagesDeploy", () => {
 	});
 
 	it("deploys conservatively if the Pages checkout inputs cannot be parsed", async () => {
-		const unknownFilters = parseReleasePagesPathFilters("env:\n");
-		const decision = await decidePagesDeploy({
-			head,
-			filters: unknownFilters,
-			source: source(`deploy: ${deployed}`, ahead(["unclassified/file"])),
-		});
-		expect(decision.deploy).toBe(true);
+		const laneJson = readFileSync(join(root, RELEASE_PATHS_LANE), "utf8");
+		const workflowYaml = readFileSync(
+			join(root, ".github/workflows/release-hobo.yml"),
+			"utf8",
+		);
+		for (const unknownFilters of [
+			parseReleasePagesPathFilters("env:\n", laneJson),
+			parseReleasePagesPathFilters(workflowYaml, ""),
+			parseReleasePagesPathFilters(workflowYaml, '{"paths":[]}'),
+		]) {
+			expect(unknownFilters).toEqual(["**"]);
+			const decision = await decidePagesDeploy({
+				head,
+				filters: unknownFilters,
+				source: source(`deploy: ${deployed}`, ahead(["unclassified/file"])),
+			});
+			expect(decision.deploy).toBe(true);
+		}
+	});
+
+	it("reads the release paths from the release lanes, not a pull_request trigger", () => {
+		expect(filters).not.toEqual(["**"]);
+		expect(filters).toEqual(
+			expect.arrayContaining(loadReleasePathFilters(root)),
+		);
 	});
 
 	it("publishes when the changed-file list was cut off", async () => {
@@ -847,27 +866,40 @@ describe("release-hobo pages jobs", () => {
 		return end < 0 ? rest : rest.slice(0, end + 1);
 	}
 	function jobIf(id: string): string {
-		const body = job(id);
+		expect(job(id)).toContain(
+			`    if: \${{ !cancelled() && needs.relay-${id}.result == 'success' }}\n`,
+		);
+		expect(job(id)).toContain(
+			`    runs-on: \${{ needs.relay-${id}.outputs.runner }}\n`,
+		);
+		const body = job(`relay-${id}`);
 		const start = body.indexOf("if: >-");
-		expect(start, `${id}: job-level if`).toBeGreaterThan(-1);
-		const runsOn = body.indexOf("runs-on:", start);
-		expect(runsOn, `${id}: runs-on after the job-level if`).toBeGreaterThan(-1);
-		return body.slice(start, runsOn);
+		expect(start, `relay-${id}: job-level if`).toBeGreaterThan(-1);
+		const permissions = body.indexOf("permissions:", start);
+		expect(
+			permissions,
+			`relay-${id}: permissions after the job-level if`,
+		).toBeGreaterThan(-1);
+		return body.slice(start, permissions);
 	}
 
 	it("decides the deploy from what is published, apart from the release train", () => {
 		const gate = job("release-pages-gate");
 		expect(gate).toContain("scripts/release/check-release-pages-stale.mts");
-		expect(gate).toContain("    needs: [route]\n");
+		expect(gate).toContain("    needs: [relay-release-pages-gate, route]\n");
 		expect(gate).not.toContain("release-main-train-gate");
+		const gateRelay = job("relay-release-pages-gate");
+		expect(gateRelay).toContain("    needs: [route]\n");
+		expect(gateRelay).not.toContain("release-main-train-gate");
 		const pages = job("release-pages");
 		expect(pages).toMatch(/needs: \[[^\]]*\broute\b[^\]]*\]/u);
 		expect(pages).toMatch(/needs: \[[^\]]*\brelease-pages-gate\b[^\]]*\]/u);
 		expect(pages).toMatch(/needs: \[[^\]]*\brelease-hobo-cli\b[^\]]*\]/u);
-		expect(pages).toContain(
+		expect(jobIf("release-pages")).toContain(
 			"needs.release-pages-gate.outputs.deploy == 'true'",
 		);
 		expect(pages).not.toContain("release-main-train-gate");
+		expect(job("relay-release-pages")).not.toContain("release-main-train-gate");
 	});
 
 	it("checks out every file the gate script loads", () => {
@@ -878,6 +910,7 @@ describe("release-hobo pages jobs", () => {
 			"scripts/release/check-release-pages-stale.mts",
 			"scripts/lib/release-pages-stale.mts",
 			"scripts/lib/release-path-filters.mts",
+			RELEASE_PATHS_LANE,
 		]) {
 			expect(gate, path).toContain(`            ${path}\n`);
 		}
@@ -924,7 +957,7 @@ describe("release-hobo pages jobs", () => {
 	});
 
 	it("cannot publish Pages from a pull_request or merge_group run", () => {
-		const gate = job("release-pages-gate");
+		const gate = job("relay-release-pages-gate");
 		expect(gate).toMatch(/github\.event_name == 'workflow_run'/u);
 		expect(gate).not.toMatch(/github\.event_name == 'pull_request'/u);
 		expect(gate).not.toMatch(/github\.event_name == 'merge_group'/u);
@@ -957,11 +990,15 @@ describe("release-hobo pages jobs", () => {
 	});
 
 	it("tags whatever this run's publish did, unless it or its gate failed", () => {
-		const tag = job("release-tag");
+		const tag = jobIf("release-tag");
 		expect(tag).toContain("!cancelled() &&");
 		expect(tag).not.toContain("always()");
-		expect(tag).toContain(
-			"needs: [route, release-main-train-gate, release-publish, release-npm, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]",
+		expect(job("release-tag")).not.toContain("always()");
+		expect(job("release-tag")).toContain(
+			"needs: [relay-release-tag, route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]",
+		);
+		expect(job("relay-release-tag")).toContain(
+			"needs: [route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]",
 		);
 		expect(tag).toContain(
 			`contains(fromJSON('["success","skipped"]'), needs.release-pages-gate.result)`,
@@ -981,7 +1018,9 @@ describe("release-hobo pages jobs", () => {
 		expect(pages).toContain("name: hobo-release-freight-pages");
 		expect(pages).toContain("if: steps.promote.outputs.promoted == 'true'");
 		const stable = job("release-pages-stable");
-		expect(stable).toContain("needs.release-pages.outputs.promoted == 'true'");
+		expect(jobIf("release-pages-stable")).toContain(
+			"needs.release-pages.outputs.promoted == 'true'",
+		);
 		expect(stable).toContain("name: hobo-release-freight-pages");
 		expect(stable).toContain("deploy-site.mts --stable-only");
 		expect(stable).not.toContain("--candidate-only");
@@ -990,7 +1029,7 @@ describe("release-hobo pages jobs", () => {
 			stable.indexOf("deploy-site.mts --stable-only"),
 		);
 		expect(stable).toContain("group: hobo-release-pages");
-		expect(stable).toContain("Link deps layer or install");
+		expect(stable).toContain("uses: $/.github/actions/deps-layer");
 		expect(stable).not.toContain("ci-deps-recovery");
 	});
 
@@ -1027,10 +1066,10 @@ describe("release-hobo pages jobs", () => {
 	});
 
 	it("lists its own script and library among the release paths", () => {
-		expect(loadReleaseHoboPullRequestPathFilters(root)).toContain(
+		expect(loadReleasePathFilters(root)).toContain(
 			"scripts/lib/release-pages-stale.mts",
 		);
-		expect(loadReleaseHoboPullRequestPathFilters(root)).toContain(
+		expect(loadReleasePathFilters(root)).toContain(
 			"scripts/test/release-pages-stale.test.ts",
 		);
 	});

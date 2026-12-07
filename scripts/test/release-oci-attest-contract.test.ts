@@ -123,7 +123,7 @@ const RELEASE_PUBLISH_CHAIN_JOBS = [
 ] as const;
 
 function jobIfBlock(block: string): string {
-	const match = /^    if: >?-\n([\s\S]*?)(?=\n    needs:)/m.exec(block);
+	const match = /^    if: >?-\n((?: {6}.*(?:\n|$))+)/m.exec(block);
 	if (match?.[1]) return match[1].replace(/\s+/g, " ").trim();
 	const single = /^    if: (.+)$/m.exec(block);
 	if (single?.[1]) return single[1].trim();
@@ -139,7 +139,15 @@ describe("release attest workflow jobs", () => {
 	for (const jobId of RELEASE_PUBLISH_CHAIN_JOBS) {
 		it(`${jobId} does not gate on always()`, () => {
 			const block = parseReleaseJobBlock(hoboWorkflow, jobId);
-			const cond = jobIfBlock(block);
+			expect(jobIfBlock(block)).toBe(
+				`\${{ !cancelled() && needs.relay-${jobId}.result == 'success' }}`,
+			);
+			expect(block).toContain(
+				`runs-on: \${{ needs.relay-${jobId}.outputs.runner }}`,
+			);
+			const cond = jobIfBlock(
+				parseReleaseJobBlock(hoboWorkflow, `relay-${jobId}`),
+			);
 			expect(cond).toMatch(/^!cancelled\(\)/);
 			expect(cond).not.toMatch(/\balways\(\)/);
 		});
@@ -147,13 +155,15 @@ describe("release attest workflow jobs", () => {
 
 	it("release-publish waits for every OCI image build", () => {
 		const block = parseReleaseJobBlock(hoboWorkflow, "release-publish");
-		const cond = jobIfBlock(block);
+		const relay = parseReleaseJobBlock(hoboWorkflow, "relay-release-publish");
+		const cond = jobIfBlock(relay);
 		for (const id of [
 			"release-oci-build-tag",
 			"release-oci-build-cli",
 			"release-oci-build-mcp",
 		]) {
 			expect(cond).toContain(`needs.${id}.result == 'success'`);
+			expect(relay).toMatch(new RegExp(`needs: \\[[^\\]]*\\b${id}\\b`));
 			expect(block).toMatch(new RegExp(`needs: \\[[^\\]]*\\b${id}\\b`));
 		}
 	});

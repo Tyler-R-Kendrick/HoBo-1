@@ -1,3 +1,4 @@
+import { isJsonString } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { createBroker } from "../src/broker.js";
 import {
@@ -7,7 +8,6 @@ import {
 	publishEnvironmentFact,
 } from "../src/environments.js";
 import { createBrokerHttpHandler, serveBroker } from "../src/http.js";
-import { isJsonString } from "../src/json.js";
 import type { BrokerCatalog } from "../src/types.js";
 
 const catalog: BrokerCatalog = {

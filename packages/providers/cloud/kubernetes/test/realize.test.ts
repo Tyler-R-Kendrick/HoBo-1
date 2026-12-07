@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isJsonObject, parseJsonObject } from "@hobo/core/json";
 import { describe, it } from "vitest";
-
 import {
 	assertLocalIacProgram,
 	createKubernetesProvider,
@@ -17,7 +17,6 @@ import {
 	realizeResourcePlan,
 	realizeResourcePlans,
 } from "../src/index.js";
-import { isJsonObject, parseJsonObject } from "../src/json.js";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 

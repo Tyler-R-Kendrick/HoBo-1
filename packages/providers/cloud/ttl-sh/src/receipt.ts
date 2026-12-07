@@ -20,7 +20,7 @@ import type {
 	GuestLeaseCleanupPolicy,
 	OwnershipTransitionMode,
 } from "@hobo/claims";
-
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 import {
 	TTL_SH_BINDING_PROFILE_REFS,
 	TTL_SH_BOOTSTRAP_CLASS,
@@ -31,7 +31,6 @@ import {
 	TTL_SH_OWNERSHIP_TRANSITION_MODE,
 } from "./definition.js";
 import { TtlShProviderError } from "./errors.js";
-import { type JsonValue, parseJsonValue } from "./json.js";
 import type { TtlShPushRecord } from "./push.js";
 import type { TtlShNameKind } from "./reference.js";
 

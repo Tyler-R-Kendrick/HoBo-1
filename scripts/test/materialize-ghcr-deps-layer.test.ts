@@ -2349,17 +2349,30 @@ describe("materialize CLI and main build cache job", () => {
 			),
 			"utf8",
 		);
-		const start = release.indexOf("\n  release-pages-browser-wit-smoke:\n");
-		const end = release.indexOf("\n  release-realize:\n", start);
-		assert.ok(start > 0 && end > start);
-		const job = release.slice(start, end);
-		const recovery = job.indexOf("uses: $/.github/actions/ci-deps-recovery");
-		const install = job.indexOf("Install Pages dependencies");
-		assert.ok(recovery > 0 && install > recovery);
-		const step = job.slice(recovery, install);
-		assert.match(step, /continue-on-error: true/);
-		assert.match(step, /token: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
-		assert.equal(step.includes("env.GITHUB_TOKEN"), false);
+		const uses = release.split(
+			"      - uses: $/.github/actions/ci-deps-recovery\n",
+		);
+		assert.ok(uses.length > 1);
+		for (const step of uses.slice(1))
+			assert.ok(
+				step.startsWith(
+					"        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n",
+				),
+			);
+		assert.equal(release.includes("env.GITHUB_TOKEN"), false);
+		const pagesSmoke = JSON.parse(
+			readFileSync(
+				join(
+					import.meta.dirname,
+					"..",
+					"..",
+					"scripts/ci/lanes/release-pages-browser-wit-smoke.json",
+				),
+				"utf8",
+			),
+		);
+		assert.equal(pagesSmoke.needs.install, true);
+		assert.equal(pagesSmoke.privileged.permissions.packages, "read");
 	});
 
 	it("aligns the composite shell cap with HOBO_CI_DEPS_MATERIALIZE_BUDGET_MS", () => {
@@ -2472,7 +2485,7 @@ describe("materialize CLI and main build cache job", () => {
 			assert.match(step, /token: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
 			assert.equal(step.includes("continue-on-error"), false, id);
 			assert.equal(step.includes("env.GITHUB_TOKEN"), false, id);
-			assert.equal(block.includes("Link deps layer or install"), false, id);
+			assert.equal(block.includes("$/.github/actions/deps-layer\n"), false, id);
 			assert.match(block, /packages: read/);
 		}
 	});

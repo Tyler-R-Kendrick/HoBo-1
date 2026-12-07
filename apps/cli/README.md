@@ -60,17 +60,8 @@ the owner's `HOSTINGER_API_TOKEN` only in their request header. `choose_secret_s
 `established`, an optional agent-vault summary, and an optional relay session hint —
 never which third-party vault is selected. `doctor`'s `ownerStoreSession` follows the
 same opaque shape. A host
-without form elicitation or MCP Apps (a Claude Code cloud session, for one) gets
-`owner-page`: HoBo's own page (`mcp-owner-page.ts`), which the agent publishes as a
-claude.ai Artifact with the `db` capability. The page encrypts the owner's answer in
-their browser (ECDH P-256, HKDF-SHA256, AES-256-GCM) to a one-use key that only this
-server holds, saves the sealed text to `hobo-owner-page/<page>` in the artifact's
-database, and the agent passes that text unchanged to `submit_owner_page`. HoBo opens
-it once, within 30 minutes, records the store choice and hands the store's sign-in to
-the waiting run. The agent carries only ciphertext. `choose_secret_store` with
-`channel: "page"` returns the page even where the host declares form elicitation,
-for hosts that declare it but never show the form. The page takes the store choice and
-the store's sign-in only. Successful sign-ins are sealed on disk beside the owner's
+without form elicitation or MCP Apps gets `secure-form-unavailable`: nothing is asked
+or saved. Successful sign-ins are sealed on disk beside the owner's
 write guard and restored into the next HoBo MCP, CI, or CD run for the same project
 scope. A `sign-in-needed` result carries only a refusal code, not a vendor-specific
 message.
@@ -339,8 +330,6 @@ the missing capability instead of collecting identifiers or values in chat.
 The transcript audit flags known private fields in nested owner-tool inputs and
 results, including API keys and numeric identifiers, without printing their values.
 
-An owner page passes its sign-in only to the selected project's store session,
-after the choice is recorded. It cannot fill another project's pending handoff.
 Changing the selection invalidates the old session and prevents an earlier
 sign-in from restoring it after the change.
 An MCP server seals that kept sign-in in the same private state directory as
@@ -569,6 +558,11 @@ with `data-models/cd_topology.proto` (`src/cd-topology.ts`); `pipeline apply
 when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `test/cd-md-examples.test.ts` runs
 every CD.md example against `dist/bin/hobo.js`.
 
+**Standalone bundle.** `pnpm run bundle:cli` builds a minified, self-contained
+`hobo` (36 MB of code, 545 MB with the packages that cannot be bundled, against
+3.0 GB for a production install of this package); see [CD.md](CD.md) for how it
+locates data files, what it copies, and which release images ship bundled.
+
 **`hobo ci deploy`: HoBo deploys its own CI relay.** The hosted relay
 (`apps/relay`) is a HoBo app: its Bindle is
 [`apps/relay/src/bindle.ts`](../../apps/relay/src/bindle.ts). `hobo ci
@@ -703,6 +697,8 @@ runtime is composed, so a placeholder run stops there with status 1). Vercel onl
 not brokered. `src/credentials-opensesame.ts`. An invocation that runs no verb
 (`--help`, no verb, an unknown verb or option) needs no credential: it is answered
 without starting OpenSesame, composed with none.
+
+The `hobo` bin is `src/bin/hobo-launcher.ts`: it answers an invocation that names no verb (`hobo`, `--help`, a usage error) with `@hobo/commands` alone, whose output for those is the same, and imports the composed runtime in `src/bin/hobo.ts` only for a verb (and for `hobo fleet`, which parses its own arguments). That runtime registers the tsx loader for TypeScript bindle sources (`src/bindle.ts`) only when the verb is not asking for help. In the `hobo-cli` image `hobo --help` takes about 0.14 s. The image's bundle names `dist/bin/hobo-launcher.js` as an entry beside `hobo.js` and `hobo-mcp.js`, because the image's `hobo` wrapper starts the launcher; esbuild's code splitting keeps the launcher's `import("./hobo.js")` pointing at the bundled runtime.
 
 `hobo-mcp` relaunches the same way (its tools run the same verbs), stdin and stdout
 passing through to the relaunched server, but only with `OPENSESAME_STORE_PASSWORD`

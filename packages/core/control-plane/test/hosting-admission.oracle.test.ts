@@ -1,8 +1,8 @@
+import type { JsonObject } from "@hobo/core/json";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import example from "../contracts/hosting-budget-fixtures/valid-input.json" with {
 	type: "json",
 };
-import type { JsonObject } from "../src/json.js";
 import {
 	createHostingPlanningPass,
 	HostingPlanningError,

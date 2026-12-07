@@ -136,6 +136,28 @@ describe("affected-lanes", () => {
 		assert.equal(gone.mode, "all");
 	});
 
+	it("routes agent-plugin edits to the CLI lane that tests the bundle", () => {
+		const manifests = new Set([
+			"apps/cli/package.json",
+			"apps/relay/package.json",
+		]);
+		const isFile = (path: string) => manifests.has(path);
+		assert.deepEqual(
+			affectedLanes(
+				["apps/agent-plugin/plugin.json", "apps/relay/src/a.ts"],
+				isFile,
+			),
+			{
+				mode: "filtered",
+				filters: ["--filter=./apps/cli", "--filter=./apps/relay"],
+			},
+		);
+		assert.deepEqual(
+			affectedLanes(["apps/agent-plugin/src/bitwarden-sdk-napi.mts"], isFile),
+			{ mode: "filtered", filters: ["--filter=./apps/cli"] },
+		);
+	});
+
 	it("resolves the nearest package of a packages/<family>/<member> layout", () => {
 		const familyLayout = packageLaneGlobs(
 			parseWorkspaceGlobs(

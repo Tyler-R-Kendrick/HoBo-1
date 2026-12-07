@@ -1,0 +1,27 @@
+{
+  "id": "artifact-trust",
+  "name": "artifact signing and install verification",
+  "from": [
+    ".github/workflows/hobo-ci.yml#artifact-trust",
+    ".github/workflows/hobo-ci.yml#relay-artifact-trust"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "turbo": true,
+  "seconds": 10,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "Required check. No paths pre-filter: job-scope.mts follows imports and CI inputs. The relay job only chose a runner label (github, fallback ubuntu-24.04); lanes drop it. Needs ROUTE_ATTESTED = needs.route.outputs.attested and ROUTE_ATTESTED_JOBS = needs.route.outputs.attested-jobs for the attested skip; on merge_group the old job was skipped, which satisfied the required check. seconds is the old job's time less setup at p75 over 14 successful runs (median 4 s, p90 5 s; p75 run 47702867070, job 146256193090).",
+  "jobs": [
+    "artifact-trust"
+  ]
+}

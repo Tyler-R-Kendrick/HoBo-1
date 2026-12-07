@@ -1,6 +1,6 @@
+import { cloneAsJson, isJsonString } from "@hobo/core/json";
 import { createRivetActorHost, type RivetActorHost } from "./actor-host.js";
 import { type ActorLocalJournal, createActorLocalJournal } from "./journal.js";
-import { cloneAsJson, isJsonString } from "./json.js";
 import { parseRivetRuntimeConfig } from "./parse.js";
 import {
 	type RivetDoctorReport,

@@ -4,8 +4,9 @@ import {
 	parseResolveOutcome,
 	type ResourceMutationJournal,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, type JsonObject, parseJsonObject } from "../src/json.js";
 import {
 	createNeonManagedPostgresCandidate,
 	createNeonManagedPostgresResolver,

@@ -1,14 +1,13 @@
 /* oxlint-disable anti-slop/no-runtime-typeof -- SAFETY: this module parses untrusted public deployment environment and signed context JSON before recording it. */
 import { createPublicKey, verify } from "node:crypto";
 import { canonicalJson, ResolverError } from "@hobo/core";
-import { parseSecretRef } from "@hobo/secrets-locators";
 import {
-	isJsonArray,
-	isJsonObject,
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
+import { parseSecretRef } from "@hobo/secrets-locators";
 
 export type VercelGitEnvironmentVariable = Readonly<{
 	name: string;

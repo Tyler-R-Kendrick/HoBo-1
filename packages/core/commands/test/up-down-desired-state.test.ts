@@ -18,6 +18,7 @@ import {
 	resourceDestroyed,
 	resourceProvisioned,
 } from "@hobo/control-plane";
+import type { JsonObject } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -36,7 +37,6 @@ import {
 	type YardDelivery,
 	type YardRuntime,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	createFakeDelivery,
 	type FakeDelivery,

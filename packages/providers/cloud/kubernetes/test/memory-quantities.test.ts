@@ -1,11 +1,10 @@
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	isKubernetesProviderError,
 	parseMemoryBytes,
 	parseWorkloadPlacement,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import { MAX_MEMORY_BYTES, MIN_MEMORY_BYTES } from "../src/placement.js";
 
 function refusal(value: JsonValue | undefined): string {

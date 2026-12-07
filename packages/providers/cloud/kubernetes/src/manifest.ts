@@ -7,9 +7,9 @@ import {
 	MANIFEST_SCHEMA,
 	stableDigest,
 } from "@hobo/core";
+import { cloneAsJson } from "@hobo/core/json";
 import type { InitialCapabilityPort } from "./equivalence.js";
 import { EQUIVALENCE_CLASSES } from "./equivalence.js";
-import { cloneAsJson } from "./json.js";
 
 export {
 	AUTH_SCHEMA,

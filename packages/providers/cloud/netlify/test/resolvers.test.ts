@@ -4,9 +4,10 @@ import type {
 	ResolveRequest,
 	ResourceMutationJournal,
 } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import { NETLIFY_AUTHENTICATED_SITE_DEFINITION_ID } from "../src/definitions.js";
-import { isJsonObject, type JsonObject } from "../src/json.js";
 import {
 	NETLIFY_STATIC_DEPLOY_PRODUCT_ID,
 	netlifyResolverRegistry,

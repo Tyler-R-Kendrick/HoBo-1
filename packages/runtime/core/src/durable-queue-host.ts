@@ -7,6 +7,10 @@ import {
 } from "@hobo/core";
 import type * as Wit from "@hobo/runtime-wit/queue";
 import {
+	type AsyncComponentLifecycle,
+	registerAsyncComponentHost,
+} from "./bindle-async-component.js";
+import {
 	parseQueueDequeue,
 	parseQueueEnqueue,
 	parseQueueProviderOutcome,
@@ -36,6 +40,11 @@ function variant<Tag extends string, Value>(
 	const result = nativeCreate(null) as { tag: Tag; val: Value };
 	nativeDefine(result, "tag", { value: tag, enumerable: true });
 	nativeDefine(result, "val", { value, enumerable: true });
+	return nativeFreeze(result);
+}
+function invalidRequest(): { tag: "invalid-request" } {
+	const result = nativeCreate(null) as { tag: "invalid-request" };
+	nativeDefine(result, "tag", { value: "invalid-request", enumerable: true });
 	return nativeFreeze(result);
 }
 function unavailable(): { tag: "unavailable" } {
@@ -97,6 +106,17 @@ export function createDurableQueueWitHost(
 		extendLease: port.extendLease.bind(port),
 	};
 	let active = 0;
+	let scopeActive = true;
+	const lifecycle: AsyncComponentLifecycle = {
+		available: () => scopeActive,
+		occupied: () => active !== 0,
+		fail: () => {
+			scopeActive = false;
+		},
+		starting: false,
+		unresolved: false,
+		deadline: 0,
+	};
 	const pending = new Set<string>();
 	const operationResult = (
 		status: "unknown" | "expired",
@@ -117,6 +137,7 @@ export function createDurableQueueWitHost(
 		work: (alive: () => boolean) => Promise<T>,
 	): Promise<T> => {
 		if (
+			!scopeActive ||
 			active >= maxInFlight ||
 			(operation !== undefined &&
 				nativeApply(nativeSetHas, pending, [operation.id]))
@@ -129,7 +150,11 @@ export function createDurableQueueWitHost(
 			nativeApply(nativeSetAdd, pending, [operation.id]);
 		let expired = false;
 		const deadline = monotonicNow() + timeoutMs;
-		const alive = () => !expired && monotonicNow() < deadline;
+		const alive = () =>
+			!expired &&
+			scopeActive &&
+			monotonicNow() < deadline &&
+			(!lifecycle.starting || monotonicNow() < lifecycle.deadline);
 		return new NativePromise<T>((resolve, reject) => {
 			const timer = nativeSchedule(() => {
 				expired = true;
@@ -304,11 +329,13 @@ export function createDurableQueueWitHost(
 			return operationResult("unknown", op);
 		}
 	}
-	const fromInput = <T>(start: () => Promise<T>): Promise<T> => {
+	const fromInput = <T>(
+		start: () => Promise<T>,
+	): Promise<T | { tag: "invalid-request" }> => {
 		try {
 			return start();
-		} catch (error) {
-			return new NativePromise((_resolve, reject) => reject(error));
+		} catch {
+			return new NativePromise((resolve) => resolve(invalidRequest()));
 		}
 	};
 	const host: DurableQueueWitHost = {
@@ -372,6 +399,7 @@ export function createDurableQueueWitHost(
 			);
 		},
 	};
+	registerAsyncComponentHost(host, lifecycle);
 	return nativeFreeze(host);
 }
 

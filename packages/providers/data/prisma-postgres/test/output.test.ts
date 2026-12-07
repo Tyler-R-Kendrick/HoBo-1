@@ -1,7 +1,6 @@
+import { parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { PrismaProviderError } from "../src/errors.js";
-import { parseJsonObject } from "../src/json.js";
 import { parseCreateDbHumanV1, parseCreateDbJson } from "../src/output.js";
 import { fixture } from "./harness.js";
 

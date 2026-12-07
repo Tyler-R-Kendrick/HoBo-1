@@ -14,7 +14,7 @@
     "predev": "node sync-assets.mjs"
   },
   "dependencies": {
-    "astro": "^5.16.2",
+    "astro": "^7.4.14",
     "three": "^0.185.1"
   },
   "devDependencies": {

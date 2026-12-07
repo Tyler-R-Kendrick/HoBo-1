@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	ensureKubectlBinary,
@@ -262,31 +262,24 @@ describe("isKubectlPresent", () => {
 });
 
 describe("the download lane", () => {
-	async function withFakeCurl<T>(
+	async function withFakeServer<T>(
 		options: { fail?: boolean; produceBroken?: boolean },
 		run: () => Promise<T>,
 	): Promise<T> {
-		const binDir = scratch();
-		const curl = join(binDir, "curl");
 		const payload = options.produceBroken
 			? `process.exit(1);`
 			: `if (!process.argv.includes("--output=json")) process.exit(1);\nprocess.stdout.write(JSON.stringify({ clientVersion: { gitVersion: "v${PINNED_KUBECTL_VERSION}" } }));\nprocess.exit(0);`;
-		const body = options.fail
-			? `process.stderr.write("curl: (22) 404\\n");\nprocess.exit(22);`
-			: [
-					`const { writeFileSync, chmodSync } = require("node:fs");`,
-					`const out = process.argv[process.argv.indexOf("-o") + 1];`,
-					`writeFileSync(out, ${JSON.stringify(`#!/usr/bin/env node\n${payload}\n`)});`,
-					`chmodSync(out, 0o755);`,
-					`process.exit(0);`,
-				].join("\n");
-		writeFileSync(curl, `#!/usr/bin/env node\n${body}\n`, { mode: 0o755 });
-		chmodSync(curl, 0o755);
+		vi.stubGlobal("fetch", async () =>
+			options.fail
+				? new Response(null, { status: 404, statusText: "Not Found" })
+				: new Response(`#!/usr/bin/env node\n${payload}\n`),
+		);
 		const saved = process.env.PATH;
-		process.env.PATH = `${binDir}:${dirname(process.execPath)}`;
+		process.env.PATH = dirname(process.execPath);
 		try {
 			return await run();
 		} finally {
+			vi.unstubAllGlobals();
 			if (saved === undefined) delete process.env.PATH;
 			else process.env.PATH = saved;
 		}
@@ -294,7 +287,7 @@ describe("the download lane", () => {
 
 	it("downloads into the managed tools directory and reports the source", async () => {
 		const home = scratch();
-		const resolved = await withFakeCurl({}, () =>
+		const resolved = await withFakeServer({}, () =>
 			ensureKubectlBinary({ hoboHome: home, env: {}, download: true }),
 		);
 		expect(resolved.source).toBe("downloaded");
@@ -304,7 +297,7 @@ describe("the download lane", () => {
 
 	it("emits progress, because a download is a long silent pause otherwise", async () => {
 		const messages: string[] = [];
-		await withFakeCurl({}, () =>
+		await withFakeServer({}, () =>
 			ensureKubectlBinary({
 				hoboHome: scratch(),
 				env: {},
@@ -318,7 +311,7 @@ describe("the download lane", () => {
 
 	it("runs without a progress callback", async () => {
 		await expect(
-			withFakeCurl({}, () =>
+			withFakeServer({}, () =>
 				ensureKubectlBinary({ hoboHome: scratch(), env: {}, download: true }),
 			),
 		).resolves.toBeDefined();
@@ -326,7 +319,7 @@ describe("the download lane", () => {
 
 	it("finds the downloaded binary on the next resolve without downloading again", async () => {
 		const home = scratch();
-		await withFakeCurl({}, () =>
+		await withFakeServer({}, () =>
 			ensureKubectlBinary({ hoboHome: home, env: {}, download: true }),
 		);
 		const second = await ensureKubectlBinary({
@@ -337,9 +330,9 @@ describe("the download lane", () => {
 		expect(second.source).toBe("tools");
 	});
 
-	it("reports a failed download with the URL and curl's own output", async () => {
+	it("reports a failed download with the URL and the HTTP status", async () => {
 		await expect(
-			withFakeCurl({ fail: true }, () =>
+			withFakeServer({ fail: true }, () =>
 				ensureKubectlBinary({ hoboHome: scratch(), env: {}, download: true }),
 			),
 		).rejects.toThrow(/failed to download kubectl/u);
@@ -347,7 +340,7 @@ describe("the download lane", () => {
 
 	it("names the pinned version and the release URL in the failure", async () => {
 		try {
-			await withFakeCurl({ fail: true }, () =>
+			await withFakeServer({ fail: true }, () =>
 				ensureKubectlBinary({ hoboHome: scratch(), env: {}, download: true }),
 			);
 			expect.unreachable("a failed download must be reported");
@@ -360,7 +353,7 @@ describe("the download lane", () => {
 
 	it("refuses a downloaded binary that fails its own version probe", async () => {
 		await expect(
-			withFakeCurl({ produceBroken: true }, () =>
+			withFakeServer({ produceBroken: true }, () =>
 				ensureKubectlBinary({ hoboHome: scratch(), env: {}, download: true }),
 			),
 		).rejects.toThrow(/failed version probe/u);
@@ -368,7 +361,7 @@ describe("the download lane", () => {
 
 	it("defaults download to on", async () => {
 		const home = scratch();
-		const resolved = await withFakeCurl({}, () =>
+		const resolved = await withFakeServer({}, () =>
 			ensureKubectlBinary({ hoboHome: home, env: {} }),
 		);
 		expect(resolved.source).toBe("downloaded");

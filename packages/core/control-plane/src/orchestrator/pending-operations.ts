@@ -1,6 +1,6 @@
 import type { EventEnvelope } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import { CLOUD_EVENTS } from "../events.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import type { DeploymentPlan, ResourcePlan } from "../plan-types.js";
 import { desiredSpecHash, recordedResources } from "./desired-state.js";
 import {

@@ -34,8 +34,8 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	CONVEX_API_PORT,
 	CONVEX_BACKEND_OCI_IMAGE,
@@ -46,7 +46,6 @@ import {
 	parseWorkersDevUrl,
 	provisionConvexBackendOnCloudflare,
 } from "../src/convex-backend-container.js";
-import { type JsonValue, parseJsonValue } from "../src/json.js";
 import type { TemporaryPreviewAccount } from "../src/temporary-station.js";
 
 const ACCOUNT: TemporaryPreviewAccount = {

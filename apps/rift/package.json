@@ -19,7 +19,7 @@
 		"./package.json": "./package.json"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"postbuild": "node -e \"require('node:fs').chmodSync('dist/bin/hobo-rift.js', 0o755)\"",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
@@ -27,12 +27,12 @@
 		"test": "vitest run"
 	},
 	"devDependencies": {
-		"@hobo/core": "workspace:*",
 		"@types/node": "^22.15.29",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.9"
 	},
 	"dependencies": {
-		"@bufbuild/protobuf": "^2.13.0"
+		"@bufbuild/protobuf": "^2.13.0",
+		"@hobo/core": "workspace:*"
 	}
 }

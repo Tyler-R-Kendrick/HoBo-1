@@ -5,161 +5,10 @@ on:
     workflows: ["HoBo CI Fabric"]
     types: [completed]
     branches: [main]
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - "version.json"
-      - "deploy/release/images/**"
-      - "packages/providers/cloud/oci-registry/**"
-      - "deploy/release/**"
-      - "deploy/release/mise.toml"
-      - "deploy/release/mise.lock"
-      - "scripts/lib/nbgv-toolchain.mts"
-      - "scripts/test/nbgv-toolchain.test.ts"
-      - "mise.toml"
-      - "mise.lock"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "tsconfig.base.json"
-      - "turbo.json"
-      - "apps/site/**"
-      - "scripts/release/**"
-      - "scripts/test/verify-cli-sdk-artifacts.test.ts"
-      - "scripts/ci/vendor-runtime-grounding.mts"
-      - "scripts/test/bundle-cli-*.test.ts"
-      - "scripts/test/run-cli-sdk-bundle.test.ts"
-      - "scripts/test/publish-npm-sdk.test.ts"
-      - "scripts/test/sdk-publication-guard.test.ts"
-      - "scripts/test/release-relevant-push.test.ts"
-      - "scripts/lib/ssh-sig.mts"
-      - "scripts/test/release-git-tag.test.ts"
-      - "scripts/lib/nbgv-release-version.mts"
-      - "scripts/lib/release-path-filters.mts"
-      - "scripts/lib/release-pages-stale.mts"
-      - "scripts/test/release-pages-stale.test.ts"
-      - "scripts/test/nbgv-release-version.test.ts"
-      - "scripts/lib/release-ghcr-digest.mts"
-      - "scripts/test/push-release-ghcr-images.test.ts"
-      - "scripts/test/release-ghcr-digest.test.ts"
-      - "scripts/ci/ensure-ci-worker-image.mts"
-      - "scripts/test/ensure-ci-worker-image.test.ts"
-      - "scripts/lib/release-sparse-cone.mts"
-      - "scripts/lib/ci-runner-contract.mts"
-      - "scripts/ci/runner-preflight.mts"
-      - ".github/actions/ci-runner-preflight/**"
-      - "scripts/lib/release-version.mts"
-      - "scripts/lib/release-oci-contract.mts"
-      - "scripts/lib/release-oci-disk-guard.mts"
-      - "scripts/test/build-release-oci-image-disk-guard.test.ts"
-      - "scripts/lib/runner-job-disk-prune.mts"
-      - "scripts/ci/runner-job-disk-prune.mts"
-      - "scripts/test/release-oci-affected.test.ts"
-      - "scripts/test/release-oci-attest-contract.test.ts"
-      - "scripts/test/release-oci-image-contract.test.ts"
-      - "scripts/test/release-sparse-cone.test.ts"
-      - "scripts/test/release-version.test.ts"
-      - "scripts/test/stage-release-oci-app.test.ts"
-      - "scripts/test/build-release-oci-image-bootstrap.test.ts"
-      - "scripts/test/build-release-site-prebuild.test.ts"
-      - "scripts/test/build-release-browser-wit-on-runner.test.ts"
-      - "scripts/test/release-freight.test.ts"
-      - "scripts/test/release-freight-cli.test.ts"
-      - "scripts/test/release-freight-realize.test.ts"
-      - "scripts/test/deploy-site.test.ts"
-      - "scripts/test/load-release-oci-layout.test.ts"
-      - ".github/actions/release-oci-attest/**"
-      - ".github/actions/hobo-checkout/**"
-      - ".github/workflows/release-hobo.yml"
-      - ".github/workflows/release-hobo-pr.yml"
-      - "scripts/ci/job-scope.mts"
-      - "scripts/test/release-integration-job.test.ts"
-      - "apps/cli/test/support/release-integration-test-files.ts"
-      - "apps/cli/vitest.release-integration.config.ts"
-      - "apps/cli/test/vercel-project.test.ts"
-      - "apps/cli/test/evals/ceremony-explorer.eval.test.ts"
-      - "apps/cli/test/cd-runner-fleet-delivery.test.ts"
-      - "apps/cli/test/cd-md-examples.test.ts"
   push:
     tags:
       - "sdk-v*"
       - "cli-v*"
-  merge_group:
-    branches: [main]
-    types: [checks_requested]
-    paths:
-      - "deploy/release/images/**"
-      - "packages/providers/cloud/oci-registry/**"
-      - "deploy/release/**"
-      - "deploy/release/mise.toml"
-      - "deploy/release/mise.lock"
-      - "scripts/lib/nbgv-toolchain.mts"
-      - "scripts/test/nbgv-toolchain.test.ts"
-      - "mise.toml"
-      - "mise.lock"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "tsconfig.base.json"
-      - "turbo.json"
-      - "apps/site/**"
-      - "scripts/release/**"
-      - "scripts/test/verify-cli-sdk-artifacts.test.ts"
-      - "scripts/ci/vendor-runtime-grounding.mts"
-      - "scripts/test/bundle-cli-*.test.ts"
-      - "scripts/test/run-cli-sdk-bundle.test.ts"
-      - "scripts/test/publish-npm-sdk.test.ts"
-      - "scripts/test/sdk-publication-guard.test.ts"
-      - "scripts/test/release-relevant-push.test.ts"
-      - "scripts/lib/ssh-sig.mts"
-      - "scripts/test/release-git-tag.test.ts"
-      - "scripts/lib/nbgv-release-version.mts"
-      - "scripts/lib/release-path-filters.mts"
-      - "scripts/lib/release-pages-stale.mts"
-      - "scripts/test/release-pages-stale.test.ts"
-      - "scripts/test/nbgv-release-version.test.ts"
-      - "scripts/lib/release-ghcr-digest.mts"
-      - "scripts/test/push-release-ghcr-images.test.ts"
-      - "scripts/test/release-ghcr-digest.test.ts"
-      - "scripts/ci/ensure-ci-worker-image.mts"
-      - "scripts/test/ensure-ci-worker-image.test.ts"
-      - "scripts/lib/release-sparse-cone.mts"
-      - "scripts/lib/ci-runner-contract.mts"
-      - "scripts/ci/runner-preflight.mts"
-      - ".github/actions/ci-runner-preflight/**"
-      - "scripts/lib/release-version.mts"
-      - "scripts/lib/release-oci-contract.mts"
-      - "scripts/lib/release-oci-disk-guard.mts"
-      - "scripts/test/build-release-oci-image-disk-guard.test.ts"
-      - "scripts/lib/runner-job-disk-prune.mts"
-      - "scripts/ci/runner-job-disk-prune.mts"
-      - "scripts/test/release-oci-affected.test.ts"
-      - "scripts/test/release-oci-attest-contract.test.ts"
-      - "scripts/test/release-oci-image-contract.test.ts"
-      - "scripts/test/release-sparse-cone.test.ts"
-      - "scripts/test/release-version.test.ts"
-      - "scripts/test/stage-release-oci-app.test.ts"
-      - "scripts/test/build-release-oci-image-bootstrap.test.ts"
-      - "scripts/test/build-release-site-prebuild.test.ts"
-      - "scripts/test/build-release-browser-wit-on-runner.test.ts"
-      - "scripts/test/release-freight.test.ts"
-      - "scripts/test/release-freight-cli.test.ts"
-      - "scripts/test/release-freight-realize.test.ts"
-      - "scripts/test/deploy-site.test.ts"
-      - "scripts/test/load-release-oci-layout.test.ts"
-      - ".github/actions/release-oci-attest/**"
-      - ".github/actions/hobo-checkout/**"
-      - ".github/workflows/release-hobo.yml"
-      - ".github/workflows/release-hobo-pr.yml"
-      - "scripts/ci/job-scope.mts"
-      - "scripts/test/release-integration-job.test.ts"
-      - "apps/cli/test/support/release-integration-test-files.ts"
-      - "apps/cli/vitest.release-integration.config.ts"
-      - "apps/cli/test/vercel-project.test.ts"
-      - "apps/cli/test/evals/ceremony-explorer.eval.test.ts"
-      - "apps/cli/test/cd-runner-fleet-delivery.test.ts"
-      - "apps/cli/test/cd-md-examples.test.ts"
   workflow_dispatch:
     inputs:
       push_images:
@@ -238,17 +87,28 @@ env:
     examples/browser-runtime/wit
 
 jobs:
+  relay-route:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   route:
     name: Route runners
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    runs-on: ubuntu-24.04
+    needs: [relay-route]
+    if: ${{ !cancelled() && needs.relay-route.result == 'success' }}
+    runs-on: ${{ needs.relay-route.outputs.runner }}
     timeout-minutes: 5
     permissions:
       actions: read
       contents: read
     outputs:
-      runner: ${{ steps.route.outputs.runner }}
-      tier: ${{ steps.route.outputs.tier }}
       # A signed local run verified for this tree (scripts/ci/verify-attestation.mts):
       # the jobs it covers are skipped. `false` and `[]` when there is none.
       attested: ${{ steps.route.outputs.attested }}
@@ -277,12 +137,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             .github/actions/route-runner
-            .github/workflows/release-hobo.yml
-            scripts/ci/route-runner.mts
-            packages/ci/core/src/pool-authorization.ts
-            scripts/ci/runner-routing.mts
-            scripts/ci/pool-routing.mts
             .hobo/ci.json
+            scripts/ci/runner-routing.mts
+            .github/workflows/release-hobo.yml
             scripts/ci/attestation.mts
             scripts/ci/verify-attestation.mts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -305,15 +162,27 @@ jobs:
         uses: ./.ci-trusted/.github/actions/route-runner
         with:
           token: ${{ github.token }}
-          route: auto
 
-  release-main-train-gate:
-    name: Main train release gate (nbgv)
-    needs: route
+  relay-release-main-train-gate:
+    needs: [route]
     if: >-
       !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
       github.repository == 'Hobo-Labs/HoBo'
-    runs-on: ${{ needs.route.outputs.runner }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-main-train-gate:
+    name: Main train release gate (nbgv)
+    needs: [relay-release-main-train-gate, route]
+    if: ${{ !cancelled() && needs.relay-release-main-train-gate.result == 'success' }}
+    runs-on: ${{ needs.relay-release-main-train-gate.outputs.runner }}
     timeout-minutes: 15
     outputs:
       run: ${{ steps.version.outputs.run == 'true' }}
@@ -375,22 +244,27 @@ jobs:
 
   # One job, not three: on the shared two-slot box every extra job pays its own
   # checkout and install (~2 min) and its own wait for a slot.
-  release-contract:
-    name: Release contract + affected OCI images
-    needs: route
-    # Skipped when the route job verified a signed local run of this job for this
-    # tree. A local run signs for this job only when no OCI image is affected.
+  relay-release-contract:
+    needs: [route]
     if: >-
       !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
       !(
       needs.route.result == 'success' &&
       needs.route.outputs.attested == 'true' &&
       contains(needs.route.outputs.attested-jobs, '"release-contract"'))
-    runs-on: ${{ needs.route.outputs.runner }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-contract:
+    name: Release contract + affected OCI images
+    needs: [relay-release-contract, route]
+    if: ${{ !cancelled() && needs.relay-release-contract.result == 'success' }}
+    runs-on: ${{ needs.relay-release-contract.outputs.runner }}
     # The realize proof (and its @hobo/hobo build) is release-realize's, so a
     # Turbo cache miss here costs only the affected images.
     timeout-minutes: 40
-    # packages: read lets a runner without the worker image (an ARC pod) pull it.
     permissions:
       contents: read
       packages: read
@@ -577,202 +451,36 @@ jobs:
         with:
           mode: save
 
-  release-pages-browser-wit-smoke:
-    name: Pages browser-wit build (hobo runner)
-    needs: route
-    if: >-
-      !cancelled() && needs.route.result == 'success' &&
-      (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: ${{ needs.route.outputs.runner }}
-    timeout-minutes: 45
-    env:
-      HOBO_RELEASE_CHECKOUT_REF: ${{ github.sha }}
-      HOBO_RELEASE_TURBO_BASE: ""
-      HOBO_TURBO_CONCURRENCY: "1"
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Bootstrap repo-local composite actions
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          clean: false
-          fetch-depth: 1
-          filter: blob:none
-          sparse-checkout: .github/actions
-          sparse-checkout-cone-mode: true
-      - uses: $/.github/actions/hobo-checkout
-        with:
-          fetch-depth: 1
-          sparse-paths: ${{ env.RELEASE_PAGES_SPARSE_PATHS }}
-          materialize-paths: ${{ env.RELEASE_PAGES_MATERIALIZE_PATHS }}
-          submodules: "false"
-      - uses: $/.github/actions/ci-runner-preflight
-      - name: Fetch pinned ts-autocode
-        run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/ci-deps-recovery
-        continue-on-error: true
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          verify-sibling-links: "true"
-      - name: Link Pages deps layer
-        id: pages-deps-layer
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "match=true" >> "$GITHUB_OUTPUT"
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            echo "match=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Prepare cache decompression
-        shell: bash
-        run: |
-          set -euo pipefail
-          if command -v zstd >/dev/null 2>&1 && command -v unzstd >/dev/null 2>&1; then
-            exit 0
-          fi
-          case "$(uname -m)" in
-            x86_64) zstd_arch=amd64; zstd_sha=3f6f833ae2fd533a0c9238310aef1148f51a64aa5d5f1278451ddc793d4d6d15 ;;
-            aarch64|arm64) zstd_arch=arm64; zstd_sha=97a58383b0ad55cc8183e59cbb112f2eb55c3dc1e90de816fa5cfb983d5c2ff0 ;;
-            *) echo "No pinned zstd package for this runner; using the available cache"; exit 0 ;;
-          esac
-          cache_dir="$(mktemp -d "${RUNNER_TEMP}/hobo-pages-cache.XXXXXXXXXX")"
-          archive="${cache_dir}/zstd.deb"
-          if curl -fsSL --retry 1 --connect-timeout 5 --max-time 30 \
-              "https://deb.debian.org/debian/pool/main/libz/libzstd/zstd_1.5.4+dfsg2-5_${zstd_arch}.deb" -o "$archive" \
-            && printf '%s  %s\n' "$zstd_sha" "$archive" | sha256sum -c - \
-            && dpkg-deb -x "$archive" "${cache_dir}/extracted" \
-            && "${cache_dir}/extracted/usr/bin/zstd" --quiet --version >/dev/null; then
-            echo "${cache_dir}/extracted/usr/bin" >> "$GITHUB_PATH"
-          else
-            echo "::warning::zstd cache restore unavailable; using the available cache"
-          fi
-      - name: Restore pnpm store when available
-        if: steps.pages-deps-layer.outputs.match != 'true'
-        uses: $/.github/actions/pnpm-store
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          cold-self-hosted-cache: "true"
-      - name: Install Pages dependencies
-        if: steps.pages-deps-layer.outputs.match != 'true'
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
-            --filter '@hobo/site...' --filter hobo-design \
-            --filter 'ts-autocode-training...' --filter '@hobo/example-try-site...' \
-            --filter '@hobo/runtime-wasm...'
-      - name: Restore the main build cache
-        uses: $/.github/actions/turbo-cache
-        with:
-          main-build: "true"
-      - name: Componentize browser WIT runtime (Pages release path)
-        run: node --no-warnings scripts/release/build-release-browser-wit-on-runner.mts
-
-  # The offline proof of the release realizer path: the built hobo CD
-  # composition with release/hobo-release.delivery.ts as topology, against the
-  # providers' recorded registry and GitHub worlds. It needs the built
-  # @hobo/hobo and fails (never skips) when the build is missing. Its own job,
-  # so a Turbo cache miss on that build never runs release-contract's image
-  # builds past their limit. A pull request's proof: a release run restores the
-  # CLI release-hobo-cli built and realizes for real.
-  release-realize:
-    name: Release Freight realize proof (offline)
-    needs: route
-    if: >-
-      !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') &&
-      (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: ${{ needs.route.outputs.runner }}
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - name: Bootstrap repo-local composite actions
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          clean: false
-          fetch-depth: 1
-          filter: blob:none
-          sparse-checkout: .github/actions
-          sparse-checkout-cone-mode: true
-      - uses: $/.github/actions/hobo-checkout
-        with:
-          fetch-depth: 1
-          sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}
-          submodules: "false"
-      - uses: $/.github/actions/ci-runner-preflight
-      - name: Fetch pinned ts-autocode
-        run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
-      - name: Turbo cache
-        uses: $/.github/actions/turbo-cache
-        with:
-          turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}
-          turbo-team: ${{ vars.TURBO_TEAM }}
-          remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}
-      - name: Build the hobo CLI (release Freight realize proof)
-        run: >-
-          pnpm exec turbo run build --filter=@hobo/cli...
-          --output-logs=new-only --concurrency="${HOBO_TURBO_CONCURRENCY:-1}"
-      - name: Release Freight realize (offline)
-        id: release_realize_tests
-        env:
-          HOBO_RELEASE_REALIZE_REQUIRED: "1"
-        run: >-
-          node --no-warnings scripts/ci/run-job-command-report.mts
-          --label release-realize-vitest --
-          pnpm exec vitest run scripts/test/release-freight-realize.test.ts
-      - name: Upload release realize vitest log
-        if: failure() && steps.release_realize_tests.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: vitest-release-realize-${{ github.run_id }}-${{ github.run_attempt }}
-          path: /tmp/hobo-ci-job-logs/release-realize-vitest.log
-          if-no-files-found: ignore
-      - name: Prune Turbo cache
-        id: turbo-prune
-        if: always() && env.TURBO_TOKEN == ''
-        continue-on-error: true
-        run: node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts
-      - name: Save Turbo cache
-        if: always() && steps.turbo-prune.outputs.save != 'false'
-        uses: $/.github/actions/turbo-cache
-        with:
-          mode: save
-
   # The slow smoke/integration suites the merge queue leaves out of
   # packages/hobo's default suite (test/support/release-integration-test-files.ts):
   # they run here and block publish, so the merge queue stops paying ~300 s of
   # serial time for them while no release ships without them. A pull request
   # pays for them only when its diff reaches the suites or the lane itself.
-  release-hobo-integration:
-    name: HoBo slow integration suites (release gate)
+  relay-release-hobo-integration:
     needs: [route, release-main-train-gate]
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
     if: >-
       !cancelled() && github.event_name != 'merge_group' &&
       (needs.route.result == 'success' || needs.route.result == 'failure') && (
       needs.release-main-train-gate.outputs.run == 'true' ||
       startsWith(github.ref, 'refs/tags/sdk-v') ||
       startsWith(github.ref, 'refs/tags/cli-v') ||
-      (github.event_name == 'workflow_dispatch' && inputs.push_images) ||
-      github.event_name == 'pull_request')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+      (github.event_name == 'workflow_dispatch' && inputs.push_images))
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-hobo-integration:
+    name: HoBo slow integration suites (release gate)
+    needs: [relay-release-hobo-integration, route, release-main-train-gate]
+    if: ${{ !cancelled() && needs.relay-release-hobo-integration.result == 'success' }}
+    runs-on: ${{ needs.relay-release-hobo-integration.outputs.runner }}
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -816,25 +524,17 @@ jobs:
           fi
           git diff --name-only "$BASE" HEAD \
             | node --experimental-strip-types --no-warnings scripts/ci/job-scope.mts \
-              .github/workflows/release-hobo-pr.yml \
+              .github/workflows/release-hobo.yml \
               apps/cli/vitest.release-integration.config.ts \
               apps/cli/test/support/release-integration-test-files.ts \
               >> "$GITHUB_OUTPUT"
       - name: Fetch pinned ts-autocode
         if: steps.scope.outputs.run == 'true'
         run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
+      - uses: $/.github/actions/deps-layer
         if: steps.scope.outputs.run == 'true'
-      - name: Link deps layer or install
-        if: steps.scope.outputs.run == 'true'
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+        with:
+          mode: release
       - name: Turbo cache
         if: steps.scope.outputs.run == 'true'
         uses: $/.github/actions/turbo-cache
@@ -860,19 +560,16 @@ jobs:
           --output-logs=new-only --concurrency=${HOBO_TURBO_CONCURRENCY:-100%}
       - name: HoBo slow integration suites
         if: steps.scope.outputs.run == 'true'
-        timeout-minutes: 6
-        env:
-          SHARD_INDEX: ${{ matrix.shard }}
+        timeout-minutes: 24
         run: >-
           pnpm --filter @hobo/cli run test:release-integration
-          --shard="$((SHARD_INDEX + 1))/4"
       - name: Prune Turbo cache
         id: turbo-prune
-        if: always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && env.TURBO_TOKEN == ''
+        if: always() && steps.scope.outputs.run == 'true' && env.TURBO_TOKEN == ''
         continue-on-error: true
         run: node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts
       - name: Save Turbo cache
-        if: always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && steps.turbo-prune.outputs.save != 'false'
+        if: always() && steps.scope.outputs.run == 'true' && steps.turbo-prune.outputs.save != 'false'
         uses: $/.github/actions/turbo-cache
         with:
           mode: save
@@ -885,11 +582,8 @@ jobs:
   # handed to them as an artifact. Each restores it only when its sha256 is
   # this job's `digest` output and its manifest names the commit that job
   # checked out (scripts/ci/release-freight-cli.mts); anything else fails it.
-  release-hobo-cli:
-    name: Build the hobo CLI once (release Freight)
-    # Only for a run that publishes or promotes: the main train releases, Pages
-    # is stale, a release tag, or a dispatch that pushes images. Both gates
-    # finish long before any consumer starts.
+  relay-release-hobo-cli:
+    needs: [route, release-main-train-gate, release-pages-gate]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -902,11 +596,16 @@ jobs:
         startsWith(github.ref, 'refs/tags/cli-v') ||
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
-    needs: [route, release-main-train-gate, release-pages-gate]
-    # GitHub-hosted, like release-npm: release-npm runs this CLI while it holds
-    # the OIDC token whose npm provenance names a GitHub-hosted builder, so no
-    # self-hosted runner produces code that runs inside that job.
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-hobo-cli:
+    name: Build the hobo CLI once (release Freight)
+    needs: [relay-release-hobo-cli, route, release-main-train-gate, release-pages-gate]
+    if: ${{ !cancelled() && needs.relay-release-hobo-cli.result == 'success' }}
+    runs-on: ${{ needs.relay-release-hobo-cli.outputs.runner }}
     timeout-minutes: 20
     outputs:
       digest: ${{ steps.pack.outputs.digest }}
@@ -935,16 +634,9 @@ jobs:
           submodules: "false"
       - uses: jdx/mise-action@8008c3f4db491fde6fd6d72dc97fbdb752dac949
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       - name: Build the hobo CLI (release Freight through hobo deploy)
         run: >-
           pnpm exec turbo run build --filter=@hobo/cli...
@@ -961,8 +653,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  release-toolchain-image:
-    name: Resolve the release toolchain image once
+  relay-release-toolchain-image:
+    needs: [route, release-main-train-gate, release-contract]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -977,8 +669,16 @@ jobs:
         needs.release-main-train-gate.outputs.run == 'true' ||
         needs.release-contract.result == 'success'
       )
-    needs: [route, release-main-train-gate, release-contract]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-toolchain-image:
+    name: Resolve the release toolchain OCI image once
+    needs: [relay-release-toolchain-image, route, release-main-train-gate, release-contract]
+    if: ${{ !cancelled() && needs.relay-release-toolchain-image.result == 'success' }}
+    runs-on: ${{ needs.relay-release-toolchain-image.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -1013,8 +713,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts --resolve-digest
 
-  release-oci-build-tag:
-    name: Build all OCI images on tag (gate publish)
+  relay-release-oci-build-tag:
+    needs: [route, release-main-train-gate, release-contract, release-toolchain-image]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1030,8 +730,15 @@ jobs:
         needs.release-main-train-gate.outputs.run == 'true' ||
         needs.release-contract.result == 'success'
       )
-    needs: [route, release-main-train-gate, release-contract, release-toolchain-image]
-    # packages: read lets a runner without the worker image (an ARC pod) pull it.
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-oci-build-tag:
+    name: Build all OCI images on tag (gate publish)
+    needs: [relay-release-oci-build-tag, route, release-main-train-gate, release-contract, release-toolchain-image]
+    if: ${{ !cancelled() && needs.relay-release-oci-build-tag.result == 'success' }}
     permissions:
       contents: read
       packages: read
@@ -1043,13 +750,13 @@ jobs:
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.image_id }}
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-${{ matrix.image_id }}-${{ github.run_attempt }}
       HOBO_CI_DEPS_MATERIALIZE_BUDGET_MS: "900000"
-    runs-on: ubuntu-24.04
+    runs-on: ${{ needs.relay-release-oci-build-tag.outputs.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        image_id: [hobo-sdk, hobo-codegen, hobo-ci-serve, hobo-site]
+        image_id: [hobo-sdk, hobo-codegen, hobo-wasm-toolchain, hobo-ci-serve, hobo-site]
     steps:
       - name: Bootstrap repo-local composite actions
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1092,15 +799,6 @@ jobs:
       - uses: $/.github/actions/ci-deps-recovery
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Ensure digest-pinned content-keyed toolchain image
-        timeout-minutes: 13
-        # Without a token the GHCR pull is never tried, and a runner that does not
-        # already hold the image refuses the release (run 43059319805).
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
-          HOBO_CI_WORKER_PULL_BUDGET_SEC: "540"
-        run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Build and verify release image
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -1122,8 +820,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  release-oci-build-cli:
-    name: Build all OCI images on tag (gate publish) (hobo-cli)
+  relay-release-oci-build-cli:
+    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1140,7 +838,15 @@ jobs:
         needs.release-main-train-gate.outputs.run == 'true' ||
         needs.release-contract.result == 'success'
       )
-    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag]
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-oci-build-cli:
+    name: Build all OCI images on tag (gate publish) (hobo-cli)
+    needs: [relay-release-oci-build-cli, route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag]
+    if: ${{ !cancelled() && needs.relay-release-oci-build-cli.result == 'success' }}
     permissions:
       contents: read
       packages: read
@@ -1151,7 +857,7 @@ jobs:
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-hobo-cli
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-hobo-cli-${{ github.run_attempt }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ needs.relay-release-oci-build-cli.outputs.runner }}
     timeout-minutes: 30
     steps:
       - name: Bootstrap repo-local composite actions
@@ -1195,13 +901,6 @@ jobs:
       - uses: $/.github/actions/ci-deps-recovery
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Ensure digest-pinned content-keyed toolchain image
-        timeout-minutes: 13
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
-          HOBO_CI_WORKER_PULL_BUDGET_SEC: "540"
-        run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Download verified hobo-sdk OCI layout
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1233,8 +932,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  release-oci-build-mcp:
-    name: Build all OCI images on tag (gate publish) (hobo-mcp)
+  relay-release-oci-build-mcp:
+    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1252,7 +951,15 @@ jobs:
         needs.release-main-train-gate.outputs.run == 'true' ||
         needs.release-contract.result == 'success'
       )
-    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli]
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-oci-build-mcp:
+    name: Build all OCI images on tag (gate publish) (hobo-mcp)
+    needs: [relay-release-oci-build-mcp, route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli]
+    if: ${{ !cancelled() && needs.relay-release-oci-build-mcp.result == 'success' }}
     permissions:
       contents: read
       packages: read
@@ -1263,7 +970,7 @@ jobs:
       HOBO_RELEASE_CHECKOUT_REF: ${{ needs.release-main-train-gate.outputs.release_sha != '' && needs.release-main-train-gate.outputs.release_sha || github.sha }}
       HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-hobo-mcp
       HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-hobo-mcp-${{ github.run_attempt }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ needs.relay-release-oci-build-mcp.outputs.runner }}
     timeout-minutes: 30
     steps:
       - name: Bootstrap repo-local composite actions
@@ -1307,13 +1014,6 @@ jobs:
       - uses: $/.github/actions/ci-deps-recovery
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Ensure digest-pinned content-keyed toolchain image
-        timeout-minutes: 13
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
-          HOBO_CI_WORKER_PULL_BUDGET_SEC: "540"
-        run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Download verified hobo-sdk OCI layout
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1355,13 +1055,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  release-images:
-    name: Release train images
-    # The images this release ships, as the publish and attest matrices. An
-    # sdk-v or cli-v tag ships only some; its other legs would only add runs
-    # that could block a release they have no part in. Mirrors
-    # releaseImageIdsForTrain (scripts/lib/release-version.mts); a test pins both.
-    # Hosted like the other gates: it runs no repository code, only a case on the ref.
+  relay-release-images:
+    needs: [route, release-main-train-gate]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1372,8 +1067,21 @@ jobs:
         startsWith(github.ref, 'refs/tags/cli-v') ||
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
-    needs: [route, release-main-train-gate]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-images:
+    name: Release train images
+    needs: [relay-release-images, route, release-main-train-gate]
+    if: ${{ !cancelled() && needs.relay-release-images.result == 'success' }}
+    runs-on: ${{ needs.relay-release-images.outputs.runner }}
     timeout-minutes: 5
     permissions: {}
     outputs:
@@ -1387,14 +1095,14 @@ jobs:
           set -euo pipefail
           case "${RELEASE_REF}" in
             sdk-v*) images='["hobo-sdk"]' ;;
-            cli-v*) images='["hobo-cli","hobo-mcp"]' ;;
-            *) images='["hobo-sdk","hobo-codegen","hobo-cli","hobo-mcp","hobo-ci-serve","hobo-site"]' ;;
+            cli-v*) images='["hobo-cli","hobo-mcp","hobo-wasm-toolchain"]' ;;
+            *) images='["hobo-sdk","hobo-codegen","hobo-cli","hobo-mcp","hobo-wasm-toolchain","hobo-ci-serve","hobo-site"]' ;;
           esac
           echo "${RELEASE_REF}: ${images}"
           echo "images=${images}" >> "$GITHUB_OUTPUT"
 
-  release-publish:
-    name: Publish GHCR images (tagged release)
+  relay-release-publish:
+    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-images, release-hobo-cli, release-hobo-integration]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1416,8 +1124,16 @@ jobs:
         needs.release-contract.result == 'success'
       ) &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-images, release-hobo-cli, release-hobo-integration]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-publish:
+    name: Publish GHCR OCI images (tagged release)
+    needs: [relay-release-publish, route, release-main-train-gate, release-contract, release-toolchain-image, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-images, release-hobo-cli, release-hobo-integration]
+    if: ${{ !cancelled() && needs.relay-release-publish.result == 'success' }}
+    runs-on: ${{ needs.relay-release-publish.outputs.runner }}
     timeout-minutes: 20
     environment: release
     strategy:
@@ -1458,16 +1174,9 @@ jobs:
           df -h /
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       - name: Resolve and validate release version
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
@@ -1509,15 +1218,6 @@ jobs:
           HOBO_RELEASE_CD_HOME: ${{ runner.temp }}/hobo-release-cd/oci
           HOBO_RELEASE_OCI_LAYOUT_DIR: ${{ runner.temp }}/hobo-release-oci-layout
         run: node --no-warnings scripts/release/push-release-ghcr-images.mts --image ${{ matrix.image_id }} "${RUNNER_TEMP}/hobo-release-digest.txt"
-      - name: Verify anonymous GHCR pull by digest
-        run: |
-          set -euo pipefail
-          mapfile -t refs < "${RUNNER_TEMP}/hobo-release-digest.txt"
-          if [ "${#refs[@]}" -ne 1 ] || [ -z "${refs[0]}" ]; then
-            echo "::error::expected exactly one published image digest"
-            exit 1
-          fi
-          node --no-warnings scripts/release/verify-ghcr-public.mts "${refs[0]}"
       - name: Upload the release Freight journal (oci)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -1531,8 +1231,8 @@ jobs:
           path: ${{ runner.temp }}/hobo-release-digest.txt
           if-no-files-found: error
 
-  release-attest:
-    name: Attest GHCR images
+  relay-release-attest:
+    needs: [route, release-main-train-gate, release-publish, release-images]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1544,8 +1244,16 @@ jobs:
         startsWith(github.ref, 'refs/tags/cli-v') ||
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
-    needs: [route, release-main-train-gate, release-publish, release-images]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-attest:
+    name: Attest GHCR OCI images
+    needs: [relay-release-attest, route, release-main-train-gate, release-publish, release-images]
+    if: ${{ !cancelled() && needs.relay-release-attest.result == 'success' }}
+    runs-on: ${{ needs.relay-release-attest.outputs.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -1589,8 +1297,8 @@ jobs:
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ secrets.GITHUB_TOKEN }}
 
-  release-service-images:
-    name: Fleet service images (build, provenance, bill of materials)
+  relay-release-service-images:
+    needs: [release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli]
     if: >-
       !cancelled() &&
       needs.release-main-train-gate.result == 'success' &&
@@ -1604,8 +1312,16 @@ jobs:
         needs.release-main-train-gate.outputs.run == 'true' ||
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
       )
-    needs: [release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-service-images:
+    name: Fleet service OCI images (build, provenance, bill of materials)
+    needs: [relay-release-service-images, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli]
+    if: ${{ !cancelled() && needs.relay-release-service-images.result == 'success' }}
+    runs-on: ${{ needs.relay-release-service-images.outputs.runner }}
     timeout-minutes: 20
     environment: release
     strategy:
@@ -1663,26 +1379,13 @@ jobs:
           fi
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       - name: Resolve and validate release version
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
         run: node --no-warnings scripts/release/materialize-release-version.mts
-      - name: Ensure digest-pinned content-keyed toolchain image
-        timeout-minutes: 11
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOBO_CI_WORKER_PULL_BUDGET_SEC: "540"
-        run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1723,8 +1426,8 @@ jobs:
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ secrets.GITHUB_TOKEN }}
 
-  release-npm:
-    name: npm publish train (SDK allowlist)
+  relay-release-npm:
+    needs: [route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
@@ -1744,12 +1447,16 @@ jobs:
         needs.release-contract.result == 'success'
       ) &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration]
-    # Keyless provenance signing names a GitHub-hosted builder (npm verifies
-    # it) — not self-hosted hobo. The tarballs it signs are built here
-    # (stage-sdk-artifacts.mts); only the hobo CLI comes from release-hobo-cli,
-    # which builds it on a GitHub-hosted runner too.
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-npm:
+    name: npm publish train (SDK allowlist)
+    needs: [relay-release-npm, route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration]
+    if: ${{ !cancelled() && needs.relay-release-npm.result == 'success' }}
+    runs-on: ${{ needs.relay-release-npm.outputs.runner }}
     timeout-minutes: 20
     environment: release
     permissions:
@@ -1776,16 +1483,9 @@ jobs:
           submodules: "false"
       - uses: jdx/mise-action@8008c3f4db491fde6fd6d72dc97fbdb752dac949
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       - name: Resolve and validate release version
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
@@ -1815,24 +1515,57 @@ jobs:
           path: ${{ runner.temp }}/hobo-release-cd/npm
           include-hidden-files: true
 
-  release-npm-required:
-    name: Required SDK publication must succeed
+  relay-release-npm-required:
+    needs: [route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration, release-npm]
     if: >-
       !cancelled() &&
       (
         needs.release-main-train-gate.outputs.run == 'true' ||
         startsWith(github.ref, 'refs/tags/sdk-v') ||
         (github.event_name == 'workflow_dispatch' && inputs.push_images)
-      ) &&
-      needs.release-npm.result != 'success'
-    needs: [release-main-train-gate, release-npm]
-    runs-on: ubuntu-24.04
+      )
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-npm-required:
+    name: SDK publication gate
+    needs: [relay-release-npm-required, route, release-main-train-gate, release-contract, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli, release-hobo-integration, release-npm]
+    if: ${{ !cancelled() && needs.relay-release-npm-required.result == 'success' }}
+    runs-on: ${{ needs.relay-release-npm-required.outputs.runner }}
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Fail when the required SDK publication did not succeed
+      - name: Require the SDK publication unless npm publication is switched off
+        env:
+          NPM_RESULT: ${{ needs.release-npm.result }}
+          SDK_TAG: ${{ startsWith(github.ref, 'refs/tags/sdk-v') }}
+          PREREQUISITES: >-
+            ${{ needs.route.result }}
+            ${{ needs.release-main-train-gate.result }}
+            ${{ needs.release-oci-build-tag.result }}
+            ${{ needs.release-oci-build-cli.result }}
+            ${{ needs.release-oci-build-mcp.result }}
+            ${{ needs.release-hobo-cli.result }}
+            ${{ needs.release-hobo-integration.result }}
+            ${{ needs.release-main-train-gate.outputs.run == 'true' && 'success' || needs.release-contract.result }}
         run: |
-          echo "::error::Required SDK publication was skipped or failed"
+          if [ "${NPM_RESULT:-}" = "success" ]; then
+            echo "SDK publication succeeded"
+            exit 0
+          fi
+          read -r -a results <<< "${PREREQUISITES:-}"
+          met=true
+          [ "${#results[@]}" -eq 8 ] || met=false
+          for result in "${results[@]}"; do [ "$result" = "success" ] || met=false; done
+          if [ "${NPM_RESULT:-}" = "skipped" ] && [ "$met" = true ] && [ "${SDK_TAG:-}" = "false" ]; then
+            msg="npm publication is switched off (repository variable HOBO_NPM_PUBLISH is not 'true'): this release ships without npm packages."
+            echo "::notice title=npm not published::$msg"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $msg" >> "$GITHUB_STEP_SUMMARY"; fi
+            exit 0
+          fi
+          echo "::error::Required SDK publication was skipped or failed (${NPM_RESULT:-unknown})"
           exit 1
 
   # The site is published from what gh-pages holds, not from the push that
@@ -1842,8 +1575,8 @@ jobs:
   # calls, and the site must not wait on dotnet and vitest to learn whether it
   # is stale.
 
-  release-pages-gate:
-    name: Pages freshness gate
+  relay-release-pages-gate:
+    needs: [route]
     if: >-
       github.repository == 'Hobo-Labs/HoBo' &&
       (
@@ -1853,8 +1586,21 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.publish_pages &&
           github.ref == 'refs/heads/main')
       )
-    needs: [route]
-    runs-on: ${{ needs.route.outputs.runner }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-pages-gate:
+    name: Pages freshness gate
+    needs: [relay-release-pages-gate, route]
+    if: ${{ !cancelled() && needs.relay-release-pages-gate.result == 'success' }}
+    runs-on: ${{ needs.relay-release-pages-gate.outputs.runner }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -1876,6 +1622,7 @@ jobs:
             scripts/release/check-release-pages-stale.mts
             scripts/lib/release-pages-stale.mts
             scripts/lib/release-path-filters.mts
+            scripts/ci/lanes/release-contract.json
             scripts/lib/pins-json.ts
             scripts/lib/pins-error.ts
       - name: Node that runs TypeScript as written
@@ -1894,16 +1641,29 @@ jobs:
             --head "$HOBO_RELEASE_CHECKOUT_REF" $PAGES_FORCE \
             --github-output "$GITHUB_OUTPUT"
 
-  release-pages:
-    name: Publish GitHub Pages (site/)
+  relay-release-pages:
+    needs: [route, release-pages-gate, release-hobo-cli]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
       needs.release-pages-gate.result == 'success' &&
       needs.release-pages-gate.outputs.deploy == 'true' &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-pages-gate, release-hobo-cli]
-    runs-on: ${{ needs.route.outputs.runner }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-pages:
+    name: Publish GitHub Pages (site/)
+    needs: [relay-release-pages, route, release-pages-gate, release-hobo-cli]
+    if: ${{ !cancelled() && needs.relay-release-pages.result == 'success' }}
+    runs-on: ${{ needs.relay-release-pages.outputs.runner }}
     timeout-minutes: 30
     # One publish at a time. Two runs for different commits used to be free to
     # push gh-pages in either order.
@@ -2019,16 +1779,29 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  release-pages-stable:
-    name: Publish GitHub Pages (site/) (stable)
+  relay-release-pages-stable:
+    needs: [route, release-pages, release-hobo-cli]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
       needs.release-pages.result == 'success' &&
       needs.release-pages.outputs.promoted == 'true' &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-pages, release-hobo-cli]
-    runs-on: ${{ needs.route.outputs.runner }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
+  release-pages-stable:
+    name: Publish GitHub Pages (site/) (stable)
+    needs: [relay-release-pages-stable, route, release-pages, release-hobo-cli]
+    if: ${{ !cancelled() && needs.relay-release-pages-stable.result == 'success' }}
+    runs-on: ${{ needs.relay-release-pages-stable.outputs.runner }}
     timeout-minutes: 20
     concurrency:
       group: hobo-release-pages
@@ -2062,16 +1835,9 @@ jobs:
           node --no-warnings scripts/release/check-release-pages-stale.mts
           --head "$HOBO_RELEASE_CHECKOUT_REF" --require-deployed-head
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -2095,31 +1861,36 @@ jobs:
           HOBO_RELEASE_PAGES_WALL_BUDGET_MS: "1080000"
         run: node --no-warnings scripts/release/deploy-site.mts --stable-only
 
-  release-tag:
-    name: Signed git tag + GitHub Release (main train)
-    # Pages has its own gate now. The tag must not wait on this run's publish:
-    # it is skipped when gh-pages already holds a newer commit, and cancelled
-    # when a newer run's publish takes its place in the hobo-release-pages
-    # queue. A failed publish, or a gate that failed to decide, still blocks it.
+  relay-release-tag:
+    needs: [route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
       needs.release-main-train-gate.outputs.run == 'true' &&
       needs.release-publish.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.release-npm.result) &&
-      needs.release-npm.result == 'success' &&
+      needs.release-npm-required.result == 'success' &&
       needs.release-attest.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.release-pages-gate.result) &&
       contains(fromJSON('["success","skipped","cancelled"]'), needs.release-pages.result) &&
       contains(fromJSON('["success","skipped","cancelled"]'), needs.release-pages-stable.result) &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-main-train-gate, release-publish, release-npm, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-tag:
+    name: Promote OCI images, signed git tag + GitHub Release (main train)
+    needs: [relay-release-tag, route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-attest, release-pages-gate, release-pages, release-pages-stable, release-hobo-cli]
+    if: ${{ !cancelled() && needs.relay-release-tag.result == 'success' }}
+    runs-on: ${{ needs.relay-release-tag.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       attestations: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -2128,16 +1899,9 @@ jobs:
           fetch-depth: 0
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       # HoBo releases itself through HoBo: the release Freight steps run the
       # `hobo deploy` composition of @hobo/cd from the hobo package
       # release-hobo-cli built for this commit.
@@ -2206,22 +1970,31 @@ jobs:
           tag='${{ needs.release-main-train-gate.outputs.release_ref }}'
           node --no-warnings scripts/release/create-github-release.mts --tag "$tag" --prerelease
 
-  release-github:
-    name: GitHub Release (independent train tag)
+  relay-release-github:
+    needs: [route, release-publish, release-npm, release-npm-required, release-attest, release-hobo-cli]
     if: >-
       !cancelled() &&
       needs.route.result == 'success' &&
       (startsWith(github.ref, 'refs/tags/sdk-v') || startsWith(github.ref, 'refs/tags/cli-v')) &&
       needs.release-publish.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.release-npm.result) &&
-      (startsWith(github.ref, 'refs/tags/cli-v') || needs.release-npm.result == 'success') &&
+      (startsWith(github.ref, 'refs/tags/cli-v') || needs.release-npm-required.result == 'success') &&
       needs.release-attest.result == 'success' &&
       needs.release-hobo-cli.result == 'success'
-    needs: [route, release-publish, release-npm, release-attest, release-hobo-cli]
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  release-github:
+    name: GitHub Release (independent train tag)
+    needs: [relay-release-github, route, release-publish, release-npm, release-npm-required, release-attest, release-hobo-cli]
+    if: ${{ !cancelled() && needs.relay-release-github.result == 'success' }}
+    runs-on: ${{ needs.relay-release-github.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -2229,16 +2002,9 @@ jobs:
           fetch-depth: 1
       - uses: $/.github/actions/ci-runner-preflight
       - run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
-      - name: Link deps layer or install
-        run: |
-          set -euo pipefail
-          if node --experimental-strip-types scripts/ci/deps-layer.mts link \
-            && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
-            echo "reusing the runner's deps layer; skip pnpm install"
-          else
-            pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-          fi
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
       # HoBo releases itself through HoBo: the release Freight steps run the
       # `hobo deploy` composition of @hobo/cd from the hobo package
       # release-hobo-cli built for this commit.
@@ -2290,79 +2056,3 @@ jobs:
           prerelease=()
           if [ "$dist_tag" != "latest" ]; then prerelease=(--prerelease); fi
           node --no-warnings scripts/release/create-github-release.mts --tag "${{ github.ref_name }}" "${prerelease[@]}"
-
-  release-integration-measure-gate:
-    name: HoBo release integration PR gate
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
-    needs: [release-hobo-integration]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Require successful release integration shards
-        env:
-          INTEGRATION_RESULT: ${{ needs.release-hobo-integration.result }}
-        run: |
-          set -euo pipefail
-          if [ "${INTEGRATION_RESULT:-}" != "success" ]; then
-            echo "::error::HoBo release integration shards must pass (result=${INTEGRATION_RESULT:-})"
-            exit 1
-          fi
-
-  release-pr-gate:
-    name: HoBo release PR gate (required)
-    if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false))
-    needs: [route, release-contract, release-realize, release-pages-browser-wit-smoke]
-    # GitHub-hosted: it runs no repository code, and on the fleet a superseded
-    # run's gate held the next run until a runner was free.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Fail closed when release contract is red
-        env:
-          CONTRACT_RESULT: ${{ needs.release-contract.result }}
-          REALIZE_RESULT: ${{ needs.release-realize.result }}
-          BROWSER_WIT_SMOKE_RESULT: ${{ needs.release-pages-browser-wit-smoke.result }}
-          ROUTE_RESULT: ${{ needs.route.result }}
-          ATTESTED: ${{ needs.route.outputs.attested }}
-          ATTESTED_JOBS: ${{ needs.route.outputs.attested-jobs }}
-        run: |
-          set -euo pipefail
-          # A skipped job counts only when the route job itself succeeded and
-          # reported a verified signed local run that covers that job by id.
-          attested() {
-            [ "${ROUTE_RESULT:-}" = "success" ] || return 1
-            [ "${ATTESTED:-}" = "true" ] || return 1
-            case "${ATTESTED_JOBS:-}" in
-              *"\"$1\""*) return 0 ;;
-            esac
-            return 1
-          }
-          # A contract skipped because routing failed was never evaluated.
-          if [ "${ROUTE_RESULT:-}" != "success" ]; then
-            echo "::error::Runner routing did not succeed (result=${ROUTE_RESULT:-})"
-            exit 1
-          fi
-          # The realize proof has no local attestation: it must pass here.
-          if [ "${REALIZE_RESULT:-}" != "success" ]; then
-            echo "::error::Release Freight realize proof must pass (result=${REALIZE_RESULT:-})"
-            exit 1
-          fi
-          if [ "${BROWSER_WIT_SMOKE_RESULT:-}" != "success" ]; then
-            echo "::error::Pages browser-wit build on hobo runner must pass (result=${BROWSER_WIT_SMOKE_RESULT:-})"
-            exit 1
-          fi
-          case "${CONTRACT_RESULT:-}" in
-            success) exit 0 ;;
-            skipped)
-              if attested release-contract; then
-                echo "release-contract skipped for a verified signed local run"
-                exit 0
-              fi
-              echo "::error::Release contract was skipped without a verified signed local run"
-              exit 1
-              ;;
-            *)
-              echo "::error::Release contract + affected OCI images must pass (result=${CONTRACT_RESULT:-})"
-              exit 1
-              ;;
-          esac

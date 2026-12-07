@@ -1,13 +1,11 @@
 import { canonicalJson, sortKeys, stableDigest } from "@hobo/core";
 
 import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
 	type JsonObject,
 	type JsonValue,
 	parseJsonObject,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 import {
 	BUILD_MACHINE_CATEGORY,

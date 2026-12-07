@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.19
-ARG HOBO_TOOLCHAIN_IMAGE=hobo-ci-worker:local
-ARG HOBO_NODE_RUNTIME_IMAGE=node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+# Runtime-only release image: hobo-runtime base + staged @hobo/cli app.
+ARG HOBO_TOOLCHAIN_IMAGE=hobo-runtime:local
 ARG HOBO_RELEASE_VERSION=dev
 ARG HOBO_RELEASE_REVISION=local
 
-FROM ${HOBO_NODE_RUNTIME_IMAGE}
+FROM ${HOBO_TOOLCHAIN_IMAGE}
+ENV NODE_COMPILE_CACHE=/home/hobo/app/.node-compile-cache NODE_COMPILE_CACHE_PORTABLE=1
 ENV NODE_ENV=production HOBO_HOME=/home/hobo/.hobo
 WORKDIR /home/hobo
 USER root

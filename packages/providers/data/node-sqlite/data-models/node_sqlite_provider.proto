@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package hobo.data.node_sqlite;
+
+message NodeSqliteProvider {
+  string provider_id = 1;
+  string contract_version = 2;
+  string sqlite_version = 3;
+}
+
+message SqliteConformanceResult {
+  string provider_id = 1;
+  string case_name = 2;
+  bool passed = 3;
+}

@@ -106,6 +106,9 @@ export async function signInOwnerStore(
 			...(owner.infisicalFolder !== undefined
 				? { folder: owner.infisicalFolder }
 				: undefined),
+			...(deps.retrySleep !== undefined
+				? { sleep: deps.retrySleep }
+				: undefined),
 		});
 		if (access.kind === "refused") return refusedWith(access);
 		if (access.token !== undefined) vault.put("INFISICAL_TOKEN", access.token);

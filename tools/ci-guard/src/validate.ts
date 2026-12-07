@@ -4,7 +4,7 @@ import {
 	CiFabricContractError,
 	REQUIRED_PR_CHECKS,
 } from "./contract.js";
-import type { WorkflowFile } from "./workflows.js";
+import { LANE_FILE_PREFIX, type WorkflowFile } from "./workflows.js";
 
 const FORBIDDEN_CLOUD_ACTION_PREFIXES = [
 	"iam:",
@@ -255,41 +255,145 @@ function validateWorkflowFiles(
 	}
 
 	if (hoboCi) {
-		validateHoboCiWorkflow(hoboCi.content, violations);
+		validateHoboCiWorkflow(
+			hoboCi.content,
+			workflows,
+			workflows.filter((file) => file.name.startsWith(LANE_FILE_PREFIX)),
+			violations,
+		);
 	}
 	if (examplesE2e) {
 		validateExamplesE2eWorkflow(examplesE2e.content, contract, violations);
 	}
 }
 
+function laneFile(
+	lanes: readonly WorkflowFile[],
+	file: string,
+): string | undefined {
+	return lanes.find((entry) => entry.name === `${LANE_FILE_PREFIX}${file}`)
+		?.content;
+}
+
+function laneEvents(lanes: readonly WorkflowFile[], id: string): string[] {
+	const text = laneFile(lanes, `${id}.json`);
+	if (text === undefined) return [];
+	try {
+		const events: unknown = JSON.parse(text).events;
+		return Array.isArray(events) ? events.map(String) : [];
+	} catch {
+		return [];
+	}
+}
+
+function pullRequestLane(
+	lanes: readonly WorkflowFile[],
+	id: string,
+): string | undefined {
+	if (!laneEvents(lanes, id).includes("pull_request")) return undefined;
+	return laneFile(lanes, `${id}.sh`);
+}
+
+function pullRequestLaneScripts(lanes: readonly WorkflowFile[]): string {
+	return lanes
+		.filter((entry) => entry.name.endsWith(".json"))
+		.map((entry) =>
+			pullRequestLane(
+				lanes,
+				entry.name.slice(LANE_FILE_PREFIX.length, -".json".length),
+			),
+		)
+		.filter((script): script is string => script !== undefined)
+		.join("\n");
+}
+
+function workflowSection(workflow: string, name: string): string | undefined {
+	const heading = new RegExp(`^${name}:[ \\t]*$`, "mu").exec(workflow);
+	if (!heading) return undefined;
+	const rest = workflow.slice(heading.index + heading[0].length);
+	const next = /^[A-Za-z0-9_-]+:/mu.exec(rest);
+	return next ? rest.slice(0, next.index) : rest;
+}
+
+function workflowJob(workflow: string, name: string): string | undefined {
+	const jobs = workflowSection(workflow, "jobs");
+	if (jobs === undefined) return undefined;
+	const heading = new RegExp(`^  ${name}:[ \\t]*$`, "mu").exec(jobs);
+	if (!heading) return undefined;
+	const rest = jobs.slice(heading.index + heading[0].length);
+	const next = /^ {2}[A-Za-z0-9_-]+:[ \t]*$/mu.exec(rest);
+	return next ? rest.slice(0, next.index) : rest;
+}
+
 function validateHoboCiWorkflow(
-	content: string,
+	workflow: string,
+	workflows: readonly WorkflowFile[],
+	lanes: readonly WorkflowFile[],
 	violations: ContractViolation[],
 ): void {
-	if (!/pr-gate:/u.test(content)) {
+	if (!/pr-gate:/u.test(workflow)) {
 		violations.push({
 			code: "workflow.pr-gate.missing",
 			message: "hobo-ci.yml must define pr-gate job",
 		});
 	}
-	if (!/main-gate:/u.test(content)) {
+	if (!/main-gate:/u.test(workflow)) {
 		violations.push({
 			code: "workflow.main-gate.missing",
 			message: "hobo-ci.yml must define main-gate job",
 		});
 	}
-	if (!/ci-guard:/u.test(content)) {
+	const laneJob = workflowJob(workflow, "lanes") ?? "";
+	const runner =
+		/^[ \t]*(?:-[ \t]*)?run:[ \t]*node(?:[ \t]+--[\w-]+(?:=[^\s]+)?)*[ \t]+scripts\/ci\/ci-lanes\.mts[ \t]+run\b/mu;
+	const inline = runner.test(laneJob);
+	const calledName =
+		/^ {4}uses:[ \t]*\.\/\.github\/workflows\/([\w.-]+\.ya?ml)[ \t]*$/mu.exec(
+			laneJob,
+		)?.[1];
+	const called =
+		calledName === undefined
+			? undefined
+			: findWorkflow(workflows, calledName)?.content;
+	const calledJobs =
+		called === undefined ? undefined : workflowSection(called, "jobs");
+	const calledEvents =
+		called === undefined ? undefined : workflowSection(called, "on");
+	const reusable =
+		calledEvents !== undefined &&
+		/^ {2}workflow_call:[ \t]*$/mu.test(calledEvents) &&
+		calledJobs !== undefined &&
+		runner.test(calledJobs);
+	if (!inline && !reusable) {
+		violations.push({
+			code: "workflow.lanes.missing",
+			message:
+				"hobo-ci.yml must run pull request lanes directly or through a callable local workflow",
+		});
+	}
+	if (
+		!pullRequestLane(lanes, "ci-guard")?.includes(
+			"tools/ci-guard/bin/assert-ci-contract.ts",
+		)
+	) {
 		violations.push({
 			code: "workflow.ci-guard.missing",
-			message: "hobo-ci.yml must define ci-guard job",
+			message:
+				"scripts/ci/lanes must define a pull request ci-guard lane that asserts the CI fabric contract",
 		});
 	}
-	if (!/secret-scan:/u.test(content)) {
+	if (
+		!pullRequestLane(lanes, "secret-scan")?.includes(
+			"scripts/ci/betterleaks-main-scan.mts",
+		)
+	) {
 		violations.push({
 			code: "workflow.secret-scan.missing",
-			message: "hobo-ci.yml must define secret-scan job",
+			message:
+				"scripts/ci/lanes must define a pull request secret-scan lane that scans the pull request range",
 		});
 	}
+	const content = `${workflow}\n${pullRequestLaneScripts(lanes)}`;
 	if (!/pnpm agent:check/u.test(content)) {
 		violations.push({
 			code: "workflow.pr-gate.agent-check",
@@ -312,15 +416,15 @@ function validateHoboCiWorkflow(
 	// Jobs may be skipped for a signed local run only while the pr-gate still
 	// decides: the route job must verify the signature, and the gate must see
 	// that the route job itself succeeded before it accepts a skipped job.
-	if (/needs\.route\.outputs\.attested/u.test(content)) {
-		if (!content.includes("scripts/ci/verify-attestation.mts")) {
+	if (/outputs\.attested/u.test(workflow)) {
+		if (!workflow.includes("scripts/ci/verify-attestation.mts")) {
 			violations.push({
 				code: "workflow.pr-gate.attestation-unverified",
 				message:
 					"jobs are skipped for a signed local run, but the route job does not check out scripts/ci/verify-attestation.mts to verify it",
 			});
 		}
-		if (!content.includes("ROUTE_RESULT: ${{ needs.route.result }}")) {
+		if (!workflow.includes("ROUTE_RESULT: ${{ needs.route.result }}")) {
 			violations.push({
 				code: "workflow.pr-gate.attestation-route-result",
 				message:
@@ -354,6 +458,10 @@ function validateExamplesE2eWorkflow(
 		"hello-bindle-fixture",
 		"hello-bindle-fixture-quarantine",
 	]);
+	const relays = extractJobBlocks(content, [
+		"relay-hello-bindle-fixture",
+		"relay-hello-bindle-fixture-quarantine",
+	]);
 
 	if (!cloudJobs.has("hello-bindle-fixture")) {
 		violations.push({
@@ -370,6 +478,7 @@ function validateExamplesE2eWorkflow(
 	}
 
 	for (const [jobName, jobContent] of cloudJobs) {
+		const gateContent = `${relays.get(`relay-${jobName}`) ?? ""}\n${jobContent}`;
 		if (!/id-token:\s*write/u.test(jobContent)) {
 			violations.push({
 				code: "oidc.missing",
@@ -386,8 +495,8 @@ function validateExamplesE2eWorkflow(
 
 		if (jobName === "hello-bindle-fixture") {
 			if (
-				!/'hobo\/e2e'/u.test(jobContent) &&
-				!/"hobo\/e2e"/u.test(jobContent)
+				!/'hobo\/e2e'/u.test(gateContent) &&
+				!/"hobo\/e2e"/u.test(gateContent)
 			) {
 				violations.push({
 					code: "e2e.cost-gate.missing",
@@ -411,7 +520,7 @@ function validateExamplesE2eWorkflow(
 						"hello-bindle-fixture-quarantine must set continue-on-error: true",
 				});
 			}
-			if (!jobContent.includes(contract.e2e.quarantine.label)) {
+			if (!gateContent.includes(contract.e2e.quarantine.label)) {
 				violations.push({
 					code: "e2e.quarantine.label",
 					message: `quarantine job must gate on ${contract.e2e.quarantine.label}`,

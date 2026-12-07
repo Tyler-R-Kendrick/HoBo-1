@@ -4,11 +4,14 @@ import {
 	createBoundaryDeferred,
 	observeBoundary,
 } from "@hobo/iac-alchemy/worker-boundary";
+import type { AsyncBucketWitHost } from "@hobo/runtime-core/bindle-bucket-host";
+import type { AsyncKvWitHost } from "@hobo/runtime-core/bindle-kv-host";
 import {
 	quarantineCloudflareNative,
 	releaseCloudflareNative,
 	reserveCloudflareNative,
 } from "./cloudflare-capacity.js";
+import { createCloudflareKvWitHost } from "./cloudflare-kv-wit.js";
 import {
 	type CloudflareR2Store,
 	createCloudflareR2Store,
@@ -18,6 +21,7 @@ import {
 	cloudflareR2Grant,
 	cloudflareR2Option,
 } from "./cloudflare-r2-protocol.js";
+import { createCloudflareR2WitHost } from "./cloudflare-r2-wit.js";
 
 export type {
 	CloudflareR2Object,
@@ -154,8 +158,10 @@ export interface CloudflareResources {
 	service(name: string): CloudflareService;
 
 	kv(name: string): CloudflareKvStore;
+	kvWit(name: string): AsyncKvWitHost;
 
 	bucket(name: string): CloudflareR2Store;
+	bucketWit(name: string): AsyncBucketWitHost;
 }
 
 export interface CloudflareKvStore {
@@ -371,10 +377,19 @@ function resources(
 		}
 		throw new Error(`resource is not bound: ${name}`);
 	};
-	return {
+	const result: CloudflareResources = {
+		kvWit(name) {
+			return createCloudflareKvWitHost(result.kv(name));
+		},
 		bucket(name) {
 			const binding = find(name, "r2");
 			return createCloudflareR2Store(environment[binding.env], binding.allow);
+		},
+		bucketWit(name) {
+			const binding = find(name, "r2");
+			return createCloudflareR2WitHost(
+				createCloudflareR2Store(environment[binding.env], binding.allow),
+			);
 		},
 		service(name) {
 			const binding = find(name, "service");
@@ -426,6 +441,7 @@ function resources(
 							"value must be bounded bytes",
 						);
 				}
+				let dispatched = false;
 				try {
 					if (byteBuffer === undefined)
 						throw new Error("byte buffer unavailable");
@@ -450,7 +466,10 @@ function resources(
 					if (typeof fetch !== "function")
 						throw new Error("service unavailable");
 					const result = await awaitCloudflareNative<unknown>(
-						() => applyKvNative(fetch, proxy, [request]),
+						() => {
+							dispatched = true;
+							return applyKvNative(fetch, proxy, [request]);
+						},
 						() => applyKvNative(abortController, controller, []),
 						cloudflareDiscardResponse,
 					);
@@ -476,10 +495,14 @@ function resources(
 					throw new CloudflareKvError(
 						operation === "get"
 							? "KV_READ_UNAVAILABLE"
-							: "KV_MUTATION_OUTCOME_UNKNOWN",
+							: dispatched
+								? "KV_MUTATION_OUTCOME_UNKNOWN"
+								: "KV_MUTATION_UNAVAILABLE",
 						operation === "get"
 							? "KV read failed"
-							: "KV mutation may have taken effect; reconcile before retry",
+							: dispatched
+								? "KV mutation may have taken effect; reconcile before retry"
+								: "KV mutation was not dispatched",
 					);
 				}
 			};
@@ -531,6 +554,7 @@ function resources(
 			});
 		},
 	};
+	return result;
 }
 
 export function cloudflareBindings(

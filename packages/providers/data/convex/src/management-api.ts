@@ -5,12 +5,8 @@
 // FAILS CLOSED with a remediation naming the broker path — never a silent
 // no-op. Env inspection is presence-only; values are never logged or echoed.
 
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 export const CONVEX_MANAGEMENT_API_BASE = "https://api.convex.dev/v1";
 

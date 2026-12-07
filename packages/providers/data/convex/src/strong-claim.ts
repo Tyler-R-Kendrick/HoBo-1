@@ -26,8 +26,8 @@
  * `assertNoAuthorityMaterial` re-checks emitted events and receipts.
  */
 
+import type { JsonValue } from "@hobo/core/json";
 import type { ConvexHostingFormId } from "./hosting-forms.js";
-import type { JsonValue } from "./json.js";
 
 export const STRONG_CLAIM_SCHEMA = "hobo.provider-convex.strong-claim/v1";
 export const STRONG_CLAIM_RECEIPT_SCHEMA =

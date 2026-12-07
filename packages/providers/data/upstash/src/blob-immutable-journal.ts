@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { HttpTransport } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json-value";
 import { createR2ObjectClient } from "@hobo/data-object-r2";
 import {
 	type AtomicJournalObject,
@@ -15,7 +16,6 @@ import {
 	upstashBlobFailureDomains,
 } from "./blob-credentials.js";
 import { assertUpstashBlobJournalTransport } from "./blob-journal-transport.js";
-import { isJsonString } from "./json.js";
 
 const hash = (value: string) =>
 	createHash("sha256").update(value).digest("hex");

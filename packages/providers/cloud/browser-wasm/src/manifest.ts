@@ -1,17 +1,16 @@
-import {
-	BrowserWasmProviderError,
-	contractChanged,
-	redactHostText,
-} from "./errors.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import {
+	BrowserWasmProviderError,
+	contractChanged,
+	redactHostText,
+} from "./errors.js";
 import { decodeText, headerOf } from "./transport.js";
 
 const DNS_1123_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/u;

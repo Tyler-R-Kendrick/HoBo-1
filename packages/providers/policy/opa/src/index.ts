@@ -1,14 +1,12 @@
 import type { GatekeeperEffect, PolicyDecisionRequest } from "@hobo/contracts";
 
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
-export type { JsonObject, JsonValue } from "./json.js";
+export type {
+	JsonObject,
+	JsonValue,
+} from "@hobo/core/json";
 
 // The OPA/Rego policy engine behind the broker's gate-plane port, extracted
 // from `@hobo/broker` (the broker re-exports this

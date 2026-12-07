@@ -10,6 +10,7 @@ import {
 	createRegistryFromProviders,
 	type IacProvider,
 } from "@hobo/control-plane";
+import { isJsonArray, isJsonObject, type JsonValue } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -31,7 +32,6 @@ import {
 	writeBuildFixtureProject,
 	type YardRuntime,
 } from "../src/index.js";
-import { isJsonArray, isJsonObject, type JsonValue } from "../src/json.js";
 import {
 	createFakeDelivery,
 	type FakeDelivery,

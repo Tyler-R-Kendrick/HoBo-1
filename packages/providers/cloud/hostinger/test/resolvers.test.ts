@@ -23,8 +23,18 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	guardedHostingerTransport,
 	HOSTINGER_ALLOWED_PATH_PREFIXES,
@@ -44,15 +54,6 @@ import {
 	hostingerResolvers,
 	redactHostingerText,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 const pact = parseJsonObject(

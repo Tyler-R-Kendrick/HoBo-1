@@ -10,7 +10,8 @@ import {
 	type HoboManifest,
 	readCadence,
 } from "@hobo/bindles";
-import { isJsonObject, isJsonString, type JsonValue } from "../json.js";
+import type { JsonValue } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import { BindleImportError } from "../shell/errors.js";
 import {
 	type AppHttpModule,

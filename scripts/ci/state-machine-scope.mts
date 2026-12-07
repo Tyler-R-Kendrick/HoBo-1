@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 import process from "node:process";
 import { readStdin } from "../lib/read-stdin.mts";
@@ -15,6 +15,9 @@ import {
 } from "./job-scope.mts";
 
 export type StateMachineScope = Readonly<{ needed: boolean; reason: string }>;
+
+export type StateMachineSelection = StateMachineScope &
+	Readonly<{ skills: "all" | readonly string[] }>;
 
 export type SkillTree = Tree &
 	Readonly<{
@@ -67,7 +70,7 @@ export const ROOT_INPUTS: readonly RegExp[] = [
 ];
 
 const MENTIONED_PATH =
-	/(?:^|[^\w.@-])((?:packages|scripts|src|tools|external|examples|vendor)\/[\w.@/{},*-]*)/g;
+	/(?:^|[^\w.@-])((?:apps|packages|scripts|src|tools|external|examples|vendor)\/[\w.@/{},*-]*)/g;
 const MENTIONED_ROOT_FILE = /["'`]([\w-][\w.-]*\.[\w]+)["'`]/g;
 const SHELL = /\.(?:sh|bash)$/;
 const MENTIONED_PACKAGE = /@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*/g;
@@ -78,8 +81,20 @@ export type Reached = Readonly<{
 	packages: ReadonlySet<string>;
 }>;
 
+export function skillNames(tree: SkillTree): readonly string[] {
+	return [
+		...new Set(
+			tree
+				.list(SKILLS_DIR)
+				.filter((path) => SKILL_PREFIX.test(path))
+				.map((path) => path.split("/")[2] ?? ""),
+		),
+	].sort();
+}
+
 export function stateMachineReach(
 	tree: SkillTree,
+	skill?: string,
 ): Reached | { unscoped: string } {
 	const byName = new Map(tree.workspaces.map((ws) => [ws.name, ws]));
 	const byDepth = [...tree.workspaces].sort(
@@ -98,18 +113,18 @@ export function stateMachineReach(
 			if (next) addPackage(next);
 		}
 	};
-	for (const name of BUILT_PACKAGES) {
+	for (const name of skill === undefined ? BUILT_PACKAGES : []) {
 		const ws = byName.get(name);
 		if (!ws)
 			return { unscoped: `built package ${name} is not in the workspace` };
 		addPackage(ws);
 	}
 	const skillFiles = tree
-		.list(SKILLS_DIR)
+		.list(skill === undefined ? SKILLS_DIR : `${SKILLS_DIR}/${skill}`)
 		.filter((path) => SKILL_PREFIX.test(path));
 	if (skillFiles.length === 0)
 		return { unscoped: `no verification skill under ${SKILLS_DIR}` };
-	const queue = [...DRIVERS, ...skillFiles];
+	const queue = [...(skill === undefined ? DRIVERS : []), ...skillFiles];
 	const seen = new Set<string>();
 	const unresolved: string[] = [];
 	for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
@@ -219,14 +234,7 @@ export function stateMachineScope(
 		return { needed: true, reason: lanes.reason };
 	const reached = stateMachineReach(tree);
 	if ("unscoped" in reached) return { needed: true, reason: reached.unscoped };
-	const within = (dirs: ReadonlySet<string>, path: string) =>
-		[...dirs].some((dir) => path.startsWith(`${dir}/`));
-	const hit = changed.find(
-		(path) =>
-			reached.files.has(path) ||
-			within(reached.dirs, path) ||
-			within(reached.packages, path),
-	);
+	const hit = changed.find((path) => reaches(reached, path));
 	if (hit)
 		return {
 			needed: true,
@@ -235,6 +243,71 @@ export function stateMachineScope(
 	return {
 		needed: false,
 		reason: `no changed path reaches the verification skills (${reached.packages.size} package(s), ${reached.files.size} file(s), ${reached.dirs.size} directory(ies))`,
+	};
+}
+
+function reaches(reached: Reached, path: string): boolean {
+	const within = (dirs: ReadonlySet<string>) =>
+		[...dirs].some((dir) => path.startsWith(`${dir}/`));
+	return (
+		reached.files.has(path) || within(reached.dirs) || within(reached.packages)
+	);
+}
+
+export function stateMachineSelection(
+	changedPaths: readonly string[],
+	tree: SkillTree,
+): StateMachineSelection {
+	const scope = stateMachineScope(changedPaths, tree);
+	if (!scope.needed) return { ...scope, skills: [] };
+	const all = (reason: string) => ({
+		needed: true,
+		reason,
+		skills: "all" as const,
+	});
+	const changed = changedPaths
+		.map((path) => path.trim())
+		.filter((path) => path !== "");
+	if (changed.length === 0) return all(scope.reason);
+	const shared = changed.find(
+		(path) =>
+			DRIVERS.includes(path) ||
+			[...WORKFLOW_INPUTS, ...ROOT_INPUTS].some((pattern) =>
+				pattern.test(path),
+			),
+	);
+	if (shared) return all(`shared input changed: ${shared}`);
+	const outside = changed.filter(
+		(path) => !tree.workspaces.some((ws) => path.startsWith(`${ws.dir}/`)),
+	);
+	const lanes = affectedLanes(outside, tree.isFile);
+	if (outside.length > 0 && lanes.mode === "all") return all(lanes.reason);
+	const everything = stateMachineReach(tree);
+	if ("unscoped" in everything) return all(everything.unscoped);
+	const skills = skillNames(tree);
+	const perSkill = new Map<string, Reached>();
+	for (const skill of skills) {
+		const reached = stateMachineReach(tree, skill);
+		if ("unscoped" in reached) return all(`${skill}: ${reached.unscoped}`);
+		perSkill.set(skill, reached);
+	}
+	const selected = new Set<string>();
+	for (const path of changed) {
+		if (!SKILL_PREFIX.test(path) && !reaches(everything, path)) continue;
+		const covering = skills.filter(
+			(skill) =>
+				path.startsWith(`${SKILLS_DIR}/${skill}/`) ||
+				reaches(perSkill.get(skill) as Reached, path),
+		);
+		if (covering.length === 0)
+			return all(`no single verification skill accounts for ${path}`);
+		for (const skill of covering) selected.add(skill);
+	}
+	if (selected.size === 0) return all(scope.reason);
+	return {
+		needed: true,
+		reason: `${selected.size} of ${skills.length} verification skills reach the change`,
+		skills: [...selected].sort(),
 	};
 }
 
@@ -265,9 +338,17 @@ export function diskSkillTree(): SkillTree {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const scope = stateMachineScope(readStdin().split("\n"), diskSkillTree());
+	const scope = stateMachineSelection(readStdin().split("\n"), diskSkillTree());
 	console.error(
 		`state-machine-scope: ${scope.needed ? "verify" : "skip"} (${scope.reason})`,
 	);
+	const skillsOut = process.argv
+		.find((arg) => arg.startsWith("--skills-out="))
+		?.slice("--skills-out=".length);
+	if (skillsOut)
+		writeFileSync(
+			skillsOut,
+			`${scope.skills === "all" ? "all" : scope.skills.join(" ")}\n`,
+		);
 	process.stdout.write(`${scope.needed}\n`);
 }

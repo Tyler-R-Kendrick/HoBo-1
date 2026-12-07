@@ -4,7 +4,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const STATION_CAPABILITY_COVERAGE_SCHEMA =
 	"hobo.station-capability-coverage/v1" as const;

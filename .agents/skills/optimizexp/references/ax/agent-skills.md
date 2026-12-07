@@ -19,7 +19,7 @@ scripts/ / harness/      # deterministic helpers
 
 ## HoBo rules
 
-- Mirror `.agents/skills/<name>` ↔ `.claude/skills/<name>` (byte-identical)  
+- Keep the skill in `.agents/skills/<name>` and symlink `.claude/skills/<name>` to `../../.agents/skills/<name>`  
 - `pnpm run skills:mirror-check`  
 - OKF frontmatter on reference concepts for `repo` / `sdlc` / `optimizexp`  
 - Codex-valid YAML frontmatter on `SKILL.md`  

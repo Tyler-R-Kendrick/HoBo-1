@@ -1,5 +1,5 @@
 import { canonicalJson, sortKeys, stableDigest } from "@hobo/core";
-
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import {
 	BUILD_MACHINE_CATEGORY,
 	CATEGORY_PORTS,
@@ -12,8 +12,6 @@ import {
 	type ProviderTerms,
 	RUNNER_CATEGORY,
 } from "@hobo/runners-github";
-
-import { type JsonObject, parseJsonObject } from "./json.js";
 
 // public-contract: capability-manifest bundle schema id (registry parity).
 export const MANIFEST_SCHEMA = "hobo.capability-manifest/v1";

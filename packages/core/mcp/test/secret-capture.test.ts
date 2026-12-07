@@ -1,4 +1,5 @@
 import { inspect } from "node:util";
+import type { JsonValue } from "@hobo/core/json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	CAPTURE_SECRET_TOOL,
@@ -15,7 +16,6 @@ import {
 	secretCaptureSpec,
 	URL_ELICITATION_REQUIRED,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	http,
 	leakWatch,

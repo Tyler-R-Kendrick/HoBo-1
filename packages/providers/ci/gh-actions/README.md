@@ -1944,6 +1944,10 @@ asks for a person's GitHub token; it assumes no checkout. The command lives in
   `$HOBO_HOME/ci/machine/` (made on the first connect, owner-only) and
   advertises a signed advert every 30 seconds in the local node's machine
   registry, the one `hobo ci machine status` reads.
+- The machine pool refuses to connect or adopt a machine that advertises a
+  GitHub-hosted image label such as `ubuntu-24.04` (`GhHostedLabelAdvertised`):
+  GitHub could hand it any hosted job with that label, and the runner preflight
+  would fail the job (#3600).
 - It reads the named repositories' queues for its own label
   (`hobo-machine-<id>`) with that repository's installation token, at most every
   15 seconds. The advert names the first repository's owner.

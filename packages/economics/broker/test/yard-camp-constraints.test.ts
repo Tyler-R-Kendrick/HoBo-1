@@ -1,3 +1,4 @@
+import { cloneAsJson } from "@hobo/core/json";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,7 +19,6 @@ import {
 	prepareYardHostingWork,
 	resolveBindleDeployment,
 } from "../src/index.js";
-import { cloneAsJson } from "../src/json.js";
 import { rejectionMatrixRow } from "../src/rejections.js";
 import { layoutSubsetCompatible } from "../src/yard-placement/matching.js";
 import { approveLocalHosting } from "./helpers/local-hosting.js";

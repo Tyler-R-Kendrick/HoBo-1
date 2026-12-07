@@ -4,11 +4,11 @@ import {
 	request as nodeHttpsRequest,
 } from "node:https";
 import { guardTransport, type HttpTransport } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json-value";
 import {
 	createJournalHttpTransport,
 	type JournalHttpRequest,
 } from "./blob-journal-http.js";
-import { isJsonString } from "./json.js";
 
 export type UpstashBlobJournalTransportScope = Readonly<{
 	r2AccountId: string;

@@ -5,7 +5,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 import type { BindleDefinition, ProviderAnnotation } from "./types.js";
 

@@ -20,13 +20,13 @@
  * something different by the same field names, so a document declaring an
  * unknown schema is refused rather than read optimistically.
  */
-import { describe, expect, it } from "vitest";
 
 import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonObject,
-} from "../src/json.js";
+} from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	AUTH_SCHEMA,
 	COST_SCHEMA,

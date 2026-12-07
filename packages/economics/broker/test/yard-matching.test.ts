@@ -20,8 +20,8 @@
  * notice, so each is pinned on its own.
  */
 
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import type { JsonObject } from "../src/json.js";
 
 import { matchYard } from "../src/yard-placement/matching.js";
 import type {

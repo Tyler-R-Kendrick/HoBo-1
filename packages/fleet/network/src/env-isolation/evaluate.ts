@@ -4,7 +4,7 @@
  */
 
 import type { PolicyRequest } from "@hobo/core";
-import { isJsonString } from "../json.js";
+import { isJsonString } from "@hobo/core/json";
 import {
 	type ElevatedCapabilityTrust,
 	verifyElevatedAccessCapability,

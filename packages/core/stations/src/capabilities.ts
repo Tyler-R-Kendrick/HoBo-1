@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isJsonObject, isJsonString } from "./json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 
 import { stationRoot } from "./station-client.js";
 

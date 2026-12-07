@@ -261,7 +261,8 @@ export function cloudflareNativeR2BindleMappers<Requirements>(
 		annotations: ["cloudflare:bounded-r2"],
 		bindsEntrypoint: false,
 		limitations: [
-			"Opt-in bounded JavaScript objects only; WASI, blob events, subscriptions, presigned URLs, ranges and multipart are unsupported.",
+			"Opt-in bounded JavaScript objects and async HoBo blobstore host; the component runtime must support async imports.",
+			"Synchronous WASI blobstore, blob events, subscriptions, presigned URLs, ranges and multipart are unsupported.",
 		],
 		validate(input) {
 			base.bucket.validate?.(input);

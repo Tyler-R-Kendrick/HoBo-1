@@ -13,7 +13,7 @@ export {
 	looksLikeSecretEnvValue,
 } from "@hobo/secrets-locators/env-delivery";
 
-import { isJsonString } from "./json.js";
+import { isJsonString } from "@hobo/core/json";
 
 export type BindingDeliveryReason = Readonly<{
 	code:

@@ -1,4 +1,4 @@
-import { type JsonValue, parseJsonValue } from "./json.js";
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 
 import { KAFKA_PROVIDER_ID, publishCapabilityManifest } from "./manifest.js";
 import { createKafkaMessaging } from "./messaging.js";

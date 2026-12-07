@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -12,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { bundleConnectivitySdk } from "../release/bundle-connectivity-sdk.mts";
 import { loadNpmScopeMap } from "../release/npm-publish-scope.mts";
 import {
 	findPackageDir,
@@ -141,6 +143,46 @@ describe("stage-sdk-artifacts", () => {
 			["imports", "#cloud-netlify/traffic-routing", "default"],
 			"./dist/ports/cloud-netlify/traffic-routing-offerings.js",
 		);
+	});
+
+	it("bundles every connectivity port module from its provider's sources", () => {
+		const root = mkdtempSync(join(tmpdir(), "hobo-connectivity-bundle-"));
+		try {
+			const builtPackageDir = (name: string) => {
+				const source = join(findPackageDir(name), "src");
+				const dist = join(root, "providers", name, "dist");
+				mkdirSync(dist, { recursive: true });
+				for (const file of readdirSync(source)) {
+					if (!file.endsWith(".ts") || file.endsWith(".d.ts")) continue;
+					const stem = file.slice(0, -".ts".length);
+					const text = readFileSync(join(source, file), "utf8");
+					writeFileSync(join(dist, `${stem}.js`), text);
+					writeFileSync(join(dist, `${stem}.d.ts`), text);
+				}
+				return join(root, "providers", name);
+			};
+			const staged = join(root, "staged");
+			bundleConnectivitySdk(staged, builtPackageDir);
+			const ports = join(staged, "dist", "ports");
+			for (const port of readdirSync(ports)) {
+				const directory = join(ports, port);
+				for (const file of readdirSync(directory)) {
+					if (!file.endsWith(".js")) continue;
+					const text = readFileSync(join(directory, file), "utf8");
+					for (const match of text.matchAll(
+						/^(?:import|export)\s+(?!type\b)[^;]*?from\s+"(?<specifier>\.\/[^"]+)"/gm,
+					)) {
+						const specifier = String(match.groups?.specifier);
+						expect(
+							existsSync(join(directory, specifier)),
+							`${port}/${file} imports ${specifier}`,
+						).toBe(true);
+					}
+				}
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("shares Broker delivery parsing with the Station without a Broker dependency", async () => {

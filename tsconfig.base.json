@@ -6,7 +6,7 @@
     "moduleResolution": "nodenext",
     "target": "es2022",
     "declaration": true,
-    "sourceMap": true,
+    "sourceMap": false,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true,

@@ -3,7 +3,7 @@ import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export type PayloadCodec = "json-v1" | "protobuf-v1";
 

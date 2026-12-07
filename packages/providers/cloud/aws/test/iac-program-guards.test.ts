@@ -29,15 +29,15 @@
  * Written against only the three shared exports, so the same file stands in
  * every provider that carries this mirror.
  */
-import { describe, expect, it } from "vitest";
 
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	assertLocalIacProgram,
 	IAC_PROGRAM_API_VERSION,
 	IAC_PROGRAM_KIND,
 	IAC_PROVIDER,
 } from "../src/iac-program.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 type Program = Parameters<typeof assertLocalIacProgram>[0];
 type Resource = Program["resources"][number];

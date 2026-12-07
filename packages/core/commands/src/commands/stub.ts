@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
 import { toJson } from "@bufbuild/protobuf";
+import type { JsonObject } from "@hobo/core";
 import { scanAmbientTrainableClasses } from "../codegen/ambient-trainables.js";
 import { loadSourceModel } from "../codegen/engine.js";
 import { selectProjectCodegenEngine } from "../codegen/project-engine.js";
@@ -15,7 +16,6 @@ import {
 	CodegenReportSchema,
 	TrainableStubSchema,
 } from "../codegen/types.js";
-import type { JsonObject } from "../json.js";
 import type { CommandModule } from "../shell/registry.js";
 
 export interface StubCommandOptions {

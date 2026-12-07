@@ -25,6 +25,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	aggregateStationCapabilities,
@@ -32,7 +33,6 @@ import {
 	type StationCapabilityCoverage,
 	type StationYardCatalogInput,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 interface PactInteraction {
 	readonly description: string;

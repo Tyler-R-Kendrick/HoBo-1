@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import { SecretValue } from "@hobo/manifest-bindings";
 import { PackError, type ProcessRunner } from "@hobo/packs-framework";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { describe, it } from "vitest";
-
 import {
 	buildValkeyRdbBackupArgv,
 	buildValkeyReplicaHandoffPlan,
@@ -13,7 +13,6 @@ import {
 	runValkeyCommand,
 	VALKEY_CLI_AUTH_ENV,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import { AUTH_REF } from "./harness.js";
 
 const SOURCE = {

@@ -59,6 +59,18 @@ export default { async fetch() {
 		compatibilityDate: "2026-01-01",
 		modules: [
 			{ type: "ESModule", path: "app.js", contents: entry },
+			{
+				type: "ESModule",
+				path: "cloudflare-kv-wit.js",
+				contents:
+					"export function createCloudflareKvWitHost() { throw Error('unused'); }",
+			},
+			{
+				type: "ESModule",
+				path: "cloudflare-r2-wit.js",
+				contents:
+					"export function createCloudflareR2WitHost() { throw Error('unused'); }",
+			},
 			...modules,
 		],
 	});

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import { isJsonString } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
 import { asNullableText } from "../src/driver.js";
 import {
@@ -26,7 +26,6 @@ import {
 	parseCodec,
 	UnsupportedCodecError,
 } from "../src/index.js";
-import { isJsonString } from "../src/json.js";
 
 const temps: string[] = [];
 afterEach(() => {

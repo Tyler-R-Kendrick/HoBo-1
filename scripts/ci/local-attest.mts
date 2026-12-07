@@ -54,15 +54,8 @@ import {
 	keyIdOf,
 	MAX_TRUST_DAYS,
 	NEEDS_CONTAINER_ENGINE,
-	omitImpactGroup,
 	parseEnvelope,
 	publicKeyText,
-	SHADOW_PLAN_BLOB,
-	SHADOW_PLAN_PATH,
-	SHADOW_REQUIRED_PATHS,
-	SHADOW_RESOLUTION_PATHS,
-	SHADOW_WORKFLOW_BLOB,
-	SHADOW_WORKFLOW_PATH,
 	sha256Digest,
 	signStatement,
 	type TrustedAttestor,
@@ -71,15 +64,18 @@ import {
 import {
 	type ContextLookup,
 	conditionHolds,
+	describesWorkflowJob,
 	ExpressionError,
 	type ExprValue,
 	evaluateExpression,
 	expressionsOf,
+	laneBuckets,
 	loadPlan,
 	type PlannedJob,
 	parsePlan,
 	substituteExpressions,
 } from "./attested-jobs.mts";
+import type { Bucket } from "./ci-lanes.mts";
 import {
 	currentMergeGroup,
 	type MergeGroupIdentity,
@@ -395,18 +391,6 @@ export function publishAttestation(input: {
 		throw new AttestError(
 			`not publishing: no workflow would accept this record (${verdict.reason})`,
 		);
-	if (
-		statement.jobs.includes("pr_gate_plan") ||
-		statement.jobs.includes("pr_gate_validation")
-	) {
-		const problem = shadowPolicyProblem({
-			root: cwd,
-			base: statement.base,
-			head: statement.head,
-			tree: statement.tree,
-		});
-		if (problem) throw new AttestError(`not publishing: ${problem}`);
-	}
 	// By URL, not by name: a push to a named remote also moves that remote's
 	// tracking ref in this repository.
 	let remote = input.remote;
@@ -965,6 +949,12 @@ function machineEnv(scratch: string): Record<string, string> {
 
 type Shard = Readonly<{ index: number; total: number; value: ExprValue }>;
 
+const LOCAL_REPOSITORY = "Hobo-Labs/HoBo";
+
+function mergeGroupRef(target: Pick<RunTarget, "base" | "baseBranch">): string {
+	return `refs/heads/gh-readonly-queue/${target.baseBranch}/pr-1-${target.base}`;
+}
+
 /**
  * What a `${{ }}` context path is worth on a developer's machine, for one
  * event and one point in one job. A path with no value here is an error: a
@@ -980,6 +970,7 @@ export function localContext(state: {
 	/** Jobs already decided for this event. */
 	jobResults: ReadonlyMap<string, "success" | "skipped">;
 	jobOutputs: ReadonlyMap<string, Readonly<Record<string, string>>>;
+	buckets: readonly Bucket[];
 }): ContextLookup {
 	const { event, target, shard } = state;
 	const eventValue = (when: AttestationEvent, value: string) =>
@@ -991,6 +982,18 @@ export function localContext(state: {
 		if (path === "needs.route.outputs.tier") return "local";
 		if (path === "needs.route.outputs.merge-group-aux-runner") return "";
 		if (path === "github.sha") return target.mergeCommit;
+		if (path === "github.event.pull_request.head.repo.fork")
+			return event === "pull_request" ? false : null;
+		if (path === "github.event.pull_request.head.repo.full_name")
+			return eventValue("pull_request", LOCAL_REPOSITORY);
+		if (path === "github.event.merge_group.head_ref")
+			return eventValue("merge_group", mergeGroupRef(target));
+		if (path === "needs.route.outputs.runner") return "local";
+		if (path === "needs.route.outputs.ci-base") return target.base;
+		if (path === "needs.route.outputs.lanes-buckets")
+			return JSON.stringify(state.buckets);
+		if (path === "needs.route.outputs.lanes-any")
+			return String(state.buckets.length > 0);
 		if (path === "github.base_ref")
 			return eventValue("pull_request", target.baseBranch);
 		if (path === "github.event.pull_request.base.sha")
@@ -1015,7 +1018,11 @@ export function localContext(state: {
 			return "";
 		if (path === "strategy.job-index" && shard) return shard.index;
 		if (path === "strategy.job-total" && shard) return shard.total;
-		if (path === "matrix.shard" && shard) return shard.value;
+		const matrix = /^matrix\.[^.]+(?:\.(.+))?$/u.exec(path);
+		if (matrix && shard)
+			return matrix[1] === undefined
+				? shard.value
+				: (asObject(shard.value)?.[matrix[1]] ?? null);
 		const environment = /^env\.(.+)$/u.exec(path);
 		if (environment) return state.env[environment[1] ?? ""] ?? "";
 		const stepOutput = /^steps\.([^.]+)\.outputs\.(.+)$/u.exec(path);
@@ -1057,29 +1064,6 @@ class JobFailed extends Error {
 	constructor(failure: StepFailure) {
 		super(`${failure.job}: "${failure.step}" failed`);
 		this.failure = failure;
-	}
-}
-
-function shadowSkipIn(plan: readonly PlannedJob[]): boolean {
-	return plan.some(
-		(job) =>
-			job.id === "pr_gate_plan" &&
-			job.steps.some(
-				(step) =>
-					step.local === "skip" &&
-					(step.name === "Impact classification (shadow)" ||
-						step.run?.includes("scripts/ci/impact-classifier.mts")),
-			),
-	);
-}
-
-function shadowSkipAt(root: string, commit: string): boolean {
-	try {
-		return shadowSkipIn(
-			parsePlan(git(root, ["show", `${commit}:${SHADOW_PLAN_PATH}`])),
-		);
-	} catch {
-		return false;
 	}
 }
 
@@ -1184,28 +1168,6 @@ export async function runAttestedJobs(input: {
 		for (const id of NEEDS_CONTAINER_ENGINE)
 			notAttested[id] ??=
 				"its tests start containers, and no Docker engine answers here";
-	if (
-		!GATE_JOBS.some((id) => notAttested[id] !== undefined) &&
-		plan.some(
-			(job) => job.id === "pr_gate_plan" || job.id === "pr_gate_validation",
-		) &&
-		(shadowSkipIn(plan) ||
-			shadowSkipAt(root, target.base) ||
-			shadowSkipAt(root, target.head))
-	) {
-		try {
-			await assertSignoffPolicy({
-				root,
-				base: target.base,
-				head: target.head,
-				plan,
-				jobs: GATE_JOBS,
-			});
-		} catch (cause) {
-			if (!(cause instanceof AttestError)) throw cause;
-			notAttested.pr_gate_plan = cause.message;
-		}
-	}
 	// The PR impact gate takes its jobs together or not at all.
 	const gateGap = GATE_JOBS.find((id) => notAttested[id] !== undefined);
 	if (gateGap)
@@ -1234,6 +1196,7 @@ export async function runAttestedJobs(input: {
 					jobResults.set(job.id, "skipped");
 					continue;
 				}
+				const buckets = job.lanes ? laneBuckets(root, job.lanes, event) : [];
 				const jobContext = (
 					steps: ReadonlyMap<string, Readonly<Record<string, string>>>,
 					env: Readonly<Record<string, string>>,
@@ -1247,6 +1210,7 @@ export async function runAttestedJobs(input: {
 						shard,
 						jobResults,
 						jobOutputs,
+						buckets,
 					});
 				if (!conditionHolds(job.if, jobContext(new Map(), {}, undefined))) {
 					jobResults.set(job.id, "skipped");
@@ -1357,8 +1321,8 @@ export async function runAttestedJobs(input: {
 									GITHUB_REF:
 										event === "pull_request"
 											? "refs/pull/1/merge"
-											: `refs/heads/gh-readonly-queue/${target.baseBranch}/pr-1-${target.base}`,
-									GITHUB_REPOSITORY: "Hobo-Labs/HoBo",
+											: mergeGroupRef(target),
+									GITHUB_REPOSITORY: LOCAL_REPOSITORY,
 									GITHUB_RUN_ATTEMPT: "1",
 									GITHUB_RUN_ID: String(startedAt.getTime()),
 									GITHUB_SERVER_URL: "https://github.com",
@@ -1522,7 +1486,7 @@ export function verifyLocally(input: {
 	const head = git(root, ["rev-parse", "HEAD"]);
 	const base = git(root, ["rev-parse", `${input.baseRef}^{commit}`]);
 	const tree = git(root, ["rev-parse", "HEAD^{tree}"]);
-	const verdict = verifyAttestation({
+	return verifyAttestation({
 		envelopeText: input.envelopeText,
 		attestorsText,
 		tree,
@@ -1532,12 +1496,6 @@ export function verifyLocally(input: {
 		head,
 		base,
 	});
-	return verdict.attested &&
-		(verdict.jobs.includes("pr_gate_plan") ||
-			verdict.jobs.includes("pr_gate_validation")) &&
-		shadowPolicyProblem({ root, base, head, tree })
-		? omitImpactGroup(verdict)
-		: verdict;
 }
 
 // These are the repository files read or invoked by the omitted composite
@@ -1583,68 +1541,6 @@ const SKIPPED_ACTION_DEPENDENCIES = {
 	"ci-trace": [".github/actions/ci-trace", "scripts/ci/ci-trace.mts"],
 } satisfies Readonly<Record<string, readonly string[]>>;
 
-function shadowPolicyProblem(input: {
-	root: string;
-	base: string;
-	head: string;
-	tree?: string | undefined;
-}): string | undefined {
-	try {
-		if (
-			(input.tree !== undefined &&
-				git(input.root, ["rev-parse", `${input.head}^{tree}`]) !==
-					input.tree) ||
-			[input.base, input.head].some(
-				(commit) =>
-					git(input.root, ["rev-parse", `${commit}:${SHADOW_PLAN_PATH}`]) !==
-						SHADOW_PLAN_BLOB ||
-					git(input.root, [
-						"rev-parse",
-						`${commit}:${SHADOW_WORKFLOW_PATH}`,
-					]) !== SHADOW_WORKFLOW_BLOB,
-			)
-		)
-			return "the trusted shadow classifier workflow or policy changed";
-		const entriesAt = (commit: string) => {
-			const listing = git(input.root, [
-				"ls-tree",
-				"--full-tree",
-				commit,
-				"--",
-				...SHADOW_REQUIRED_PATHS,
-				...SHADOW_RESOLUTION_PATHS,
-			]);
-			const entries = new Map<string, string>();
-			for (const line of listing.split("\n").filter(Boolean)) {
-				const match = /^(\d{6}) (blob|tree|commit) ([0-9a-f]+)\t(.+)$/u.exec(
-					line,
-				);
-				if (!match || !match[4] || entries.has(match[4]))
-					throw new Error("invalid tree entry");
-				entries.set(match[4], `${match[1]} ${match[2]} ${match[3]}`);
-			}
-			return entries;
-		};
-		const base = entriesAt(input.base);
-		const head = entriesAt(input.head);
-		if (
-			SHADOW_REQUIRED_PATHS.some((path) => {
-				const entry = base.get(path);
-				return (
-					!entry ||
-					!/^100(?:644|755) blob /u.test(entry) ||
-					entry !== head.get(path)
-				);
-			}) ||
-			SHADOW_RESOLUTION_PATHS.some((path) => base.has(path) || head.has(path))
-		)
-			return "a skipped shadow classifier dependency or its resolution changed or is missing at the base, or a path is unreviewed";
-		return undefined;
-	} catch {
-		return "the trusted shadow classifier policy or its dependencies could not be checked";
-	}
-}
-
 function hasUnknownSignoffInputs(job: PlannedJob): boolean {
 	// Omitted steps do not receive these values locally. Job-level
 	// expressions and every executed step are still checked below.
@@ -1666,11 +1562,14 @@ async function assertSignoffPolicy(input: {
 }): Promise<void> {
 	let trustedPlan: PlannedJob[];
 	let workflowDocument: typeof import("../lib/workflow-job-steps.mts").workflowDocument;
+	let calledWorkflowPath: typeof import("../lib/workflow-job-steps.mts").calledWorkflowPath;
 	try {
 		trustedPlan = parsePlan(
 			git(input.root, ["show", `${input.base}:scripts/ci/attested-jobs.json`]),
 		);
-		({ workflowDocument } = await import("../lib/workflow-job-steps.mts"));
+		({ workflowDocument, calledWorkflowPath } = await import(
+			"../lib/workflow-job-steps.mts"
+		));
 	} catch {
 		throw new AttestError(
 			"the base has no usable local job policy; signoff refused",
@@ -1688,37 +1587,34 @@ async function assertSignoffPolicy(input: {
 				`local job ${id} uses GitHub values unavailable locally; signoff refused`,
 			);
 		try {
-			const scope = (text: string) => {
-				const document = workflowDocument(text);
-				const job = asObject(asObject(document.jobs)?.[id]);
+			const scope = (revision: string) => {
+				const document = workflowDocument(
+					git(input.root, ["show", `${revision}:${described.workflow}`]),
+				);
+				const job = asObject(
+					asObject(document.jobs)?.[described.workflowJob ?? id],
+				);
 				if (!job) throw new Error("workflow job missing");
 				const { jobs: _jobs, ...workflow } = document;
-				return { workflow, job };
+				const called = calledWorkflowPath(job);
+				return {
+					workflow,
+					job,
+					called:
+						called === undefined
+							? null
+							: workflowDocument(
+									git(input.root, ["show", `${revision}:${called}`]),
+								),
+				};
 			};
-			const base = scope(
-				git(input.root, ["show", `${input.base}:${described.workflow}`]),
-			);
-			const head = scope(
-				git(input.root, ["show", `${input.head}:${described.workflow}`]),
-			);
+			const base = scope(input.base);
+			const head = scope(input.head);
 			if (!isDeepStrictEqual(base, head)) throw new Error("workflow changed");
 		} catch {
 			throw new AttestError(
 				`the workflow job or workflow settings for ${id} changed from the base; signoff refused`,
 			);
-		}
-		if (id === "pr_gate_plan") {
-			const skipped = described.steps.filter(
-				(step) =>
-					step.name === "Impact classification (shadow)" &&
-					step.local === "skip",
-			);
-			if (skipped.length !== 2)
-				throw new AttestError(
-					"the trusted shadow classifier policy does not name both reports; signoff refused",
-				);
-			const problem = shadowPolicyProblem(input);
-			if (problem) throw new AttestError(`${problem}; signoff refused`);
 		}
 		for (const step of described.steps) {
 			if (step.local !== "skip" || !step.uses) continue;
@@ -2378,26 +2274,16 @@ export async function signoffLocalRun(input: {
 	// Partial runs may omit the PR gate that normally runs the drift test.
 	// Independently compare every job we are about to sign with its workflow.
 	try {
-		const { workflowJob } = await import("../lib/workflow-job-steps.mts");
 		const plan = loadPlan(join(root, "scripts/ci/attested-jobs.json"));
 		await assertSignoffPolicy({ root, base, head, plan, jobs: verdict.jobs });
 		for (const id of verdict.jobs) {
 			const job = plan.find((entry) => entry.id === id);
 			if (!job) throw new AttestError(`no local job description for ${id}`);
-			const { id: _id, workflow, uncoveredWhen: _when, ...described } = job;
-			const actual = workflowJob(
-				readFileSync(join(root, workflow), "utf8"),
-				id,
-			);
 			if (
-				!isDeepStrictEqual(
-					{
-						...described,
-						steps: job.steps.map(
-							({ local: _local, reason: _reason, ...step }) => step,
-						),
-					},
-					actual,
+				!describesWorkflowJob(
+					job,
+					readFileSync(join(root, job.workflow), "utf8"),
+					(path) => readFileSync(join(root, path), "utf8"),
 				)
 			)
 				throw new AttestError(

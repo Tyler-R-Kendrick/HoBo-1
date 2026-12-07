@@ -1,9 +1,4 @@
 import { createHash } from "node:crypto";
-import type {
-	BudgetReservation,
-	HostingPolicyProof,
-	HostingQuote,
-} from "../budget-authority.js";
 import {
 	cloneAsJson,
 	isJsonBoolean,
@@ -12,7 +7,12 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
+import type {
+	BudgetReservation,
+	HostingPolicyProof,
+	HostingQuote,
+} from "../budget-authority.js";
 
 // public-contract: yard instance registration schema id.
 export const YARD_INSTANCE_SCHEMA = "hobo.yard-instance/v1" as const;
@@ -40,7 +40,7 @@ export type YardSelectionMode =
 	| "compatible"
 	| "compatible-or-generate";
 
-export type { JsonObject, JsonValue } from "../json.js";
+export type { JsonObject, JsonValue } from "@hobo/core/json";
 
 export interface CampLayout {
 	readonly id?: string;

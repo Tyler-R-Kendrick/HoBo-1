@@ -15,7 +15,8 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	type LocalTempTransport,
@@ -24,13 +25,6 @@ import {
 	WEBERNETES_REJECTED_CODE,
 	WebernetesInputRejectedError,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-} from "../src/json.js";
 
 type PactMessage = {
 	readonly description: string;

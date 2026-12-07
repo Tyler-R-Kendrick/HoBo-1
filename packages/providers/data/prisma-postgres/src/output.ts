@@ -1,11 +1,10 @@
-import { PrismaProviderError, redactProviderText } from "./errors.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import { PrismaProviderError, redactProviderText } from "./errors.js";
 import {
 	assertAllowedProviderUrl,
 	DEFAULT_CLAIM_URL_POLICY,

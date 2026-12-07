@@ -8,6 +8,7 @@ import {
 	type ResolveOutcome,
 	type ResolveRequest,
 } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { CREATE_DB_TTL, PRISMA_REGIONS } from "./cli.js";
 import {
@@ -22,7 +23,6 @@ import {
 	type PrismaClaimableDatabase,
 	type PrismaClaimableDatabaseDriver,
 } from "./driver.js";
-import { isJsonString } from "./json.js";
 
 type Composition = Parameters<typeof createClaimableResourceResolver>[0];
 

@@ -1,4 +1,4 @@
-import { isJsonString } from "./json.js";
+import { isJsonString } from "@hobo/core/json";
 
 export type ConnectionRequirement = Readonly<{
 	kind: "connection-requirement";

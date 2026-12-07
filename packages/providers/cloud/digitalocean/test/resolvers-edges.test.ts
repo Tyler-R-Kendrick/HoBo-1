@@ -36,8 +36,8 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, ResolverError } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	DEFAULT_MAX_LIST_PAGES,
 	DIGITALOCEAN_BLOCK_STORAGE_PRODUCT_ID,
@@ -50,7 +50,6 @@ import {
 	digitaloceanResolverRegistry,
 	redactDigitalOceanText,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 type Rec = JsonObject;
 

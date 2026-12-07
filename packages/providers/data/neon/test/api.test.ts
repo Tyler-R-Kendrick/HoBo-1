@@ -1,8 +1,7 @@
+import { parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { parseNeonDatabaseResponse } from "../src/api.js";
 import { NeonProviderError } from "../src/errors.js";
-import { parseJsonObject } from "../src/json.js";
 import { fixture } from "./harness.js";
 
 describe("parseNeonDatabaseResponse", () => {

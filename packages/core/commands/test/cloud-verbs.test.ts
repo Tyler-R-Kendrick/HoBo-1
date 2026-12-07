@@ -10,6 +10,7 @@ import {
 	type IacProgram,
 	type IacProvider,
 } from "@hobo/control-plane";
+import { isJsonString, type JsonValue, parseJsonObject } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -17,7 +18,6 @@ import {
 	type RuntimeLocalEventStore,
 } from "@hobo/runtime-local";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	createDownCommand,
 	createHoboCli,
@@ -26,7 +26,6 @@ import {
 	createUpCommand,
 	type YardRuntime,
 } from "../src/index.js";
-import { isJsonString, type JsonValue, parseJsonObject } from "../src/json.js";
 
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",

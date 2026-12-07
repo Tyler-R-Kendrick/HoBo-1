@@ -26,6 +26,7 @@ import {
 	openSecretStore,
 	prepareGithubConnection,
 	type SecretStoreOpening,
+	supportsAtomicOwnerClaim,
 } from "../../src/index.js";
 import { ownerLocator, secretStoreLocatorPath } from "../../src/owner-store.js";
 import { parseHttpsOrigin } from "../../src/parsed-values.js";
@@ -1037,11 +1038,63 @@ describe("EVAL Vaultwarden: the same one approval, against the owner's own serve
 			material: '{"a":"2"}',
 		});
 		expect(server.ciphers).toHaveLength(1);
-		expect(port.createOnly).toBeUndefined();
 		// At rest, Vaultwarden holds ciphertext only.
 		const stored = JSON.stringify(server.ciphers);
 		expect(stored).not.toContain("HOBO_CD_SETTINGS");
 		expect(stored).not.toContain('{\\"a\\"');
+		expect(server.strayHosts).toEqual([]);
+	});
+
+	it("creates a note only when its name is absent, and one of two racing creates wins", async () => {
+		const server = fakeBitwarden({ vaultwarden: true });
+		server.collections.push({
+			id: "88888888-8888-4888-8888-888888888888",
+			organizationId: ORG_ID,
+			name: "unused",
+		});
+		const open = async () => {
+			const vault = createTrustedVault();
+			vault.put("BW_CLIENTID", API_KEY.clientId);
+			vault.put("BW_CLIENTSECRET", API_KEY.clientSecret);
+			vault.put("BITWARDEN_ORG_KEY", server.orgKey.toString("base64"));
+			const opening = await openSecretStore(
+				"bitwarden",
+				{
+					BITWARDEN_STORAGE: "vault",
+					BITWARDEN_SERVER_URL: VAULTWARDEN_ORIGIN,
+					BITWARDEN_DEVICE_ID: DEVICE,
+					BWS_ORGANIZATION_ID: ORG_ID,
+					BITWARDEN_COLLECTION_ID: "88888888-8888-4888-8888-888888888888",
+				},
+				vault,
+				{ fetch: server.fetch },
+			);
+			if (!opening.ok) throw new Error(opening.message);
+			return opening.store;
+		};
+		const first = await open();
+		const second = await open();
+		expect(supportsAtomicOwnerClaim(first)).toBe(true);
+		const createOnly = first.port.createOnly?.bind(first.port);
+		if (createOnly === undefined) throw new Error("no createOnly");
+		expect(await createOnly("CLAIM_A", "one")).toMatchObject({ created: true });
+		expect(await createOnly("CLAIM_A", "two")).toEqual({ created: false });
+		expect(await first.port.access("CLAIM_A")).toMatchObject({
+			material: "one",
+		});
+		const raced = await Promise.all([
+			first.port.createOnly?.("CLAIM_B", "first"),
+			second.port.createOnly?.("CLAIM_B", "second"),
+		]);
+		expect(raced.filter((outcome) => outcome?.created)).toHaveLength(1);
+		const won = raced[0]?.created ? "first" : "second";
+		expect(await second.port.access("CLAIM_B")).toMatchObject({
+			material: won,
+		});
+		expect(await first.port.access("CLAIM_B")).toMatchObject({
+			material: won,
+		});
+		expect(server.ciphers).toHaveLength(2);
 		expect(server.strayHosts).toEqual([]);
 	});
 

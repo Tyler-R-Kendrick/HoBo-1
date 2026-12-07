@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isJsonNumber } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { evaluateCanDeploy } from "../../src/can-deploy.js";
 import { createBoundaryContract } from "../../src/contract-ir.js";
 import { evaluateGatekeeper } from "../../src/gatekeeper.js";
-import { isJsonNumber } from "../../src/json.js";
 import {
 	definePolicyRule,
 	evaluatePolicyPack,

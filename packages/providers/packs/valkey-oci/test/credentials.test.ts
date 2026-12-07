@@ -3,6 +3,8 @@
  * password, so a custody that returns one is a broken custody rather than a
  * convenient shortcut.
  */
+
+import type { JsonValue } from "@hobo/core/json";
 import type {
 	PackSecretCustodyPort,
 	PackSecretPolicy,
@@ -10,13 +12,11 @@ import type {
 } from "@hobo/packs-framework";
 import { isPackError } from "@hobo/packs-framework";
 import { describe, expect, it } from "vitest";
-
 import {
 	provisionValkeyAuthCredential,
 	VALKEY_PACK_ID,
 	VALKEY_PASSWORD_POLICY,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 type Recorded = {
 	readonly scope: PackSecretScope;

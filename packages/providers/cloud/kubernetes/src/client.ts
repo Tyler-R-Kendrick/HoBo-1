@@ -1,3 +1,4 @@
+import type { JsonObject } from "@hobo/core/json";
 import {
 	type DeploymentRecord,
 	type NamespaceRecord,
@@ -8,7 +9,6 @@ import {
 	type ServiceRecord,
 } from "./api.js";
 import { KubernetesProviderError, redactClusterText } from "./errors.js";
-import type { JsonObject } from "./json.js";
 import {
 	renderDeploymentManifest,
 	renderNamespaceManifest,

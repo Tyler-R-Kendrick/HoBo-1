@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
@@ -1133,7 +1133,8 @@ export function runConsensusCommand(argv: string[]): { exitCode: number; output:
 	}
 }
 
-if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
+const entrypoint = process.argv[1];
+if (entrypoint && existsSync(entrypoint) && realpathSync(entrypoint) === realpathSync(fileURLToPath(import.meta.url))) {
 	const argv = process.argv.slice(2);
 	const mode = parseArgs(argv).mode ?? "help";
 	const result = ["init", "append", "advance", "decide", "block", "close"].includes(mode)

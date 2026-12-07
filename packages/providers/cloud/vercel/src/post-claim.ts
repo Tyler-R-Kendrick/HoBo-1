@@ -17,7 +17,8 @@
  * moved the invoice, not the ownership.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-
+import { isJsonString, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import {
 	type CapabilityBinding,
 	type CapabilityBindingInput,
@@ -25,8 +26,6 @@ import {
 	type SecretValue,
 } from "@hobo/manifest-bindings";
 import { parseSecretRef } from "@hobo/secrets-locators";
-
-import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
 import {
 	observeOrAdoptProject,
 	type ProjectObservation,

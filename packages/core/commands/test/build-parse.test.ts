@@ -1,5 +1,5 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { BuildError } from "../src/build/errors.js";
 import {
 	BUILD_MANIFEST_SCHEMA,
@@ -8,7 +8,6 @@ import {
 	parseBuildRequestFromInvocation,
 	parseServiceDeclaration,
 } from "../src/build/parse.js";
-import type { JsonObject } from "../src/json.js";
 
 const DIGEST = `sha256:${"a".repeat(64)}`;
 

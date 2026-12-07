@@ -10,7 +10,7 @@ import {
 	type SchedulerPort,
 	type VirtualClock,
 } from "@hobo/core";
-import { isJsonNumber, isJsonObject, type JsonValue } from "./json.js";
+import { isJsonNumber, isJsonObject, type JsonValue } from "@hobo/core/json";
 
 export type ScheduledJobHandler = (fire: FiredTimer) => void;
 

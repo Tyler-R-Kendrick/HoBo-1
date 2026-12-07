@@ -3,14 +3,14 @@ import {
 	budgetScopeIdentityKey,
 	budgetThresholdSignalKey,
 } from "@hobo/core";
-import { BUDGET_EVENTS, budgetSignalThresholdUsd } from "./budget-signals.js";
 import {
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { BUDGET_EVENTS, budgetSignalThresholdUsd } from "./budget-signals.js";
 
 function sameIdentity(
 	value: JsonValue | undefined,

@@ -1,9 +1,5 @@
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 // @hobo/runner-depot — the REAL Depot BuildService client.
 //

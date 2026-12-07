@@ -1,4 +1,4 @@
-import type { OwnerChannel, OwnerStore } from "@hobo/ci";
+import type { OwnerStore } from "@hobo/ci";
 import {
 	HOSTINGER_WEB_HOSTING_PRODUCT_ID,
 	hostingerResolverRegistry,
@@ -11,7 +11,7 @@ import {
 	type TransportResponse,
 } from "@hobo/core";
 import { createMemorySecretsPort, type SecretsPort } from "@hobo/identity-core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createDeployCommand } from "../src/deploy-command.js";
 import { createDoctorCommand } from "../src/doctor-command.js";
@@ -20,7 +20,6 @@ import {
 	OwnerCredentialUnavailable,
 	type OwnerSignIn,
 	ownerChannelSignIn,
-	ownerWithPageSession,
 	withRelaySession,
 } from "../src/owner-store-session.js";
 
@@ -117,8 +116,8 @@ describe("owner store session", () => {
 				owner: ownerStoreFor({ chosen: true, port: family === "ci" ? ci : cd }),
 			}),
 		});
-		await sessions.establish(CWD, undefined, "cd");
-		await sessions.establish(CWD, undefined, "ci");
+		await sessions.establish(CWD, "cd");
+		await sessions.establish(CWD, "ci");
 		expect(
 			await sessions
 				.credentials(CWD, "cd")
@@ -195,8 +194,8 @@ describe("owner store session", () => {
 				return { kind: "refused", code, message: "Not yet.", remediation: [] };
 			},
 		});
-		await sessions.establish(CWD, undefined, "ci");
-		await sessions.establish(CWD, undefined, "ci");
+		await sessions.establish(CWD, "ci");
+		await sessions.establish(CWD, "ci");
 		expect(seen).toEqual([undefined, expected]);
 		await sessions.close();
 	});
@@ -271,7 +270,7 @@ describe("owner store session", () => {
 		const sessions = createOwnerStoreSessions({
 			signIn: signedIn(ownerStoreFor({ chosen: true, port })),
 		});
-		await sessions.establish(CWD, undefined, "ci");
+		await sessions.establish(CWD, "ci");
 		const pending = sessions
 			.credentials(CWD, "ci")
 			.resolve("owner://HOSTINGER_API_TOKEN", "test");
@@ -282,28 +281,6 @@ describe("owner store session", () => {
 		await sessions.close();
 	});
 
-	it("consumes a copied page session only in the sign-in that received it", async () => {
-		const captureSecret = vi.fn(async () => undefined);
-		const openUrl = vi.fn(async () => {});
-		const underlying: OwnerChannel = {
-			captureSecret,
-			openUrl,
-			holds: () => false,
-		};
-		const first = ownerWithPageSession(underlying, "synthetic-page-session");
-		const second = ownerWithPageSession(underlying, undefined);
-		const request = {
-			name: "INFISICAL_CLI_SESSION",
-			title: "Session",
-			instructions: "",
-		};
-		await first.openUrl("https://example.test", "Sign in", request.name);
-		expect(openUrl).not.toHaveBeenCalled();
-		expect(await second.captureSecret(request)).toBeUndefined();
-		expect(await first.captureSecret(request)).toBe("synthetic-page-session");
-		expect(await first.captureSecret(request)).toBeUndefined();
-		expect(captureSecret).toHaveBeenCalledTimes(2);
-	});
 	it("establishes a session, keeps the store sign-in, and reports only the store's label", async () => {
 		const kept = createTrustedVault();
 		const sessions = createOwnerStoreSessions({

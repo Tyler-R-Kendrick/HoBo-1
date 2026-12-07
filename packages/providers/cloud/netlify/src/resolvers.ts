@@ -13,20 +13,18 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	parseJsonObject,
+	parseJsonValue,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { NETLIFY_AUTHENTICATED_SITE_DEFINITION_ID } from "./definitions.js";
 import {
 	instrumentResolvers,
 	type ResolverTelemetryOptions,
 } from "./delivery-coverage.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-	parseJsonValue,
-} from "./json.js";
 
 export const NETLIFY_STATIC_DEPLOY_PRODUCT_ID = "netlify.static-deploy/v1";
 export const NETLIFY_RESOLVED_PRODUCT_IDS = Object.freeze([

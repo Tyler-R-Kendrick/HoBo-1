@@ -25,8 +25,9 @@ if [[ ! "$cap" =~ ^[0-9]+([.][0-9]+)?[KMGT]B$ ]]; then
   echo "invalid BuildKit cache cap: ${cap}" >&2
   exit 1
 fi
+staged_mise="${runner_ctx}/base/mise"
 cleanup() {
-  rm -rf "${oci_dir}"
+  rm -rf "${oci_dir}" "${staged_mise}"
   if [[ -n "${archive_dir}" ]]; then rm -rf "${archive_dir}"; fi
   if [[ "${registry_started}" = 1 ]]; then
     docker rm -f "${registry_container}" >/dev/null 2>&1 || true
@@ -124,6 +125,7 @@ if [[ "${HOBO_CI_SKIP_PLAYWRIGHT_STAGING:-}" != "1" ]]; then
   }
 fi
 mkdir -p "${runner_ctx}/base/playwright-cache"
+install -m 0755 "$(readlink -f "$(command -v mise)")" "${staged_mise}"
 # The legacy builder (Debian's docker.io CLI) does not set TARGETARCH.
 cache_args=()
 if [[ "${ghcr_ready}" = 1 ]]; then
@@ -132,6 +134,7 @@ fi
 docker build --build-arg "TARGETARCH=${target_arch}" --build-arg BUILDKIT_INLINE_CACHE=1 \
   ${cache_args[@]+"${cache_args[@]}"} \
   -f "${base_dockerfile}" -t "${base_image}:local" "${runner_ctx}"
+rm -f "${staged_mise}"
 if [[ "${ghcr_ready}" = 1 && "${GITHUB_EVENT_NAME:-}" = push && "${GITHUB_REF:-}" = refs/heads/main ]]; then
   docker tag "${base_image}:local" "${base_cache}"
   docker push "${base_cache}" || echo "base layer cache push failed; the next build starts without it" >&2
@@ -178,11 +181,14 @@ echo "Packaging mise.lock tools into OCI layout at ${oci_dir} (base via ${endpoi
 rm -rf "${oci_dir}"
 # Tagged as the candidate, so loading the layout cannot move :local ahead of the contract.
 # Every locked tool gets an OCI layer and its install bin dir in the image ENV PATH.
-mise --locked oci build -o "${oci_dir}" --from "${endpoint}/${base_image}:local" --tag "${candidate}"
+reproducible_image_epoch=0
+SOURCE_DATE_EPOCH="${reproducible_image_epoch}" mise --locked oci build --no-mise -o "${oci_dir}" --from "${endpoint}/${base_image}:local" --tag "${candidate}"
 
 echo "Loading image into Docker as ${candidate}"
 # The classic image store's `docker load` reads only docker-save archives, not an OCI layout.
-if command -v skopeo >/dev/null 2>&1; then
+if node --no-warnings scripts/ci/load-worker-oci-layout.mts "${oci_dir}" "${base_image}:local" "${candidate}"; then
+  echo "Loaded only the layers ${base_image}:local does not already hold"
+elif command -v skopeo >/dev/null 2>&1; then
   # Not skopeo's docker-daemon: transport, whose client pins Docker API 1.22; current
   # daemons refuse anything below 1.24.
   archive_dir="$(mktemp -d)"

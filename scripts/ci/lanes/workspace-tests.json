@@ -1,0 +1,26 @@
+{
+  "id": "workspace-tests",
+  "name": "Workspace test shard",
+  "from": ".github/workflows/hobo-ci.yml#workspace_tests",
+  "events": [
+    "pull_request",
+    "merge_group"
+  ],
+  "turbo": true,
+  "shards": 8,
+  "seconds": 390,
+  "needs": {
+    "install": true,
+    "browser": true,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 40,
+  "notes": "Attestation job id workspace_tests. workspace-tests.scope.sh prints shards=[0..n-1] (dependent-tests --plan-shards=8, contiguous). LANE_SHARDS MUST be the planned shard count n, not 8: dependent-tests splits by --shard=INDEX/COUNT over the planned list (old matrix used strategy.job-index/job-total). Needs a detached HEAD (old job ran git checkout --detach HEAD), so the bucket checkout must leave HEAD detached. Same merge-group gating and proven-* env as pr-gate-validation. Main-test-results actions/cache restore (8 keys) + turbo-test-cache.mts merge not moved: speed only. seconds is the slowest shard's time less setup at p75 over 35 successful runs of the old matrix (median 289 s, p90 541 s; p75 run 47731751524, job 146343659885).",
+  "jobs": [
+    "workspace_tests"
+  ]
+}

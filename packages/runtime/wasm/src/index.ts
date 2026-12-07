@@ -19,9 +19,12 @@ export {
 	PINNED_WASMTIME_VERSION,
 	preparePrivateWasmComponent,
 	type ResolvedPrivateGuest,
+	resolveJcoTool,
 	resolvePrivateWasmGuest,
+	WASM_TOOLCHAIN_PLUGIN,
 	type WasmtimeBinary,
 	type WasmtimeSandbox,
+	wasmToolchainPluginDir,
 } from "./sandbox.js";
 
 export const HOBO_RUNTIME_WASM_PACKAGE = "@hobo/runtime-wasm";

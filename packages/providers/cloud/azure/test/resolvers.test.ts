@@ -17,8 +17,13 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	AZURE_BLOB_STORAGE_PRODUCT_ID,
 	AZURE_CACHE_API_VERSION,
@@ -45,13 +50,6 @@ import {
 	guardedAzureTransport,
 	redactAzureText,
 } from "../src/index.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const SUBSCRIPTION_ID = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
 const RESOURCE_GROUP = "hobo-rg";

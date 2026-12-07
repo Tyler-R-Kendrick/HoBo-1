@@ -1,0 +1,21 @@
+{
+  "id": "merge-group-smoke",
+  "name": "Merge group smoke",
+  "from": ".github/workflows/hobo-ci.yml#merge-group-smoke",
+  "events": [
+    "merge_group_reused"
+  ],
+  "turbo": true,
+  "seconds": 120,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 15,
+  "notes": "Plan only when route outputs pr-fabric-green == 'true' and merge-group-smoke != 'false' (it is the replacement for the full merge-group set). Old job used a read-only turbo cache with no token. seconds is an estimate (no recent run)."
+}

@@ -6,22 +6,20 @@ import type {
 	TransportRequest,
 	TransportResponse,
 } from "@hobo/core";
+import { type JsonValue, parseJsonObject } from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	guardedHostingerFleetTransport,
 	HostingerFleetError,
 	hostingerVpsFleet,
 	parseHostingerVmPowerAction,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const TOKEN = "fakehostingerfleettoken0123456789abcdef";
 

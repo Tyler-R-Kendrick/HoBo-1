@@ -1,10 +1,10 @@
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	DrizzleAdapterError,
 	type DrizzleImpedanceCode,
 	ingestDrizzleSchema,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import type { ExtraConfigBuilder } from "../src/shape.js";
 import {
 	column,

@@ -1,12 +1,12 @@
-import type { EffectSpec } from "./effects.js";
-import { requiresNetwork } from "./effects.js";
 import {
 	cloneAsJson,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import type { EffectSpec } from "./effects.js";
+import { requiresNetwork } from "./effects.js";
 
 export const RESILIENCE_PROFILE_SCHEMA_VERSION = "hobo.resilience-profile/v1";
 

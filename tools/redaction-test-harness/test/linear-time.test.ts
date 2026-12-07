@@ -18,9 +18,11 @@ import {
 } from "../src/linear-sweep.js";
 import {
 	assertGrowsLinearly,
+	assertScreensLinearAsync,
 	type Growth,
 	grewLinearly,
 	HANG_BACKSTOP_MS,
+	holdToBackstop,
 	logLogSlope,
 	MAX_REPEAT,
 	MissingCpuClockError,
@@ -31,6 +33,9 @@ import {
 	NonLinearGrowthError,
 	OperationHangError,
 	repeatedTo,
+	SCREEN_ESCALATE_RATIO,
+	SCREEN_LENGTH,
+	screenGrowthAsync,
 } from "../src/linear-time.js";
 
 // Linear work: read every character once.
@@ -211,16 +216,31 @@ describe("measureGrowth", () => {
 	});
 
 	it("stops at the first run past the backstop", () => {
-		let now = 0;
-		vi.spyOn(performance, "now").mockImplementation(() => {
-			now += HANG_BACKSTOP_MS + 1;
-			return now;
+		let cpu = 0;
+		vi.spyOn(process, "threadCpuUsage").mockImplementation(() => {
+			cpu += (HANG_BACKSTOP_MS + 1) * 1000;
+			return { user: cpu, system: 0 };
 		});
 		const run = vi.fn();
 		expect(() => measureGrowth(run, repeatedTo("a"))).toThrow(
 			OperationHangError,
 		);
 		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it("holds a call's CPU time, not its wall time, to the backstop", () => {
+		expect(() => holdToBackstop(4096, HANG_BACKSTOP_MS)).not.toThrow();
+		expect(() => holdToBackstop(4096, HANG_BACKSTOP_MS + 1)).toThrow(
+			/4096 characters took 20001 ms of CPU/u,
+		);
+		let now = 0;
+		vi.spyOn(performance, "now").mockImplementation(() => {
+			now += HANG_BACKSTOP_MS + 1;
+			return now;
+		});
+		expect(() => measureGrowth(() => {}, repeatedTo("a"))).not.toThrow(
+			OperationHangError,
+		);
 	});
 });
 
@@ -336,5 +356,61 @@ describe("the sweep", () => {
 		}
 		expect(caught).toBeInstanceOf(SweepGrowthError);
 		expect(String(caught)).toContain('"x" repeated (one call ran 25000 ms)');
+	});
+});
+
+describe("assertScreensLinearAsync", () => {
+	function stubbedCpu(cost: (length: number) => number) {
+		let cpu = 0;
+		const lengths: number[] = [];
+		vi.spyOn(process, "threadCpuUsage").mockImplementation(() => ({
+			user: cpu * 1000,
+			system: 0,
+		}));
+		const run = async (text: string): Promise<void> => {
+			lengths.push(text.length);
+			cpu += cost(text.length);
+		};
+		return { run, lengths };
+	}
+
+	it("passes linear work after two sizes, without the full ladder", async () => {
+		const { run, lengths } = stubbedCpu((length) => length / 1024);
+
+		expect(await assertScreensLinearAsync(run, repeatedTo("a"))).toBeCloseTo(4);
+		expect(new Set(lengths)).toEqual(
+			new Set([SCREEN_LENGTH, 4 * SCREEN_LENGTH]),
+		);
+	});
+
+	it("screens a quadratic 64 times cheaper than a double loop past the ratio", async () => {
+		const { run } = stubbedCpu(
+			(length) => length / 1024 + (length / 1024) ** 2 / 64,
+		);
+
+		expect(await screenGrowthAsync(run, repeatedTo("a"))).toBeGreaterThan(
+			SCREEN_ESCALATE_RATIO,
+		);
+	});
+
+	it("hands a suspicious ratio to the full measure, which rejects quadratic work", async () => {
+		const { run, lengths } = stubbedCpu(
+			(length) => (length / 1024) ** 2 / 1024,
+		);
+
+		await expect(
+			assertScreensLinearAsync(run, repeatedTo("a")),
+		).rejects.toThrow(NonLinearGrowthError);
+		expect(lengths.some((length) => length < SCREEN_LENGTH)).toBe(true);
+	});
+
+	it("keeps the minimum of each size, so one slow run does not escalate", async () => {
+		let calls = 0;
+		const { run } = stubbedCpu((length) => {
+			calls++;
+			return calls === 2 ? (length / 1024) * 3 : length / 1024;
+		});
+
+		expect(await screenGrowthAsync(run, repeatedTo("a"))).toBeCloseTo(4);
 	});
 });

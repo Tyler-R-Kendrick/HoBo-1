@@ -29,7 +29,7 @@
  */
 
 import { capability, type SlotBinding, slotBinding } from "@hobo/core";
-import { isJsonObject, type JsonBag, type JsonObject } from "./json.js";
+import { isJsonObject, type JsonBag, type JsonObject } from "@hobo/core/json";
 
 /**
  * Forwards the caller's option bag to the parse boundary, dropping only keys

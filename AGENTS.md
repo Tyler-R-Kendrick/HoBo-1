@@ -23,10 +23,26 @@ over conflicting repository workflow guidance.
   start until the pull request is marked ready for review. Review and validate
   work locally while it stays draft. As soon as that local review and
   validation pass, mark the pull request ready for review yourself; do not
-  leave it in draft waiting for the owner to ask. When every required ready-state gate is
-  green, the pull request may enter the merge queue. Any gate failure sends it
-  back to draft for in-place fixes on the same branch; mark it ready again to
-  re-run CI—do not open a new pull request to fix that branch's failing gates.
+  leave it in draft waiting for the owner to ask. Once a pull request is ready,
+  keep it ready: never convert it back to draft, even when a gate fails. Agent
+  sessions share the owner's GitHub account, so a draft conversion looks like
+  the owner's and stops the pull request's CI. Fix a failed gate in place by
+  pushing to the same branch; the push re-runs CI. Do not open a new pull
+  request to fix that branch's failing gates. When every required gate is green,
+  land it. While the merge queue or the runners are broken, land it through the
+  admin bypass as the next rule says, not through the queue or auto-merge.
+- When the merge queue is broken, or the runners (GitHub-hosted or not) cannot
+  run GitHub Actions jobs, land the fix through the Repository-admin bypass on
+  the main ruleset and push it to main. Do not wait for its pull request's CI or
+  the merge queue, and do not ask first: the fix cannot pass through the
+  pipeline it repairs, and that is the case the bypass exists for. Leaving such a
+  fix on a pull request or in the queue is a policy violation. Run the fix's
+  related checks locally, merge it with
+  `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash`,
+  or, when the pull request is stuck in the merge queue, push a merge commit
+  whose parents are `origin/main` and the pull request head. Commit under the
+  agent's own identity with a matching `Signed-off-by`, never as the owner. Then
+  merge main into the open pull requests so they pick up the fix.
 - When a pull request moves or removes a workspace package, check the CI scope
   with `git diff --name-only origin/main...HEAD | node scripts/ci/affected-lanes.mts --base=origin/main`.
   An output of `--filter=*` selects every workspace for build, typecheck, lint,
@@ -171,7 +187,7 @@ This repo is wired for **Claude Code**, **Cursor**, and **Codex** (plus **GitHub
 | **RTK** (`rtk-ai/rtk`) | CLI proxy/hooks | Rust Token Killer compresses noisy shell-command output before agents see it. Local, no keys. | installed by `scripts/agent/setup-tools.sh`; `rtk <cmd>`, `rtk gain` |
 | **gbrain** (`garrytan/gbrain`) | MCP server | Knowledge-graph **memory**: capture notes, hybrid search + synthesis. Fail-closed launcher `scripts/agent/mcp-gbrain.sh` (AUTH.md remediation when binary/key missing). | MCP tools after `gbrain init` + embedding key; CLI `gbrain capture/search/query` |
 | **SkillOpt** (`microsoft/SkillOpt`) | optimizer / research harness | Trains reusable markdown skills from scored rollouts and exports `best_skill.md` artifacts for multiple harnesses. Optional, not runtime config. | `skillopt-train`; `scripts/agent/skillopt-sleep.sh status|dry-run|run|adopt`; installed from microsoft/SkillOpt |
-| **anti-slop** (`dmmulroy/anti-slop`) | vendored Oxlint plugin + skill | Opinionated lint rules rejecting low-evidence/low-signal TS patterns (chained assertions, `unknown` contracts, ad hoc `typeof`, module mocking, unjustified casts). Vendored at `tools/oxlint/anti-slop/`, configured in `oxlint.config.ts`. Local, no keys. Pre-commit / `agent:check` run `lint:slop:changed` on touched TS/JS (`--deny-warnings`); full-repo `lint:slop` is opt-in because of a large pre-existing backlog. Each copy (tools + both skill assets) carries `MANIFEST.sha256`; `scripts/test/anti-slop-vendor.test.ts` is the drift gate (ADR-0173). | `pnpm run lint:slop:changed`; `pnpm run lint:slop`; reinstall/refresh via the `install-anti-slop` skill (all agents) |
+| **anti-slop** (`dmmulroy/anti-slop`) | vendored Oxlint plugin + skill | Opinionated lint rules rejecting low-evidence/low-signal TS patterns (chained assertions, `unknown` contracts, ad hoc `typeof`, module mocking, unjustified casts). Vendored at `tools/oxlint/anti-slop/`, configured in `oxlint.config.ts`. Local, no keys. Pre-commit / `agent:check` run `lint:slop:changed` on touched TS/JS (`--deny-warnings`); full-repo `lint:slop` is opt-in because of a pre-existing backlog. Both run through the per-file lint cache (`pnpm run lint:all`; docs/development/agent-tooling.md, "Cached linting"). Each copy (tools + both skill assets) carries `MANIFEST.sha256`; `scripts/test/anti-slop-vendor.test.ts` is the drift gate (ADR-0173). | `pnpm run lint:slop:changed`; `pnpm run lint:slop`; reinstall/refresh via the `install-anti-slop` skill (all agents) |
 
 How they fit together: **Serena** gives agents semantic code tools, **superpowers** and the checked-in engineering skills supply workflow and review techniques, **ponytail** keeps code minimal, **impeccable** and `pnpm run design:lint` support visual quality, **headroom**, **RTK**, and **caveman** reduce token use, **gbrain** supplies memory, and **SkillOpt** supports offline improvement of reusable skills. All remain subject to the repository rules above.
 
@@ -191,11 +207,11 @@ The skill defaults to local hybrid retrieval: OKF `index.md` files, `tgrep` when
 
 ## Repo-local sdlc skill + implementer/reviewer subagents
 
-The repo-local **sdlc** skill is mirrored in `.agents/skills/sdlc` and `.claude/skills/sdlc`. It coordinates implementation and review while following the repository rules above. Do not create planning state or design documents, even when an older skill reference requests them.
+The repo-local **sdlc** skill lives in `.agents/skills/sdlc`; `.claude/skills/sdlc` is a symlink to it. It coordinates implementation and review while following the repository rules above. Do not create planning state or design documents, even when an older skill reference requests them.
 
 **Stacked PRs install:** `gh extension install github/gh-stack` (also via `scripts/agent/setup-tools.sh` common layer). Local git defaults `rerere.enabled=true` and `remote.pushDefault=origin` are applied by `scripts/dev/install-hooks.mts` / the setup script.
 
-Repo-local skills keep Codex-valid `SKILL.md` frontmatter and store Open Knowledge Format concept metadata in their `references/` bundles. `pnpm.cmd run docs:okf` validates the docs OKF bundle plus the `repo` skill reference bundles in both agent mirrors. `pnpm run skills:mirror-check` asserts the `.claude`/`.agents` skill mirrors stay byte-identical (runs automatically via `agent:check` when skill files change).
+Repo-local skills keep Codex-valid `SKILL.md` frontmatter and store Open Knowledge Format concept metadata in their `references/` bundles. `pnpm.cmd run docs:okf` validates the docs OKF bundle plus the `repo` skill reference bundles in both agent mirrors. Each repo-local skill lives once, in `.agents/skills/<name>`; `.claude/skills/<name>` is a relative symlink to it (Claude Code loads symlinked skill folders), so edit the `.agents` copy and add a link with `ln -s ../../.agents/skills/<name> .claude/skills/<name>` for a new skill. `pnpm run skills:mirror-check` fails on a copied, misdirected or dangling `.claude/skills` entry (runs automatically via `agent:check` when skill files change). Vendored per-harness skills (impeccable) stay real directories.
 
 ## Repo-local optimizexp skill
 
@@ -269,7 +285,7 @@ Avoid shared/global files unless the task explicitly requires them:
 - shared fixtures
 - central registry/barrel files
 
-Do not hand-edit generated files. Avoid manual barrel-file edits; prefer direct imports or generated barrels. Split shared fixtures into scenario/domain-local files when a task needs fixture changes. Change `package.json` or lockfiles only for dependency-related tasks.
+Do not hand-edit generated files. Avoid manual barrel-file edits; prefer direct imports or generated barrels. Split shared fixtures into scenario/domain-local files when a task needs fixture changes. Change `package.json` or lockfiles only for dependency-related tasks. After a merge that touches `pnpm-lock.yaml`, run `pnpm install --frozen-lockfile`; if it reports `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`, repair the merged lockfile with `pnpm install --lockfile-only --fix-lockfile`.
 
 The generated-files pre-commit guard (`scripts/checks/generated-files.mts`) accepts generated-output changes only when the same commit also touches their driving sources: protobuf/CUE schemas, WIT interfaces, or a recognized generator (schema-tools, `packages/runtime/wit` codegen + `wit-lock.json`). A regenerated `@hobo/relay` relay-assets snapshot or sandbox proxy bundle committed alone passes when its generator's `--check` confirms it matches its sources. Regenerate with the owning codegen command (`pnpm run codegen`, `pnpm --filter @hobo/runtime-wit run wit:gen`) rather than editing outputs.
 
@@ -384,15 +400,74 @@ them.
 
 `pnpm run build` covers `./packages/**`, `./apps/*` and `./tools/*` — every
 `packages/<family>/<member>` library, every deployable app and every internal
-tool. `pnpm run test` / `test:unit` is one turbo graph over
+tool — in one compiler process (see "One compiler pass" below). `pnpm run test` / `test:unit` is one turbo graph over
 exactly the root `test/` Vitest set: four root shards hashed by file, with a
 shared turbo dependency on the builds the root tests import. Production `packages/**` suites stay in Workspace
 tests, and `scripts/test/` stays in `test:scripts`. An unchanged unit run pays
 only turbo's hashing and log replay.
 
+### One compiler pass
+
+Every package `build` script compiles with `tsrs -p <tsconfig>`: tsrs is the
+Rust port of the TypeScript 7 compiler (Oxc project), type-checks like `tsc`,
+and emits the same JavaScript byte for byte. `pnpm run build` does not start a
+compiler per package. `scripts/dev/build-workspace.mts` reads the package graph
+(workspace dependencies plus the explicit `<pkg>#build` edges in `turbo.json`),
+writes one composite wrapper per build tsconfig under the package's
+`node_modules/.cache/hobo-build/`, and runs a single `tsrs -b` over all of
+them. Script steps around the compile run where the script puts them: a
+generator before it (after its dependencies are compiled, including those
+reached through a package with no build of its own, as `apps/site` reaches
+`@hobo/cloud-browser-wasm` through `@hobo/example-try-site`), a bundler after,
+plus any `prebuild` / `postbuild`. A `pnpm run <script>` step runs that
+script's commands directly rather than starting pnpm again. A package with no
+compile of its own (`apps/site`) runs its steps alongside the main compile once
+its dependencies are built; `HOBO_BUILD_TIMINGS=1` prints each step's time.
+
+On a four-core box, the `@hobo/cli` closure (141 tasks) measured: 329s for
+the former `turbo run build --concurrency=1` with `tsc`; 36s through turbo
+with `tsrs` per package, where pnpm and process start-up dominate; 6.7s for
+`pnpm run build -- --filter @hobo/cli` cold, type-checked; about 2s when
+nothing changed, nearly all of it the packages' own generator and bundler
+steps (the compile alone is 0.3s). `--no-check` skips type checking for a dev
+loop; `typecheck` remains the gate. `--clean` drops the incremental state.
+A build whose output directory was deleted has its build info discarded first,
+since `tsrs -b` otherwise trusts it and emits nothing.
+
+All apps and their dependencies (147 tasks), cold, on the same box: 677s for
+`turbo run build --filter './apps/*...' --concurrency=1` with `tsc` and tsx
+4.22, 250s of it the site build; about 15s for `pnpm run build` (Astro 7 on
+Vite 8, whose SSR bundle takes about 3s where Astro 5 on Vite 6 took 6s). The site's 208s
+prebuild was tsx 4.22 under Node 24: every `.js` import of a `.ts` file failed
+ESM resolution first, Node then ran a CommonJS resolution to suggest a fix, and
+tsx tried every extension in it — 7.4 million resolutions to load the examples
+catalog. tsx 4.23 loads it in 4.5s, and it loads once: the site's
+`astro build` builds the browser runtime from an `astro:build:start` hook, and
+page generation reuses the same catalog through a process-wide cache. The
+remaining time is mostly the site lane (catalog plus toolchain about 5s, the
+SSR bundle about 3s); the 191 TypeScript projects compile, type-checked, in
+about 6s. Astro 7 renders Markdown with its native processor unless told
+otherwise; the site keeps `unified()` from `@astrojs/markdown-remark` so its
+rehype plugins and generated HTML stay as they were.
+
+tsrs reports declarations it cannot name portably (TS2883) that `tsc` and
+`tsgo` emit silently with a path into another package's `node_modules`. Fix
+the cause — two resolutions of one dependency, or a missing dependency — or
+annotate the export with a type its package can name.
+
+
+Builds emit no source maps (`"sourceMap": false` in `tsconfig.base.json`):
+the emitted JavaScript keeps the source's names and line structure, and the
+release images already dropped `*.map`. That took the workspace's `dist/`
+trees from 113 MB to 87 MB. `turbo.json` evicts local cache entries older than
+seven days and keeps the local cache under 100 MB (`cacheMaxAge`,
+`cacheMaxSize`); a full `turbo run build` of every package caches 30 MB, where
+the unbounded local cache had grown to 329 MB. CI keeps pruning its restored
+cache with `scripts/ci/turbo-cache-prune.mts`.
+
 ### One build graph, not two
 
-Turbo owns the build graph. `tasks.build.dependsOn` is `["^build"]`, so a
+Turbo owns the per-package build graph and its cache. `tasks.build.dependsOn` is `["^build"]`, so a
 package's workspace dependencies are already built — and cached — before its
 own build runs, and `tasks.test.dependsOn` is `["build"]`, so a package's own
 dist is there before its tests run.

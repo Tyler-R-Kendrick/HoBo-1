@@ -1,5 +1,5 @@
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { BuildError } from "../src/build/errors.js";
 import {
 	BUILD_MANIFEST_SCHEMA,
@@ -7,7 +7,6 @@ import {
 	parseBuildManifest,
 	parseServiceDeclaration,
 } from "../src/build/parse.js";
-import type { JsonValue } from "../src/json.js";
 
 function parseBuildArtifact(raw: JsonValue) {
 	const parsed = parseBuildManifest({

@@ -46,36 +46,26 @@ describe("pins wiring", () => {
 		);
 	});
 
-	it("PR validation jobs check the pins after checkout and before installing", () => {
-		const workflow = read(".github/workflows/hobo-ci.yml");
-		for (const name of [
-			"pr_gate_plan",
-			"pr_gate_validation",
-			"workspace_tests",
-			"pr_affected",
-		]) {
-			const job = jobText(workflow, name);
-			const checkout = job.indexOf("actions/checkout@");
-			const status = job.indexOf(`run: ${BOOTSTRAP} --status --offline`);
-			const install = job.indexOf("scripts/ci/pnpm-install.mts");
-			assert.ok(
-				checkout >= 0 && status > checkout,
-				`${name}: status follows checkout`,
-			);
-			if (name === "pr_gate_plan") {
-				assert.equal(
-					install,
-					-1,
-					`${name}: node-builtin planning needs no dependency store or install`,
-				);
-				continue;
-			}
-			assert.ok(install > status, `${name}: status precedes pnpm install`);
+	it("PR lane bucket jobs check the pins after checkout and before installing or running lanes", () => {
+		const fabric = read(".github/workflows/hobo-ci.yml");
+		for (const name of ["lanes", "lanes-privileged"])
 			assert.match(
-				job,
-				/runs-on:\s*\$\{\{ needs\.route\.outputs\.runner \}\}/u,
+				jobText(fabric, name),
+				/^ {4}uses: \.\/\.github\/workflows\/lane-bucket\.yml$/mu,
+				`${name}: runs the lane bucket workflow`,
 			);
-		}
+		const job = jobText(read(".github/workflows/lane-bucket.yml"), "lane");
+		const checkout = job.indexOf("actions/checkout@");
+		const status = job.indexOf(`run: ${BOOTSTRAP} --status --offline`);
+		const install = job.indexOf("scripts/ci/pnpm-install.mts");
+		const lanes = job.indexOf("scripts/ci/ci-lanes.mts run");
+		assert.ok(checkout >= 0 && status > checkout, "status follows checkout");
+		assert.ok(install > status, "status precedes pnpm install");
+		assert.ok(lanes > install, "lanes run after the install");
+		assert.ok(
+			job.includes("runs-on: ${{ needs.relay-lane.outputs.runner }}"),
+			"the bucket runs on its relay runner",
+		);
 	});
 
 	it("the setup docs name the three verbs", () => {

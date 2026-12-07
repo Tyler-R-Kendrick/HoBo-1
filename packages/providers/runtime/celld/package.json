@@ -23,7 +23,7 @@
 		"@types/node": ">=24.0.0"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"fetch:celld": "node --import tsx ../../../../scripts/dev/fetch-celld.mts",

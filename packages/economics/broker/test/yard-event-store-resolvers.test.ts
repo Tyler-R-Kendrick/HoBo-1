@@ -1,4 +1,5 @@
 import { YARD_GENERATION_CONNECTORS } from "@hobo/cloud-catalog/broker";
+
 /**
  * Tests for the provider-owned Yard event-store fold resolvers.
  *
@@ -14,8 +15,8 @@ import { YARD_GENERATION_CONNECTORS } from "@hobo/cloud-catalog/broker";
  * Those two behaviours together are what make replay deterministic.
  */
 
+import { isJsonObject, type JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, type JsonObject } from "../src/json.js";
 
 import {
 	createEventStoreFoldResolverRegistry,

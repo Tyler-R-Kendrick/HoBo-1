@@ -1,3 +1,4 @@
+import { cloneAsJson } from "@hobo/core/json";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +8,6 @@ import {
 	parseBindleDeploymentRequest,
 	resolveBindleDeployment,
 } from "../src/index.js";
-import { cloneAsJson } from "../src/json.js";
 import { approveLocalHosting } from "./helpers/local-hosting.js";
 import { placementYard } from "./support/placement-yard.js";
 

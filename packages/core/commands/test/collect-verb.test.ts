@@ -7,14 +7,13 @@ import {
 	collectBindleManifest,
 	serializeManifest,
 } from "@hobo/bindles";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	COLLECT_GOLDEN_FILE,
 	createCollectCommand,
 	createHoboCli,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 const COMPONENT_HOST = { kind: "wasmtime", version: "46.0.1" } as const;
 

@@ -15,6 +15,15 @@
  * carries the code the pack actually raises rather than one invented for the
  * contract.
  */
+
+import {
+	isJsonBoolean,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "@hobo/core/json";
 import { SecretRefError, SecretValue } from "@hobo/manifest-bindings";
 import {
 	isPackError,
@@ -22,7 +31,6 @@ import {
 	type ProcessRunner,
 } from "@hobo/packs-framework";
 import { parseSecretRef } from "@hobo/secrets-locators";
-
 import {
 	buildValkeyBinding,
 	buildValkeyDeployment,
@@ -37,14 +45,6 @@ import {
 	type ValkeyEndpointInput,
 	valkeyRetentionSemantics,
 } from "../src/index.js";
-import {
-	isJsonBoolean,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "../src/json.js";
 import { verifiedValkeyPack } from "./harness.js";
 
 const manifest = verifiedValkeyPack();

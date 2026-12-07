@@ -57,6 +57,107 @@ starts the selected application source, and exercises topic publication and
 queue enqueue from both web and UI handlers. It checks repeated calls and rejects
 another tenant; the Alchemy provider itself is simulated in that test.
 
+## HTTP application with key-value storage
+
+One application can bind one named asynchronous key-value dependency to a
+Rivet actor in the same Alchemy `Rivet.DurableObject` pool:
+
+```ts
+import { bindle, sessionReplay } from "@hobo/bindles";
+import { mapBindleToAlchemy } from "@hobo/iac-alchemy";
+import { createRivetAsyncKvActor } from "@hobo/iac-alchemy-rivet/kv";
+import { bindRivetBindleKvEntrypoint, createRivetBindleKvApplication } from "@hobo/iac-alchemy-rivet/bindle-kv";
+import { createRivetBindleKvMappers } from "@hobo/iac-alchemy-rivet/bindle-kv-mapper";
+import { setup } from "rivetkit";
+
+const shop = bindle("shop", (b) => {
+  const settings = b.kv().allow("get", "set");
+  return { settings, web: b.web().with(sessionReplay({ enabled: false })).dependsOn(settings) };
+});
+const storage = createRivetAsyncKvActor(host.kvActorOptions);
+const app = createRivetBindleKvApplication({
+  actorName: "web",
+  storage,
+  transport: host.kvTransport,
+  verifyScope: (claim) => host.verifyKvScope(claim),
+  authorize: (claim) => host.authorizeHttp(claim),
+  graph: { bindleName: shop.name, applicationName: "web", resources: shop.resources, edges: shop.edges },
+  resourceName: "settings",
+  maxInFlight: 8,
+  timeoutMs: 5000,
+  verifyKv: (claim) => host.authorizeKv(claim),
+  application: (kv) => async () => {
+    const result = await kv.get("greeting");
+    return result.status === "ok"
+      ? Response.json({ greeting: result.value && new TextDecoder().decode(result.value) })
+      : Response.json(result, { status: 503 });
+  },
+});
+const registry = setup({ use: { web: app.application.http.actor, [storage.actorName]: storage.actor } });
+const mappers = createRivetBindleKvMappers({
+  application: app,
+  source: { ...host.httpSource, registry, binding: app.application.http },
+  poolDigest: host.poolDigest,
+  isolationDigest: host.isolationDigest,
+  poolHost: host.poolHost,
+  verifyPool: (claim) => host.verifyExclusivePool(claim),
+});
+const program = mapBindleToAlchemy(bindRivetBindleKvEntrypoint(shop, app), mappers, {
+  assessRequirements: (requirements) => host.assessRequirements(requirements),
+});
+```
+
+The application factory also receives the scoped `hobo:keyvalue/store@0.1.0`
+async WIT host as its second argument. The shared messaging composition exposes
+the same interface as `kv.wit("settings")`. A component runtime must connect
+that host through an async-capable execution path.
+
+The supplied `host` owns source, transport, storage, pool and authorization
+attestations. The scoped store enforces the declared operations and reports
+unknown mutations; reconcile those before retrying. The host must bound actor
+instances and total storage. This mapping exposes the asynchronous JavaScript
+store and does not implement the synchronous WASI key-value interface. The
+capability report marks this limitation and any undeclared operations. The
+single physical pool still needs a complete supplied price model for bounded
+budget routing, or an explicit unpriced policy. The live test uses a real
+local Rivet engine and runs a compiled component through the scoped async WIT
+host against the actor; its source and pool attestations are test stubs.
+The finite `RivetKvBinding` model checks one pool, grant, operation and
+revocation under host-attestation assumptions; it does not prove the code,
+Rivet, or the supplied authorities.
+
+## HTTP application with a bounded bucket
+
+The standalone bucket mapper binds one named `b.bucket()` dependency to the
+same Alchemy `Rivet.DurableObject` pool as an HTTP application. Create a
+`createRivetBindleBucketApplication` using the same actor, transport, graph,
+scope and pool authorities as the key-value example, with `resourceName` set
+to the bucket name and `verifyBucket` authorizing the exact object operation,
+storage key and isolated namespace. Its application factory receives a store
+with asynchronous `read`, `write` and `delete` methods. A write supplies the
+object name, content type, byte body, byte size and SHA-256 digest. Use
+`bindRivetBindleBucketEntrypoint` and `createRivetBindleBucketMappers` to map
+the Bindle; these exports are available from the `bindle-bucket` and
+`bindle-bucket-mapper` package subpaths.
+The factory's second argument is the scoped asynchronous
+`hobo:blobstore/store@0.1.0` host; a composed application obtains it with
+`buckets.wit("assets")`. `instantiateBindleBucketAsync` can connect one such
+host after the caller verifies the component digest, import list and factory.
+It requires asynchronous suspension and fences the scope after unresolved
+startup. A component with additional imports requires verified composition.
+
+This mapping limits a body to 20,480 bytes and requires the host to attest
+exclusive access to the bucket's byte-store namespace and tenant isolation.
+Rivet's actor storage bounds and the shared pool must be included in any
+supplied pricing model. Unknown writes and deletes require reconciliation.
+The mapper reports that blob events, presigned URLs, streaming and synchronous
+WASI blobstore access are unsupported. The live test uses a local Rivet engine;
+its source, pool and transport attestations are test stubs.
+`createRivetBucketRecordBinding` captures the same grant, actor and transport
+for a host that composes multiple application dependencies. Its scope and
+object authorities are rechecked during use; an unverified or revoked binding
+cannot be used as a verified record.
+
 Define the actor and its registry in a module that is safe for the IaC planner
 to import:
 
@@ -489,10 +590,11 @@ with a corrected callback to restore the quarantined capacity.
 `createRivetDocumentRecordBinding` also composes with
 `createRivetBindleMessagingApplication`. Supply the same Bindle graph and the
 host-verified document transport, then pass the binding in `documents`. The
-application receives named, grant-scoped topic, queue and document ports:
+application receives named, grant-scoped topic, queue, document, key-value and
+bucket ports:
 
 ```ts
-import { createRivetDocumentRecordBinding } from "@hobo/iac-alchemy-rivet";
+import { createRivetDocumentRecordBinding, createRivetKvRecordBinding, createRivetBucketRecordBinding } from "@hobo/iac-alchemy-rivet";
 import { createRivetBindleMessagingApplication } from "@hobo/iac-alchemy-rivet/bindle-messaging";
 
 const documentBinding = createRivetDocumentRecordBinding({
@@ -503,22 +605,48 @@ const documentBinding = createRivetDocumentRecordBinding({
   verifyScope: (claim) => host.verifyDocumentTransport(claim),
   authorizeRecord: (claim) => host.authorizeDocumentRecords(claim),
 });
+const kvBinding = createRivetKvRecordBinding({
+  actorName: "web",
+  resourceName: "settings",
+  graph: host.bindleDocumentGraph("shop", "web"),
+  storage: host.settingsActor,
+  transport: host.settingsTransport,
+  maxInFlight: 8,
+  timeoutMs: 5000,
+  verifyScope: (claim) => host.verifyKvScope(claim),
+  verifyKv: (claim) => host.authorizeKv(claim),
+});
+const bucketBinding = createRivetBucketRecordBinding({
+  actorName: "web",
+  resourceName: "assets",
+  graph: host.bindleDocumentGraph("shop", "web"),
+  storage: host.assetsActor,
+  transport: host.assetsTransport,
+  maxInFlight: 8,
+  timeoutMs: 5000,
+  verifyScope: (claim) => host.verifyBucketScope(claim),
+  verifyBucket: (claim) => host.authorizeBucket(claim),
+});
 const composition = createRivetBindleMessagingApplication({
   ...host.topicAndQueueOptions,
   documents: [documentBinding],
-  application: (topics, queues, documents) => async () => {
+  kv: [kvBinding],
+  buckets: [bucketBinding],
+  application: (topics, queues, documents, kv, buckets) => async () => {
     const record = await documents.document("orders").read({
       dataset: "orders", tenant: "tenant-a", key: host.encodedOrderKey("order-1"),
     });
-    return Response.json({ record });
+    const settings = await kv.store("settings").get("greeting");
+    const asset = await buckets.bucket("assets").read("logo");
+    return Response.json({ record, settings, asset });
   },
 });
 ```
 
 The shared mapper validates each captured grant and the exact registry, then
 emits one `Rivet.DurableObject` for the pool. Its `verifyPool` claim includes
-`documentBindings`, so the host can attest each document actor and its semantic
-digest as well as the topic bus. The source fence must cover the entire
+`documentBindings`, `kvBindings` and `bucketBindings`, so the host can attest each actor and its
+semantic digest as well as the topic bus. The source fence must cover the entire
 executable closure, and the pricing model must cover the shared pool and all of
 its storage and requests. The bounded `BindleComposedMapping` model checks
 one-resource accounting and agreement of grants, registry, graph and bindings;
@@ -526,7 +654,10 @@ it is an abstract model of those decisions, not a proof of the Rivet runtime.
 
 The `queues` list may be empty when the Bindle has no queue dependency. The
 mapper only exposes a queue mapper when a queue is captured, and only exposes a
-data mapper when a document binding is captured. Topics are optional as well;
+data mapper when a document binding is captured. Key-value bindings are optional,
+and their mapper reports the synchronous WASI
+limitation. The captured actor and transport must address the same isolated store.
+Topics are optional as well;
 the topic bus actor is still part of this composition and must be included in
 host attestation and pricing even when no topic is declared. Its scope and
 metadata authorities must remain valid for application startup.

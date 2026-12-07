@@ -1,4 +1,4 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.js";
+import { isJsonNumber, isJsonObject, isJsonString } from "@hobo/core/json";
 import type { GateDecision } from "./planes.js";
 import { REJECTION_PLANES } from "./types.js";
 

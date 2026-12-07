@@ -323,7 +323,7 @@ describe("the PR batch spill to agent37", () => {
 			assert.equal(decision.runner, "ubuntu-24.04");
 			assert.equal(
 				readFileSync(output, "utf8"),
-				"box_runner=\nrunner=ubuntu-24.04\ntier=github\nshard_runner=ubuntu-24.04\n",
+				"box_runner=\nrunner=ubuntu-24.04\ntier=github\nshard_runner=ubuntu-24.04\ndocker_runner=ubuntu-26.04\n",
 			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });

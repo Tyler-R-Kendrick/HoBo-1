@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import type { JsonObject } from "../../src/json.js";
 import {
 	createReconcilerDeliveryPlane,
 	type DeliveryPromotionResult,

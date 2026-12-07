@@ -211,6 +211,8 @@ export function agentConfigBoundary(integration: AgentIntegration) {
 
 const parsed = Symbol("parsed-agent-config");
 /** An agent configuration with every default applied. Only `parseAgentConfig` makes one. */
+export type AgentConfigBoundary = ReturnType<typeof agentConfigBoundary>;
+
 export type ParsedAgentConfig = AgentConfig & {
 	readonly mode: AgentMode;
 	readonly [parsed]: true;

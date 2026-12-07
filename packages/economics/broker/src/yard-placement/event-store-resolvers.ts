@@ -14,7 +14,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
 import { YARD_EVENTS, type YardEvent, yardEvent } from "./events.js";
 import {
 	emptyYardEventStoreState,

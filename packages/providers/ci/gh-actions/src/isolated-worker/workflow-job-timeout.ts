@@ -10,7 +10,7 @@ const WORKFLOW_JOB_TIMEOUT_MINUTES = new Map<string, number>([
 	["CI fabric contract guard", 20],
 	["Release contract + affected OCI images", 20],
 	["Build all OCI images on tag (gate publish)", 20],
-	["Publish GHCR images (tagged release)", 20],
+	["Publish GHCR OCI images (tagged release)", 20],
 	["Main train release gate (nbgv)", 20],
 ]);
 

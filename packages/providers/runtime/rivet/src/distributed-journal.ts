@@ -1,6 +1,6 @@
 import { types as utilTypes } from "node:util";
 import type { FoldEvent } from "@hobo/core";
-import { isJsonObject, isJsonString } from "./json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 
 const LEASE_MS = 30_000;
 const MAX_GRANTS = 4_096;

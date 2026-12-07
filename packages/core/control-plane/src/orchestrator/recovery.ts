@@ -7,12 +7,12 @@ import type {
 	PrincipalRef,
 } from "@hobo/core";
 import { emit } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	CLOUD_EVENTS,
 	type ResourceReconciledData,
 	resourceReconciled,
 } from "../events.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import { currentFenceToken } from "../store/index.js";
 import {
 	DeploymentHistoryScopeError,

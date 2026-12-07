@@ -15,6 +15,15 @@
  * of those is a `PACK_CONFIGURATION_INVALID` at the boundary rather than a
  * surprise in a rendered config file.
  */
+
+import {
+	isJsonBoolean,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "@hobo/core/json";
 import {
 	type PackConfigurationInputValue,
 	PackError,
@@ -23,19 +32,10 @@ import {
 	parsePackConfiguration,
 	type VerifiedPackManifest,
 } from "@hobo/packs-framework";
-
 import {
 	buildValkeyContainerSpec,
 	type ValkeyContainerSpec,
 } from "./deployment.js";
-import {
-	isJsonBoolean,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 
 declare const resourceRefBrand: unique symbol;
 

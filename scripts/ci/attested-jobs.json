@@ -1,8 +1,12 @@
 {
 	"jobs": [
 		{
-			"id": "pr_gate_plan",
+			"id": "pr_gate_validation",
 			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"pr-gate-validation"
+			],
 			"workflowEnv": {
 				"HOBO_TURBO_CONCURRENCY": "1",
 				"HOBO_TEST_MAX_WORKERS": "1",
@@ -11,131 +15,24 @@
 				"GIT_HTTP_LOW_SPEED_TIME": "30"
 			},
 			"env": {
-				"HOBO_CI_BOAT_DISPATCH": "${{ needs.route.outputs.tier == 'boat' }}",
-				"GITHUB_EVENT_MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
 				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
 				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
 				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
-				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}"
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
 			},
-			"outputs": {
-				"merge_base": "${{ steps.merge-group-base.outputs.base }}",
-				"merge_tree": "${{ steps.merge-group-base.outputs.tree }}",
-				"merge_tests": "${{ steps.merge-group-base.outputs.tests }}",
-				"merge_scope": "${{ steps.merge-group-base.outputs.scope }}",
-				"pr_base": "${{ steps.scm-base.outputs.base }}",
-				"shards": "${{ steps.shard-plan.outputs.shards }}",
-				"state_machines": "${{ steps.state-machine-scope.outputs.needed }}"
-			},
-			"steps": [
-				{
-					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"if": "env.HOBO_CI_BOAT_DISPATCH == 'true'",
-					"uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
-					"local": "skip",
-					"reason": "the developer's toolchain already supplies the pinned Node runtime"
-				},
-				{
-					"uses": "$/.github/actions/ci-runner-preflight",
-					"local": "skip",
-					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
-				},
-				{
-					"name": "Check the sibling pins (gitlink against checkout, offline)",
-					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
-					"local": "run"
-				},
-				{
-					"name": "Resolve Turbo SCM base",
-					"id": "scm-base",
-					"if": "github.event_name == 'pull_request'",
-					"run": "set -euo pipefail\nif [[ ! \"$PR_BASE_SHA\" =~ ^[0-9a-f]{40}$ ]]; then\n  echo \"PR base SHA is missing or invalid\" >&2; exit 1\nfi\n# On GitHub's PR merge commit (second parent: the PR head), the base\n# it was merged into is its first parent. The event's base SHA can be\n# older, and then main's later changes count as the PR's and widen\n# the affected set.\nsecond=\"$(git rev-parse -q --verify 'HEAD^2' || true)\"\nif [[ -n \"$second\" && \"$second\" == \"${PR_HEAD_SHA:-}\" ]]; then\n  BASE=\"$(git rev-parse 'HEAD^1')\"\nelse\n  git cat-file -e \"${PR_BASE_SHA}^{commit}\" || git fetch --no-tags origin \"$PR_BASE_SHA\"\n  BASE=\"$(git merge-base \"$PR_BASE_SHA\" HEAD)\"\nfi\necho \"base=${BASE}\" >> \"$GITHUB_OUTPUT\"\n",
-					"env": {
-						"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
-						"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Impact classification (shadow)",
-					"if": "github.event_name == 'pull_request' && vars.HOBO_IMPACT_GATE != 'off'",
-					"run": "set -euo pipefail\ngit diff --name-only \"${TURBO_SCM_BASE}\"...HEAD \\\n  | node --experimental-strip-types --no-warnings scripts/ci/impact-classifier.mts --base=\"${TURBO_SCM_BASE}\" \\\n  > \"$RUNNER_TEMP/impact-plan.json\"\n",
-					"env": {
-						"TURBO_SCM_BASE": "${{ steps.scm-base.outputs.base }}",
-						"HOBO_IMPACT_GATE": "${{ vars.HOBO_IMPACT_GATE || 'shadow' }}"
-					},
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "report-only shadow classification does not select or gate the checks a local run executes"
-				},
-				{
-					"name": "Resolve the merge group base and gate scope",
-					"id": "merge-group-base",
-					"if": "github.event_name == 'merge_group'",
-					"run": "set -euo pipefail\n# An unreachable merge-group base runs repo-wide; otherwise\n# scripts/ci/affected-lanes.mts --main-gate decides. Root scripts and\n# //# tasks stay scoped; globalDependencies and other shared inputs widen.\nbase=\"$GITHUB_EVENT_MERGE_GROUP_BASE_SHA\"\nif [ \"$GITHUB_EVENT_NAME\" = \"workflow_dispatch\" ]; then\n  base=\"$(git rev-parse --verify HEAD^1)\"\nfi\nif [ -n \"$base\" ] && ! git cat-file -e \"${base}^{commit}\" 2>/dev/null; then base=\"\"; fi\ntree=\"\"\nif [ -n \"$base\" ] && [ -n \"${PROVEN_BASE:-}\" ]; then\n  proven=\"$(node --experimental-strip-types --no-warnings scripts/ci/proven-tree.mts \\\n    --proven=\"$PROVEN_BASE\" --tree=\"$PROVEN_TREE\" --base=\"$base\")\" || proven=\"\"\n  if [ -n \"$proven\" ] && [ \"$proven\" = \"$PROVEN_BASE\" ]; then\n    echo \"merge group gate: proven-tree delta from ${proven} (pr ${PROVEN_PR}, run ${PROVEN_RUN})\"\n    base=\"$proven\"\n    tree=\"$PROVEN_TREE\"\n  fi\nfi\n# A workflow edit cannot change a package's test result.\nscope=\"repo-wide\"\ntests=\"all\"\nif [ -n \"$base\" ]; then\n  changed=\"$(git diff --name-only \"$base\" HEAD)\"\n  scope=\"$(node --experimental-strip-types --no-warnings scripts/ci/affected-lanes.mts --main-gate --base=\"$base\" <<<\"$changed\")\"\n  lanes=\"$(node --experimental-strip-types --no-warnings scripts/ci/affected-lanes.mts --base=\"$base\" <<<\"$changed\")\"\n  if [ \"$lanes\" != \"--filter=*\" ]; then tests=\"affected\"; fi\nfi\necho \"merge group gate: ${scope}, workspace tests: ${tests} (base ${base:-none})\"\n{\n  echo \"base=${base}\"\n  echo \"tree=${tree}\"\n  echo \"scope=${scope}\"\n  echo \"tests=${tests}\"\n} >> \"$GITHUB_OUTPUT\"\n",
-					"local": "run"
-				},
-				{
-					"name": "Plan workspace test shards",
-					"id": "shard-plan",
-					"run": "set -euo pipefail\ncase \"$EVENT_NAME\" in\n  pull_request) TESTS=affected; BASE=\"$PR_BASE\" ;;\n  *) TESTS=\"$MERGE_TESTS\"; BASE=\"$MERGE_BASE\" ;;\nesac\nshards='[0, 1, 2, 3, 4, 5, 6, 7]'\nif [ \"$TESTS\" = \"affected\" ] && [ -n \"$BASE\" ] && git cat-file -e \"${BASE}^{commit}\" 2>/dev/null; then\n  planned=\"$(git diff --name-only \"$BASE\" HEAD |\n    node --experimental-strip-types --no-warnings scripts/ci/dependent-tests.mts \\\n      --base=\"$BASE\" --plan-shards=8)\" || planned=\"\"\n  if [[ \"$planned\" =~ ^\\[[0-7](,\\ [0-7])*\\]$ ]]; then shards=\"$planned\"; fi\nfi\necho \"workspace test shards: ${shards}\"\necho \"shards=${shards}\" >> \"$GITHUB_OUTPUT\"\n",
-					"env": {
-						"EVENT_NAME": "${{ github.event_name }}",
-						"PR_BASE": "${{ steps.scm-base.outputs.base }}",
-						"MERGE_TESTS": "${{ steps.merge-group-base.outputs.tests }}",
-						"MERGE_BASE": "${{ steps.merge-group-base.outputs.base }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Decide whether state-machine verification is needed",
-					"id": "state-machine-scope",
-					"run": "set -euo pipefail\ncase \"$EVENT_NAME\" in\n  pull_request) BASE=\"$PR_BASE\" ;;\n  *) BASE=\"$MERGE_BASE\" ;;\nesac\nneeded=true\nif [ -n \"$BASE\" ] && git cat-file -e \"${BASE}^{commit}\" 2>/dev/null; then\n  answer=\"$(git diff --name-only \"$BASE\" HEAD |\n    node --experimental-strip-types --no-warnings scripts/ci/state-machine-scope.mts)\" || answer=\"\"\n  if [ \"$answer\" = \"false\" ]; then needed=false; fi\nfi\necho \"state-machine verification needed: ${needed}\"\necho \"needed=${needed}\" >> \"$GITHUB_OUTPUT\"\n",
-					"env": {
-						"EVENT_NAME": "${{ github.event_name }}",
-						"PR_BASE": "${{ steps.scm-base.outputs.base }}",
-						"MERGE_BASE": "${{ steps.merge-group-base.outputs.base }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Impact classification (shadow)",
-					"if": "github.event_name == 'merge_group' && steps.merge-group-base.outputs.base != '' && vars.HOBO_IMPACT_GATE != 'off'",
-					"run": "set -euo pipefail\ngit diff --name-only \"$BASE\" HEAD \\\n  | node --experimental-strip-types --no-warnings scripts/ci/impact-classifier.mts --base=\"$BASE\" --meaningful-out=\"$RUNNER_TEMP/impact-meaningful.txt\" \\\n  > \"$RUNNER_TEMP/impact-plan.json\"\n",
-					"env": {
-						"BASE": "${{ steps.merge-group-base.outputs.base }}",
-						"HOBO_IMPACT_GATE": "${{ vars.HOBO_IMPACT_GATE || 'shadow' }}"
-					},
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "report-only shadow classification does not select or gate the checks a local run executes"
-				},
-				{
-					"name": "CI trace",
-					"if": "always()",
-					"uses": "$/.github/actions/ci-trace",
-					"local": "skip",
-					"reason": "exports CI timing spans; it checks nothing"
-				}
-			],
-			"if": "${{ !cancelled() && needs.route.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"pr_gate_plan\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}"
-		},
-		{
-			"id": "pr_gate_validation",
-			"workflow": ".github/workflows/hobo-ci.yml",
-			"workflowEnv": {
-				"HOBO_TURBO_CONCURRENCY": "1",
-				"HOBO_TEST_MAX_WORKERS": "1",
-				"TURBO_RUN_SUMMARY": "true",
-				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
-				"GIT_HTTP_LOW_SPEED_TIME": "30"
-			},
-			"env": {},
 			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
 			"steps": [
 				{
 					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -154,100 +51,79 @@
 					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
 				},
 				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
 					"name": "Check the sibling pins (gitlink against checkout, offline)",
 					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
 					"local": "run"
 				},
 				{
+					"if": "matrix.bucket.install",
 					"uses": "$/.github/actions/pnpm-store",
 					"local": "skip",
 					"reason": "restores a CI package store; a local run uses the developer's own store"
 				},
 				{
 					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
 					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
 					"local": "run"
 				},
 				{
 					"name": "Check deps layer match",
 					"id": "deps-layer",
+					"if": "matrix.bucket.install",
 					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
 					"local": "run"
 				},
 				{
 					"name": "Verify deps layer sibling links",
-					"if": "steps.deps-layer.outputs.match == 'true'",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
 					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
 					"name": "Install dependencies",
-					"if": "steps.deps-layer.outputs.match != 'true'",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
 					"local": "run"
 				},
 				{
-					"name": "CI runner image contract (manifest)",
-					"if": "github.event_name == 'merge_group'",
-					"run": "node --import tsx --test scripts/test/ci-runner-image-contract.test.ts",
-					"local": "run"
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
 				},
 				{
-					"name": "Assert CI fabric contract",
-					"if": "github.event_name == 'merge_group'",
-					"run": "node --import tsx tools/ci-guard/bin/assert-ci-contract.ts",
-					"local": "run"
-				},
-				{
-					"name": "DCO sign-off check",
-					"if": "github.event_name == 'pull_request'",
-					"run": "set -euo pipefail\n# Merge commits carry no sign-off of their own: the checked-out PR merge\n# ref and an update-branch merge are made by GitHub. Only the commits a\n# contributor wrote are checked. The list is read into a variable first so\n# a failing rev-list fails the step instead of reading as zero commits.\ncommits=\"$(git rev-list --no-merges \"${DCO_BASE}..HEAD\")\"\nmissing=0\nwhile read -r sha; do\n  [ -z \"$sha\" ] && continue\n  author=\"$(git show -s --format='%an <%ae>' \"$sha\")\"\n  # On a variable rather than a pipe: an early `grep -q` exit would fail the\n  # pipeline under pipefail and read as a missing sign-off.\n  message=\"$(git show -s --format='%B' \"$sha\")\"\n  if ! grep -qiF \"Signed-off-by: $author\" <<<\"$message\"; then\n    echo \"::warning::missing or mismatched DCO sign-off on $(git show -s --format='%h %s' \"$sha\") (expected 'Signed-off-by: $author')\"\n    missing=$((missing + 1))\n  fi\ndone <<<\"$commits\"\nif [ \"$missing\" -gt 0 ]; then\n  echo \"$missing commit(s) without a matching DCO sign-off. Fix with: git rebase --signoff ${DCO_BASE}\"\n  exit 1\nfi\necho \"All commits carry a matching DCO sign-off.\"\n",
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
 					"env": {
-						"DCO_BASE": "origin/${{ github.base_ref }}"
-					},
-					"continueOnError": true,
-					"local": "run"
-				},
-				{
-					"name": "Code format gate",
-					"if": "github.event_name == 'pull_request'",
-					"run": "pnpm run lint:code",
-					"local": "run"
-				},
-				{
-					"name": "Validate agent plugin without publishing",
-					"run": "pnpm run agent-plugin:build && pnpm run agent-plugin:check",
-					"env": {
-						"GITHUB_HEAD_SHA": "${{ github.event.pull_request.head.sha }}"
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
 					},
 					"local": "run"
 				},
 				{
-					"name": "Relevant checks only",
-					"if": "github.event_name == 'pull_request'",
-					"run": "pnpm agent:check -- --base=\"$BASE\" --external-workspace-tests",
-					"env": {
-						"BASE": "${{ needs.pr_gate_plan.outputs.pr_base }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "S0 gate set",
-					"if": "github.event_name == 'merge_group'",
-					"run": "set -euo pipefail\nnode --experimental-strip-types --no-warnings scripts/ci/prune-stray-workspace-packages.mts\nif [ \"$SCOPE\" = \"affected\" ] && [ -n \"$TREE\" ]; then\n  proven=\"$(node --experimental-strip-types --no-warnings scripts/ci/proven-tree.mts \\\n    --proven=\"$BASE\" --tree=\"$TREE\" --base=\"$MERGE_GROUP_BASE\")\" || proven=\"\"\n  if [ \"$proven\" != \"$BASE\" ]; then BASE=\"$MERGE_GROUP_BASE\"; SCOPE=\"repo-wide\"; fi\nfi\nif [ \"$SCOPE\" = \"affected\" ]; then\n  pnpm agent:check -- --base=\"$BASE\" --external-workspace-tests\nelse\n  pnpm run agent-plugin:build\n  pnpm run check:all\nfi\n",
-					"env": {
-						"HOBO_RELEVANT_CHECK_CONCURRENCY": "1",
-						"SCOPE": "${{ needs.pr_gate_plan.outputs.merge_scope }}",
-						"BASE": "${{ needs.pr_gate_plan.outputs.merge_base }}",
-						"TREE": "${{ needs.pr_gate_plan.outputs.merge_tree }}",
-						"MERGE_GROUP_BASE": "${{ github.event.merge_group.base_sha }}"
-					},
-					"local": "run"
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
 				},
 				{
 					"name": "Prune Turbo cache",
 					"id": "turbo-prune",
-					"if": "always() && env.TURBO_TOKEN == ''",
+					"if": "always() && !false",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
 					"continueOnError": true,
 					"local": "skip",
@@ -255,7 +131,7 @@
 				},
 				{
 					"name": "Save Turbo cache",
-					"if": "always() && steps.turbo-prune.outputs.save != 'false'",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
 					"uses": "$/.github/actions/turbo-cache",
 					"local": "skip",
 					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
@@ -267,297 +143,15 @@
 					"local": "skip",
 					"reason": "exports CI timing spans; it checks nothing"
 				}
-			],
-			"if": "${{ !cancelled() && needs.route.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.pr_gate_plan.result == 'success' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"pr_gate_validation\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}"
+			]
 		},
 		{
 			"id": "workspace_tests",
 			"workflow": ".github/workflows/hobo-ci.yml",
-			"workflowEnv": {
-				"HOBO_TURBO_CONCURRENCY": "1",
-				"HOBO_TEST_MAX_WORKERS": "1",
-				"TURBO_RUN_SUMMARY": "true",
-				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
-				"GIT_HTTP_LOW_SPEED_TIME": "30"
-			},
-			"env": {},
-			"outputs": {},
-			"steps": [
-				{
-					"name": "Resolve repo-local actions",
-					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"uses": "$/.github/actions/hobo-repo-checkout",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"name": "Test from a detached HEAD, as the merge queue does",
-					"run": "git checkout --quiet --detach HEAD",
-					"local": "run"
-				},
-				{
-					"uses": "$/.github/actions/ci-runner-preflight",
-					"local": "skip",
-					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
-				},
-				{
-					"name": "Turbo cache",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 0)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 1)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 2)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 3)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 4)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 5)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 6)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Restore main test results (shard 7)",
-					"uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Merge main test results into the Turbo cache",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-test-cache.mts merge",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "restores CI test results saved by main; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Check the sibling pins (gitlink against checkout, offline)",
-					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
-					"local": "run"
-				},
-				{
-					"uses": "$/.github/actions/pnpm-store",
-					"local": "skip",
-					"reason": "restores a CI package store; a local run uses the developer's own store"
-				},
-				{
-					"name": "Link deps layer",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
-					"local": "run"
-				},
-				{
-					"name": "Check deps layer match",
-					"id": "deps-layer",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
-					"local": "run"
-				},
-				{
-					"name": "Verify deps layer sibling links",
-					"if": "steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
-					"local": "run"
-				},
-				{
-					"name": "Install dependencies",
-					"if": "steps.deps-layer.outputs.match != 'true'",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
-					"local": "run"
-				},
-				{
-					"name": "Workspace tests",
-					"run": "set -euo pipefail\nunset GITHUB_HEAD_REF GITHUB_BASE_REF\ncase \"$EVENT_NAME\" in\n  pull_request) TESTS=affected; BASE=\"$PR_BASE\" ;;\n  merge_group) TESTS=\"$MERGE_TESTS\"; BASE=\"$MERGE_BASE\" ;;\n  *) echo \"Unexpected event: $EVENT_NAME\" >&2; exit 1 ;;\nesac\nif [ \"$EVENT_NAME\" = \"merge_group\" ] && [ -n \"$MERGE_TREE\" ]; then\n  proven=\"$(node --experimental-strip-types --no-warnings scripts/ci/proven-tree.mts \\\n    --proven=\"$MERGE_BASE\" --tree=\"$MERGE_TREE\" --base=\"$MERGE_GROUP_BASE\")\" || proven=\"\"\n  if [ \"$proven\" != \"$MERGE_BASE\" ]; then BASE=\"$MERGE_GROUP_BASE\"; TESTS=\"all\"; fi\nfi\ncase \"$TESTS\" in\n  affected)\n    # Changed packages run whole; their dependents run only the tests\n    # whose import closure reaches a change. A missing base is an error.\n    if [ -z \"$BASE\" ] || ! git cat-file -e \"${BASE}^{commit}\"; then\n      echo \"Merge-group base is missing or unreachable\" >&2\n      exit 1\n    fi\n    git diff --name-only \"$BASE\" HEAD |\n      node --experimental-strip-types --no-warnings scripts/ci/dependent-tests.mts \\\n        --base=\"$BASE\" --shard=\"$SHARD/$SHARD_TOTAL\" --run --anon-profile=turbo-profile.json\n    ;;\n  all)\n    printf '' | node --experimental-strip-types --no-warnings scripts/ci/dependent-tests.mts \\\n      --shard=\"$SHARD/$SHARD_TOTAL\" --run --anon-profile=turbo-profile.json\n    ;;\n  *) echo \"Invalid or missing merge-group test scope: $TESTS\" >&2; exit 1 ;;\nesac\n",
-					"env": {
-						"EVENT_NAME": "${{ github.event_name }}",
-						"PR_BASE": "${{ needs.pr_gate_plan.outputs.pr_base }}",
-						"MERGE_TESTS": "${{ needs.pr_gate_plan.outputs.merge_tests }}",
-						"MERGE_BASE": "${{ needs.pr_gate_plan.outputs.merge_base }}",
-						"MERGE_TREE": "${{ needs.pr_gate_plan.outputs.merge_tree }}",
-						"MERGE_GROUP_BASE": "${{ github.event.merge_group.base_sha }}",
-						"SHARD": "${{ strategy.job-index }}",
-						"SHARD_TOTAL": "${{ strategy.job-total }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Prune Turbo cache",
-					"id": "turbo-prune",
-					"if": "always() && env.TURBO_TOKEN == ''",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
-				},
-				{
-					"name": "Save Turbo cache",
-					"if": "always() && (github.event_name == 'merge_group' || matrix.shard == 0) && steps.turbo-prune.outputs.save != 'false'",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "CI trace",
-					"if": "always()",
-					"uses": "$/.github/actions/ci-trace",
-					"local": "skip",
-					"reason": "exports CI timing spans; it checks nothing"
-				}
+			"workflowJob": "lanes",
+			"lanes": [
+				"workspace-tests"
 			],
-			"if": "${{ !cancelled() && needs.route.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.pr_gate_plan.result == 'success' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"workspace_tests\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}",
-			"matrix": "${{ fromJSON(needs.pr_gate_plan.outputs.shards || '[0, 1, 2, 3, 4, 5, 6, 7]') }}"
-		},
-		{
-			"id": "pr_affected",
-			"workflow": ".github/workflows/hobo-ci.yml",
-			"workflowEnv": {
-				"HOBO_TURBO_CONCURRENCY": "1",
-				"HOBO_TEST_MAX_WORKERS": "1",
-				"TURBO_RUN_SUMMARY": "true",
-				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
-				"GIT_HTTP_LOW_SPEED_TIME": "30"
-			},
-			"env": {},
-			"outputs": {},
-			"steps": [
-				{
-					"name": "Resolve repo-local actions",
-					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"uses": "$/.github/actions/hobo-repo-checkout",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"uses": "$/.github/actions/ci-runner-preflight",
-					"local": "skip",
-					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
-				},
-				{
-					"name": "Turbo cache",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "Check the sibling pins (gitlink against checkout, offline)",
-					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
-					"local": "run"
-				},
-				{
-					"uses": "$/.github/actions/pnpm-store",
-					"local": "skip",
-					"reason": "restores a CI package store; a local run uses the developer's own store"
-				},
-				{
-					"name": "Link deps layer",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
-					"local": "run"
-				},
-				{
-					"name": "Check deps layer match",
-					"id": "deps-layer",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
-					"local": "run"
-				},
-				{
-					"name": "Verify deps layer sibling links",
-					"if": "steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
-					"local": "run"
-				},
-				{
-					"name": "Install dependencies",
-					"if": "steps.deps-layer.outputs.match != 'true'",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
-					"local": "run"
-				},
-				{
-					"name": "Dagger checks plan (native CI parity)",
-					"run": "pnpm exec turbo run build --filter=@hobo/ci-dagger --output-logs=new-only --concurrency=1\npnpm --filter @hobo/ci-dagger checks --plan --config .hobo/dagger.json\n",
-					"local": "run"
-				},
-				{
-					"name": "Affected package lanes",
-					"run": "set -euo pipefail\nif [ -z \"$TURBO_SCM_BASE\" ] || ! git cat-file -e \"${TURBO_SCM_BASE}^{commit}\"; then\n  echo \"PR base is missing or unreachable\" >&2; exit 1\nfi\ngit diff --name-only \"${TURBO_SCM_BASE}\"...HEAD \\\n  | node --experimental-strip-types --no-warnings scripts/ci/affected-lanes.mts --base=\"${TURBO_SCM_BASE}\" \\\n    > \"$RUNNER_TEMP/hobo-affected-lanes\"\nmapfile -t FILTERS < \"$RUNNER_TEMP/hobo-affected-lanes\"\nif [ \"${#FILTERS[@]}\" -eq 0 ]; then\n  echo \"Only inert paths changed; skipping turbo impact lanes\"\n  exit 0\nfi\npnpm exec turbo run build typecheck lint test:unit test:schema test:contract:consumer \\\n  \"${FILTERS[@]}\" \\\n  --continue=never --concurrency=${HOBO_TURBO_CONCURRENCY:-100%} \\\n  --anon-profile=turbo-profile.json\n",
-					"env": {
-						"TURBO_SCM_BASE": "${{ needs.pr_gate_plan.outputs.pr_base }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Prune Turbo cache",
-					"id": "turbo-prune",
-					"if": "always() && env.TURBO_TOKEN == ''",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
-				},
-				{
-					"name": "Save Turbo cache",
-					"if": "always() && steps.turbo-prune.outputs.save != 'false'",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "CI trace",
-					"if": "always()",
-					"uses": "$/.github/actions/ci-trace",
-					"local": "skip",
-					"reason": "exports CI timing spans; it checks nothing"
-				}
-			],
-			"if": "${{ !cancelled() && needs.route.result == 'success' && github.event_name == 'pull_request' && needs.pr_gate_plan.result == 'success' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"pr_affected\"')) }}"
-		},
-		{
-			"id": "scripts-tests",
-			"workflow": ".github/workflows/hobo-ci.yml",
 			"workflowEnv": {
 				"HOBO_TURBO_CONCURRENCY": "1",
 				"HOBO_TEST_MAX_WORKERS": "1",
@@ -566,137 +160,24 @@
 				"GIT_HTTP_LOW_SPEED_TIME": "30"
 			},
 			"env": {
-				"HOBO_CI_BOAT_DISPATCH": "${{ needs.route.outputs.tier == 'boat' }}"
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
 			},
 			"outputs": {},
-			"steps": [
-				{
-					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				},
-				{
-					"name": "Test from a detached HEAD, as the merge queue does",
-					"run": "git checkout --quiet --detach HEAD",
-					"local": "run"
-				},
-				{
-					"if": "env.HOBO_CI_BOAT_DISPATCH == 'true'",
-					"uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
-					"local": "skip",
-					"reason": "the developer's toolchain already supplies the pinned Node runtime"
-				},
-				{
-					"uses": "$/.github/actions/ci-runner-preflight",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				},
-				{
-					"name": "Decide whether the change reaches scripts, tests or workflows",
-					"id": "scope",
-					"run": "set -euo pipefail\nif [ \"$GITHUB_EVENT_NAME\" = \"merge_group\" ]; then\n  if [ -z \"${MERGE_GROUP_BASE_SHA:-}\" ]; then\n    echo \"Merge-group base is missing; running the scripts lane\"\n    echo \"run=true\" >> \"$GITHUB_OUTPUT\"\n    exit 0\n  fi\n  if ! git cat-file -e \"${MERGE_GROUP_BASE_SHA}^{commit}\" 2>/dev/null; then\n    git fetch --no-tags --depth=1 origin \"$MERGE_GROUP_BASE_SHA\"\n    git cat-file -e \"${MERGE_GROUP_BASE_SHA}^{commit}\"\n  fi\n  BASE=\"$MERGE_GROUP_BASE_SHA\"\nelif git rev-parse --verify --quiet HEAD^2 >/dev/null; then\n  BASE=\"$(git rev-parse HEAD^1)\"\nelse\n  echo \"No base to compare with; running the scripts lane\"\n  echo \"run=true\" >> \"$GITHUB_OUTPUT\"\n  exit 0\nfi\n# On a variable, not a pipe: an early `grep -q` exit fails a pipeline under pipefail.\nchanged=\"$(git diff --name-only \"$BASE\" HEAD)\"\nif grep -qE '^(scripts|test|\\.github)/' <<<\"${changed}\"; then\n  echo \"run=true\" >> \"$GITHUB_OUTPUT\"\nelse\n  echo \"Nothing under scripts/, test/ or .github/ changed; skipping the scripts lane\"\n  echo \"run=false\" >> \"$GITHUB_OUTPUT\"\nfi\n",
-					"env": {
-						"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}"
-					},
-					"local": "run"
-				},
-				{
-					"if": "steps.scope.outputs.run == 'true'",
-					"uses": "$/.github/actions/pnpm-store",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				},
-				{
-					"name": "Link deps layer",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
-					"local": "run"
-				},
-				{
-					"name": "Check deps layer match",
-					"id": "deps-layer",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
-					"local": "run"
-				},
-				{
-					"name": "Verify deps layer sibling links",
-					"if": "steps.scope.outputs.run == 'true' && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
-					"local": "run"
-				},
-				{
-					"name": "Install dependencies",
-					"if": "steps.scope.outputs.run == 'true' && steps.deps-layer.outputs.match != 'true'",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
-					"local": "run"
-				},
-				{
-					"name": "Turbo cache",
-					"if": "steps.scope.outputs.run == 'true'",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				},
-				{
-					"name": "Build the packages the scripts tests import",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "set -euo pipefail\nBASE=\"$(git rev-parse --verify HEAD^1 2>/dev/null || true)\"\nif [ -z \"$BASE\" ]; then\n  echo \"Scripts-test build base is empty\" >&2\n  exit 1\nfi\nnode --import tsx scripts/ci/scripts-test-imports.mts --shard=\"$SHARD/$SHARD_TOTAL\" \\\n  > \"$RUNNER_TEMP/scripts-tests-import-filters\"\nmapfile -t IMPORTED < \"$RUNNER_TEMP/scripts-tests-import-filters\"\ngit diff --name-only \"$BASE\" HEAD \\\n  | node --experimental-strip-types --no-warnings scripts/ci/affected-lanes.mts --base=\"$BASE\" \\\n    > \"$RUNNER_TEMP/scripts-tests-affected-lanes\"\nmapfile -t AFFECTED < \"$RUNNER_TEMP/scripts-tests-affected-lanes\"\nif (( ${#IMPORTED[@]} == 0 && ${#AFFECTED[@]} == 0 )); then\n  echo \"No workspace packages are required for this scripts shard\"\n  exit 0\nfi\npnpm exec turbo run build \\\n  \"${IMPORTED[@]}\" \\\n  \"${AFFECTED[@]}\" \\\n  --output-logs=new-only --concurrency=${HOBO_TURBO_BUILD_CONCURRENCY:-100%}\n",
-					"env": {
-						"SHARD": "${{ strategy.job-index }}",
-						"SHARD_TOTAL": "${{ strategy.job-total }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Scripts tests",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "if command -v mise >/dev/null 2>&1; then\n  python_bin=\"$(mise which python3)\"\n  test -x \"$python_bin\"\n  export PATH=\"$(dirname \"$python_bin\"):$PATH\"\nfi\nenv -u GITHUB_HEAD_REF -u GITHUB_BASE_REF pnpm run test:scripts --shard=\"$SHARD/$SHARD_TOTAL\"\n",
-					"env": {
-						"SHARD": "${{ strategy.job-index }}",
-						"SHARD_TOTAL": "${{ strategy.job-total }}"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Prune Turbo cache",
-					"id": "turbo-prune",
-					"if": "always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && env.TURBO_TOKEN == ''",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
-				},
-				{
-					"name": "Save Turbo cache",
-					"if": "always() && matrix.shard == 0 && steps.scope.outputs.run == 'true' && steps.turbo-prune.outputs.save != 'false'",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				},
-				{
-					"name": "CI trace",
-					"if": "always()",
-					"uses": "$/.github/actions/ci-trace",
-					"local": "skip",
-					"reason": "checkout, runner setup, cache and trace actions do not run checks on the local checkout"
-				}
-			],
-			"if": "${{ !cancelled() && needs.route.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"scripts-tests\"')) && !(needs.route.outputs.pr-fabric-green == 'true' && github.event_name == 'merge_group') }}",
-			"matrix": "${{ fromJSON('[0,1,2,3]') }}"
-		},
-		{
-			"id": "pr-offpath",
-			"workflow": ".github/workflows/hobo-ci.yml",
-			"workflowEnv": {
-				"HOBO_TURBO_CONCURRENCY": "1",
-				"HOBO_TEST_MAX_WORKERS": "1",
-				"TURBO_RUN_SUMMARY": "true",
-				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
-				"GIT_HTTP_LOW_SPEED_TIME": "30"
-			},
-			"env": {},
-			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
 			"steps": [
 				{
 					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -709,45 +190,85 @@
 					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
 				},
 				{
-					"name": "Decide whether the diff reaches packages, pins or submodules",
-					"id": "scope",
-					"run": "set -euo pipefail\nif ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then\n  echo \"HEAD is not a PR merge commit; running every check\"\n  echo \"run=true\" >> \"$GITHUB_OUTPUT\"\n  exit 0\nfi\n# Read root config at HEAD^1 too, so root-only edits stay off-path.\nCHANGED=\"$(git diff --name-only HEAD^1 HEAD)\"\nLANES=\"$(printf '%s\\n' \"$CHANGED\" | node --experimental-strip-types --no-warnings scripts/ci/affected-lanes.mts --base=HEAD^1)\"\n# ts-autocode surface and package-boundary inputs that live outside packages/.\nPINS=\"$(printf '%s\\n' \"$CHANGED\" | grep -E '^(external/|tools/pins/|\\.gitmodules$|scripts/test/ts-autocode-|scripts/dev/bootstrap-siblings\\.mts$|scripts/checks/package-boundaries)' || true)\"\nif [ -z \"$LANES\" ] && [ -z \"$PINS\" ]; then\n  echo \"Only inert paths changed; skipping install, ts-autocode surface and production packages gate\"\n  echo \"run=false\" >> \"$GITHUB_OUTPUT\"\nelse\n  echo \"run=true\" >> \"$GITHUB_OUTPUT\"\nfi\n",
-					"local": "run"
-				},
-				{
 					"name": "Turbo cache",
-					"if": "steps.scope.outputs.run == 'true'",
 					"uses": "$/.github/actions/turbo-cache",
 					"local": "skip",
 					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
 				},
 				{
-					"if": "steps.scope.outputs.run == 'true'",
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
 					"uses": "$/.github/actions/pnpm-store",
 					"local": "skip",
 					"reason": "restores a CI package store; a local run uses the developer's own store"
 				},
 				{
-					"if": "steps.scope.outputs.run == 'true'",
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
 					"local": "run"
 				},
 				{
-					"name": "Every name HoBo imports from ts-autocode exists at the pin, and its grounding fields are still checked",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "node --import tsx --test scripts/test/ts-autocode-consumer-surface.test.ts scripts/test/ts-autocode-grounding-drift.test.ts",
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
 					"local": "run"
 				},
 				{
-					"name": "Production packages gate",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "pnpm run build:packages",
-					"local": "run"
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
 				},
 				{
 					"name": "Prune Turbo cache",
 					"id": "turbo-prune",
-					"if": "always() && steps.scope.outputs.run == 'true' && env.TURBO_TOKEN == ''",
+					"if": "always() && !false",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
 					"continueOnError": true,
 					"local": "skip",
@@ -755,7 +276,7 @@
 				},
 				{
 					"name": "Save Turbo cache",
-					"if": "always() && steps.scope.outputs.run == 'true' && steps.turbo-prune.outputs.save != 'false'",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
 					"uses": "$/.github/actions/turbo-cache",
 					"local": "skip",
 					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
@@ -767,12 +288,450 @@
 					"local": "skip",
 					"reason": "exports CI timing spans; it checks nothing"
 				}
+			]
+		},
+		{
+			"id": "pr_affected",
+			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"pr-affected"
 			],
-			"if": "${{ !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') && github.event_name == 'pull_request' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"pr-offpath\"')) }}"
+			"workflowEnv": {
+				"HOBO_TURBO_CONCURRENCY": "1",
+				"HOBO_TEST_MAX_WORKERS": "1",
+				"TURBO_RUN_SUMMARY": "true",
+				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
+				"GIT_HTTP_LOW_SPEED_TIME": "30"
+			},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
+			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
+			"steps": [
+				{
+					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+					"local": "skip",
+					"reason": "the run happens in the developer's own checkout of the tested tree"
+				},
+				{
+					"uses": "$/.github/actions/ci-runner-preflight",
+					"local": "skip",
+					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
+				},
+				{
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
+					"local": "run"
+				},
+				{
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
+					"local": "run"
+				},
+				{
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
+				},
+				{
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
+				}
+			]
+		},
+		{
+			"id": "scripts-tests",
+			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"scripts-tests"
+			],
+			"workflowEnv": {
+				"HOBO_TURBO_CONCURRENCY": "1",
+				"HOBO_TEST_MAX_WORKERS": "1",
+				"TURBO_RUN_SUMMARY": "true",
+				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
+				"GIT_HTTP_LOW_SPEED_TIME": "30"
+			},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
+			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
+			"steps": [
+				{
+					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+					"local": "skip",
+					"reason": "the run happens in the developer's own checkout of the tested tree"
+				},
+				{
+					"uses": "$/.github/actions/ci-runner-preflight",
+					"local": "skip",
+					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
+				},
+				{
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
+					"local": "run"
+				},
+				{
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
+					"local": "run"
+				},
+				{
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
+				},
+				{
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
+				}
+			]
+		},
+		{
+			"id": "pr-offpath",
+			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"pr-offpath"
+			],
+			"workflowEnv": {
+				"HOBO_TURBO_CONCURRENCY": "1",
+				"HOBO_TEST_MAX_WORKERS": "1",
+				"TURBO_RUN_SUMMARY": "true",
+				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
+				"GIT_HTTP_LOW_SPEED_TIME": "30"
+			},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
+			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
+			"steps": [
+				{
+					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+					"local": "skip",
+					"reason": "the run happens in the developer's own checkout of the tested tree"
+				},
+				{
+					"uses": "$/.github/actions/ci-runner-preflight",
+					"local": "skip",
+					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
+				},
+				{
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
+					"local": "run"
+				},
+				{
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
+					"local": "run"
+				},
+				{
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
+				},
+				{
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
+				}
+			]
 		},
 		{
 			"id": "artifact-trust",
 			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"artifact-trust"
+			],
 			"workflowEnv": {
 				"HOBO_TURBO_CONCURRENCY": "1",
 				"HOBO_TEST_MAX_WORKERS": "1",
@@ -780,8 +739,25 @@
 				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
 				"GIT_HTTP_LOW_SPEED_TIME": "30"
 			},
-			"env": {},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
 			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
 			"steps": [
 				{
 					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -794,28 +770,113 @@
 					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
 				},
 				{
-					"name": "Decide whether the diff reaches the signed-artifact contract",
-					"id": "scope",
-					"run": "set -euo pipefail\nif ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then\n  echo \"HEAD is not a PR merge commit; running the check\"\n  echo \"run=true\" >> \"$GITHUB_OUTPUT\"\n  exit 0\nfi\ngit diff --name-only HEAD^1 HEAD \\\n  | node --experimental-strip-types --no-warnings scripts/ci/job-scope.mts \\\n    tools/stage-gate/scripts/check-sign-verify.mts \\\n    tools/stage-gate/scripts/check-tamper-refuse.mts \\\n    >> \"$GITHUB_OUTPUT\"\n",
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
 					"local": "run"
 				},
 				{
-					"if": "steps.scope.outputs.run == 'true'",
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
 					"local": "run"
 				},
 				{
-					"name": "Verify signed hello-bindle and refuse stripped signatures",
-					"if": "steps.scope.outputs.run == 'true'",
-					"run": "set -euo pipefail\npnpm exec turbo run build --filter=@hobo/runtime-componentize --output-logs=errors-only\nnode --import tsx tools/stage-gate/scripts/check-sign-verify.mts\nnode --import tsx tools/stage-gate/scripts/check-tamper-refuse.mts\n",
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
 					"local": "run"
+				},
+				{
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
+				},
+				{
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
 				}
-			],
-			"if": "${{ !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') && github.event_name == 'pull_request' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"artifact-trust\"')) }}"
+			]
 		},
 		{
 			"id": "ci-guard",
 			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"ci-guard"
+			],
 			"workflowEnv": {
 				"HOBO_TURBO_CONCURRENCY": "1",
 				"HOBO_TEST_MAX_WORKERS": "1",
@@ -823,8 +884,25 @@
 				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
 				"GIT_HTTP_LOW_SPEED_TIME": "30"
 			},
-			"env": {},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
 			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
 			"steps": [
 				{
 					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -837,30 +915,113 @@
 					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
 				},
 				{
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
 					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
 					"local": "run"
 				},
 				{
-					"name": "CI runner image contract (manifest)",
-					"run": "node --import tsx --test scripts/test/ci-runner-image-contract.test.ts",
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
 					"local": "run"
 				},
 				{
-					"name": "Assert CI fabric contract",
-					"run": "node --import tsx tools/ci-guard/bin/assert-ci-contract.ts",
-					"local": "run"
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
 				},
 				{
-					"name": "Lint workflows (actionlint)",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/actionlint.mts",
-					"local": "run"
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
 				}
-			],
-			"if": "${{ !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') && github.event_name == 'pull_request' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"ci-guard\"')) }}"
+			]
 		},
 		{
 			"id": "secret-scan",
 			"workflow": ".github/workflows/hobo-ci.yml",
+			"workflowJob": "lanes",
+			"lanes": [
+				"secret-scan"
+			],
 			"workflowEnv": {
 				"HOBO_TURBO_CONCURRENCY": "1",
 				"HOBO_TEST_MAX_WORKERS": "1",
@@ -868,8 +1029,25 @@
 				"GIT_HTTP_LOW_SPEED_LIMIT": "1000",
 				"GIT_HTTP_LOW_SPEED_TIME": "30"
 			},
-			"env": {},
+			"env": {
+				"EVENT_NAME": "${{ github.event_name }}",
+				"CI_BASE": "${{ needs.route.outputs.ci-base }}",
+				"PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+				"PR_HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+				"PR_BASE_REF": "${{ github.base_ref }}",
+				"MERGE_GROUP_BASE_SHA": "${{ github.event.merge_group.base_sha }}",
+				"MERGE_GROUP_HEAD_REF": "${{ github.event.merge_group.head_ref }}",
+				"PR_HEAD_REPO_FORK": "${{ github.event.pull_request.head.repo.fork || false }}",
+				"PR_HEAD_REPO_FULL_NAME": "${{ github.event.pull_request.head.repo.full_name }}",
+				"PROVEN_BASE": "${{ needs.route.outputs.proven-base }}",
+				"PROVEN_TREE": "${{ needs.route.outputs.proven-tree }}",
+				"PROVEN_RUN": "${{ needs.route.outputs.proven-run }}",
+				"PROVEN_PR": "${{ needs.route.outputs.proven-pr }}",
+				"PR_FABRIC_GREEN": "${{ needs.route.outputs.pr-fabric-green }}"
+			},
 			"outputs": {},
+			"if": "${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.lanes-any == 'true' }}",
+			"matrix": "${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
 			"steps": [
 				{
 					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -882,12 +1060,105 @@
 					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
 				},
 				{
-					"name": "Scan git history for secrets",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/betterleaks-main-scan.mts --range \"${{ github.event.pull_request.base.sha }}..${{ github.sha }}\"",
+					"name": "Turbo cache",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "Test from a detached HEAD, as the merge queue does",
+					"run": "git checkout --quiet --detach HEAD",
 					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.java",
+					"uses": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+					"local": "skip",
+					"reason": "installs a JDK on the CI runner; a local run uses the developer's own toolchain"
+				},
+				{
+					"name": "Check the sibling pins (gitlink against checkout, offline)",
+					"run": "node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline",
+					"local": "run"
+				},
+				{
+					"if": "matrix.bucket.install",
+					"uses": "$/.github/actions/pnpm-store",
+					"local": "skip",
+					"reason": "restores a CI package store; a local run uses the developer's own store"
+				},
+				{
+					"name": "Link deps layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts link",
+					"local": "run"
+				},
+				{
+					"name": "Check deps layer match",
+					"id": "deps-layer",
+					"if": "matrix.bucket.install",
+					"run": "node --experimental-strip-types scripts/ci/deps-layer.mts check",
+					"local": "run"
+				},
+				{
+					"name": "Verify deps layer sibling links",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
+					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"local": "run"
+				},
+				{
+					"name": "Install dependencies",
+					"if": "matrix.bucket.install && steps.deps-layer.outputs.match != 'true'",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false",
+					"local": "run"
+				},
+				{
+					"name": "Log in to GHCR for image lanes",
+					"if": "matrix.bucket.docker",
+					"local": "skip",
+					"reason": "logs the CI runner into GHCR with the job token; a local run holds no CI token and uses the developer's own Docker credentials"
+				},
+				{
+					"name": "Run lanes",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes=\"$BUCKET_LANES\" --bucket=\"$BUCKET_NAME\" --out=\"$RUNNER_TEMP/hobo-lanes\"",
+					"env": {
+						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
+						"BUCKET_LANES": "${{ matrix.bucket.lanes }}",
+						"BUCKET_NAME": "${{ matrix.bucket.name }}"
+					},
+					"local": "run"
+				},
+				{
+					"name": "Upload lane results",
+					"if": "always()",
+					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+					"local": "skip",
+					"reason": "uploads the lane results as CI artifacts; a local run keeps them in its own log"
+				},
+				{
+					"name": "Prune Turbo cache",
+					"id": "turbo-prune",
+					"if": "always() && !false",
+					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
+					"continueOnError": true,
+					"local": "skip",
+					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
+				},
+				{
+					"name": "Save Turbo cache",
+					"if": "always() && !false && steps.turbo-prune.outputs.save != 'false'",
+					"uses": "$/.github/actions/turbo-cache",
+					"local": "skip",
+					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
+				},
+				{
+					"name": "CI trace",
+					"if": "always()",
+					"uses": "$/.github/actions/ci-trace",
+					"local": "skip",
+					"reason": "exports CI timing spans; it checks nothing"
 				}
-			],
-			"if": "${{ !cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') && github.event_name == 'pull_request' && !(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"secret-scan\"')) }}"
+			]
 		},
 		{
 			"id": "release-contract",

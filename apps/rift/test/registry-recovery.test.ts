@@ -8,9 +8,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import type { WorkspaceEvent } from "../src/journal.js";
-import { type JsonObject, parseJsonObject } from "../src/json.js";
 
 import {
 	createWorkspace,

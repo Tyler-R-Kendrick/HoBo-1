@@ -3,13 +3,13 @@ import {
 	parseResolveRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import { type JsonValue, parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	createHetznerProvider,
 	HETZNER_CLOUD_SERVER_PRODUCT_ID,
 	hetznerResolvers,
 } from "../src/index.js";
-import { type JsonValue, parseJsonObject } from "../src/json.js";
 
 const resolver = hetznerResolvers({
 	resolveCredential: async () => "fixture-access",

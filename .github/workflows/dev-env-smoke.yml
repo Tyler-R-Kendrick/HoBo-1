@@ -1,17 +1,6 @@
 name: Dev environment smoke
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - mise.toml
-      - mise.lock
-      - scripts/dev/bootstrap.sh
-      - scripts/lib/mise-path.sh
-      - .devcontainer/**
-      - .cursor/Dockerfile
-      - .cursor/install.sh
-      - .github/workflows/dev-env-smoke.yml
   workflow_dispatch:
 
 permissions:
@@ -22,10 +11,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  relay-mise-bootstrap:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   mise-bootstrap:
     name: mise install + build smoke
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-mise-bootstrap]
+    if: ${{ !cancelled() && needs.relay-mise-bootstrap.result == 'success' }}
+    runs-on: ${{ needs.relay-mise-bootstrap.outputs.runner }}
     timeout-minutes: 15
     env:
       MISE_IGNORED_CONFIG_PATHS: /etc/mise/config.toml
@@ -43,10 +45,18 @@ jobs:
       - run: pnpm run install:check
       - run: pnpm exec turbo run build --filter=@hobo/core --concurrency=100%
 
+  relay-docker-bootstrap:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
   docker-bootstrap:
     name: Clean container bootstrap
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-docker-bootstrap]
+    if: ${{ !cancelled() && needs.relay-docker-bootstrap.result == 'success' }}
+    runs-on: ${{ needs.relay-docker-bootstrap.outputs.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

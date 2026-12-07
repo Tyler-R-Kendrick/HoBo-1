@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FoldEvent } from "@hobo/core";
+import { isJsonNumber } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
 import { createRivetActorHost } from "../src/actor-host.js";
 import { createActorLocalJournal } from "../src/journal.js";
-import { isJsonNumber } from "../src/json.js";
 
 const directories: string[] = [];
 function journalPath() {

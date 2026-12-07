@@ -412,7 +412,7 @@ it("orders main-train release phases within one workflow_run", async () => {
 		(
 			await order(
 				[
-					job(30, "Publish GHCR images (tagged release)"),
+					job(30, "Publish GHCR OCI images (tagged release)"),
 					job(10, "Main train release gate (nbgv)"),
 					job(20, "Release contract + affected OCI images"),
 					job(25, "Build all OCI images on tag (gate publish)"),
@@ -438,7 +438,7 @@ it("orders release matrix legs with their non-matrix phase", async () => {
 		(
 			await order(
 				[
-					job(30, "Publish GHCR images (tagged release) (hobo-cli)"),
+					job(30, "Publish GHCR OCI images (tagged release) (hobo-cli)"),
 					job(25, "Build all OCI images on tag (gate publish) (hobo-mcp)"),
 					job(20, "Release contract + affected OCI images"),
 				],

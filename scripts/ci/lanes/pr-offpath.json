@@ -1,0 +1,24 @@
+{
+  "id": "pr-offpath",
+  "name": "PR off-path checks (ts-autocode surface, production packages)",
+  "from": ".github/workflows/hobo-ci.yml#pr-offpath",
+  "events": [
+    "pull_request"
+  ],
+  "turbo": true,
+  "seconds": 225,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "Attestation job id pr-offpath. Old job also ran when route failed (needs.route.result == 'failure'). Scope = old 'Decide whether the diff reaches packages, pins or submodules' step (HEAD^1 of the PR merge commit). seconds is the old job's time less setup at p75 over 18 successful runs (median 160 s, p90 270 s; p75 run 47712037428, job 146281202424).",
+  "jobs": [
+    "pr-offpath"
+  ]
+}

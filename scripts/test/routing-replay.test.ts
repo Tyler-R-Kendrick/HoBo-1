@@ -303,29 +303,6 @@ describe("replaying the 2026-12-04 merge-queue batches sent to one assumed fleet
 	});
 });
 
-describe("pool health evidence", () => {
-	it("gives every external runner pool a fleet-probe job, so a dead pool leaves a stuck job route jobs can see", () => {
-		const probe = readFileSync(
-			join(import.meta.dirname, "../../.github/workflows/fleet-probe.yml"),
-			"utf8",
-		);
-		const routing = JSON.parse(config).runnerRouting as {
-			externalPools: { labels: string[] }[];
-		};
-		for (const pool of routing.externalPools) {
-			const label = pool.labels[0] ?? "";
-			assert.match(
-				probe,
-				new RegExp(
-					`name: ${label} picks a job up\\n {4}runs-on: ${label}\\n`,
-					"u",
-				),
-				label,
-			);
-		}
-	});
-});
-
 describe("replaying the 2026-12-05 merge-queue batch admitted to one free slot while GitHub-hosted was busy", () => {
 	const fixtures = join(import.meta.dirname, "fixtures/routing-replay");
 	const recording = readRecording(

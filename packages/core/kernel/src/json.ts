@@ -4,6 +4,9 @@ export type JsonObject = { readonly [key: string]: JsonValue };
 export interface JsonBag {
 	[key: string]: JsonValue;
 }
+export interface StringBag {
+	[key: string]: string;
+}
 export type JsonValue =
 	| string
 	| number
@@ -53,6 +56,11 @@ export function parseJsonObject(text: string): JsonObject {
 		return {};
 	}
 	return isJsonObject(value) ? value : {};
+}
+
+export function asJsonObject<T>(value: T): JsonObject {
+	const json = cloneAsJson(value);
+	return isJsonObject(json) ? json : {};
 }
 
 export function parseJsonValue(text: string): JsonValue {

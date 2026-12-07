@@ -828,7 +828,7 @@ describe("Rivet HTTP application and async key-value actor", () => {
 			expect.objectContaining({
 				kind: "kv",
 				status: "unsupported",
-				reason: expect.stringContaining("WASI"),
+				reason: expect.stringContaining("scoped Bindle dependency"),
 			}),
 		]);
 	});

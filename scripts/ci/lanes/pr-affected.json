@@ -1,0 +1,24 @@
+{
+  "id": "pr-affected",
+  "name": "PR affected package lanes",
+  "from": ".github/workflows/hobo-ci.yml#pr_affected",
+  "events": [
+    "pull_request"
+  ],
+  "turbo": true,
+  "seconds": 30,
+  "needs": {
+    "install": true,
+    "browser": true,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Attestation job id pr_affected. Always planned on pull_request; exits 0 after the Dagger plan when only inert paths changed (no 78: the Dagger plan check always ran). seconds is the old job's time less setup at p75 over 23 successful runs (median 13 s, p90 32 s; p75 run 47702867070, job 146256244064).",
+  "jobs": [
+    "pr_affected"
+  ]
+}

@@ -1,9 +1,9 @@
 import { fromBinary, fromJsonString, toBinary } from "@bufbuild/protobuf";
 import { parseManifest } from "@hobo/bindles";
 import { canonicalBudgetPolicyJson, parseBudgetPolicy } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { HostingPlanningInputSchema } from "../src/_generated/hosting_planning_pb.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	createHostingPlanningPass,
 	type HostingPlanningInput,

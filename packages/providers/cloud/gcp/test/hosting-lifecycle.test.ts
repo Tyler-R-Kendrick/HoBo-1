@@ -1,7 +1,7 @@
 import { type HttpTransport, parseResolveRequest } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { GCP_CLOUD_RUN_PRODUCT_ID, gcpResolverRegistry } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const resource = "projects/hosting-test/locations/us-central1/services/app";
 const operation = "projects/hosting-test/locations/us-central1/operations/op";

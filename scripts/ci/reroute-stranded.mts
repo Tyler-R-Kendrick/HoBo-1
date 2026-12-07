@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { githubHostedOnly } from "../../.github/actions/ci-runner-preflight/runner-binding.mts";
 import {
 	LEDGER_WORKFLOW,
 	parseLedgerRuns,
@@ -68,7 +69,7 @@ export type StrandedRun = Readonly<{
 	run: SweptRun;
 	label: string;
 	waitedSeconds: number;
-	why: "no-pickup" | "backlog";
+	why: "no-pickup" | "backlog" | "misbound";
 }>;
 
 export function sweptRuns(page: JsonValue | undefined): SweptRun[] {
@@ -159,6 +160,8 @@ export function sweptLabels(config: string | undefined): ReadonlySet<string> {
 	);
 }
 
+const GITHUB_HOSTED_RUNNER_GROUP = "GitHub Actions";
+
 const secondsBetween = (fromMs: number, toMs: number) =>
 	Math.max(0, Math.floor((toMs - fromMs) / 1000));
 
@@ -191,6 +194,22 @@ export function strandedRuns(input: {
 	const stranded: StrandedRun[] = [];
 	for (const run of input.runs) {
 		if (!REROUTABLE_EVENTS.has(run.event)) continue;
+		const misbound = (input.jobsByRun.get(run.id) ?? []).find(
+			(job) =>
+				job.startedAtMs !== undefined &&
+				job.runnerGroup !== undefined &&
+				job.runnerGroup !== GITHUB_HOSTED_RUNNER_GROUP &&
+				githubHostedOnly(job.labels),
+		);
+		if (misbound?.startedAtMs !== undefined) {
+			stranded.push({
+				run,
+				label: misbound.labels.join(","),
+				waitedSeconds: secondsBetween(misbound.startedAtMs, input.nowMs),
+				why: "misbound",
+			});
+			continue;
+		}
 		const waiting = (input.jobsByRun.get(run.id) ?? []).flatMap((job) => {
 			const label = job.labels[0]?.toLowerCase();
 			return job.labels.length === 1 &&

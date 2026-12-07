@@ -9,7 +9,6 @@ import {
 	type LogicalActorIdentity,
 	parseLogicalActorIdentity,
 } from "@hobo/core";
-import type { ActorLocalJournal, JournalFactRecord } from "./journal.js";
 import {
 	cloneAsJson,
 	isJsonNumber,
@@ -18,7 +17,8 @@ import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import type { ActorLocalJournal, JournalFactRecord } from "./journal.js";
 import type { RivetOutboxEffectInput } from "./outbox.js";
 import { parseRivetActorFidelity } from "./parse.js";
 import {

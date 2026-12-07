@@ -1,4 +1,4 @@
-import type { JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core/json";
 import { MANIFEST_SCHEMA } from "../manifest/index.js";
 
 export { MANIFEST_SCHEMA };

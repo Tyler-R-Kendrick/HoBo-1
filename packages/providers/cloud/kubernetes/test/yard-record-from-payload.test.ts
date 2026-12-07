@@ -23,9 +23,9 @@
  * region cannot be placed into; a ref property set to the string "undefined"
  * looks like a real ref to everything downstream. Both fallbacks are pinned.
  */
-import { describe, expect, it } from "vitest";
 
-import { isJsonObject, type JsonObject } from "../src/json.js";
+import { isJsonObject, type JsonObject } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import { normalizeKubernetesYardSignal } from "../src/yard-event-fold.js";
 
 const AT = "2026-01-01T00:00:00.000Z";

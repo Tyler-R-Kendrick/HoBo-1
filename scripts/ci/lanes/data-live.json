@@ -1,0 +1,22 @@
+{
+  "id": "data-live",
+  "name": "Live data engines (PostgreSQL 16, MongoDB 8)",
+  "from": ".github/workflows/hobo-ci.yml#data-live",
+  "events": [
+    "pull_request",
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "seconds": 140,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Not required; never on merge_group. Starts PostgreSQL and MongoDB as sibling containers on the host engine, so the bucket must run where containers can start: the old job mapped runner 'hobo' to ubuntu-24.04. The name is a key in the worker's memory classes ('heavy'). Turbo cache save and CI trace move to the bucket job. seconds is the old job's time less setup at p75 over 15 successful runs (median 126 s, p90 155 s; p75 run 47720841250, job 146308245457)."
+}

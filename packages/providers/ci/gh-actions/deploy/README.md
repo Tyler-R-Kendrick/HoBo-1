@@ -395,6 +395,15 @@ The final image mirrors repo-relative `node_modules` trees under
 `scripts/ci/deps-layer.mts link` links them into the checkout. The matching check
 validates the checkout and payload keys, `.modules.yaml`, virtual store, root and
 workspace `tsx` resolution, and `pnpm exec`; any miss runs the normal install.
+Workflow jobs run that sequence through the `.github/actions/deps-layer`
+composite: `mode: lane` links, checks, verifies the ts-autocode sibling links on
+a match and installs through `scripts/ci/pnpm-install.mts` on a miss, and
+`mode: release` links, requires a match and otherwise runs `pnpm install`.
+`actions:lint` (`deps-layer-steps`) refuses an inline `deps-layer.mts link` step
+outside the jobs `scripts/ci/attested-jobs.json` describes, which a signed local
+run executes step by step (the `hobo-ci.yml` lanes run the `lane-bucket.yml` job
+inline for that reason), and `main_workspace_tests` and `main_build_cache` in
+`hobo-ci.yml`, which interleave those steps with cache restores and GHCR recovery.
 `prepareJobDirectory` pre-creates and chowns the job root, `HoBo`, and `HoBo/HoBo`
 to uid/gid 1000. A once-per-image-id probe checks payload readability and runner
 writability before selection. Failure logs `hobo_ci_deps_image_fallback` with

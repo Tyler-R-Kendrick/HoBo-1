@@ -37,14 +37,16 @@ describe("storage job classes", () => {
 
 	it("classes a matrix leg by its job's name", () => {
 		expect(
-			storageClassForJob("Publish GHCR images (tagged release) (hobo-cli)"),
+			storageClassForJob("Publish GHCR OCI images (tagged release) (hobo-cli)"),
 		).toBe("release_trunk");
 		expect(
 			storageClassForJob(
 				"Build all OCI images on tag (gate publish) (hobo-mcp)",
 			),
 		).toBe("runner_image");
-		expect(storageClassForJob("Attest GHCR images (hobo-sdk)")).toBe("light");
+		expect(storageClassForJob("Attest GHCR OCI images (hobo-sdk)")).toBe(
+			"light",
+		);
 		expect(storageClassForJob("Publish GitHub Pages (site/)")).toBe(
 			"release_trunk",
 		);

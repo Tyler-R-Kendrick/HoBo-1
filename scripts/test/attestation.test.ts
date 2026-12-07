@@ -29,7 +29,6 @@ const HEAD = "c".repeat(40);
 const BASE = "d".repeat(40);
 /** Jobs the workflows run on merge groups as well as pull requests. */
 const BOTH_EVENTS = [
-	"pr_gate_plan",
 	"pr_gate_validation",
 	"workspace_tests",
 	"scripts-tests",
@@ -182,7 +181,6 @@ describe("verifying an attestation", () => {
 		// A record made for merge groups alone covers the merge group's jobs,
 		// and says nothing about a pull request.
 		const groupJobs = [
-			"pr_gate_plan",
 			"pr_gate_validation",
 			"workspace_tests",
 			"scripts-tests",

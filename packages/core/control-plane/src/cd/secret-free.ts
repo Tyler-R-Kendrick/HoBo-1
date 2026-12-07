@@ -4,12 +4,8 @@
  * Closes the Argo ServerSideDiff / incomplete-masking class of leaks.
  */
 import { createHash } from "node:crypto";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "../json.js";
+import type { JsonObject, JsonValue } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 
 // public-contract: secret-free projection schema.
 export const SECRET_FREE_SCHEMA = "hobo.secret-free-projection/v1" as const;

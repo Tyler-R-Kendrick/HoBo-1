@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString, type JsonObject } from "./json.js";
+import { isJsonObject, isJsonString, type JsonObject } from "@hobo/core/json";
 
 export function isRecord<T>(value: T): value is T & JsonObject {
 	return isJsonObject(value) && !Array.isArray(value);

@@ -15,6 +15,11 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import {
+	type WorkflowReader,
+	workflowJob,
+} from "../lib/workflow-job-steps.mts";
 import {
 	asBoolean,
 	asList,
@@ -26,6 +31,12 @@ import {
 	type JsonValue,
 	parseJson,
 } from "./attestation.mts";
+import {
+	type Bucket,
+	LANE_DIR,
+	loadLanes,
+	plan as planLanes,
+} from "./ci-lanes.mts";
 
 export const PLAN_PATH = join(import.meta.dirname, "attested-jobs.json");
 
@@ -54,6 +65,8 @@ export type UncoveredWhen = Readonly<{
 export type PlannedJob = Readonly<{
 	id: CoveredJob;
 	workflow: string;
+	workflowJob?: string;
+	lanes?: readonly string[];
 	if?: string;
 	/** The workflow's top-level `env`. */
 	workflowEnv: Readonly<Record<string, string>>;
@@ -136,6 +149,13 @@ function plannedJob(value: JsonValue): PlannedJob {
 	const condition = asText(source.if);
 	const matrix = asText(source.matrix);
 	const uncovered = asObject(source.uncoveredWhen);
+	const workflowJob = asText(source.workflowJob);
+	if (workflowJob !== undefined) job.workflowJob = workflowJob;
+	if (source.lanes !== undefined)
+		job.lanes = need(asList(source.lanes), `${id}.lanes must be a list`).map(
+			(lane, index) =>
+				need(asText(lane), `${id}.lanes[${index}] must be a string`),
+		);
 	if (condition !== undefined) job.if = condition;
 	if (matrix !== undefined) job.matrix = matrix;
 	if (uncovered)
@@ -160,6 +180,75 @@ export function parsePlan(text: string): PlannedJob[] {
 
 export function loadPlan(path: string = PLAN_PATH): PlannedJob[] {
 	return parsePlan(readFileSync(path, "utf8"));
+}
+
+export const JOB_TOKEN = "${{ github.token }}";
+
+export function describesWorkflowJob(
+	job: PlannedJob,
+	workflowText: string,
+	read?: WorkflowReader,
+): boolean {
+	const inWorkflow = workflowJob(workflowText, job.workflowJob ?? job.id, read);
+	const {
+		id: _id,
+		workflow: _workflow,
+		workflowJob: _workflowJob,
+		lanes: _lanes,
+		uncoveredWhen: _when,
+		...described
+	} = job;
+	return (
+		inWorkflow.steps.length === job.steps.length &&
+		isDeepStrictEqual(
+			{
+				...described,
+				steps: job.steps.map(
+					({ local: _local, reason: _reason, ...step }) => step,
+				),
+			},
+			{
+				...inWorkflow,
+				env: Object.fromEntries(
+					Object.entries(inWorkflow.env).filter(
+						([, value]) => value !== JOB_TOKEN,
+					),
+				),
+				steps: inWorkflow.steps.map((step, index) => {
+					const planned = job.steps[index];
+					if (
+						planned?.local !== "skip" ||
+						planned.run !== undefined ||
+						!/TOKEN/u.test(step.run ?? "")
+					)
+						return step;
+					const { run: _run, ...rest } = step;
+					return rest;
+				}),
+			},
+		)
+	);
+}
+
+export function laneBuckets(
+	root: string,
+	lanes: readonly string[],
+	event: string,
+): Bucket[] {
+	return [
+		...planLanes({
+			lanes: loadLanes(join(root, LANE_DIR)).filter((lane) =>
+				lanes.includes(lane.id),
+			),
+			event,
+			changed: null,
+			attestedJobs: [],
+			scope: () => ({ needed: true, reason: "a local run runs every lane" }),
+			targetSeconds: Number.POSITIVE_INFINITY,
+			maxBuckets: 1,
+			cpus: 1,
+		}).buckets,
+	];
 }
 
 /** A value an expression can have. */

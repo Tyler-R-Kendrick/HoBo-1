@@ -14,21 +14,21 @@
  * Source, checked 2026-08-08:
  * https://upstash.com/docs/redis/sdks/ts/getstarted
  */
+
+import type { JsonValue } from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import type {
 	KvRedisExecutor,
 	RedisCommand,
 	RedisReply,
 	RedisValue,
 } from "@hobo/data-kv";
-
 import { providerErrorForStatus, UpstashProviderError } from "./errors.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
 import {
 	createGuardedTransport,
 	type TransportPolicy,

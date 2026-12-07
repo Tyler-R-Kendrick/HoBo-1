@@ -4,8 +4,8 @@
  */
 
 import { validateConfigFields } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import type { ConfigFieldDef, ConfigSchema } from "./config-schema.js";
-import type { JsonObject } from "./json.js";
 
 function tsTypeForField(field: ConfigFieldDef): string {
 	if (field.sensitivity !== "public") {

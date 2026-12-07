@@ -51,7 +51,7 @@ export function mergeGroupBase(ref: string): string | undefined {
 	return QUEUE_REF.exec(ref)?.[1];
 }
 
-type JsonValue =
+export type JsonValue =
 	| null
 	| boolean
 	| number
@@ -64,7 +64,7 @@ interface JsonObject {
 
 const tagOf = Object.prototype.toString;
 
-function parseBody(body: string): JsonValue | undefined {
+export function parseBody(body: string): JsonValue | undefined {
 	try {
 		// SAFETY: a JSON document is a JsonValue by construction.
 		return JSON.parse(body) as JsonValue;
@@ -73,7 +73,7 @@ function parseBody(body: string): JsonValue | undefined {
 	}
 }
 
-function member(
+export function member(
 	value: JsonValue | undefined,
 	key: string,
 ): JsonValue | undefined {
@@ -83,11 +83,15 @@ function member(
 		: undefined;
 }
 
-function text(value: JsonValue | undefined): string | undefined {
+export function text(value: JsonValue | undefined): string | undefined {
 	// SAFETY: the tag check proves a string primitive.
 	return tagOf.call(value) === "[object String]"
 		? (value as string)
 		: undefined;
+}
+
+export function list(value: JsonValue | undefined): readonly JsonValue[] {
+	return Array.isArray(value) ? value : [];
 }
 
 async function goneGroup(

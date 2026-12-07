@@ -1,5 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "cacheMaxAge": "7d",
+  "cacheMaxSize": "100MB",
   "globalDependencies": [
     "pnpm-workspace.yaml",
     "tsconfig.base.json",

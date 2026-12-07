@@ -9,9 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { loadLanes } from "../ci/ci-lanes.mts";
 import {
 	anyPathMatchesReleaseHoboFilters,
-	parseReleaseHoboPullRequestPathFilters,
+	loadReleasePathFilters,
 } from "../lib/release-path-filters.mts";
 import {
 	lastReleaseTag,
@@ -200,16 +201,39 @@ describe("as the release workflow runs it", () => {
 		return end < 0 ? rest : rest.slice(0, end + 1);
 	}
 	function jobIf(id: string): string {
-		const body = job(id);
+		expect(job(id)).toContain(
+			`    if: \${{ !cancelled() && needs.relay-${id}.result == 'success' }}\n`,
+		);
+		expect(job(id)).toContain(
+			`    runs-on: \${{ needs.relay-${id}.outputs.runner }}\n`,
+		);
+		const body = job(`relay-${id}`);
 		const start = body.indexOf("if: >-");
-		expect(start, `${id}: job-level if`).toBeGreaterThan(-1);
-		const runsOn = body.indexOf("runs-on:", start);
-		expect(runsOn, `${id}: runs-on after the job-level if`).toBeGreaterThan(-1);
-		return body.slice(start, runsOn);
+		expect(start, `relay-${id}: job-level if`).toBeGreaterThan(-1);
+		const permissions = body.indexOf("permissions:", start);
+		expect(
+			permissions,
+			`relay-${id}: permissions after the job-level if`,
+		).toBeGreaterThan(-1);
+		return body.slice(start, permissions);
+	}
+
+	const releaseLanes = [
+		"release-contract",
+		"release-realize",
+		"release-pages-browser-wit-smoke",
+	] as const;
+	function lane(id: string) {
+		const found = loadLanes(join(root, "scripts/ci/lanes")).find(
+			(candidate) => candidate.id === id,
+		);
+		expect(found, id).toBeDefined();
+		if (!found) throw new Error(`missing lane ${id}`);
+		return found;
 	}
 
 	it("includes SDK bundle sources and tests in the release scope", () => {
-		const filters = parseReleaseHoboPullRequestPathFilters(workflow);
+		const filters = loadReleasePathFilters(root);
 		for (const path of [
 			"scripts/release/sdk-package-list.mts",
 			"scripts/release/sdk-artifact-manifest.mts",
@@ -231,6 +255,10 @@ describe("as the release workflow runs it", () => {
 			"scripts/test/verify-cli-sdk-artifacts.test.ts",
 			"scripts/test/bundle-cli-declarations.test.ts",
 			"scripts/test/run-cli-sdk-bundle.test.ts",
+			".github/workflows/release-hobo.yml",
+			"scripts/ci/lanes/release-contract.sh",
+			"scripts/ci/lanes/release-realize.json",
+			"scripts/ci/lanes/release-pages-browser-wit-smoke.sh",
 		])
 			expect(anyPathMatchesReleaseHoboFilters([path], filters), path).toBe(
 				true,
@@ -238,16 +266,13 @@ describe("as the release workflow runs it", () => {
 		expect(
 			anyPathMatchesReleaseHoboFilters(["docs/unrelated.md"], filters),
 		).toBe(false);
-		const mergeGroupAt = workflow.indexOf("\n  merge_group:");
-		expect(mergeGroupAt).toBeGreaterThan(-1);
-		const mergeGroup = workflow.slice(mergeGroupAt);
-		for (const path of [
-			"scripts/lib/release-oci-disk-guard.mts",
-			"scripts/test/build-release-oci-image-disk-guard.test.ts",
-			"scripts/lib/runner-job-disk-prune.mts",
-			"scripts/ci/runner-job-disk-prune.mts",
-		])
-			expect(mergeGroup, path).toContain(`- "${path}"`);
+		for (const id of releaseLanes) {
+			const entry = lane(id);
+			expect(entry.paths, id).toEqual(filters);
+			expect(entry.events, id).toEqual(
+				expect.arrayContaining(["pull_request", "merge_group"]),
+			);
+		}
 	});
 
 	it("asks since the last release, from the green commit", () => {
@@ -313,10 +338,19 @@ describe("as the release workflow runs it", () => {
 			jobIf("release-github"),
 			"an independent tag release still requires this run's publish",
 		).toContain("needs.release-publish.result == 'success'");
-		const realize = jobIf("release-realize").replace(/^if: >-\n/u, "");
-		expect(realize).toMatch(
-			/^\s*!cancelled\(\) && \(needs\.route\.result == 'success' \|\| needs\.route\.result == 'failure'\) &&\n\s*\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)\s*$/u,
-		);
+		expect(workflow).not.toMatch(/\n {2}(?:pull_request|merge_group):/u);
+		for (const id of releaseLanes) {
+			const entry = lane(id);
+			for (const event of entry.events)
+				expect(
+					["pull_request", "merge_group", "merge_group_reused"],
+					`${id}: a release lane runs only as a pull-request or merge-queue check`,
+				).toContain(event);
+		}
+		expect(
+			lane("release-realize").privileged,
+			"the offline realize proof holds no credential it could publish with",
+		).toBeNull();
 	});
 
 	it("fetches release tags for the release scope gate without redundant image-base fetches", () => {
@@ -348,11 +382,10 @@ describe("as the release workflow runs it", () => {
 			"release-main-train-gate",
 			"release-contract",
 			"release-hobo-integration",
-			"release-realize",
 		]) {
 			expect(
 				jobIf(id),
-				`${id}: a failed route falls back to the pinned hosted runner, and the GHCR/npm publish train behind these gates must still run`,
+				`${id}: a failed route still relays these gates to a runner, and the GHCR/npm publish train behind them must still run`,
 			).toContain(
 				"(needs.route.result == 'success' || needs.route.result == 'failure')",
 			);

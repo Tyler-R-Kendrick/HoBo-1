@@ -11,7 +11,9 @@ import {
 	h2Breaches,
 	type JsonValue,
 	main,
+	PAID_HOSTED_LABELS,
 	type PreviousReport,
+	paidMinutes,
 	parseAnnotations,
 	parseJobs,
 	parseJson,
@@ -25,7 +27,6 @@ import {
 	readJsonFromZip,
 	renderReport,
 	routeEvidence,
-	STALL_EXCLUDED_JOBS,
 	signalH6,
 	signalH11,
 	type WindowData,
@@ -122,6 +123,25 @@ describe("the relay ci-health probes", () => {
 });
 
 describe("ci-health signals from recorded pages", () => {
+	it("H8 counts minutes on every hosted label the release train and the deps publisher run on", () => {
+		const job = (label: string): WorkflowJob => ({
+			id: 1,
+			name: "Publish GHCR OCI images",
+			status: "completed",
+			conclusion: "success",
+			labels: [label],
+			runnerName: "GitHub Actions 1000190338",
+			htmlUrl: "https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/1",
+			createdAt: "2026-12-07T00:00:00Z",
+			startedAt: "2026-12-07T00:00:00Z",
+			completedAt: "2026-12-07T00:04:01Z",
+		});
+		assert.ok(PAID_HOSTED_LABELS.has("ubuntu-26.04"));
+		assert.equal(paidMinutes(job("ubuntu-24.04")), 5);
+		assert.equal(paidMinutes(job("ubuntu-26.04")), 5);
+		assert.equal(paidMinutes(job("hobo")), 0);
+	});
+
 	it("H1 is clear when no route step fell back", () => {
 		assert.equal(clearReport.signals.H1.state, "clear");
 	});
@@ -240,30 +260,6 @@ describe("ci-health signals from recorded pages", () => {
 		assert.deepEqual(routed.evidence, [
 			"https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/2: Workspace shard 1 waited 50 min for hobo",
 		]);
-	});
-	it("H6 leaves out every self-hosted job of the fleet probe workflow", () => {
-		const probe = readFileSync(
-			new URL("../../.github/workflows/fleet-probe.yml", import.meta.url),
-			"utf8",
-		);
-		const selfHosted = [
-			...probe.matchAll(
-				/^ {4}name: (.+)\n(?: {4}\S.*\n)*? {4}runs-on: (\S+)$/gmu,
-			),
-		]
-			.filter((match) => match[2] !== "ubuntu-24.04")
-			.map((match) => match[1] ?? "");
-		assert.deepEqual(selfHosted, [
-			"hobo picks a job up",
-			"hobo-trunk picks a job up",
-			"hobo-arc picks a job up",
-			"hobo-agent37 picks a job up",
-			"blacksmith-2vcpu-ubuntu-2404 picks a job up",
-			"depot-ubuntu-24.04 picks a job up",
-			"hobo-local-host picks a job up",
-		]);
-		for (const name of selfHosted)
-			assert.ok(STALL_EXCLUDED_JOBS.has(name), name);
 	});
 
 	it("H8 is clear under the paid-minutes limit, leaving out the route job and the gates", () => {

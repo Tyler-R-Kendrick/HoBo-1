@@ -31,8 +31,8 @@
  */
 import { Buffer } from "node:buffer";
 import { TEMPORARY_STATION_TTL_MS } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import type { TemporaryEnvironmentStationInput } from "../src/temporary-station.js";
 
 import {

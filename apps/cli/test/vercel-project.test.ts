@@ -11,7 +11,7 @@ import {
 } from "@hobo/cloud-vercel/deployment-client";
 import type { IacProgram } from "@hobo/control-plane";
 import { at, first } from "@hobo/core/total-access";
-import { assertGrowsLinearlyAsync } from "@hobo/redaction-test-harness/linear-time";
+import { assertScreensLinearAsync } from "@hobo/redaction-test-harness/linear-time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type JsonObject, parseJsonObject } from "../src/json.js";
 import {
@@ -579,31 +579,28 @@ describe("a refusal's text (scripted transport, no network)", () => {
 	// single-CPU runner and still fails one that is.
 	const MEGABYTE = 1_000_000;
 	const CPU_BUDGET_MS = 5_000;
-	async function cpuMsOf<Result>(run: () => Promise<Result>): Promise<number> {
+	async function refusedWithinBudget(body: string): Promise<VercelApiError> {
 		const before = process.threadCpuUsage();
-		await run();
+		const error = await refusedBy(() => plainReply(404, body));
 		const used = process.threadCpuUsage(before);
-		return (used.user + used.system) / 1000;
+		expect((used.user + used.system) / 1000).toBeLessThan(CPU_BUDGET_MS);
+		return error;
 	}
 
 	async function expectLinearRefusal(
 		hostileOf: (length: number) => string,
-	): Promise<void> {
-		await assertGrowsLinearlyAsync(async (text) => {
+	): Promise<{ raw: VercelApiError; inJson: VercelApiError }> {
+		await assertScreensLinearAsync(async (text) => {
 			await refusedBy(() => plainReply(404, text));
 		}, hostileOf);
-		await assertGrowsLinearlyAsync(async (text) => {
+		await assertScreensLinearAsync(async (text) => {
 			await refusedBy(() => plainReply(404, inErrorJson(text)));
 		}, hostileOf);
 		const hostile = hostileOf(MEGABYTE);
-		expect(
-			await cpuMsOf(() => refusedBy(() => plainReply(404, hostile))),
-		).toBeLessThan(CPU_BUDGET_MS);
-		expect(
-			await cpuMsOf(() =>
-				refusedBy(() => plainReply(404, inErrorJson(hostile))),
-			),
-		).toBeLessThan(CPU_BUDGET_MS);
+		return {
+			raw: await refusedWithinBudget(hostile),
+			inJson: await refusedWithinBudget(inErrorJson(hostile)),
+		};
 	}
 
 	it("carries neither the token nor credential-shaped text, however it is printed", async () => {
@@ -774,14 +771,11 @@ describe("a refusal's text (scripted transport, no network)", () => {
 				text += `${nearMiss}${" \u200b".repeat(32)}\n`;
 			return text;
 		};
-		const hostile = hostileOf(1_000_000);
-		const raw = await refusedBy(() => plainReply(404, hostile));
-		const inJson = await refusedBy(() => plainReply(404, inErrorJson(hostile)));
+		const { raw, inJson } = await expectLinearRefusal(hostileOf);
 
-		expect(hostile.length).toBeGreaterThanOrEqual(1_000_000);
+		expect(hostileOf(1_000_000).length).toBeGreaterThanOrEqual(1_000_000);
 		expect(raw.message.length).toBeLessThanOrEqual(501);
 		expect(inJson.apiMessage?.length).toBeLessThanOrEqual(501);
-		await expectLinearRefusal(hostileOf);
 	});
 
 	it.each([
@@ -847,15 +841,11 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		async (_case, unit) => {
 			const hostileOf = (length: number) =>
 				unit.repeat(Math.ceil(length / unit.length));
-			const hostile = hostileOf(MB);
-			const raw = await refusedBy(() => plainReply(404, hostile));
-			const inJson = await refusedBy(() =>
-				plainReply(404, inErrorJson(hostile)),
-			);
+			expect(hostileOf(MB).length).toBeGreaterThanOrEqual(MB);
+			const { raw, inJson } = await expectLinearRefusal(hostileOf);
 
 			expect(raw.message.length).toBeLessThanOrEqual(501);
 			expect(inJson.apiMessage?.length).toBeLessThanOrEqual(501);
-			await expectLinearRefusal(hostileOf);
 		},
 	);
 
@@ -930,16 +920,13 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		{ timeout: slow(60_000) },
 		async (_case, make) => {
 			const body = make(1_000_000);
-			const error = await refusedBy(() => plainReply(404, body));
+			await assertScreensLinearAsync(async (text) => {
+				await refusedBy(() => plainReply(404, text));
+			}, make);
+			const error = await refusedWithinBudget(body);
 
 			expect(body.length).toBeGreaterThanOrEqual(1_000_000);
 			expect(error.message.length).toBeLessThanOrEqual(501);
-			await assertGrowsLinearlyAsync(async (text) => {
-				await refusedBy(() => plainReply(404, text));
-			}, make);
-			expect(
-				await cpuMsOf(() => refusedBy(() => plainReply(404, body))),
-			).toBeLessThan(CPU_BUDGET_MS);
 		},
 	);
 
@@ -1177,15 +1164,11 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		async (_case, unit) => {
 			const hostileOf = (length: number) =>
 				unit.repeat(Math.ceil(length / unit.length));
-			const hostile = hostileOf(1_000_000);
-			const raw = await refusedBy(() => plainReply(404, hostile));
-			const inJson = await refusedBy(() =>
-				plainReply(404, inErrorJson(hostile)),
-			);
+			expect(hostileOf(1_000_000).length).toBeGreaterThanOrEqual(1_000_000);
+			const { raw, inJson } = await expectLinearRefusal(hostileOf);
 
 			expect(raw.message.length).toBeLessThanOrEqual(501);
 			expect(inJson.apiMessage?.length).toBeLessThanOrEqual(501);
-			await expectLinearRefusal(hostileOf);
 		},
 	);
 

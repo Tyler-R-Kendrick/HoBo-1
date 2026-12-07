@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	PackError,
 	parsePinnedImageRef,
 	verifyPackManifest,
 } from "@hobo/packs-framework";
 import { describe, it } from "vitest";
-
 import {
 	createPostgresPackManifest,
 	POSTGRES_DATA_MOUNT_PATH,
@@ -17,7 +17,6 @@ import {
 	POSTGRES_PGDATA,
 	postgresImageReference,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	FIXTURE_ANCHORS,
 	FIXTURE_SIGNATURE,

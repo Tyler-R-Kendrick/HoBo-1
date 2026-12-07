@@ -1,0 +1,33 @@
+{
+  "id": "dev-env-mise-bootstrap",
+  "name": "mise install + build smoke",
+  "from": [
+    ".github/workflows/dev-env-smoke.yml#mise-bootstrap"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "mise.toml",
+    "mise.lock",
+    "scripts/dev/bootstrap.sh",
+    "scripts/lib/mise-path.sh",
+    ".devcontainer/**",
+    ".cursor/Dockerfile",
+    ".cursor/install.sh",
+    ".github/workflows/dev-env-smoke.yml"
+  ],
+  "turbo": true,
+  "seconds": 105,
+  "needs": {
+    "install": false,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 15,
+  "notes": "Old job ran on self-hosted label hobo for PRs (hobo-trunk otherwise) with jdx/mise-action install:true cache:true instead of ci-runner-preflight. pnpm run install:check is the check itself (a frozen pnpm install), so the lane installs on its own: it must not run concurrently with lanes reading node_modules; schedule it alone or serially before them. MISE_IGNORED_CONFIG_PATHS=/etc/mise/config.toml. seconds is the old job's time less setup at p75 over 40 successful runs (median 67 s, p90 254 s; p75 run 47160233236, job 144445357221)."
+}

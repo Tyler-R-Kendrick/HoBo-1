@@ -19,7 +19,7 @@ import {
 } from "../release/rewrite-sdk-specifiers.mts";
 import { prepareSdkPackageManifest } from "../release/stage-sdk-artifacts.mts";
 import {
-	loadReleaseHoboPullRequestPathFilters,
+	loadReleasePathFilters,
 	pathMatchesReleaseHoboFilter,
 } from "../lib/release-path-filters.mts";
 
@@ -73,7 +73,7 @@ describe("stage-sdk-artifacts", () => {
 		}
 	});
 	it("runs release checks when the specifier rewrite changes", () => {
-		const filters = loadReleaseHoboPullRequestPathFilters(
+		const filters = loadReleasePathFilters(
 			join(import.meta.dirname, "..", ".."),
 		);
 		expect(

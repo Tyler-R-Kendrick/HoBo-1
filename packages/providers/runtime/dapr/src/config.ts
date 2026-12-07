@@ -4,7 +4,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 import type { DaprDeployMode, DaprRuntimeConfig } from "./types.js";
 

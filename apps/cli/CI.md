@@ -99,9 +99,8 @@ still need `choose_secret_store`. Refusals: `HOBO_RELAY_LOGIN_UNREACHABLE`,
 `login` tool, `HOBO_RELAY_LOGIN_USE_MCP_TOOL`.
 
 In HoBo MCP, `relay_login` asks the owner for the relay address in a host form,
-or on HoBo's sealed owner page when the host shows no forms (`relay_login` again
-with the page's `sealed` text), then shows the GitHub code in a second host form
-or on a confirmation page the agent publishes. Its results carry a status only,
+then shows the GitHub code in a second host form; a host without form elicitation
+gets `secure-form-unavailable`. Its results carry a status only,
 never the address, the code or the session. `hobo ci` and `hobo cd` verbs in that
 server resolve through the relay session while no store session is established
 for the project (`withRelaySession` in `src/owner-store-session.ts`); `doctor`

@@ -204,6 +204,9 @@ The runner includes the secret runtime and HTTP ingress, mapper, and financial
 preview specifications alongside the storage and emulator tests.
 The queue export scenario uses a fresh mapped queue identity for each run so
 previous simulator messages cannot satisfy or obscure its delivery check.
+The Vercel AWS emulator does not implement the SQS queue tag lookup required by
+Alchemy. A test asserts that limitation after queue creation; the official AWS
+Emulator checks mapped queue routing and reconciliation.
 The pricing workflow uses HoBo's routed CI runner for the simulator job, with
 the same hosted fallback as the other pricing checks and a 40-minute job limit.
 
@@ -572,3 +575,7 @@ applications cannot grant `render` or `drive`. It considers two resource names
 with arbitrary kinds, a web or UI app, and one requested UI operation; it assumes
 snapshots and saved operations are faithful, and
 does not prove the TypeScript implementation or host fencing.
+
+The S3 component host exposes asynchronous blobstore operations and reports pre-dispatch denials separately from unknown mutation outcomes. The `ObjectWitOutcome` model checks those outcomes under its bounded assumptions.
+
+DynamoDB-backed applications can also use the asynchronous key-value component host, which preserves denied and unknown outcomes across the component boundary.

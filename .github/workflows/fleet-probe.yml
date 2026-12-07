@@ -73,9 +73,22 @@ jobs:
     steps:
       - run: "true"
 
+  relay-local-box-enrolled:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   local-box-enrolled:
     name: local box enrolled
-    runs-on: ubuntu-24.04
+    needs: [relay-local-box-enrolled]
+    if: ${{ !cancelled() && needs.relay-local-box-enrolled.result == 'success' }}
+    runs-on: ${{ needs.relay-local-box-enrolled.outputs.runner }}
     timeout-minutes: 2
     permissions:
       contents: read

@@ -16,20 +16,19 @@ import {
 	type ResourceResolver,
 	slotBinding,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import type {
 	ProfileImplementation,
 	SelectionCandidate,
 } from "@hobo/manifest-profiles";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import pg from "pg";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-} from "./json.js";
 
 declare module "pg" {
 	interface ClientBase {

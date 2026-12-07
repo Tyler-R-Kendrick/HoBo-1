@@ -140,6 +140,7 @@ export interface ComposedHoboCliOptions {
 	 * polling, RFC 8628): the system's by default; a spec drives it virtually.
 	 */
 	readonly clock?: DeviceClock;
+	readonly retrySleep?: (ms: number) => Promise<void>;
 	/** The production host supplies trusted financial and provider wiring. */
 	readonly hosting?: {
 		readonly budgetId: string;
@@ -403,6 +404,9 @@ export function createComposedHoboCli(
 						...(options.clock !== undefined
 							? { now: options.clock.now, sleep: options.clock.sleep }
 							: undefined),
+						...(options.retrySleep !== undefined
+							? { retrySleep: options.retrySleep }
+							: undefined),
 						which: (bin) => whichOnPath(bin),
 					});
 				},
@@ -474,6 +478,9 @@ export function createComposedHoboCli(
 						...(cdOwner !== undefined ? { ownerChannel: cdOwner } : undefined),
 						...(options.clock !== undefined
 							? { now: options.clock.now, sleep: options.clock.sleep }
+							: undefined),
+						...(options.retrySleep !== undefined
+							? { retrySleep: options.retrySleep }
 							: undefined),
 						which: (bin) => whichOnPath(bin),
 					});

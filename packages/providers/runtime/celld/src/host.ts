@@ -1,4 +1,4 @@
-import type { JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	CELLD_ON_FLUX,
 	type CelldCasProbe,

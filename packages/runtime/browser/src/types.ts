@@ -4,7 +4,7 @@ import type {
 	EventInput,
 	ReadAllOptions,
 } from "@hobo/core";
-import type { JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
 
 export type BrowserPersistenceMode =
 	| "opfs-sahpool"

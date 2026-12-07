@@ -1,0 +1,11 @@
+{
+  "fix": "#3600",
+  "bug": "merge-group jobs asked for ubuntu-24.04, a label the box's local pool registers, so box runners took them and preflight cancelled every merge",
+  "edits": [
+    {
+      "file": "route-runner.mts",
+      "find": "return event === \"merge_group\" && runner === DEFAULT_GITHUB_MACHINE_TYPE\n\t\t? MERGE_GROUP_HOSTED_RUNNER\n\t\t: runner;",
+      "replace": "return runner;"
+    }
+  ]
+}

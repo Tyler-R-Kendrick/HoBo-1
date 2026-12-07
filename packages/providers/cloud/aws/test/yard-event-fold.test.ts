@@ -12,9 +12,10 @@
  * trivia: which event types are produced, in what order, and that `occurredAt`
  * is honoured rather than re-stamped.
  */
-import { describe, expect, it } from "vitest";
 
-import { isJsonObject, isJsonString, type JsonObject } from "../src/json.js";
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
+import { describe, expect, it } from "vitest";
 import {
 	AWS_EVENT_STORE_RESOLVER_ID,
 	awsEventStoreFoldDescriptor,

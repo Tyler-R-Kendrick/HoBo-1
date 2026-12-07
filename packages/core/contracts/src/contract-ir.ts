@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
 import {
-	type EffectSpec,
-	isEffectWideningBreaking,
-	parseEffectSpec,
-} from "./effects.js";
-import {
 	cloneAsJson,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import {
+	type EffectSpec,
+	isEffectWideningBreaking,
+	parseEffectSpec,
+} from "./effects.js";
 import {
 	parseResilienceProfile,
 	type ResilienceProfile,

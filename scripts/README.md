@@ -15,5 +15,8 @@ with its own modules lives under `tools/`.
 | `release/` | Release and deployment steps. |
 | `test/` | Tests for every folder above, one flat directory named after the script under test, plus `fixtures/` and `support/`. |
 
+The provider-region test fixture reads the catalog sources directly so tests
+using it do not require a separately built cloud catalog package.
+
 Run a script through its `package.json` entry where one exists (`pnpm run <name>`,
 or `node --experimental-strip-types scripts/dev/run-script.mts <name>` without pnpm).

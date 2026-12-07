@@ -1,12 +1,11 @@
-import { verifyJwtWithJwks } from "@hobo/identity-core";
-
-import { type BundleManifest, bundleManifestDigest } from "./ingest.js";
 import {
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { verifyJwtWithJwks } from "@hobo/identity-core";
+import { type BundleManifest, bundleManifestDigest } from "./ingest.js";
 
 // Signature/provenance verification, reusing the
 // @hobo/identity issuer/verify surface: a bundle attestation is a JWT signed

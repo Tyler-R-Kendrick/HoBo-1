@@ -1,33 +1,3 @@
-/**
- * The JSON boundary helpers.
- *
- * `src/json.ts` is byte-identical in 38 packages — the package-boundary lint
- * forbids adapter→adapter imports, so each adapter carries its own copy rather
- * than reaching sideways for one. That makes it *this* package's code for
- * coverage purposes even though this package calls two or three of its ten
- * exports, which is why an untested copy drags a whole package under its floor.
- *
- * This file therefore tests the module rather than this package's use of it.
- *
- * **Every predicate goes through `Object.prototype.toString`, not `typeof`.**
- * That is the deliberate part: `typeof new String("x")` is `"object"`, so a
- * boxed primitive would slip past a `typeof` check and then fail to serialize
- * the way its caller expects. The tag test treats boxed and bare alike.
- *
- * **`isJsonObject` is the one that cannot be a bare tag test.** `null` and
- * arrays both need excluding — `null` because `typeof null === "object"` is the
- * oldest trap in the language, and arrays because a JSON array is a different
- * branch of `JsonValue` with different handling downstream.
- *
- * **Parsing never throws.** `parseJsonValue` answers `null` and
- * `parseJsonObject` answers `{}` on malformed input. These sit at document
- * boundaries where the input is a file or a network body, so a throw would make
- * every caller wrap them; the empty answer is the contract.
- *
- * **`isJsonBigInt` exists for a type that `JsonValue` does not contain.** It is
- * there so callers can *detect* a bigint and convert it before serializing —
- * `JSON.stringify` throws on one — rather than to admit it as JSON.
- */
 import { describe, expect, it } from "vitest";
 
 import {

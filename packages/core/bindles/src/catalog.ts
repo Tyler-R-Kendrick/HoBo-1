@@ -1,4 +1,4 @@
-import { isJsonString, type JsonValue } from "./json.js";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 import type {
 	AllowVerbsFor,
 	LoweringDescriptor,

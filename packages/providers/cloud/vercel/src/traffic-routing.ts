@@ -10,12 +10,8 @@ import {
 	type TrafficRoutingCapability,
 	type TrafficRoutingPort,
 } from "@hobo/core";
-import {
-	cloneAsJson,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
+import { cloneAsJson, isJsonString, type JsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 
 export type VercelTrafficMode = "rolling-release" | "rewrites" | "auto";
 

@@ -439,7 +439,7 @@ durability or billing finality.
 
 The Node coordinator `PipelineScheduler` from `@hobo/ci-core/scheduler` uses
 `LeaseStore` from `@hobo/ci-core/store`. The Actions relay uses the same ledger
-(its SQLite store, `SqliteCiStore` from `@hobo/ci-core/sqlite`, wraps `LeaseStore`),
+(its SQLite store, `SqliteCiStore` from `@hobo/ci-core/sqlite`, wraps `LeaseStore`, and providers use `LeaseStore` directly rather than wrapping it),
 so its reservations and native
 pipelines cannot spend the same balance.
 Bind eligible account offer IDs to real, account-scoped backend contexts;

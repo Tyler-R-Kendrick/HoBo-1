@@ -1,0 +1,181 @@
+name: HoBo CI lane bucket
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        type: string
+        required: true
+      lanes:
+        type: string
+        required: true
+      install:
+        type: boolean
+        required: true
+      browser:
+        type: boolean
+        required: true
+      java:
+        type: boolean
+        required: true
+      docker:
+        type: boolean
+        required: true
+      tools:
+        type: string
+        required: true
+      timeout:
+        type: number
+        required: true
+      relay-os:
+        type: string
+        required: true
+      relay-github:
+        type: string
+        required: true
+      privileged:
+        type: boolean
+        required: false
+        default: false
+      save-playwright-cache:
+        type: boolean
+        required: false
+        default: false
+      ci-base:
+        type: string
+        required: true
+      proven-base:
+        type: string
+        required: true
+      proven-tree:
+        type: string
+        required: true
+      proven-run:
+        type: string
+        required: true
+      proven-pr:
+        type: string
+        required: true
+      pr-fabric-green:
+        type: string
+        required: true
+
+env:
+  HOBO_TURBO_CONCURRENCY: "1"
+  HOBO_TEST_MAX_WORKERS: "1"
+  TURBO_RUN_SUMMARY: "true"
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
+jobs:
+  relay-lane:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: ${{ inputs.relay-os && 'blacksmith-2vcpu-ubuntu-2404' || '' }}
+      depot: ${{ inputs.relay-os && 'depot-ubuntu-24.04' || '' }}
+      starsling: ${{ inputs.relay-os && 'starsling-ubuntu-24.04-2' || '' }}
+      latchkey: ${{ inputs.relay-os && 'latchkey-small' || '' }}
+      groundbox: ${{ inputs.relay-os && 'groundbox-2vcpu' || '' }}
+      github: ${{ inputs.relay-github || inputs.relay-os && 'ubuntu-latest' || '' }}
+
+  lane:
+    name: ${{ inputs.name }}
+    needs: [relay-lane]
+    if: ${{ !cancelled() && needs.relay-lane.result == 'success' }}
+    runs-on: ${{ needs.relay-lane.outputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      CI_BASE: ${{ inputs.ci-base }}
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_BASE_REF: ${{ github.base_ref }}
+      MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+      PR_HEAD_REPO_FORK: ${{ github.event.pull_request.head.repo.fork || false }}
+      PR_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name }}
+      PROVEN_BASE: ${{ inputs.proven-base }}
+      PROVEN_TREE: ${{ inputs.proven-tree }}
+      PROVEN_RUN: ${{ inputs.proven-run }}
+      PROVEN_PR: ${{ inputs.proven-pr }}
+      PR_FABRIC_GREEN: ${{ inputs.pr-fabric-green }}
+      GH_TOKEN: ${{ github.token }}
+      GHCR_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: ${{ !inputs.privileged }}
+          submodules: recursive
+          clean: false
+          fetch-depth: 0
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          browser: ${{ inputs.browser && 'true' || 'false' }}
+          tools: ${{ inputs.tools }}
+          save-playwright-cache: ${{ inputs.save-playwright-cache && 'true' || 'false' }}
+      - name: Turbo cache
+        uses: $/.github/actions/turbo-cache
+        with:
+          main-build: "true"
+          shared-run: ${{ github.event_name == 'merge_group' }}
+      - name: Test from a detached HEAD, as the merge queue does
+        run: git checkout --quiet --detach HEAD
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        if: inputs.java
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Check the sibling pins (gitlink against checkout, offline)
+        run: node --experimental-strip-types scripts/dev/bootstrap-siblings.mts --status --offline
+      - uses: $/.github/actions/pnpm-store
+        if: inputs.install
+      - name: Link deps layer
+        if: inputs.install
+        run: node --experimental-strip-types scripts/ci/deps-layer.mts link
+      - name: Check deps layer match
+        if: inputs.install
+        id: deps-layer
+        run: node --experimental-strip-types scripts/ci/deps-layer.mts check
+      - name: Verify deps layer sibling links
+        if: inputs.install && steps.deps-layer.outputs.match == 'true'
+        run: node --import tsx scripts/dev/ensure-ts-autocode-links.mts
+      - name: Install dependencies
+        if: inputs.install && steps.deps-layer.outputs.match != 'true'
+        run: node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false
+      - name: Log in to GHCR for image lanes
+        if: inputs.docker
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Run lanes
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          BUCKET_LANES: ${{ inputs.lanes }}
+          BUCKET_NAME: ${{ inputs.name }}
+        run: node --experimental-strip-types --no-warnings scripts/ci/ci-lanes.mts run --lanes="$BUCKET_LANES" --bucket="$BUCKET_NAME" --out="$RUNNER_TEMP/hobo-lanes"
+      - name: Upload lane results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lanes-${{ inputs.name }}
+          path: |
+            ${{ runner.temp }}/hobo-lanes/results-*.json
+            ${{ runner.temp }}/hobo-lanes/artifacts/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Prune Turbo cache
+        id: turbo-prune
+        if: always() && !inputs.privileged
+        continue-on-error: true
+        run: node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts
+      - name: Save Turbo cache
+        if: always() && !inputs.privileged && steps.turbo-prune.outputs.save != 'false'
+        uses: $/.github/actions/turbo-cache
+        with:
+          mode: save
+          shared-run: ${{ github.event_name == 'merge_group' }}
+      - name: CI trace
+        if: always()
+        uses: $/.github/actions/ci-trace
+        with:
+          disambiguator: ${{ inputs.name }}

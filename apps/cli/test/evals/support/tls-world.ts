@@ -23,7 +23,16 @@ export interface TlsWorld {
 	close(): Promise<void>;
 }
 
+const issued = new Map<string, ReturnType<typeof issueCertificates>>();
+
 function certificates(hosts: readonly string[]) {
+	const key = [...hosts].sort().join(",");
+	const cached = issued.get(key) ?? issueCertificates(hosts);
+	issued.set(key, cached);
+	return cached;
+}
+
+function issueCertificates(hosts: readonly string[]) {
 	const dir = mkdtempSync(path.join(tmpdir(), "hobo-tls-world-"));
 	const file = (name: string) => path.join(dir, name);
 	const openssl = (...args: string[]) =>

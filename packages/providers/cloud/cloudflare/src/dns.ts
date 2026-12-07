@@ -1,5 +1,5 @@
 import type { DnsProvider, DnsRecord, DnsRecordType } from "@hobo/core";
-import { cloneAsJson, type JsonValue } from "./json.js";
+import { cloneAsJson, type JsonValue } from "@hobo/core/json";
 
 export interface CloudflareDnsProviderOptions {
 	/** API token with Zone.DNS edit. Never log. */

@@ -1,0 +1,27 @@
+{
+  "id": "release-integration",
+  "name": "HoBo release integration shard",
+  "from": [
+    ".github/workflows/release-hobo-pr.yml#release-integration",
+    ".github/workflows/release-hobo-pr.yml#release-integration-gate"
+  ],
+  "events": [
+    "pull_request",
+    "merge_group",
+    "merge_group_reused"
+  ],
+  "turbo": true,
+  "shards": 4,
+  "seconds": 180,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Self-scopes with scripts/ci/job-scope.mts (release-integration.scope.sh, exit 78); entries are this lane's files plus apps/cli/vitest.release-integration.config.ts and apps/cli/test/support/release-integration-test-files.ts (the old workflow file entry is replaced by the lane files; any .github/ change still runs via job-scope CI_INPUTS). Base is CI_BASE, matching the old HEAD^1 / merge_group.base_sha choice; empty base runs. Old job: ubuntu-24.04 (not routed), sparse RELEASE_SPARSE_PATHS checkout, submodules false, fetch-depth 2. Step timeouts kept with timeout 12m/6m. Old env HOBO_TURBO_CONCURRENCY=2 and HOBO_TEST_MAX_WORKERS=1 are left to preflight; TURBO_RUN_SUMMARY=true exported. The gate job is replaced by the Fabric gate; turbo prune/save is the bucket's. seconds is the slowest shard's time less setup at p75 over 40 successful runs of the old matrix (median 147 s, p90 199 s; p75 run 47758859168, job 146428850146)."
+}

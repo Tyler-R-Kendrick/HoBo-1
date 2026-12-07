@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { reject } from "./errors.js";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import { reject } from "./errors.js";
 
 export const STATIC_SITE_TREE_CONTRACT = "hobo.static-site-tree/v1";
 export const STATIC_SITE_MAX_TOTAL_BYTES = 1024 * 1024 * 1024;

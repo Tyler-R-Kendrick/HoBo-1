@@ -1,11 +1,7 @@
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
-export type { JsonValue } from "./json.js";
+export type { JsonValue } from "@hobo/core/json";
 
 export type FluxSourceKind = "oci" | "git";
 export type FluxTier = "community-free" | "paid-multi-instance";

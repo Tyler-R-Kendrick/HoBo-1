@@ -4,7 +4,7 @@ import type {
 	WitCodec,
 	WrpcTransport,
 } from "@hobo/core";
-import type { JsonValue } from "../json.js";
+import type { JsonValue } from "@hobo/core/json";
 
 export function createJsonWitCodec(): WitCodec {
 	return Object.freeze({

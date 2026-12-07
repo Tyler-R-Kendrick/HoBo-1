@@ -4,7 +4,7 @@ import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-} from "../json.js";
+} from "@hobo/core/json";
 import { POLICY_IR_SCHEMA_VERSION } from "../policy-ir.js";
 import { parseSemver } from "./semver.js";
 

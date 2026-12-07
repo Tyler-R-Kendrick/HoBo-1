@@ -11,14 +11,12 @@ import {
 	type TrafficRoutingCapability,
 	type TrafficRoutingPort,
 } from "@hobo/core";
+import { cloneAsJson, type JsonObject, type JsonValue } from "@hobo/core/json";
 import {
-	cloneAsJson,
 	isJsonBoolean,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
 
 export interface CloudflareBackendHealthObservation {
 	readonly backendId: string;

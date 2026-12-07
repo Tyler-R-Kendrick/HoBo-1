@@ -3,6 +3,7 @@ import {
 	parseResolveRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import { type JsonValue, parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	createDigitalOceanProvider,
@@ -10,7 +11,6 @@ import {
 	DIGITALOCEAN_DROPLET_PRODUCT_ID,
 	digitaloceanResolvers,
 } from "../src/index.js";
-import { type JsonValue, parseJsonObject } from "../src/json.js";
 
 const resolver = digitaloceanResolvers({
 	resolveCredential: async () => "fixture-access",

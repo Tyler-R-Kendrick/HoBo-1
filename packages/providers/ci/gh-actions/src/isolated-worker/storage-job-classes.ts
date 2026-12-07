@@ -66,7 +66,7 @@ const JOB_STORAGE_CLASS = {
 	"CI fabric contract guard": "light",
 	"Secret scan": "light",
 	"Pricing release contract (static)": "light",
-	"Attest GHCR images": "light",
+	"Attest GHCR OCI images": "light",
 	"Attest hobo-code GHCR image": "light",
 	"CI runner image (mise oci)": "runner_image",
 	"Main workspace plan": "light",
@@ -87,7 +87,7 @@ const JOB_STORAGE_CLASS = {
 	"Publish local deps image (non-blocking)": "deps_build",
 	"Publish GitHub Pages (site/)": "release_trunk",
 	"Build all OCI images on tag (gate publish)": "runner_image",
-	"Publish GHCR images (tagged release)": "release_trunk",
+	"Publish GHCR OCI images (tagged release)": "release_trunk",
 } as const satisfies Record<string, WorkerStorageClassName>;
 
 const JOB_STORAGE_CLASS_MAP = new Map(Object.entries(JOB_STORAGE_CLASS));

@@ -36,9 +36,10 @@
  * Reached through the `@hobo/redaction-test-harness/linear-sweep` subpath, for tests.
  */
 import {
+	cpuMs,
 	type Growth,
 	grewLinearly,
-	HANG_BACKSTOP_MS,
+	holdToBackstop,
 	LINEAR_GROWTH_LIMIT,
 	measureGrowth,
 	OperationHangError,
@@ -247,10 +248,10 @@ export type SweepResult = {
 
 function wallOnce(run: (input: string) => void, input: string): number {
 	const started = performance.now();
+	const startedCpu = cpuMs();
 	run(input);
-	const wall = performance.now() - started;
-	if (wall > HANG_BACKSTOP_MS) throw new OperationHangError(input.length, wall);
-	return wall;
+	holdToBackstop(input.length, cpuMs() - startedCpu);
+	return performance.now() - started;
 }
 
 const NEVER = /(?!)/g;
@@ -405,7 +406,7 @@ export function sweepGrowth(
 			);
 		} catch (error) {
 			if (!(error instanceof OperationHangError)) throw error;
-			result = { input: input.name, hungMs: error.wallMs };
+			result = { input: input.name, hungMs: error.cpuMs };
 		}
 		results.push(result);
 		if (options.failFast && offends(result)) break;
@@ -524,7 +525,7 @@ export function assertInputLinear(
 		);
 	} catch (error) {
 		if (!(error instanceof OperationHangError)) throw error;
-		result = { input: name, hungMs: error.wallMs };
+		result = { input: name, hungMs: error.cpuMs };
 	}
 	if (offends(result)) throw new SweepGrowthError([result]);
 	return result;

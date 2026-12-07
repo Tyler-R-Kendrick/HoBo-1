@@ -1,6 +1,6 @@
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { run } from 'node:test';
 
 type Edit = { file: 'route-runner.mts' | 'runner-routing.mts' | 'pool-routing.mts' | 'pick-job.mts' | 'pool-authorization.ts'; find: string; replace: string };
 type Regression = { name: string; fix: string; was?: string; bug: string; edits: Edit[] };
@@ -45,10 +45,22 @@ function copyTree(dir: string, edits: readonly Edit[]) {
   }
 }
 
-function run(dir: string, names: readonly string[]) {
-  const args = ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-reporter=spec'];
-  args.push(...names.map((name) => path.join(dir, 'scripts', 'test', propertyFile(name))));
-  return spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+type Tally = { pass: number; fail: number; errors: string[] };
+
+async function runAll(files: readonly string[]) {
+  const tallies = new Map<string, Tally>(files.map((file) => [file, { pass: 0, fail: 0, errors: [] }]));
+  for await (const event of run({ files: [...files], isolation: 'none', concurrency: false })) {
+    if (event.type !== 'test:pass' && event.type !== 'test:fail') continue;
+    if ((event.data.details as { type?: string }).type === 'suite') continue;
+    const tally = event.data.file === undefined ? undefined : tallies.get(event.data.file);
+    if (!tally) continue;
+    if (event.type === 'test:pass') tally.pass++;
+    else {
+      tally.fail++;
+      tally.errors.push(`${event.data.name}: ${String((event.data.details as { error?: unknown }).error)}`);
+    }
+  }
+  return tallies;
 }
 
 let failed = false;
@@ -67,15 +79,18 @@ for (const name of properties)
 try {
   const baseline = path.join(scratch, 'baseline');
   copyTree(baseline, []);
-  const clean = run(baseline, properties);
-  if (clean.status !== 0 || !/ℹ fail 0/u.test(clean.stdout) || !new RegExp(`ℹ pass ${properties.length}\\b`, 'u').test(clean.stdout))
-    fail(`FAIL the regression properties do not all pass on the current code\n${clean.stdout.slice(-4000)}`);
-  for (const row of REGRESSIONS.filter((candidate) => properties.includes(candidate.name))) {
-    const dir = path.join(scratch, row.name);
-    copyTree(dir, row.edits);
-    const mutant = run(dir, [row.name]);
-    const ran = /ℹ pass 0\b/u.test(mutant.stdout) && /ℹ fail [1-9]/u.test(mutant.stdout);
-    if (mutant.status === 0 || !ran) fail(`FAIL ${row.name} (${row.fix}): the property ${ran ? 'still passes' : 'did not run'} with the fix reverted`);
+  const cleanFiles = properties.map((name) => path.join(baseline, 'scripts', 'test', propertyFile(name)));
+  const rows = REGRESSIONS.filter((candidate) => properties.includes(candidate.name));
+  const mutantFile = (row: Regression) => path.join(scratch, row.name, 'scripts', 'test', propertyFile(row.name));
+  for (const row of rows) copyTree(path.join(scratch, row.name), row.edits);
+  const tallies = await runAll([...cleanFiles, ...rows.map(mutantFile)]);
+  const broken = cleanFiles.filter((file) => tallies.get(file)?.fail !== 0 || tallies.get(file)?.pass === 0);
+  if (broken.length > 0)
+    fail(`FAIL the regression properties do not all pass on the current code\n${broken.map((file) => `${path.basename(file)}: ${tallies.get(file)?.errors.join('\n') || 'no test ran'}`).join('\n')}`);
+  for (const row of rows) {
+    const tally = tallies.get(mutantFile(row));
+    const ran = tally !== undefined && tally.pass === 0 && tally.fail > 0;
+    if (!ran) fail(`FAIL ${row.name} (${row.fix}): the property ${tally !== undefined && tally.pass > 0 ? 'still passes' : 'did not run'} with the fix reverted`);
     else console.log(`PASS ${row.name} (${row.fix}): fails with the fix reverted — ${row.bug}`);
   }
 } finally {

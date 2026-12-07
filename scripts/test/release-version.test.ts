@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { applyScopeToManifest } from "../release/npm-publish-scope.mts";
 import {
 	ghcrImageTags,
 	npmDistTagFromSemver,
@@ -10,6 +9,7 @@ import {
 	stagingSemverFromRef,
 	tryParseReleaseRef,
 } from "../lib/release-version.mts";
+import { applyScopeToManifest } from "../release/npm-publish-scope.mts";
 
 const ALPHA = "0.0.0-alpha.0";
 
@@ -118,7 +118,11 @@ describe("GHCR tags for prereleases", () => {
 
 	it("selects train-specific images", () => {
 		expect(releaseImageIdsForTrain("sdk")).toEqual(["hobo-sdk"]);
-		expect(releaseImageIdsForTrain("cli")).toEqual(["hobo-cli", "hobo-mcp"]);
+		expect(releaseImageIdsForTrain("cli")).toEqual([
+			"hobo-cli",
+			"hobo-mcp",
+			"hobo-wasm-toolchain",
+		]);
 	});
 });
 

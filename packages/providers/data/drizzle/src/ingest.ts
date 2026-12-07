@@ -6,8 +6,6 @@ import {
 	type SchemaIr,
 	type SchemaTable,
 } from "@hobo/core";
-import { DrizzleAdapterError } from "./errors.js";
-import { type DrizzleImpedanceFinding, sortImpedance } from "./impedance.js";
 import {
 	cloneAsJson,
 	isJsonBigInt,
@@ -17,7 +15,9 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { DrizzleAdapterError } from "./errors.js";
+import { type DrizzleImpedanceFinding, sortImpedance } from "./impedance.js";
 import { compareText } from "./order.js";
 import {
 	asRecord,

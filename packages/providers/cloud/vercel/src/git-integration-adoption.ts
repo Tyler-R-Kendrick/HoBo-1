@@ -23,13 +23,9 @@
 // `dpl_` id, so the id adopted is GitHub's deployment record id, and the
 // Vercel inspector URL when the status names one.
 
-import type { JsonValue } from "./json.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-} from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json";
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
 
 export type VercelGitDeploymentState =
 	| "QUEUED"

@@ -10,12 +10,12 @@ import type {
 	ProviderClient,
 	ResourcePlan,
 } from "@hobo/core";
+import { parseJsonObject } from "@hobo/core/json";
 import {
 	EQUIVALENCE_CLASSES,
 	INITIAL_CAPABILITY_PORTS,
 	type InitialCapabilityPort,
 } from "./equivalence.js";
-import { parseJsonObject } from "./json.js";
 import {
 	CLOUDFLARE_PROVIDER_ID,
 	publishCapabilityManifest,

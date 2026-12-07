@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { request } from "node:http";
 import { inspect } from "node:util";
+import type { JsonValue } from "@hobo/core/json";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import { vi } from "vitest";
 import {
@@ -12,7 +13,6 @@ import {
 	SecretStoreConnectorError,
 	secretCaptureSpec,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 /** The form's own sealing function, run from the exact source the page embeds. */
 type Seal = (

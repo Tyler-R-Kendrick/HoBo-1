@@ -5,6 +5,8 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { ResolverError } from "@hobo/core";
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	CLOUDFLARE_CRON_TRIGGERS_PRODUCT_ID,
@@ -20,12 +22,6 @@ import {
 	guardedCloudflareTransport,
 	redactCloudflareText,
 } from "../src/index.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-	parseJsonValue,
-} from "../src/json.js";
 
 const ACCOUNT_ID = "acct-1234";
 const CREDENTIAL_REF = "owner://CLOUDFLARE_API_TOKEN";

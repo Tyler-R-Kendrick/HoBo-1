@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
 
 import type { EventEnvelope } from "@hobo/core";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	type JsonValue as PlanJsonValue,
 	parseResourcePlan,
 	ResourcePlanError,
 } from "@hobo/manifest-plan";
-
 import { CLOUD_EVENTS } from "../events.js";
-import { isJsonArray, isJsonObject, isJsonString } from "../json.js";
 import type { DeploymentPlan, ResourcePlan } from "../plan-types.js";
 
 export type DeploymentMode = "incremental" | "complete";

@@ -26,13 +26,14 @@ import {
 	ResolverError,
 	type ResourceResolver,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json-value";
 import { createHostAssetClient } from "./client.js";
 import {
 	instrumentResolvers,
 	type ResolverTelemetryOptions,
 } from "./delivery-coverage.js";
 import { BrowserWasmProviderError } from "./errors.js";
-import { isJsonString, type JsonValue } from "./json.js";
 import type { GuestManifest, HostCapabilities } from "./manifest.js";
 import type { HostAssetTransport } from "./transport.js";
 

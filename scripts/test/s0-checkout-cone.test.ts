@@ -169,11 +169,9 @@ describe("Main full gate S0 sparse checkout", () => {
 		const preflight = mainGate.indexOf(
 			"uses: $/.github/actions/ci-runner-preflight",
 		);
-		const link = mainGate.indexOf("name: Link deps layer");
-		const install = mainGate.indexOf("name: Install dependencies");
+		const depsLayer = mainGate.indexOf("uses: $/.github/actions/deps-layer");
 		expect(fetch).toBeGreaterThan(preflight);
-		expect(link).toBeGreaterThan(fetch);
-		expect(install).toBeGreaterThan(fetch);
+		expect(depsLayer).toBeGreaterThan(fetch);
 		expect(mainGate).toContain(
 			"external/ts-autocode/packages/grounding/package.json",
 		);

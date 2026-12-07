@@ -1,3 +1,4 @@
+import type { JsonValue } from "@hobo/core/json";
 import {
 	assertDriverProgram,
 	CONVEX_DRIVER,
@@ -7,7 +8,6 @@ import {
 	type DriverResource,
 } from "./driver-program.js";
 import { EQUIVALENCE_CLASSES } from "./equivalence.js";
-import type { JsonValue } from "./json.js";
 import { CONVEX_PROVIDER_ID } from "./manifest.js";
 import type { ResourcePlan } from "./types.js";
 

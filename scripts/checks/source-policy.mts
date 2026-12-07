@@ -2,9 +2,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
 	closeSync,
+	lstatSync,
 	mkdtempSync,
 	openSync,
 	readFileSync,
+	readlinkSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -269,6 +271,7 @@ function untrackedFiles(mode: Mode): string[] {
 function contents(mode: Mode, file: string): string {
 	if (mode.kind === "staged") return git(["show", `:${file}`]);
 	if (mode.kind === "base") return git(["show", `HEAD:${file}`]);
+	if (lstatSync(file).isSymbolicLink()) return readlinkSync(file);
 	return readFileSync(file, "utf8");
 }
 

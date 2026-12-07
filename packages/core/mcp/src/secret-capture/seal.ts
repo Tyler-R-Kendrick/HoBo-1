@@ -22,12 +22,12 @@ import {
 	type KeyObject,
 } from "node:crypto";
 import { fromJson } from "@bufbuild/protobuf";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	type SecretCaptureKey,
 	type SecretCaptureSealed,
 	SecretCaptureSealedSchema,
 } from "../_generated/secret_capture_pb.js";
-import type { JsonValue } from "../json.js";
 import { SecretCaptureError } from "./errors.js";
 
 // public-contract: the HKDF info string the form and the server both use.

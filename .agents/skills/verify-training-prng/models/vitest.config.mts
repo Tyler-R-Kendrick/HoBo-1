@@ -1,1 +1,1 @@
-export default { test: { include: ['test/prng-contract.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/prng-contract.test.ts'] } };

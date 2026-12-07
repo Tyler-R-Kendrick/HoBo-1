@@ -1,10 +1,10 @@
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 import {
 	type BoundaryContract,
 	type CompatibilityReason,
 	checkCompatibility,
 	parseBoundaryContract,
 } from "./contract-ir.js";
-import { isJsonString, type JsonValue } from "./json.js";
 
 // public-contract: can-deploy compatibility gate schema version.
 export const CAN_DEPLOY_SCHEMA_VERSION = "hobo.can-deploy/v1";

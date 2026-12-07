@@ -1,4 +1,4 @@
-import { isJsonNumber, isJsonString, type JsonValue } from "../json.js";
+import { isJsonNumber, isJsonString, type JsonValue } from "@hobo/core/json";
 
 export type RuntimeErrorKind =
 	| "retryable"

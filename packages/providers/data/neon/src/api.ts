@@ -5,13 +5,10 @@
  * (checked 2026-08-08). Every field the driver relies on is checked here once;
  * downstream code sees {@link NeonDatabaseResponse} and never a bag of unknowns.
  */
+
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { NeonProviderError, redactProviderText } from "./errors.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 
 export const NEON_DATABASE_STATUSES = [
 	"UNCLAIMED",

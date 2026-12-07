@@ -1,6 +1,6 @@
 import type { EventEnvelope, EventStore } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import { CLOUD_EVENTS } from "../events.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import { collectStream } from "../store/index.js";
 
 export class DeploymentHistoryScopeError extends Error {

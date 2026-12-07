@@ -7,6 +7,8 @@
  */
 import { readFileSync } from "node:fs";
 import type { HttpTransport, TransportRequest } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	NPM_PACKAGE_VERSION_PRODUCT_ID,
@@ -14,7 +16,6 @@ import {
 	NpmVersionConflictError,
 	npmResolverRegistry,
 } from "../src/index.js";
-import { isJsonObject, isJsonString, type JsonValue } from "../src/json.js";
 import {
 	digestOf,
 	ID_TOKEN,

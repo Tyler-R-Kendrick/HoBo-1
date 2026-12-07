@@ -22,6 +22,7 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import { isJsonString, type JsonObject, type JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	guardedKubernetesTransport,
@@ -39,7 +40,6 @@ import {
 	kubernetesResolvers,
 	RESOLVER_ALLOWED_PATH_PREFIXES,
 } from "../src/index.js";
-import { isJsonString, type JsonObject, type JsonValue } from "../src/json.js";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 const pact = JSON.parse(

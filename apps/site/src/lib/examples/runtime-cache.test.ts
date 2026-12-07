@@ -24,12 +24,12 @@ describe("browser WIT runtime cache", () => {
 			const root = await mkdtemp(path.join(tmpdir(), "hobo-runtime-cache-"));
 			temporaryRoots.push(root);
 			const assets = {
-				"station.component.wasm": new Uint8Array([0, 97, 115, 109]),
 				"station.core.wasm": new Uint8Array([1, 2, 3]),
 				"station.js": new TextEncoder().encode("export const ready = true;"),
 			};
 			const sourceDigest = digest(new TextEncoder().encode("guest source"));
 			const buildDigest = digest(new TextEncoder().encode("build inputs"));
+			const componentDigest = digest(new Uint8Array([0, 97, 115, 109]));
 			const toolchain = { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" };
 			await Promise.all(
 				Object.entries(assets).map(([name, bytes]) =>
@@ -40,7 +40,7 @@ describe("browser WIT runtime cache", () => {
 				path.join(root, "manifest.json"),
 				JSON.stringify({
 					schemaVersion: "hobo.browser-wit-runtime/v1",
-					componentDigest: digest(assets["station.component.wasm"]),
+					componentDigest,
 					sourceDigest,
 					buildDigest,
 					witWorld: "hobo:try/browser-station@0.1.0",
@@ -54,7 +54,7 @@ describe("browser WIT runtime cache", () => {
 			);
 
 			expect(await reuseVerifiedRuntime(root, { sourceDigest, buildDigest, toolchain })).toBe(
-				digest(assets["station.component.wasm"]),
+				componentDigest,
 			);
 			const original = await readFile(path.join(root, tamperedAsset));
 			await writeFile(path.join(root, tamperedAsset), Buffer.concat([original, Buffer.from([0])]));
@@ -71,7 +71,6 @@ describe("browser WIT runtime cache", () => {
 		const sourceDigest = digest(new TextEncoder().encode("guest source"));
 		const buildDigest = digest(new TextEncoder().encode("wit A"));
 		const toolchain = { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" };
-		await writeFile(path.join(root, "station.component.wasm"), component);
 		await writeFile(path.join(root, "station.js"), station);
 		await writeFile(
 			path.join(root, "manifest.json"),
@@ -83,9 +82,8 @@ describe("browser WIT runtime cache", () => {
 				buildDigest,
 				witWorld: "hobo:try/browser-station@0.1.0",
 				toolchain,
-				assets: ["station.component.wasm", "station.js"],
+				assets: ["station.js"],
 				assetDigests: {
-					"station.component.wasm": digest(component),
 					"station.js": digest(station),
 				},
 			}),

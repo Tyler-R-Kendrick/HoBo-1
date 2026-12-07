@@ -11,7 +11,7 @@ import {
 	type RoutingRule,
 	type TrafficRoutingPort,
 } from "@hobo/core";
-import { cloneAsJson } from "../json.js";
+import { cloneAsJson } from "@hobo/core/json";
 
 export interface SimpleTrafficRouting extends TrafficRoutingPort {
 	readonly provider: "simple";

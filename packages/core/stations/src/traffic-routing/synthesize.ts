@@ -7,7 +7,7 @@ import {
 	type RoutingWeightStrategy,
 	type TenantId,
 } from "@hobo/core";
-import { cloneAsJson } from "../json.js";
+import { cloneAsJson } from "@hobo/core/json";
 
 export type RoutingTopology = Readonly<{
 	service: string;

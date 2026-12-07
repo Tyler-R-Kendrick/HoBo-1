@@ -8,10 +8,12 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 const workflow = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
+const lanes = resolve("scripts/ci/lanes");
+const NOT_NEEDED = 78;
 
 function job(name: string): string {
 	const lines = workflow.split("\n");
@@ -29,10 +31,13 @@ function shellForStep(block: string, name: string): string {
 		.slice(start)
 		.match(/\n {8}run: \|\n((?: {10}[^\n]*\n?)+)/u);
 	assert.ok(match?.[1] !== undefined, `missing shell for ${name}`);
-	return match[1]
-		.replace(/^ {10}/gmu, "")
-		.replaceAll("${{ github.event_name }}", "pull_request");
+	return match[1].replace(/^ {10}/gmu, "");
 }
+
+const laneBase = shellForStep(
+	job("route"),
+	"Resolve the base the lanes compare with",
+);
 
 describe("a PR's own changes, against the base its merge commit was made on", () => {
 	let repo: string;
@@ -54,16 +59,32 @@ describe("a PR's own changes, against the base its merge commit was made on", ()
 		git("merge", "-q", "--no-ff", "--no-edit", "pr");
 		return { eventBase, mainTip, prHead };
 	};
-	const run = (step: string, env: Record<string, string>) => {
-		const output = join(repo, ".output");
-		const result = spawnSync("bash", ["-c", step], {
+	const bash = (script: string, env: Record<string, string>) =>
+		spawnSync("bash", ["-c", script], {
 			cwd: repo,
 			encoding: "utf8",
-			env: { ...process.env, ...env, GITHUB_OUTPUT: output },
+			env: {
+				...process.env,
+				GITHUB_EVENT_NAME: "pull_request",
+				EVENT_NAME: "pull_request",
+				CI_BASE: "",
+				...env,
+			},
 		});
+	const routeBase = (env: Record<string, string>) => {
+		const output = join(repo, ".output");
+		const result = bash(laneBase, { ...env, GITHUB_OUTPUT: output });
 		assert.equal(result.status, 0, result.stderr);
 		return readFileSync(output, "utf8");
 	};
+	const lanePrBase = (env: Record<string, string>) => {
+		const result = bash(`source "${lanes}/lib/bases.sh"; lane_pr_base`, env);
+		assert.equal(result.status, 0, result.stderr);
+		return result.stdout;
+	};
+	const depsImageScope = (base: string) =>
+		bash(`bash "${lanes}/ci-deps-image.scope.sh"`, { CI_BASE: base }).status;
+	const baseOf = (output: string) => output.replace(/^base=|\n$/gu, "");
 
 	beforeEach(() => {
 		repo = mkdtempSync(join(tmpdir(), "hobo-pr-diff-base-"));
@@ -75,47 +96,37 @@ describe("a PR's own changes, against the base its merge commit was made on", ()
 
 	it("does not build the deps image for a PR that left its inputs alone", () => {
 		const { eventBase, prHead } = mergeRef("packages/ci/agent/src/agent.ts");
-		const scope = shellForStep(
-			job("ci-deps-image"),
-			"Limit PR builds to deps image inputs",
+		const base = baseOf(
+			routeBase({ PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
 		);
-		assert.equal(
-			run(scope, { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
-			"run=false\n",
-		);
+		assert.equal(depsImageScope(base), NOT_NEEDED);
+		assert.equal(depsImageScope(eventBase), 0);
 	});
 
 	it("builds it for a PR that changed one", () => {
 		const { eventBase, prHead } = mergeRef("scripts/ci/deps-layer.mts");
-		const scope = shellForStep(
-			job("ci-deps-image"),
-			"Limit PR builds to deps image inputs",
+		const base = baseOf(
+			routeBase({ PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
 		);
-		assert.equal(
-			run(scope, { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
-			"run=true\n",
-		);
+		assert.equal(depsImageScope(base), 0);
 	});
 
 	it("bases the affected set on the merge commit's first parent", () => {
 		const { eventBase, mainTip, prHead } = mergeRef(
 			"packages/ci/agent/src/agent.ts",
 		);
-		const base = shellForStep(job("pr_gate_plan"), "Resolve Turbo SCM base");
-		assert.equal(
-			run(base, { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
-			`base=${mainTip}\n`,
-		);
+		const env = { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead };
+		assert.equal(routeBase(env), `base=${mainTip}\n`);
+		assert.equal(lanePrBase(env), `${mainTip}\n`);
+		assert.equal(lanePrBase({ ...env, CI_BASE: mainTip }), `${mainTip}\n`);
 	});
 
 	it("falls back to the event's base for any other merge commit at HEAD", () => {
 		const { eventBase, prHead } = mergeRef("packages/ci/agent/src/agent.ts");
 		git("checkout", "-q", "pr");
 		git("merge", "-q", "--no-ff", "--no-edit", "main");
-		const base = shellForStep(job("pr_gate_plan"), "Resolve Turbo SCM base");
-		assert.equal(
-			run(base, { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
-			`base=${eventBase}\n`,
-		);
+		const env = { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead };
+		assert.equal(routeBase(env), `base=${eventBase}\n`);
+		assert.equal(lanePrBase(env), `${eventBase}\n`);
 	});
 });

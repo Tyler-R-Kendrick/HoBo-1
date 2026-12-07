@@ -1,10 +1,10 @@
-import { BROKER_EVENTS, type BrokerEvent, brokerEvent } from "./events.js";
 import {
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { BROKER_EVENTS, type BrokerEvent, brokerEvent } from "./events.js";
 import { BrokerParseError } from "./policies.js";
 
 // domain-view: approved broker input state; wire form is BrokerEnvironment in data-models/broker.proto.

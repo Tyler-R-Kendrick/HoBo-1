@@ -13,8 +13,8 @@
  * is honoured rather than re-stamped.
  */
 
+import { isJsonObject, type JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, type JsonObject } from "../src/json.js";
 
 import {
 	KUBERNETES_EVENT_STORE_RESOLVER_ID,

@@ -4,7 +4,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import { BrokerParseError } from "./policies.js";
 
 // Anonymous-to-owned resolution evidence (ADR-0151). A guest deployment is

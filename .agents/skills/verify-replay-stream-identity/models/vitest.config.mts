@@ -1,1 +1,1 @@
-export default { test: { include: ['test/replay/stream-identity.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/replay/stream-identity.test.ts'] } };

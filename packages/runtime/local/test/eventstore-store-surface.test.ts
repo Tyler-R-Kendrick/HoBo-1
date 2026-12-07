@@ -2,13 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OptimisticSequenceConflictError } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	createManualClock,
 	createRuntimeLocalEventStore,
 } from "../src/eventstore/eventstore.js";
-import type { JsonValue } from "../src/json.js";
 
 interface AppendOverrides {
 	readonly [field: string]: JsonValue | undefined;

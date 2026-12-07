@@ -16,15 +16,9 @@ describe("HoBo CI Fabric concurrency", () => {
   cancel-in-progress: \${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}`);
 	});
 
-	it("does not put PR sidecars in a shared canceling group", () => {
+	it("does not put the PR lane jobs in a shared canceling group", () => {
 		expect(workflow).not.toContain("pr-sidecar");
-		for (const id of [
-			"ci-deps-image",
-			"pr-offpath",
-			"data-live",
-			"ci-guard",
-			"secret-scan",
-		]) {
+		for (const id of ["route", "lanes", "lanes-privileged", "pr-gate"]) {
 			const block = new RegExp(
 				`\\n  ${id}:\\n([\\s\\S]*?)(?=\\n  [a-z][a-z0-9-]+:\\n|$)`,
 				"u",

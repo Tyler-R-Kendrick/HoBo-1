@@ -1,4 +1,5 @@
-import { isJsonNumber, type JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core";
+import { isJsonNumber } from "@hobo/core/json";
 import { CliError } from "../shell/errors.js";
 
 export type BuildErrorCode =

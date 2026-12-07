@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -227,6 +230,28 @@ describe("workspace test shards", () => {
 });
 
 describe("workspace test shards on this repository", () => {
+	it("keeps CLI test file filters unambiguous", () => {
+		const prefix = "apps/cli/";
+		const files = [...readRepo().files]
+			.filter(
+				(file) =>
+					file.startsWith(prefix) &&
+					/\.(?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/u.test(file),
+			)
+			.map((file) => file.slice(prefix.length).toLocaleLowerCase());
+		assert.equal(
+			new Set(files).size,
+			files.length,
+			"case-insensitive test paths must be unique",
+		);
+		for (const selected of files)
+			for (const candidate of files)
+				if (candidate !== selected)
+					assert.ok(
+						!candidate.includes(selected),
+						`${selected} also matches ${candidate}`,
+					);
+	});
 	it("carries every workspace turbo would test in exactly one shard", () => {
 		const tasks = turboTestGraph([]);
 		const tested = [
@@ -407,6 +432,103 @@ describe("vitest file shards of a heavy whole suite", () => {
 		if (part.mode !== "scoped") return;
 		assert.deepEqual(part.subsets.get("apps/cli"), ["test/h1.test.ts"]);
 		assert.equal(part.vitestShards, undefined);
+		assert.equal(
+			planShardCount(subset, 8, {
+				durations: { defaultSeconds: 200, seconds: durations.seconds },
+				repo: heavy,
+			}),
+			1,
+		);
+	});
+
+	it("splits a large selected subset without adding tests or running it unsharded", () => {
+		const files = ["test/h1.test.ts", "test/h2.test.ts", "test/h3.test.ts"];
+		const subset: TestPlan = {
+			mode: "scoped",
+			full: [],
+			subsets: new Map([["apps/cli", files]]),
+			skipped: [],
+		};
+		assert.equal(planShardCount(subset, 8, { durations, repo: heavy }), 3);
+		const parts = [0, 1, 2].map((index) =>
+			shardTestPlan(
+				subset,
+				heavy.workspaces,
+				index,
+				3,
+				durations,
+				undefined,
+				heavy,
+			),
+		);
+		const indexes = parts.flatMap((part) =>
+			part.mode === "scoped"
+				? (part.vitestShards?.get("apps/cli")?.indexes ?? [])
+				: [],
+		);
+		assert.deepEqual(indexes.sort(), [0, 1, 2]);
+		for (const part of parts) {
+			assert.equal(part.mode, "scoped");
+			if (part.mode !== "scoped") throw new Error("expected scoped plan");
+			assert.deepEqual(part.subsets.get("apps/cli"), files);
+			const commands = planCommands(
+				part,
+				[],
+				"1",
+				() => [],
+				undefined,
+				() => "vitest run",
+			);
+			assert.equal(commands.length, 1);
+			assert.ok(commands[0]?.some((arg) => /^--shard=[123]\/3$/u.test(arg)));
+			for (const file of files) assert.ok(commands[0]?.includes(file));
+		}
+	});
+
+	it("executes each selected file exactly once across real Vitest shards", () => {
+		const root = mkdtempSync(join(tmpdir(), "hobo selected tests "));
+		try {
+			const config = join(root, "vitest.config.mjs");
+			writeFileSync(
+				config,
+				'export default { test: { globals: true, include: ["*.test.ts"], maxWorkers: 1, fileParallelism: false } };\n',
+			);
+			const files = ["one.test.ts", "two.test.ts", "three.test.ts"];
+			for (const file of files)
+				writeFileSync(
+					join(root, file),
+					`test(${JSON.stringify(file)}, () => {});\n`,
+				);
+			const ran: string[] = [];
+			for (let index = 1; index <= 3; index++) {
+				const report = join(root, `result-${index}.json`);
+				const result = spawnSync(
+					"pnpm",
+					[
+						"exec",
+						"vitest",
+						"run",
+						"--config",
+						config,
+						"--root",
+						root,
+						"--reporter=json",
+						`--outputFile=${report}`,
+						`--shard=${index}/3`,
+						...files,
+					],
+					{ encoding: "utf8", timeout: 30_000 },
+				);
+				assert.equal(result.status, 0, result.stderr);
+				const output = JSON.parse(readFileSync(report, "utf8")) as {
+					testResults: { name: string }[];
+				};
+				ran.push(...output.testResults.map((item) => basename(item.name)));
+			}
+			assert.deepEqual(ran.sort(), files.sort());
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("plans enough shards for the file shards of one heavy suite", () => {

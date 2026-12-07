@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	createHostAssetClient,
 	createUnavailableRuntime,
@@ -15,15 +24,6 @@ import {
 	provisionGuest,
 	releaseGuest,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 import type { HostAssetTransport, TransportRequest } from "../src/transport.js";
 
 const HOST_ORIGIN = "https://try-site.browser-wasm.hobo.localhost";

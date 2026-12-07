@@ -13,11 +13,11 @@ import {
 	type WrpcLinkPort,
 	type WrpcTransport,
 } from "@hobo/core";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 import {
 	DeadlineExceededError,
 	MembraneBackpressureError,
 } from "../failure/taxonomy.js";
-import { isJsonObject, isJsonString, type JsonValue } from "../json.js";
 import { createInProcessTransport } from "./in-process-transport.js";
 import { negotiateWireVersion } from "./wire-version.js";
 

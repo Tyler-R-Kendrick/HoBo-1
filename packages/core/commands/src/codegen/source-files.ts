@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 import { CodegenError, type CodegenLayout } from "./types.js";
 
 const TYPESCRIPT_SOURCE = /\.(?:ts|tsx|mts|cts)$/u;
@@ -60,7 +61,7 @@ function leavesJsxUnknown(diagnostic: ts.Diagnostic): boolean {
 	return (
 		INVALID_VALUE.has(diagnostic.code) &&
 		/'(?:--)?jsx'/u.test(
-			ts.flattenDiagnosticMessageText(diagnostic.messageText, " "),
+			typescript.flattenDiagnosticMessageText(diagnostic.messageText, " "),
 		)
 	);
 }
@@ -69,22 +70,28 @@ export function preservesJsx(projectRoot: string): boolean {
 	const configFile = join(projectRoot, "tsconfig.json");
 	if (!existsSync(configFile)) return false;
 	const problems: ts.Diagnostic[] = [];
-	const parsed = ts.getParsedCommandLineOfConfigFile(configFile, undefined, {
-		...ts.sys,
-		readDirectory: () => [],
-		onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
-			problems.push(diagnostic);
+	const parsed = typescript.getParsedCommandLineOfConfigFile(
+		configFile,
+		undefined,
+		{
+			...typescript.sys,
+			readDirectory: () => [],
+			onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
+				problems.push(diagnostic);
+			},
 		},
-	});
+	);
 	if (parsed !== undefined) {
 		problems.push(
-			...ts.getConfigFileParsingDiagnostics(parsed).filter(leavesJsxUnknown),
+			...typescript
+				.getConfigFileParsingDiagnostics(parsed)
+				.filter(leavesJsxUnknown),
 		);
 	}
 	if (parsed === undefined || problems.length > 0) {
 		const messages = problems.map(
 			(diagnostic) =>
-				`TS${diagnostic.code} ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
+				`TS${diagnostic.code} ${typescript.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
 		);
 		throw new CodegenError(
 			"HOBO_CODEGEN_SOURCE_PARSE",
@@ -92,5 +99,5 @@ export function preservesJsx(projectRoot: string): boolean {
 			{ file: "tsconfig.json", problems: messages },
 		);
 	}
-	return parsed.options.jsx === ts.JsxEmit.Preserve;
+	return parsed.options.jsx === typescript.JsxEmit.Preserve;
 }

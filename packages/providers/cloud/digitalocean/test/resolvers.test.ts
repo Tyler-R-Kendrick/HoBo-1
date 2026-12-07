@@ -24,6 +24,11 @@ import {
 	parseResolveRequest,
 	ResolverError,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	DIGITALOCEAN_API_HOST,
@@ -46,11 +51,6 @@ import {
 	guardedSpacesTransport,
 	redactDigitalOceanText,
 } from "../src/index.js";
-import {
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 const pact = JSON.parse(

@@ -1,0 +1,26 @@
+{
+  "id": "scripts-tests",
+  "name": "Scripts tests",
+  "from": ".github/workflows/hobo-ci.yml#scripts-tests",
+  "events": [
+    "pull_request",
+    "merge_group"
+  ],
+  "turbo": true,
+  "shards": 4,
+  "seconds": 215,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": true,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 40,
+  "notes": "Attestation job id scripts-tests. scripts-tests.scope.sh runs scripts/ci/scripts-test-selection.mts on the diff: it picks the scripts tests the change touches (shards by count, 78 when none) or every test, and the lane script runs only that list. seconds is a full shard. Needs a detached HEAD (old job detached it). python from mise is put on PATH inside the lane. On merge_group the old job also skipped when route pr-fabric-green == 'true'.",
+  "jobs": [
+    "scripts-tests"
+  ]
+}

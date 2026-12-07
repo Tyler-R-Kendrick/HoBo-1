@@ -75,8 +75,6 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
-import { parseDeploymentRecord } from "./api.js";
-import { redactClusterText } from "./errors.js";
 import {
 	isJsonObject,
 	isJsonString,
@@ -84,7 +82,9 @@ import {
 	type JsonObject,
 	type JsonValue,
 	type StringBag,
-} from "./json.js";
+} from "@hobo/core/json";
+import { parseDeploymentRecord } from "./api.js";
+import { redactClusterText } from "./errors.js";
 import { PROVIDER_TARGET } from "./options.js";
 import {
 	guardedKubernetesTransport,

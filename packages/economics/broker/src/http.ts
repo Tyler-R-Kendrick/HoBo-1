@@ -1,6 +1,4 @@
 import { createServer, type Server } from "node:http";
-import type { HoboBroker } from "./broker.js";
-import { parseGuestResolutionEvidence } from "./guest-evidence.js";
 import {
 	cloneAsJson,
 	isJsonNumber,
@@ -8,7 +6,9 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import type { HoboBroker } from "./broker.js";
+import { parseGuestResolutionEvidence } from "./guest-evidence.js";
 import { BrokerParseError } from "./policies.js";
 import { REJECTION_MATRIX } from "./rejections.js";
 import {

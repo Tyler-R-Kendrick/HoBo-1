@@ -9,11 +9,11 @@ import type {
 	TrafficRoutingPort,
 } from "@hobo/core";
 import { parseRoutingPlan, parseRoutingPlanId } from "@hobo/core";
+import { cloneAsJson, type JsonValue, parseJsonValue } from "@hobo/core/json";
 import {
 	type RoutingControlStateRecord,
 	RoutingControlStateRecordSchema,
 } from "../_generated/routing_control_pb.js";
-import { cloneAsJson, type JsonValue, parseJsonValue } from "../json.js";
 import {
 	type CutoverHealthGate,
 	type CutoverPrecondition,

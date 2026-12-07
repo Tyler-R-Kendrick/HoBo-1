@@ -1,4 +1,5 @@
 import { createClaimableOperationKeyDeriver } from "@hobo/core";
+import { parseJsonValue } from "@hobo/core/json";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +8,6 @@ import {
 } from "../src/client.js";
 import { createNeonClaimableDatabaseDriver } from "../src/driver.js";
 import { NeonProviderError } from "../src/errors.js";
-import { parseJsonValue } from "../src/json.js";
 import {
 	assertNoCredentialMaterial,
 	NEON_BINDING_PROFILE_REFS,

@@ -1,11 +1,10 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { createBoundaryContract } from "../src/contract-ir.js";
 import {
 	describeContractEffects,
 	formatContractDescribe,
 } from "../src/describe.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	createPermissiveDefaultPack,
 	definePolicyRule,

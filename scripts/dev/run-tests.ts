@@ -9,6 +9,7 @@ import { nodeTestArguments } from "../lib/node-test-arguments.ts";
 import {
 	gitLsFiles,
 	isNodeTestFile,
+	readFilesFrom,
 	readShard,
 	rootUnitPatterns,
 	selectShard,
@@ -78,7 +79,11 @@ if (!patterns) {
 }
 
 const nodeTestFiles = new Set<string>();
-const selectedFiles = gitLsFiles(patterns).filter((file) => {
+const only = readFilesFrom(process.argv.slice(2));
+const listedFiles = gitLsFiles(patterns).filter(
+	(file) => only === undefined || only.has(file),
+);
+const selectedFiles = listedFiles.filter((file) => {
 	if (file.endsWith(".feature")) return false;
 	if (isNodeTestFile(file)) {
 		nodeTestFiles.add(file);

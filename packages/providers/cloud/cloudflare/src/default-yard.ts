@@ -33,9 +33,8 @@
  */
 
 import { type CapabilitySlot, type SlotBinding, slotBinding } from "@hobo/core";
-
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import { CLOUDFLARE_PROVIDER_TARGET } from "./hello-bindle.js";
-import { type JsonObject, parseJsonObject } from "./json.js";
 import { cronTriggers, d1, kv, pages, queues, r2, workers } from "./slots.js";
 
 /**

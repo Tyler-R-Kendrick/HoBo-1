@@ -11,18 +11,16 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
-import { parseSecretRef } from "@hobo/secrets-locators";
-import { vercelPreviewBranch } from "./git-branch.js";
-import { parseVercelGitEnvironment } from "./git-deployment-environment.js";
 import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	parseJsonObject,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
+import { parseSecretRef } from "@hobo/secrets-locators";
+import { vercelPreviewBranch } from "./git-branch.js";
+import { parseVercelGitEnvironment } from "./git-deployment-environment.js";
 import type { VercelResolverOptions } from "./resolvers.js";
 
 export const VERCEL_GIT_FUNCTION_PRODUCT_ID = "vercel.function/v1";

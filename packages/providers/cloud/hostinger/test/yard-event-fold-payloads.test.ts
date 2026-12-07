@@ -4,9 +4,9 @@
  * and that it keeps the provider's observation time. The fold's shared event
  * contract is pinned in `yard-event-fold.test.ts`.
  */
-import { describe, expect, it } from "vitest";
 
-import type { JsonObject, JsonValue } from "../src/json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	HOSTINGER_EVENT_STORE_RESOLVER_ID,
 	type HostingerProviderNativeSignal,

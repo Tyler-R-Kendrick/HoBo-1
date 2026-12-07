@@ -116,7 +116,7 @@ async function scratchMergeRepo(
 }> {
 	const root = await mkdtemp(path.join(tmpdir(), "hobo-agent-plugin-git-"));
 	scratches.push(root);
-	git(root, "init", "-q");
+	git(root, "init", "-q", "-b", "trunk");
 	git(root, "config", "user.email", "test@example.com");
 	git(root, "config", "user.name", "Test");
 	git(root, "config", "commit.gpgsign", "false");

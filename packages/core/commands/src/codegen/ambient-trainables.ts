@@ -4,7 +4,8 @@ import {
 	type DeclaredTrainableClass,
 	scanDeclaredTrainables,
 } from "ts-autocode-grounding";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 import { isPlainIdentifier, isReservedWord } from "./identifiers.js";
 import { MARKERS, mayHoldMarkedClass } from "./marker-prefilter.js";
 import { projectPath, scannedSources } from "./source-files.js";
@@ -25,11 +26,11 @@ const WINDOWS_DEVICE =
 	/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9]|conin\$|conout\$)$/iu;
 function isMarked(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
 	return (
-		ts.getDecorators(node)?.some((decorator) => {
-			const callee = ts.isCallExpression(decorator.expression)
+		typescript.getDecorators(node)?.some((decorator) => {
+			const callee = typescript.isCallExpression(decorator.expression)
 				? decorator.expression.expression
 				: decorator.expression;
-			return ts.isIdentifier(callee) && MARKERS.has(callee.text);
+			return typescript.isIdentifier(callee) && MARKERS.has(callee.text);
 		}) ?? false
 	);
 }
@@ -44,12 +45,12 @@ function isOuterExpression(
 	| ts.TypeAssertion
 	| ts.ExpressionWithTypeArguments {
 	return (
-		ts.isParenthesizedExpression(node) ||
-		ts.isAsExpression(node) ||
-		ts.isSatisfiesExpression(node) ||
-		ts.isNonNullExpression(node) ||
-		ts.isTypeAssertionExpression(node) ||
-		ts.isExpressionWithTypeArguments(node)
+		typescript.isParenthesizedExpression(node) ||
+		typescript.isAsExpression(node) ||
+		typescript.isSatisfiesExpression(node) ||
+		typescript.isNonNullExpression(node) ||
+		typescript.isTypeAssertionExpression(node) ||
+		typescript.isExpressionWithTypeArguments(node)
 	);
 }
 
@@ -59,57 +60,62 @@ function skipOuterExpressions(node: ts.Expression): ts.Expression {
 	return inner;
 }
 
-const NAMING_ASSIGNMENTS: ReadonlySet<ts.SyntaxKind> = new Set([
-	ts.SyntaxKind.EqualsToken,
-	ts.SyntaxKind.AmpersandAmpersandEqualsToken,
-	ts.SyntaxKind.BarBarEqualsToken,
-	ts.SyntaxKind.QuestionQuestionEqualsToken,
-]);
+function isNamingAssignment(kind: ts.SyntaxKind): boolean {
+	return (
+		kind === typescript.SyntaxKind.EqualsToken ||
+		kind === typescript.SyntaxKind.AmpersandAmpersandEqualsToken ||
+		kind === typescript.SyntaxKind.BarBarEqualsToken ||
+		kind === typescript.SyntaxKind.QuestionQuestionEqualsToken
+	);
+}
 
 function propertyKeyName(name: ts.PropertyName): string | undefined {
-	const key = ts.isComputedPropertyName(name)
+	const key = typescript.isComputedPropertyName(name)
 		? skipOuterExpressions(name.expression)
 		: name;
 	if (
-		ts.isIdentifier(key) ||
-		ts.isPrivateIdentifier(key) ||
-		ts.isStringLiteral(key) ||
-		ts.isNoSubstitutionTemplateLiteral(key)
+		typescript.isIdentifier(key) ||
+		typescript.isPrivateIdentifier(key) ||
+		typescript.isStringLiteral(key) ||
+		typescript.isNoSubstitutionTemplateLiteral(key)
 	) {
 		return key.text;
 	}
-	return ts.isNumericLiteral(key) ? String(Number(key.text)) : undefined;
+	return typescript.isNumericLiteral(key)
+		? String(Number(key.text))
+		: undefined;
 }
 
 function namedEvaluation(holder: ts.Node, value: ts.Node): string | undefined {
 	if (
-		(ts.isVariableDeclaration(holder) ||
-			ts.isBindingElement(holder) ||
-			ts.isParameter(holder)) &&
+		(typescript.isVariableDeclaration(holder) ||
+			typescript.isBindingElement(holder) ||
+			typescript.isParameter(holder)) &&
 		holder.initializer === value
 	) {
-		return ts.isIdentifier(holder.name) ? holder.name.text : undefined;
+		return typescript.isIdentifier(holder.name) ? holder.name.text : undefined;
 	}
 	if (
-		ts.isBinaryExpression(holder) &&
+		typescript.isBinaryExpression(holder) &&
 		holder.right === value &&
-		NAMING_ASSIGNMENTS.has(holder.operatorToken.kind)
+		isNamingAssignment(holder.operatorToken.kind)
 	) {
 		const target = skipOuterExpressions(holder.left);
-		return ts.isIdentifier(target) ? target.text : undefined;
+		return typescript.isIdentifier(target) ? target.text : undefined;
 	}
-	if (ts.isShorthandPropertyAssignment(holder)) {
+	if (typescript.isShorthandPropertyAssignment(holder)) {
 		return holder.objectAssignmentInitializer === value
 			? holder.name.text
 			: undefined;
 	}
 	if (
-		(ts.isPropertyAssignment(holder) || ts.isPropertyDeclaration(holder)) &&
+		(typescript.isPropertyAssignment(holder) ||
+			typescript.isPropertyDeclaration(holder)) &&
 		holder.initializer === value
 	) {
 		return propertyKeyName(holder.name);
 	}
-	if (ts.isExportAssignment(holder) && !holder.isExportEquals) {
+	if (typescript.isExportAssignment(holder) && !holder.isExportEquals) {
 		return "default";
 	}
 	return undefined;
@@ -119,9 +125,9 @@ function registeredName(
 	node: ts.ClassDeclaration | ts.ClassExpression,
 ): string | undefined {
 	if (node.name !== undefined) return node.name.text;
-	if (ts.isClassDeclaration(node)) {
+	if (typescript.isClassDeclaration(node)) {
 		return node.modifiers?.some(
-			(modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword,
+			(modifier) => modifier.kind === typescript.SyntaxKind.DefaultKeyword,
 		)
 			? "default"
 			: undefined;
@@ -132,23 +138,24 @@ function registeredName(
 }
 
 function markedClasses(source: string): readonly MarkedClass[] {
-	const sourceFile = ts.createSourceFile(
+	const sourceFile = typescript.createSourceFile(
 		"source.ts",
 		source,
-		ts.ScriptTarget.Latest,
+		typescript.ScriptTarget.Latest,
 		true,
-		ts.ScriptKind.TS,
+		typescript.ScriptKind.TS,
 	);
 	const found: MarkedClass[] = [];
 	const visit = (node: ts.Node): void => {
 		if (
-			(ts.isClassDeclaration(node) || ts.isClassExpression(node)) &&
+			(typescript.isClassDeclaration(node) ||
+				typescript.isClassExpression(node)) &&
 			isMarked(node)
 		) {
 			const className = registeredName(node);
 			const ambient =
 				node.modifiers?.some(
-					(modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword,
+					(modifier) => modifier.kind === typescript.SyntaxKind.DeclareKeyword,
 				) ?? false;
 			if (className !== undefined) {
 				found.push({
@@ -159,7 +166,7 @@ function markedClasses(source: string): readonly MarkedClass[] {
 			}
 			if (ambient) return;
 		}
-		ts.forEachChild(node, visit);
+		typescript.forEachChild(node, visit);
 	};
 	visit(sourceFile);
 	return found;

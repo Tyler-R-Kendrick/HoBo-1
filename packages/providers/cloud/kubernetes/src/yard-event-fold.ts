@@ -1,4 +1,4 @@
-import { asJsonObject, type JsonObject, type JsonValue } from "./json.js";
+import { asJsonObject, type JsonObject, type JsonValue } from "@hobo/core/json";
 
 export const KUBERNETES_EVENT_STORE_RESOLVER_ID =
 	"kubernetes.yard.event-store/v1" as const;

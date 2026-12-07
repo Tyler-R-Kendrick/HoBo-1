@@ -1,0 +1,32 @@
+{
+  "id": "fleet-enrollment-scorecard",
+  "name": "Scorecard eval",
+  "from": [
+    ".github/workflows/fleet-enrollment.yml#scorecard",
+    ".github/workflows/fleet-enrollment.yml#route"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "packages/ci/core/**",
+    "packages/providers/ci/gh-actions/**",
+    "docs/ci/fleet-enrollment*",
+    "test/fleet-enrollment-scorecard.eval.test.ts",
+    "scripts/ci/fleet-enrollment-scorecard.mts",
+    ".github/workflows/fleet-enrollment.yml"
+  ],
+  "turbo": false,
+  "seconds": 10,
+  "needs": {
+    "install": false,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Old job had no pnpm install; the bootstrap-siblings --status --offline step is done by the bucket. The generator writes docs/ci/fleet-enrollment-scorecard.md relative to cwd and reads nothing, so it runs with cwd in LANE_TMP and the result is compared with git diff --no-index, instead of rewriting the shared checkout; git diff --exit-code on the tracked file is kept. No merge_group trigger; concurrency was not cancel-in-progress. seconds is the old job's time less setup at p75 over 40 successful runs (median 4 s, p90 6 s; p75 run 47729048377, job 146334810305)."
+}

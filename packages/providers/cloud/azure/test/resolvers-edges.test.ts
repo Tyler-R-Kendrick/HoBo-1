@@ -40,6 +40,7 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, type ResolveOutcome } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	AZURE_BLOB_STORAGE_PRODUCT_ID,
@@ -51,7 +52,6 @@ import {
 	azureResolverRegistry,
 	redactAzureText,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 type Rec = JsonObject;
 type ResolverProbe =

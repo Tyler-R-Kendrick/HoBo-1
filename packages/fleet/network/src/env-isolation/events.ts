@@ -4,7 +4,7 @@
  */
 
 // public-contract: access event family schema.
-import type { JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core/json";
 
 export const ACCESS_EVENT_SCHEMA_VERSION = "hobo.access-events/v1" as const;
 

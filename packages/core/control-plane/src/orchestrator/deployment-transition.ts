@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { EventEnvelope } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import { CLOUD_EVENTS, type DeploymentTransitionData } from "../events.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import type { DeploymentPlan, ResourcePlan } from "../plan-types.js";
 import { desiredSpecHash } from "./desired-state.js";
 

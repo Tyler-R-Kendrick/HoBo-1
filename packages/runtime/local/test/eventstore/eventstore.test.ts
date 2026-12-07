@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	collectStream,
@@ -8,7 +9,6 @@ import {
 	createRuntimeLocalEventStore,
 	OptimisticSequenceConflictError,
 } from "../../src/index.js";
-import { isJsonObject, isJsonString } from "../../src/json.js";
 
 function tempDir(prefix: string): string {
 	return mkdtempSync(join(tmpdir(), prefix));
