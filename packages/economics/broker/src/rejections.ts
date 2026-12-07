@@ -6,7 +6,6 @@ export interface RejectionMatrixRow {
 	remediation: string;
 }
 
-// public-contract: the closed rejection-code catalog agents self-correct against.
 export const REJECTION_MATRIX: readonly RejectionMatrixRow[] = [
 	{
 		code: "billing-denied",

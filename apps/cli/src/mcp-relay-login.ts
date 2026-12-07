@@ -13,7 +13,6 @@ import {
 	type RelayOwnerSessions,
 } from "./relay-owner-session.js";
 
-// public-contract: the MCP tool that signs this HoBo server in to the owner's already configured CI relay.
 export const RELAY_LOGIN_TOOL = "relay_login";
 
 type ToolResult = CallToolResult;

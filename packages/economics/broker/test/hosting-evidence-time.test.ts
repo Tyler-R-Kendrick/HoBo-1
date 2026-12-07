@@ -136,62 +136,47 @@ describe("hosting financial evidence time", () => {
 		);
 	});
 
-	it("rejects a quote or budget observation later within the same millisecond", () => {
-		const now = instant(100);
-		const later = instant(900);
+	it("enforces observation/expiry sub-millisecond ordering, offset equality, and impossible dates", () => {
+		const [t1, t5, t9] = [instant(100), instant(500), instant(900)];
 		expect(() =>
-			validateHostingQuote({ ...quote(), observedAt: later }, now),
+			validateHostingQuote({ ...quote(), observedAt: t9 }, t1),
 		).toThrow();
 		expect(() =>
-			validateBudgetSnapshot({ ...snapshot(), observedAt: later }, now),
+			validateBudgetSnapshot({ ...snapshot(), observedAt: t9 }, t1),
 		).toThrow();
-	});
+		const expCand = { ...quote(), observedAt: t1, validUntil: t9 };
+		expect(() => validateHostingQuote(expCand, t5)).not.toThrow();
+		expect(() =>
+			validateHostingQuote({ ...expCand, validUntil: t1 }, t5),
+		).toThrow();
 
-	it("accepts an expiry later within the same millisecond and rejects an earlier expiry", () => {
-		const now = instant(500);
-		const candidate = {
-			...quote(),
-			observedAt: instant(100),
-			validUntil: instant(900),
-		};
-		expect(() => validateHostingQuote(candidate, now)).not.toThrow();
-		expect(() =>
-			validateHostingQuote({ ...candidate, validUntil: instant(100) }, now),
-		).toThrow();
-	});
-
-	it("compares offset timestamps as the same instant with exact fractions", () => {
-		const candidate = {
+		const offCand = {
 			...quote(),
 			observedAt: "2026-10-30T13:00:00.0000001+01:00",
 		};
-		expect(() => validateHostingQuote(candidate, instant(100))).not.toThrow();
-		expect(() => validateHostingQuote(candidate, instant(99))).toThrow();
+		expect(() => validateHostingQuote(offCand, t1)).not.toThrow();
+		expect(() => validateHostingQuote(offCand, instant(99))).toThrow();
 		expect(
 			compareFinancialTime(
 				"2026-10-31T00:30:00+01:00",
 				"2026-10-30T23:30:00.000Z",
 			),
 		).toBe(0);
-	});
 
-	it.each([
-		"2026-02-30T00:00:00Z",
-		"2026-10-30T24:00:00Z",
-		"2026-10-30T12:00:00+24:00",
-		"2026-10-30T12:00:00",
-	])("rejects invalid or ambiguous financial timestamp %s", (value) => {
-		expect(validFinancialTime(value)).toBe(false);
-	});
-
-	it("rejects impossible calendar dates instead of normalizing them", () => {
-		const now = "2026-03-03T00:00:00Z";
+		for (const bad of [
+			"2026-02-30T00:00:00Z",
+			"2026-10-30T24:00:00Z",
+			"2026-10-30T12:00:00+24:00",
+			"2026-10-30T12:00:00",
+		]) {
+			expect(validFinancialTime(bad)).toBe(false);
+		}
 		const impossible = "2026-02-30T00:00:00Z";
 		const end = "2026-03-04T00:00:00Z";
 		expect(() =>
 			validateHostingQuote(
 				{ ...quote(), observedAt: impossible, validUntil: end },
-				now,
+				"2026-03-03T00:00:00Z",
 			),
 		).toThrow();
 		expect(() =>
@@ -202,103 +187,85 @@ describe("hosting financial evidence time", () => {
 					validUntil: end,
 					entitlements: [],
 				},
-				now,
+				"2026-03-03T00:00:00Z",
 			),
 		).toThrow();
 	});
 
-	it.each([
-		"2026-10-30T12:00:00.000Z",
-		"2026-10-30T13:00:00+01:00",
-	])("does not treat equivalent timestamp %s as a newer spend observation", (equivalent) => {
-		const initial = snapshot();
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		const next = clone(BudgetLedgerSnapshotSchema, initial);
-		next.observedAt = equivalent;
-		next.spentMicros = 1;
-		expect(() =>
-			authority.configure(next, initial.seq, "2026-10-30T13:00:00Z"),
-		).toThrow();
-	});
+	it("rejects equivalent/older reconfigure observations and accepts genuinely newer ones", () => {
+		for (const eq of [
+			"2026-10-30T12:00:00.000Z",
+			"2026-10-30T13:00:00+01:00",
+		]) {
+			const init = snapshot();
+			const auth = createBudgetAdmissionAuthority({ snapshot: init });
+			const next = clone(BudgetLedgerSnapshotSchema, init);
+			next.observedAt = eq;
+			next.spentMicros = 1;
+			expect(() =>
+				auth.configure(next, init.seq, "2026-10-30T13:00:00Z"),
+			).toThrow();
+		}
+		const i2 = snapshot();
+		const a2 = createBudgetAdmissionAuthority({ snapshot: i2 });
+		const n2 = clone(BudgetLedgerSnapshotSchema, i2);
+		if (!n2.entitlements[0]) throw new Error("fixture missing entitlement");
+		n2.entitlements[0].observedAt = "2026-10-30T12:00:00.000Z";
+		n2.entitlements[0].remainingUnits = 11;
+		expect(() => a2.configure(n2, i2.seq, "2026-10-30T13:00:00Z")).toThrow(
+			/entitlement observation/u,
+		);
 
-	it("does not treat equivalent timestamp spellings as a newer entitlement observation", () => {
-		const initial = snapshot();
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		const next = clone(BudgetLedgerSnapshotSchema, initial);
-		const bucket = next.entitlements[0];
-		if (!bucket) throw new Error("fixture missing entitlement");
-		bucket.observedAt = "2026-10-30T12:00:00.000Z";
-		bucket.remainingUnits = 11;
-		expect(() =>
-			authority.configure(next, initial.seq, "2026-10-30T13:00:00Z"),
-		).toThrow(/entitlement observation/u);
-	});
+		const i3 = snapshot();
+		i3.observedAt = instant(100);
+		if (!i3.entitlements[0]) throw new Error("fixture missing entitlement");
+		i3.entitlements[0].observedAt = instant(100);
+		const a3 = createBudgetAdmissionAuthority({ snapshot: i3 });
+		const n3 = clone(BudgetLedgerSnapshotSchema, i3);
+		n3.observedAt = instant(900);
+		n3.spentMicros = 1;
+		if (!n3.entitlements[0]) throw new Error("fixture missing entitlement");
+		n3.entitlements[0].observedAt = instant(900);
+		n3.entitlements[0].remainingUnits = 11;
+		expect(() => a3.configure(n3, i3.seq, instant(1000))).not.toThrow();
 
-	it("accepts a genuinely newer sub-millisecond financial observation", () => {
-		const initial = snapshot();
-		initial.observedAt = instant(100);
-		const initialBucket = initial.entitlements[0];
-		if (!initialBucket) throw new Error("fixture missing entitlement");
-		initialBucket.observedAt = instant(100);
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		const next = clone(BudgetLedgerSnapshotSchema, initial);
-		next.observedAt = instant(900);
-		next.spentMicros = 1;
-		const nextBucket = next.entitlements[0];
-		if (!nextBucket) throw new Error("fixture missing entitlement");
-		nextBucket.observedAt = instant(900);
-		nextBucket.remainingUnits = 11;
-		expect(() =>
-			authority.configure(next, initial.seq, instant(1000)),
-		).not.toThrow();
-	});
-
-	it("rejects an earlier spend observation within the same millisecond", () => {
-		const initial = snapshot();
-		initial.observedAt = instant(900);
-		const authority = createBudgetAdmissionAuthority({ snapshot: initial });
-		const next = clone(BudgetLedgerSnapshotSchema, initial);
-		next.observedAt = instant(100);
-		next.spentMicros = 1;
-		expect(() => authority.configure(next, initial.seq, instant(1000))).toThrow(
+		const i4 = snapshot();
+		i4.observedAt = instant(900);
+		const a4 = createBudgetAdmissionAuthority({ snapshot: i4 });
+		const n4 = clone(BudgetLedgerSnapshotSchema, i4);
+		n4.observedAt = instant(100);
+		n4.spentMicros = 1;
+		expect(() => a4.configure(n4, i4.seq, instant(1000))).toThrow(
 			/newer observation/u,
 		);
 	});
 
-	it("compares generated sub-millisecond observations by their exact instant", () => {
+	it("orders generated fractional seconds and exact quote timestamps across offsets", () => {
 		fc.assert(
 			fc.property(
 				fc.integer({ min: 0, max: 999_999 }),
 				fc.integer({ min: 0, max: 999_999 }),
 				(sample, now) => {
-					const candidate = { ...quote(), observedAt: instant(sample) };
-					if (sample <= now)
-						expect(() =>
-							validateHostingQuote(candidate, instant(now)),
-						).not.toThrow();
-					else
-						expect(() =>
-							validateHostingQuote(candidate, instant(now)),
-						).toThrow();
+					const cand = { ...quote(), observedAt: instant(sample) };
+					const fn = () => validateHostingQuote(cand, instant(now));
+					if (sample <= now) expect(fn).not.toThrow();
+					else expect(fn).toThrow();
 				},
 			),
 			{ seed: 614506, numRuns: 500 },
 		);
-	});
-
-	it("orders generated fractional seconds across UTC offsets", () => {
 		fc.assert(
 			fc.property(
 				fc.integer({ min: 0, max: 999_999_999 }),
 				fc.integer({ min: 0, max: 999_999_999 }),
 				fc.integer({ min: -10, max: 10 }),
 				fc.integer({ min: -10, max: 10 }),
-				(left, right, leftOffset, rightOffset) => {
+				(left, right, lo, ro) => {
 					const at = (nanos: number, offset: number) =>
 						`2026-10-30T${String(12 + offset).padStart(2, "0")}:00:00.${String(nanos).padStart(9, "0")}${offset < 0 ? "-" : "+"}${String(Math.abs(offset)).padStart(2, "0")}:00`;
-					expect(
-						compareFinancialTime(at(left, leftOffset), at(right, rightOffset)),
-					).toBe(Math.sign(left - right));
+					expect(compareFinancialTime(at(left, lo), at(right, ro))).toBe(
+						Math.sign(left - right),
+					);
 				},
 			),
 			{ seed: 614507, numRuns: 1000 },

@@ -1,28 +1,3 @@
-/**
- * Migration facts and the migration aggregate (ADR-0177 decision 7).
- *
- * A migration is event-sourced like everything else: an executor emits
- * `migration.*` facts, the aggregate state is a fold over them, and resuming
- * after a crash or a hold is replaying that fold and continuing from the last
- * completed phase. Facts carry positions, counts, and digests — never a
- * record, never a credential.
- *
- * No new event family. The existing `migration.*` family gains `Held`,
- * `Resumed`, and `Completed`, and `PhaseApplied` carries the phase names of
- * the uniform phase model alongside the original expand/backfill/contract.
- *
- * Three facts are written *ahead* of what they describe. `FenceRequested` is
- * appended before a write fence is raised, `PhaseIntended` before an in-place
- * phase runs its statements, and `RollbackDecided` before write authority is
- * handed back — as `CutOver` is appended before it is handed over. Every
- * append is a compare-and-set on the head the run read, so a driver whose view
- * of the migration is out of date loses the append and stops before it touches
- * a store.
- *
- * `FenceRaised` follows a raise and records the digest of the token it
- * answered. That digest is how a later run proves a fence it finds standing is
- * this migration's own before it writes through it, adopts it or releases it.
- */
 import {
 	type EventStore,
 	isEventStoreOptimisticConflict,
@@ -96,13 +71,6 @@ export function migrationFactVersion(type: string): number {
 	return migrationFactSchema(type).version;
 }
 
-/**
- * What a journal records of a fence token. A fence token is a write-authority
- * credential: whoever presents it writes through the fence. A journal is
- * evidence, read by people and systems that must not gain that authority, so
- * it carries only this digest — enough for a resumed run to recognise the
- * fence a decision was made under, not enough to write through it.
- */
 export function fenceTokenDigest(fenceToken: string): string {
 	return `sha256:${sha256Hex(fenceToken)}`;
 }
@@ -264,10 +232,7 @@ export interface MigrationState {
 	readonly completedPhases: readonly MigrationPhase[];
 	readonly checkpoints: Readonly<Partial<Record<MigrationPhase, JsonObject>>>;
 	readonly cutOver: boolean;
-	/**
-	 * A rollback was decided and journaled. Until `RolledBack` follows, a
-	 * resumed run finishes handing authority back; it consults nobody again.
-	 */
+
 	readonly rollbackDecided: boolean;
 	readonly heldAt?: MigrationPhase;
 	readonly heldReason?: string;

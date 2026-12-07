@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createComposedHoboCli } from "../src/cli.js";
 import { createDoctorCommand } from "../src/doctor-command.js";
 
-// A minimal CommandRunInput: `doctor` only reads `emitProgress`, so the rest is
-// present to satisfy the contract shape without exercising it.
 function runInput(emit: (m: string) => void) {
 	return {
 		// SAFETY: assertion required at this I/O or test boundary.
@@ -128,8 +126,6 @@ describe("createDoctorCommand", () => {
 	});
 
 	it("reports no code-harness section, since hobo-code is not part of main", async () => {
-		// `toMatchObject` above ignores extra keys, so it cannot see a
-		// section coming back. Assert the key is absent outright.
 		const result = await createDoctorCommand({ env: {} }).run(
 			runInput(() => {}),
 		);

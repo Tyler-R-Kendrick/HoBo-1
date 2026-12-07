@@ -77,132 +77,73 @@ describe("explicit local hosting authority", () => {
 			liabilityBoundMicros: 0,
 		});
 	});
-	it("refuses absent, denied, stale, unbound or incomplete local proofs", async () => {
-		const variants = [
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), schemaVersion: "unknown" }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), effect: "deny" as const }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), bindingDigest: "sha256:foreign" }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), obligationsSatisfied: false }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), policyHash: "" }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), evidenceRef: "" }),
-			(
-				input: Parameters<
-					NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-				>[0],
-			) => ({ ...approved(input), liabilityBoundMicros: 1 }),
+	it("refuses malformed, unbound, denied, non-SHA, replaced, and mid-flight mutated proofs", async () => {
+		type AuthInput = Parameters<
+			NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
+		>[0];
+		for (const fn of [
+			(i: AuthInput) => ({ ...approved(i), schemaVersion: "unknown" }),
+			(i: AuthInput) => ({ ...approved(i), effect: "deny" as const }),
+			(i: AuthInput) => ({ ...approved(i), bindingDigest: "sha256:foreign" }),
+			(i: AuthInput) => ({ ...approved(i), obligationsSatisfied: false }),
+			(i: AuthInput) => ({ ...approved(i), policyHash: "" }),
+			(i: AuthInput) => ({ ...approved(i), policyHash: "not-a-digest" }),
+			(i: AuthInput) => ({ ...approved(i), evidenceRef: "" }),
+			(i: AuthInput) => ({ ...approved(i), liabilityBoundMicros: 1 }),
 			() => undefined,
 			() => {
 				throw new Error("authority unavailable");
 			},
-		];
-		for (const authorizeLocalHosting of variants) {
-			const deps = Object.assign(common(), { authorizeLocalHosting });
-			const result = await resolveBindleDeployment(request(), deps);
-			expect(result.outcome).toBe("rejected");
-			expect(result.receipt).toBeUndefined();
+		]) {
+			const res = await resolveBindleDeployment(
+				request(),
+				Object.assign(common(), { authorizeLocalHosting: fn }),
+			);
+			expect(res.outcome).toBe("rejected");
+			expect(res.receipt).toBeUndefined();
 		}
-	});
-	it("refuses a local policy identifier that is not a SHA-256 digest", async () => {
-		const result = await resolveBindleDeployment(request(), {
-			...common(),
-			authorizeLocalHosting: (input) => ({
-				...approved(input),
-				policyHash: "not-a-digest",
-			}),
-		});
-		expect(result.outcome).toBe("rejected");
-	});
-	it("refuses a local authority replaced while authorization waits", async () => {
-		const replacement = (
-			input: Parameters<
-				NonNullable<YardFirstPlacementDeps["authorizeLocalHosting"]>
-			>[0],
-		) => approved(input);
-		const deps: YardFirstPlacementDeps = {
-			...common(),
-			authorizeLocalHosting: async (input) => {
-				Object.assign(deps, { authorizeLocalHosting: replacement });
-				return approved(input);
+
+		for (const mutate of [
+			(deps: YardFirstPlacementDeps) => {
+				Object.assign(deps, {
+					authorizeLocalHosting: (i: AuthInput) => approved(i),
+				});
 			},
-		};
-		const result = await resolveBindleDeployment(request(), deps);
-		expect(result.outcome).toBe("rejected");
-		expect(result.receipt).toBeUndefined();
-	});
-	it("refuses authority changes between local admission and receipt issuance", async () => {
-		const deps: YardFirstPlacementDeps = {
-			...common(),
-			authorizeLocalHosting: (input) => {
+			(deps: YardFirstPlacementDeps) => {
 				queueMicrotask(() =>
 					queueMicrotask(() =>
 						Object.assign(deps, { ownerTenantId: "foreign" }),
 					),
 				);
-				return approved(input);
 			},
-		};
-		const result = await resolveBindleDeployment(request(), deps);
-		expect(result.outcome).toBe("rejected");
-		expect(result.receipt).toBeUndefined();
-	});
-	it("refuses catalog changes while local authorization waits", async () => {
-		const deps: YardFirstPlacementDeps = {
-			...common(),
-			authorizeLocalHosting: async (input) => {
+			(deps: YardFirstPlacementDeps) => {
 				deps.catalog.catalogHash = "sha256:changed";
-				return approved(input);
 			},
-		};
-		const result = await resolveBindleDeployment(request(), deps);
-		expect(result.outcome).toBe("rejected");
-		expect(result.receipt).toBeUndefined();
-	});
-	it.each([
-		"budget",
-		"broker",
-		"owner",
-		"catalog object",
-	])("refuses a changed %s while local authorization waits", async (change) => {
-		const deps: YardFirstPlacementDeps = {
-			...common(),
-			ownerTenantId: "local",
-			authorizeLocalHosting: async (input) => {
-				if (change === "budget") Object.assign(deps, { hostingBudget: {} });
-				if (change === "broker")
-					Object.assign(deps, { brokerId: "broker:other" });
-				if (change === "owner") Object.assign(deps, { ownerTenantId: "other" });
-				if (change === "catalog object")
-					Object.assign(deps, { catalog: { ...deps.catalog } });
-				return approved(input);
+			(deps: YardFirstPlacementDeps) => {
+				Object.assign(deps, { hostingBudget: {} });
 			},
-		};
-		const result = await resolveBindleDeployment(request(), deps);
-		expect(result.outcome).toBe("rejected");
-		expect(result.receipt).toBeUndefined();
+			(deps: YardFirstPlacementDeps) => {
+				Object.assign(deps, { brokerId: "broker:other" });
+			},
+			(deps: YardFirstPlacementDeps) => {
+				Object.assign(deps, { ownerTenantId: "other" });
+			},
+			(deps: YardFirstPlacementDeps) => {
+				Object.assign(deps, { catalog: { ...deps.catalog } });
+			},
+		]) {
+			const deps: YardFirstPlacementDeps = {
+				...common(),
+				ownerTenantId: "local",
+				authorizeLocalHosting: async (i) => {
+					mutate(deps);
+					return approved(i);
+				},
+			};
+			const res = await resolveBindleDeployment(request(), deps);
+			expect(res.outcome).toBe("rejected");
+			expect(res.receipt).toBeUndefined();
+		}
 	});
 
 	it("admits only complete bound zero-liability proofs across generated cases", async () => {

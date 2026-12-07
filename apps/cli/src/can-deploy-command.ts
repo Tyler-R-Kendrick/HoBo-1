@@ -7,12 +7,8 @@ import {
 } from "@hobo/contracts";
 
 export interface CanDeployCommandDeps {
-	// Boundary contracts already live in the target (the last deploy's state).
-	// Defaults to none — a project that declares no contracts is compatible by
-	// construction. Injectable so a test can seed a running consumer.
 	readonly deployedContracts?: readonly BoundaryContract[];
-	// The candidate deployment's boundary contracts. Defaults to none. Injectable
-	// so a test can seed a breaking producer change.
+
 	readonly candidateContracts?: readonly BoundaryContract[];
 }
 
@@ -25,13 +21,6 @@ function planRefs(
 	}));
 }
 
-// `hobo can-deploy` — diagnose producer/consumer compatibility BEFORE deploying.
-// It runs the real `@hobo/contracts` can-deploy engine: each candidate boundary
-// contract is checked against the version currently deployed on its channel, and
-// a breaking change is reported with a machine-readable reason + suggested fix.
-// A project that declares no boundary contracts is compatible by construction.
-// Reads only the local manifest — no cloud call, no credential. (This is the
-// standalone contract gate; `hobo verify` runs it inside the unified Gatekeeper.)
 export function createCanDeployCommand(
 	deps: CanDeployCommandDeps = {},
 ): CommandModule {

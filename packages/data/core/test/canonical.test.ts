@@ -1,6 +1,3 @@
-// The canonical model is the hub. If two spellings of one value do not
-// normalise to the same bytes, a cross-engine digest reports a difference
-// that is not there — so every normal form is pinned here.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -91,7 +88,7 @@ describe("canonical values", () => {
 
 	test("first-century dates are not moved nineteen centuries", () => {
 		const n = normalizeCanonicalValue;
-		// `Date.UTC` maps years 0–99 onto 1900–1999; the model must not.
+
 		assert.equal(
 			n("timestamp", "0001-01-01T00:00:00Z", "f"),
 			"0001-01-01T00:00:00.000000Z",
@@ -125,7 +122,7 @@ describe("canonical values", () => {
 			/unpaired surrogate/u,
 		);
 		assert.throws(() => n("json", { "\ud83d": 1 }, "f"), /unpaired surrogate/u);
-		// A real pair is fine.
+
 		assert.equal(n("string", "ok \ud83d\ude80", "f"), "ok \ud83d\ude80");
 	});
 
@@ -408,8 +405,6 @@ describe("type-mapping annex", () => {
 	});
 });
 
-// Each of these normalised to a value nobody wrote while both sides of a move
-// still digested equal. A normal form either keeps the value or refuses it.
 describe("normal forms never alter a value silently", () => {
 	const n = normalizeCanonicalValue;
 	const ENCRYPTED = { alg: "AES-256-GCM", keyRef: "key:7", ciphertext: "QQ==" };
@@ -427,7 +422,7 @@ describe("normal forms never alter a value silently", () => {
 				/member\(s\) other than alg, keyRef, ciphertext/u,
 			);
 		}
-		// The refusal names no member and no value: either may be key material.
+
 		assert.throws(
 			() => n("encrypted", { ...ENCRYPTED, wrappedKey: "c2VjcmV0" }, "f"),
 			(error: Error) =>
@@ -504,8 +499,7 @@ describe("normal forms never alter a value silently", () => {
 			weight: 0,
 			attrs: { readings: [0, 1.5] },
 		});
-		// Equal digests now describe equal values, not two values an engine
-		// may store apart.
+
 		assert.deepEqual(negative, positive);
 		assert.ok(Object.is(negative.weight, 0));
 		const key = encodeRecordKey(schema, negative);
@@ -522,14 +516,13 @@ describe("normal forms never alter a value silently", () => {
 			Number.NEGATIVE_INFINITY,
 		]) {
 			assert.throws(() => n("float64", value, "f"), /no canonical form/u);
-			// Inside a json value they would digest as `null`.
+
 			assert.throws(() => n("json", { a: [value] }, "f"), /no canonical form/u);
 		}
 		assert.throws(() => n("float64", "1.5", "f"), /must be a number/u);
 	});
 
 	test("a json value comes back in normal form without touching the caller's value", () => {
-		// A member named `__proto__` is data, and survives the rebuild.
 		const output = n(
 			"json",
 			JSON.parse('{"__proto__":{"x":-0},"list":[1,{"y":"z"}]}'),
@@ -555,7 +548,7 @@ describe("instantMicros", () => {
 			instantMicros("2026-11-10T09:00:00+09:00"),
 			instantMicros("2026-11-10T00:00:00.000Z"),
 		);
-		// Exact past 2^53 microseconds, where a double would round.
+
 		assert.equal(
 			instantMicros("9999-12-31T23:59:59.999999Z"),
 			253402300799999999n,

@@ -33,7 +33,8 @@ The routing-name guard (`scripts/test/routing-name-guard.test.ts`) scans
 `scripts`, `.github`, `apps/ci`, `packages/providers/ci` and the `packages/ci*`
 and `packages/fleet*` directories.
 The Alchemy Rivet queue and bindle messaging live fixtures register their
-`@hobo/runtime-core` and `@hobo/runtime-rivet` reaches there.
+`@hobo/runtime-core`, `@hobo/runtime-rivet`, and `@hobo/runtime-wit` reaches there
+(including `rivet-http-wit-queue-live.test.ts`).
 The gate holds every package test to turbo's own task graph: a test may load
 another workspace package only when turbo builds that package first, through a
 `workspace:` dependency of the package or a `<package>#build` entry in the

@@ -1,10 +1,3 @@
-// Deliberately broken engines: the kit's own regression suite.
-//
-// Each variant is a real reference engine with exactly one port made to
-// misbehave in a way a real engine has, or plausibly could. The self-test
-// runs the kit against every one and requires it to fail — and to fail in the
-// case written to catch that defect. A kit that passes a variant here has a
-// hole, whatever else it proves.
 import {
 	type CanonicalRecord,
 	type ChangeEnvelope,
@@ -28,9 +21,9 @@ import {
 
 export interface BrokenVariant {
 	readonly name: string;
-	/** The defect, as one sentence. */
+
 	readonly defect: string;
-	/** The case that must be the first to fail. */
+
 	readonly caughtBy: string;
 	readonly harness: EngineHarness;
 }
@@ -54,7 +47,6 @@ function variant(
 	};
 }
 
-/** The tokens of every fence that covers these mutations, when fences are up. */
 async function coveringTokens(
 	inner: EngineBinding,
 	dataset: string,
@@ -68,14 +60,12 @@ async function coveringTokens(
 	])) {
 		const scope = scopeOf(dataset, tenant);
 		if ((await fence.status(scope)).fenced) {
-			// Raising a raised fence answers its token.
 			tokens.push((await fence.raise({ scope, reason: "broken" })).fenceToken);
 		}
 	}
 	return tokens;
 }
 
-/** Top-level values of a record, rewritten. */
 function mangled(
 	record: CanonicalRecord,
 	swap: (value: JsonValue) => JsonValue,
@@ -113,7 +103,6 @@ function mangling(swap: (value: JsonValue) => JsonValue): Break {
 	};
 }
 
-/** Every row of a scope, through the engine's own snapshot port. */
 async function rowsOf(
 	inner: EngineBinding,
 	scope: DatasetScope,
@@ -131,7 +120,6 @@ async function rowsOf(
 	return rows;
 }
 
-/** A digest computed over each record as `view` shows it. */
 function digesting(view: (record: CanonicalRecord) => CanonicalRecord): Break {
 	return (inner) => ({
 		...inner,
@@ -159,7 +147,6 @@ const isEmptyObject = (value: JsonValue): boolean =>
 	canonicalEncode(value) === canonicalEncode({});
 
 export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
-	// ── fence semantics ───────────────────────────────────────────────────────
 	variant(
 		"fence-not-spanning",
 		"a dataset-wide fence does not stop a tenant-scoped write",
@@ -278,8 +265,6 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 		"a fence raised after a release hands out the token of the one before",
 		"fence.re-raise-mints-a-new-token",
 		(inner) => {
-			// One public token per scope, for ever; translated to whatever the
-			// engine really minted for the fence that is up now.
 			const fence = requirePort(inner, "fence");
 			const retire = requirePort(inner, "retire");
 			const apply = requirePort(inner, "apply");
@@ -324,7 +309,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			};
 		},
 	),
-	// ── values ────────────────────────────────────────────────────────────────
+
 	variant(
 		"null-as-empty",
 		"a null is stored as an empty string",
@@ -359,7 +344,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			Object.hasOwn(record, "note") ? { ...record, note: null } : record,
 		),
 	),
-	// ── keys and sizes ────────────────────────────────────────────────────────
+
 	variant(
 		"uppercase-uuid-is-a-second-row",
 		"an uppercase uuid key is stored as its own row beside the lowercase one",
@@ -376,7 +361,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 								.filter((name) => name === "ref")
 								.map((name) => record[name] ?? null),
 						);
-						// Differs from the record's key only by letter case.
+
 						if (
 							own === mutation.key ||
 							own.toLowerCase() !== mutation.key.toLowerCase()
@@ -431,7 +416,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			positionPastHead: referencePositionPastHead,
 		},
 	},
-	// ── capture ───────────────────────────────────────────────────────────────
+
 	variant(
 		"capture-drops-a-delete",
 		"capture leaves deletes out",
@@ -500,7 +485,6 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 						try {
 							await capture.acknowledge(request);
 						} catch (cause) {
-							// Garbage is still refused; a number past the head is not.
 							if (!/^[0-9]+$/u.test(request.position)) throw cause;
 						}
 					},
@@ -534,7 +518,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			};
 		},
 	),
-	// ── apply, retire ─────────────────────────────────────────────────────────
+
 	variant(
 		"apply-drops-a-delete",
 		"apply leaves deletes out",
@@ -669,7 +653,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			};
 		},
 	),
-	// ── refusals ──────────────────────────────────────────────────────────────
+
 	variant(
 		"refusal-carries-the-token",
 		"a fenced write's refusal names the token that would have opened the fence",
@@ -687,8 +671,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 							request.dataset,
 							request.mutations,
 						);
-						// Still the right class of refusal — with the credential
-						// riding along underneath it.
+
 						throw Object.defineProperty(cause, "cause", {
 							value: new Error(`expected one of ${tokens.join(", ")}`),
 						});
@@ -728,7 +711,7 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 			},
 		}),
 	),
-	// ── crash windows ─────────────────────────────────────────────────────────
+
 	variant(
 		"capture-stop-not-repeatable",
 		"stopping a subscription that is already gone is an error",
@@ -757,11 +740,6 @@ export const BROKEN_VARIANTS: readonly BrokenVariant[] = [
 	),
 ];
 
-/**
- * A reference engine that declares a record bound, and — when `enforced` —
- * holds to it. The reference engine itself states none, so this is also what
- * lets the kit's size case run against a correct engine.
- */
 export const DECLARED_RECORD_BOUND = 4096;
 
 export function bounded(
@@ -797,11 +775,6 @@ export function bounded(
 	};
 }
 
-/**
- * A native transfer whose `stop` is not repeatable, on both sides of a pair.
- * Native variants need a staged pair, so this one is built apart from the
- * list above.
- */
 export function nativeStopNotRepeatable(): BrokenVariant {
 	const breakStop = (inner: EngineBinding): EngineBinding => {
 		const port = inner.nativeTransfer;

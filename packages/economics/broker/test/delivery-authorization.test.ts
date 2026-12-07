@@ -57,6 +57,7 @@ const common = {
 	stationId: "station:test",
 	railHash: `sha256:${"a".repeat(64)}`,
 };
+
 function quote(amount: string) {
 	const value = create(QuoteVectorSchema, {
 		schema: "hobo.pricing.quote/v1",
@@ -68,279 +69,260 @@ function quote(amount: string) {
 	return value;
 }
 
+const okDoc = () => ({
+	reconcilerMode: "conductor" as const,
+	target: "local",
+	document: {},
+});
+
+const defaultAttest = () => ({ liabilityBoundUsd: "5" });
+
 describe("broker delivery authorization", () => {
-	it("refuses dispatch when an authority callback changes during final attestation", async () => {
-		let dispatching = false;
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const authority = {
-			quote: () => quote("1"),
-			attest: () => {
-				if (dispatching) authority.attest = () => ({ liabilityBoundUsd: "5" });
-				return { liabilityBoundUsd: "5" };
-			},
-		};
-		const broker = createBroker({
-			...common,
-			pricingAuthority: authority,
-			deliveryPlane: { submit },
-		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		dispatching = true;
-		await expect(broker.deliver(receipt)).rejects.toThrow(
-			/delivery-quote-stale/u,
-		);
-		expect(submit).not.toHaveBeenCalled();
-	});
-	it("refuses dispatch when the authority changes inside its final attestation", async () => {
-		let dispatching = false;
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const replacement = {
-			quote: () => quote("1"),
-			attest: () => ({ liabilityBoundUsd: "5" }),
-		};
-		const deps: HoboBrokerDeps = {
-			...common,
-			pricingAuthority: {
+	it("refuses callback mutation, provider swap, forged/foreign/expired/stale receipts without releasing holds", async () => {
+		for (const mode of ["callback", "swap"] as const) {
+			let dispatching = false;
+			const submit = vi.fn(async () => okDoc());
+			const authority = {
 				quote: () => quote("1"),
 				attest: () => {
-					if (dispatching) deps.pricingAuthority = replacement;
-					return { liabilityBoundUsd: "5" };
+					if (dispatching) {
+						if (mode === "callback") authority.attest = defaultAttest;
+						else
+							deps.pricingAuthority = {
+								quote: () => quote("1"),
+								attest: defaultAttest,
+							};
+					}
+					return defaultAttest();
 				},
-			},
-			deliveryPlane: { submit },
+			};
+			const deps: HoboBrokerDeps = {
+				...common,
+				pricingAuthority: authority,
+				deliveryPlane: { submit },
+			};
+			const broker = createBroker(deps);
+			const receipt = (await broker.resolve(request)).receipt;
+			if (!receipt) throw new Error("expected a receipt");
+			dispatching = true;
+			await expect(broker.deliver(receipt)).rejects.toThrow(
+				/delivery-quote-stale/u,
+			);
+			expect(submit).not.toHaveBeenCalled();
+		}
+
+		const submit = vi.fn(async () => okDoc());
+		const release = vi.fn();
+		let fresh = true;
+		const environment = {
+			environmentId: "env",
+			approved: true,
+			approvedProviders: ["provider"],
 		};
-		const broker = createBroker(deps);
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		dispatching = true;
-		await expect(broker.deliver(receipt)).rejects.toThrow(
-			/delivery-quote-stale/u,
-		);
-		expect(submit).not.toHaveBeenCalled();
-	});
-	it("refuses forged or foreign receipts before calling delivery", async () => {
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const makeBroker = () =>
+		const makeBr = () =>
 			createBroker({
 				...common,
+				environment,
 				pricingAuthority: {
 					quote: () => quote("1"),
-					attest: () => ({ liabilityBoundUsd: "5" }),
+					attest: () => (fresh ? defaultAttest() : undefined),
+				},
+				billingPlane: {
+					authorize: () => ({
+						ok: true,
+						reasons: [],
+						reservationCreated: true,
+					}),
+					release,
 				},
 				deliveryPlane: { submit },
 			});
-		const broker = makeBroker();
-		const receipt = (await broker.resolve(request)).receipt;
+		const b1 = makeBr();
+		const receipt = (await b1.resolve(request)).receipt;
 		if (!receipt) throw new Error("expected a receipt");
-		const forged = {
-			...receipt,
-			placements: receipt.placements.map((p) => ({
-				...p,
-				providerId: "attacker",
-			})),
-		};
-		await expect(broker.deliver(forged)).rejects.toThrow(
+		await expect(
+			b1.deliver({
+				...receipt,
+				placements: receipt.placements.map((p) => ({
+					...p,
+					providerId: "attacker",
+				})),
+			}),
+		).rejects.toThrow(/delivery-receipt-untrusted/u);
+		await expect(makeBr().deliver(receipt)).rejects.toThrow(
 			/delivery-receipt-untrusted/u,
 		);
-		await expect(makeBroker().deliver(receipt)).rejects.toThrow(
-			/delivery-receipt-untrusted/u,
-		);
-		expect(submit).not.toHaveBeenCalled();
-	});
+		expect(
+			(
+				await createBrokerHttpHandler(b1)({
+					method: "POST",
+					path: "/broker/deliver",
+					body: { ...receipt, authorizedUsd: 0 },
+				})
+			).status,
+		).toBe(400);
 
-	it("refuses an expired quote before dispatch without releasing its hold", async () => {
-		let fresh = true;
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const release = vi.fn();
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => (fresh ? { liabilityBoundUsd: "5" } : undefined),
-			},
-			billingPlane: {
-				authorize: () => ({ ok: true, reasons: [], reservationCreated: true }),
-				release,
-			},
-			deliveryPlane: { submit },
-		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
 		fresh = false;
-		await expect(broker.deliver(receipt)).rejects.toThrow(
-			/delivery-quote-stale/u,
+		await expect(b1.deliver(receipt)).rejects.toThrow(/delivery-quote-stale/u);
+		fresh = true;
+		environment.approved = false;
+		await expect(b1.deliver(receipt)).rejects.toThrow(
+			/delivery-context-stale/u,
 		);
 		expect(submit).not.toHaveBeenCalled();
 		expect(release).not.toHaveBeenCalled();
 	});
 
-	it("dispatches once across concurrent and repeated delivery attempts", async () => {
+	it("dispatches at most once across concurrency, retries, reentrancy, snapshot mutation, and ambiguous transport failures", async () => {
 		let finish: (() => void) | undefined;
-		const wait = new Promise<void>((resolve) => {
-			finish = resolve;
+		const wait = new Promise<void>((r) => {
+			finish = r;
 		});
-		const submit = vi.fn(async () => {
-			await wait;
-			return {
-				reconcilerMode: "conductor" as const,
-				target: "local",
-				document: {},
-			};
-		});
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
+		let seen = "";
+		const submit = vi.fn(
+			async (
+				r: NonNullable<
+					Awaited<
+						ReturnType<ReturnType<typeof createBroker>["resolve"]>
+					>["receipt"]
+				>,
+			) => {
+				await wait;
+				seen = r.placements[0]?.providerId ?? "";
+				return okDoc();
 			},
+		);
+		const b = createBroker({
+			...common,
+			pricingAuthority: { quote: () => quote("1"), attest: defaultAttest },
 			deliveryPlane: { submit },
 		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		const first = broker.deliver(receipt);
-		const second = broker.deliver(receipt).then(
+		const receipt = (await b.resolve(request)).receipt;
+		if (!receipt?.placements[0]) throw new Error("expected a receipt");
+		const first = b.deliver(receipt);
+		const second = b.deliver(receipt).then(
 			() => undefined,
-			(error) => error,
+			(e) => e,
 		);
+		receipt.placements[0].providerId = "changed";
 		await Promise.resolve();
 		finish?.();
 		await first;
 		expect(await second).toMatchObject({ code: "delivery-already-claimed" });
-		await expect(broker.deliver(receipt)).rejects.toThrow(
+		receipt.placements[0].providerId = "provider";
+		await expect(b.deliver(receipt)).rejects.toThrow(
 			/delivery-already-claimed/u,
 		);
+		expect(seen).toBe("provider");
 		expect(submit).toHaveBeenCalledTimes(1);
-	});
 
-	it("does not reissue an ambiguous delivery failure", async () => {
-		const submit = vi.fn(async () => {
+		const failingSubmit = vi.fn(async () => {
 			throw new Error("connection closed after submission");
 		});
-		const broker = createBroker({
+		const failBr = createBroker({
+			...common,
+			pricingAuthority: { quote: () => quote("1"), attest: defaultAttest },
+			deliveryPlane: { submit: failingSubmit },
+		});
+		const r2 = (await failBr.resolve(request)).receipt;
+		if (!r2) throw new Error("expected a receipt");
+		await expect(failBr.deliver(r2)).rejects.toThrow(/connection closed/u);
+		await expect(failBr.deliver(r2)).rejects.toThrow(
+			/delivery-already-claimed/u,
+		);
+		expect(failingSubmit).toHaveBeenCalledTimes(1);
+
+		let reenter = false;
+		let retried: Promise<unknown> | undefined;
+		let r3: typeof r2 | undefined;
+		const reSubmit = vi.fn(async () => okDoc());
+		const reBr = createBroker({
 			...common,
 			pricingAuthority: {
 				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
+				attest: () => {
+					if (reenter && r3) retried = reBr.deliver(r3).catch((e) => e);
+					return defaultAttest();
+				},
 			},
-			deliveryPlane: { submit },
+			deliveryPlane: { submit: reSubmit },
 		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		await expect(broker.deliver(receipt)).rejects.toThrow(/connection closed/u);
-		await expect(broker.deliver(receipt)).rejects.toThrow(
-			/delivery-already-claimed/u,
-		);
-		expect(submit).toHaveBeenCalledTimes(1);
+		r3 = (await reBr.resolve(request)).receipt;
+		if (!r3) throw new Error("expected a receipt");
+		reenter = true;
+		await reBr.deliver(r3);
+		expect(await retried).toMatchObject({ code: "delivery-already-claimed" });
+		expect(reSubmit).toHaveBeenCalledTimes(1);
+
+		const reconcilerBr = createBroker({
+			...common,
+			pricingAuthority: { quote: () => quote("1"), attest: defaultAttest },
+			deliveryPlane: createReconcilerDeliveryPlane({
+				requestPromotion: async () => {
+					throw new Error("lost reply");
+				},
+			}),
+		});
+		const r4 = (await reconcilerBr.resolve(request)).receipt;
+		if (!r4) throw new Error("expected a receipt");
+		await expect(reconcilerBr.deliver(r4)).rejects.toMatchObject({
+			code: "delivery-transport-failed",
+			remediation: expect.stringMatching(/reconcil/iu),
+		});
 	});
 
-	it("serializes concurrent resolutions for the same request even with a faulty billing plane", async () => {
+	it("serializes concurrent resolution, rechecks context post-attestation, and blocks second receipt replay", async () => {
 		let finish: (() => void) | undefined;
-		const waiting = new Promise<void>((resolve) => {
-			finish = resolve;
+		const waiting = new Promise<void>((r) => {
+			finish = r;
 		});
-		const broker = createBroker({
+		const concBr = createBroker({
 			...common,
 			pricingAuthority: {
 				quote: async () => {
 					await waiting;
 					return quote("1");
 				},
-				attest: () => ({ liabilityBoundUsd: "5" }),
+				attest: defaultAttest,
 			},
 			billingPlane: {
 				authorize: () => ({ ok: true, reasons: [], reservationCreated: true }),
 			},
 		});
-		const first = broker.resolve(request);
-		const second = broker.resolve(request);
+		const p1 = concBr.resolve(request);
+		const p2 = concBr.resolve(request);
 		finish?.();
-		const results = await Promise.all([first, second]);
-		expect(results.map((result) => result.outcome).sort()).toEqual([
+		expect((await Promise.all([p1, p2])).map((x) => x.outcome).sort()).toEqual([
 			"rejected",
 			"resolved",
 		]);
-	});
+		expect((await concBr.resolve(request)).rejection?.reasons[0]?.code).toBe(
+			"reservation-replay-requires-reconciliation",
+		);
 
-	it("passes a snapshot to delivery even if the caller changes its receipt", async () => {
-		let finish: (() => void) | undefined;
-		const waiting = new Promise<void>((resolve) => {
-			finish = resolve;
-		});
-		let seen = "";
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
-			},
-			deliveryPlane: {
-				submit: async (receipt) => {
-					await waiting;
-					seen = receipt.placements[0]?.providerId ?? "";
-					return {
-						reconcilerMode: "conductor",
-						target: "local",
-						document: {},
-					};
-				},
-			},
-		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt?.placements[0]) throw new Error("expected a receipt");
-		const pending = broker.deliver(receipt);
-		receipt.placements[0].providerId = "changed";
-		finish?.();
-		await pending;
-		expect(seen).toBe("provider");
-	});
-
-	it("rejects changed environments and forged HTTP receipts before delivery", async () => {
 		const environment = {
 			environmentId: "env",
 			approved: true,
 			approvedProviders: ["provider"],
 		};
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const broker = createBroker({
+		let revoke = false;
+		const submit = vi.fn(async () => okDoc());
+		const envBr = createBroker({
 			...common,
 			environment,
 			pricingAuthority: {
 				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
+				attest: () => {
+					if (revoke) environment.approved = false;
+					return defaultAttest();
+				},
 			},
 			deliveryPlane: { submit },
 		});
-		const receipt = (await broker.resolve(request)).receipt;
+		const receipt = (await envBr.resolve(request)).receipt;
 		if (!receipt) throw new Error("expected a receipt");
-		const handler = createBrokerHttpHandler(broker);
-		const forged = { ...receipt, authorizedUsd: 0 };
-		expect(
-			(await handler({ method: "POST", path: "/broker/deliver", body: forged }))
-				.status,
-		).toBe(400);
-		environment.approved = false;
-		await expect(broker.deliver(receipt)).rejects.toThrow(
+		revoke = true;
+		await expect(envBr.deliver(receipt)).rejects.toThrow(
 			/delivery-context-stale/u,
 		);
 		expect(submit).not.toHaveBeenCalled();
@@ -369,7 +351,7 @@ describe("broker delivery authorization", () => {
 						...common,
 						pricingAuthority: {
 							quote: () => quote("1"),
-							attest: () => (fresh ? { liabilityBoundUsd: "5" } : undefined),
+							attest: () => (fresh ? defaultAttest() : undefined),
 						},
 						billingPlane: {
 							authorize: () => ({
@@ -383,11 +365,7 @@ describe("broker delivery authorization", () => {
 							submit: async () => {
 								calls++;
 								if (fails) throw new Error("uncertain");
-								return {
-									reconcilerMode: "conductor",
-									target: "local",
-									document: {},
-								};
+								return okDoc();
 							},
 						},
 					});
@@ -416,110 +394,6 @@ describe("broker delivery authorization", () => {
 				},
 			),
 			{ seed: 614517, numRuns: 250 },
-		);
-	});
-
-	it("claims delivery before an attestor can reenter it", async () => {
-		let reenter = false;
-		let retried: Promise<unknown> | undefined;
-		let receipt: Awaited<
-			ReturnType<ReturnType<typeof createBroker>["resolve"]>
-		>["receipt"];
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => {
-					if (reenter && receipt)
-						retried = broker.deliver(receipt).catch((error) => error);
-					return { liabilityBoundUsd: "5" };
-				},
-			},
-			deliveryPlane: { submit },
-		});
-		receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		reenter = true;
-		await broker.deliver(receipt);
-		expect(await retried).toMatchObject({ code: "delivery-already-claimed" });
-		expect(submit).toHaveBeenCalledTimes(1);
-	});
-
-	it("rechecks the context after the delivery attestor runs", async () => {
-		const environment = {
-			environmentId: "env",
-			approved: true,
-			approvedProviders: ["provider"],
-		};
-		let revoke = false;
-		const submit = vi.fn(async () => ({
-			reconcilerMode: "conductor" as const,
-			target: "local",
-			document: {},
-		}));
-		const broker = createBroker({
-			...common,
-			environment,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => {
-					if (revoke) environment.approved = false;
-					return { liabilityBoundUsd: "5" };
-				},
-			},
-			deliveryPlane: { submit },
-		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		revoke = true;
-		await expect(broker.deliver(receipt)).rejects.toThrow(
-			/delivery-context-stale/u,
-		);
-		expect(submit).not.toHaveBeenCalled();
-	});
-
-	it("requires reconciliation after an ambiguous delivery transport error", async () => {
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
-			},
-			deliveryPlane: createReconcilerDeliveryPlane({
-				requestPromotion: async () => {
-					throw new Error("lost reply");
-				},
-			}),
-		});
-		const receipt = (await broker.resolve(request)).receipt;
-		if (!receipt) throw new Error("expected a receipt");
-		await expect(broker.deliver(receipt)).rejects.toMatchObject({
-			code: "delivery-transport-failed",
-			remediation: expect.stringMatching(/reconcil/iu),
-		});
-	});
-
-	it("does not issue a second receipt for a request after completion", async () => {
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
-			},
-			billingPlane: {
-				authorize: () => ({ ok: true, reasons: [], reservationCreated: true }),
-			},
-		});
-		expect((await broker.resolve(request)).outcome).toBe("resolved");
-		const replay = await broker.resolve(request);
-		expect(replay.outcome).toBe("rejected");
-		expect(replay.rejection?.reasons[0]?.code).toBe(
-			"reservation-replay-requires-reconciliation",
 		);
 	});
 });

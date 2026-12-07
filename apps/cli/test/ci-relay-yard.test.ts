@@ -15,10 +15,6 @@ import {
 	resolveRelayPlacement,
 } from "../src/ci-relay-yard.js";
 
-// The relay's placement: a Yard's Camp for the target, and the rows chosen for
-// the profiles it requires (ADR-0151 hard gates, then canonical order). Yards
-// here are built in memory; the real one is loaded once at the end.
-
 const CACHE = "kv.redis-compatible/v1";
 const VALKEY = "kv.valkey/v1";
 const CONFIG = "secret-ref.runtime-projection/v1";
@@ -39,8 +35,6 @@ const configService: YardBindingInput = {
 	},
 };
 
-// The config service is Infisical's: its row lives in Infisical's Yard,
-// joined to the relay's Vercel Yard by the relay's junction.
 const configYard = configYardWith(configService);
 
 function configYardWith(row: YardBindingInput) {
@@ -132,8 +126,6 @@ describe("resolveRelayPlacement", () => {
 	});
 
 	it("chooses the first row of a profile in canonical order, whatever order it was written in", () => {
-		// Two offerings Vercel provisions and runs for us (Marketplace), so
-		// both are internal to the Vercel Yard.
 		const aiven: YardBindingInput = {
 			profile: VALKEY,
 			productId: "aiven.valkey/v1",
@@ -312,7 +304,7 @@ describe("loadRelayYard", () => {
 		);
 		const joined =
 			loaded === undefined ? [] : await loadRelayJoinedYards(relayDir, loaded);
-		// Infisical, Aiven and self-hosted Valkey each have a Yard of their own.
+
 		expect(joined.map((member) => [member.name, member.providerId])).toEqual([
 			["hobo-ci-relay-config", "infisical"],
 			["hobo-ci-relay-cache-aiven", "aiven"],

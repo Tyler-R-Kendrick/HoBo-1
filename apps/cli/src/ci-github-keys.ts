@@ -35,7 +35,6 @@ async function checkPrivateDirectory(path: string): Promise<void> {
 		throw new Error("private credential directory required");
 }
 
-/** Check every ancestor, including worktrees whose .git entry is a file. */
 export async function checkoutRoot(cwd: string): Promise<string | undefined> {
 	let directory = await realpath(cwd);
 	let found: string | undefined;
@@ -114,7 +113,6 @@ function inside(parent: string, child: string): boolean {
 	);
 }
 
-/** Store self-hosted App keys outside the checkout; never write them to output. */
 export async function importGithubKey(input: {
 	home: string;
 	appId: string;
@@ -188,7 +186,6 @@ export async function importGithubKey(input: {
 	}
 }
 
-/** Return only paths and App ID. A running relay keeps its old version until restart. */
 export async function storedGithubKey(home: string): Promise<
 	| {
 			appId: string;
@@ -230,7 +227,6 @@ export async function storedGithubKey(home: string): Promise<
 	return { appId: match[1] ?? "", keyFile, webhookSecretFile };
 }
 
-/** Explicit environment configuration wins as a unit; never mix two Apps. */
 export async function githubKeyEnvironment(
 	env: NodeJS.ProcessEnv,
 	home: string,

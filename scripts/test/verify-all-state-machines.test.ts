@@ -6,6 +6,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -225,5 +226,52 @@ describe("state-machine verification jobs", () => {
 			["--jobs=2", "--jobs=3"],
 		])
 			assert.equal(run("--list", ...jobs).status, 2, jobs.join(" "));
+	});
+
+	it("skips vitest/vitest.mjs wrappers only when HOBO_SM_SKIP_VITEST_DUPLICATES=1", () => {
+		const smDir = mkdtempSync(join(tmpdir(), "hobo-sm-dedup-"));
+		after(() => rmSync(smDir, { recursive: true, force: true }));
+		spawnSync("git", ["init", "-q"], { cwd: smDir, env: isolated });
+		symlinkSync(join(root, "node_modules"), join(smDir, "node_modules"));
+		mkdirSync(join(smDir, "bin"), { recursive: true });
+		mkdirSync(join(smDir, "skill/tests"), { recursive: true });
+		mkdirSync(join(smDir, "skill/models"), { recursive: true });
+		writeFileSync(join(smDir, "bin/java"), "#!/bin/sh\nexit 0\n", {
+			mode: 0o755,
+		});
+		writeFileSync(join(smDir, "skill/models/M.tla"), "");
+		writeFileSync(join(smDir, "skill/models/M.cfg"), "");
+		writeFileSync(
+			join(smDir, "skill/tests/real-code.mts"),
+			"const marker = 'vitest/vitest.mjs'; throw new Error(`executed ${marker}`);\n",
+		);
+		writeFileSync(
+			join(smDir, "skill/tests/direct.mts"),
+			"console.log('direct ran');\n",
+		);
+		const smScript = fileURLToPath(
+			new URL("../checks/state-machine.sh", import.meta.url),
+		);
+		const runSm = (extraEnv: Record<string, string>) =>
+			spawnSync("bash", [smScript, join(smDir, "skill")], {
+				cwd: smDir,
+				encoding: "utf8",
+				env: {
+					...isolated,
+					PATH: `${join(smDir, "bin")}:${isolated.PATH ?? ""}`,
+					"BASH_FUNC_sha256sum%%": "() {  cat >/dev/null\n}",
+					TLA2TOOLS: join(repo, "tla2tools.jar"),
+					...extraEnv,
+				},
+			});
+
+		const skipped = runSm({ HOBO_SM_SKIP_VITEST_DUPLICATES: "1" });
+		assert.equal(skipped.status, 0, skipped.stderr);
+		assert.match(skipped.stdout, /Skipping vitest duplicate: real-code\.mts/u);
+		assert.match(skipped.stdout, /direct ran/u);
+
+		const included = runSm({ HOBO_SM_SKIP_VITEST_DUPLICATES: "0" });
+		assert.equal(included.status, 1);
+		assert.match(included.stderr, /executed vitest\/vitest\.mjs/u);
 	});
 });

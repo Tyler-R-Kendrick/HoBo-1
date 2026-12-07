@@ -10,8 +10,6 @@ import { storedCatalogs } from "./pricing-catalog-store.js";
 import { runRegistryAdd } from "./registry-add.js";
 
 export interface RegistryCommandDeps {
-	// The shared Yard runtime whose PlannerRegistry (the provider + capability
-	// catalog the Planner matches against) this command lists.
 	readonly runtime?: YardRuntime;
 }
 
@@ -30,14 +28,6 @@ interface RegistryProvider {
 	readonly pricingCatalogHash?: string;
 }
 
-// `hobo registry` — administer registry artifacts. This read view lists the
-// live provider + capability catalog the Planner matches deployments against:
-// the content-addressed catalog hash, the registered providers, and the ports
-// (with features/regions) each offers. It reads the injected PlannerRegistry
-// directly — no cloud call, no credential.
-//
-// `hobo registry add <manifest>` registers a provider described by a
-// hobo.provider-manifest/v1 data file (see ./registry-add.ts).
 export function createRegistryCommand(
 	deps: RegistryCommandDeps = {},
 ): CommandModule {

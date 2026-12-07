@@ -1,32 +1,3 @@
-/**
- * `hobo access` — elevated and cross-environment access.
- *
- * This command mints capabilities that let a human reach production. Its whole
- * value is that the grants are **auditable and expiring** rather than raw ACL
- * edits, so the properties worth pinning are the ones that keep them that way.
- *
- * **Break-glass is dual control.** A request alone grants nothing: it returns
- * `requested`, not `granted`, and says an approver distinct from the requester
- * is needed. Single-party break-glass is the exact failure the ceremony exists
- * to prevent — an operator under pressure granting themselves production at
- * three in the morning with nobody watching.
- *
- * **Production carries a second approver on the grant itself.** Not as a
- * policy checked elsewhere, but written into the cross-env grant, so the record
- * of *who* authorised production access travels with the grant rather than
- * living in a log somebody has to correlate.
- *
- * **Every grant expires.** The duration parser is small and load-bearing:
- * unparseable input falls back to thirty minutes rather than to zero (which
- * would mint a dead capability) or to infinity (which would mint a permanent
- * one). A typo in `--duration` must not produce a grant that outlives the
- * incident.
- *
- * **`networkMembershipSufficientAlone: false` is reported on every answer.**
- * Being on the network is not being authorised, and the command says so in its
- * own output rather than leaving the caller to know it.
- */
-
 import type { CommandResult } from "@hobo/commands";
 import { describe, expect, it } from "vitest";
 import { createAccessCommand } from "../src/access-command.js";
@@ -34,7 +5,6 @@ import type { FlagFixture, JsonFixture } from "./support/json-fixture.js";
 
 type Result = Required<CommandResult>;
 
-/** Run a subcommand with a pinned clock, capturing progress lines. */
 async function run(
 	args: readonly string[],
 	flags: FlagFixture = {},
@@ -55,8 +25,6 @@ async function run(
 
 describe("subcommand routing", () => {
 	it("reports status when given no subcommand", async () => {
-		// Status is the read-only one; defaulting to a mutation would be a
-		// surprise from a bare `hobo access`.
 		const { result } = await run([]);
 		expect(result.code).toBe("HOBO_ACCESS_STATUS");
 	});
@@ -73,7 +41,6 @@ describe("subcommand routing", () => {
 	});
 
 	it("lists the real subcommands as remediation", async () => {
-		// A refusal an operator cannot act on is only half a refusal.
 		const { result } = await run(["reticulate"]);
 		expect(result.remediation?.join(" ")).toMatch(/request.*break-glass/su);
 	});
@@ -90,21 +57,16 @@ describe("subcommand routing", () => {
 
 describe("status", () => {
 	it("names the policy pack it is reporting against", async () => {
-		// Without it the answer is unmoored: memberships mean different things
-		// under different packs.
 		const { result } = await run(["status"]);
 		expect(result.data.policyPack).toBe("hobo.env-network-isolation/v1");
 	});
 
 	it("says that network membership alone is not authorisation", async () => {
-		// The single most dangerous inference an operator can draw from a
-		// membership list, contradicted in the output itself.
 		const { result } = await run(["status"]);
 		expect(result.data.networkMembershipSufficientAlone).toBe(false);
 	});
 
 	it("lists memberships rather than omitting an empty set", async () => {
-		// A caller iterating this must not have to check for undefined.
 		const { result } = await run(["status"]);
 		expect(Array.isArray(result.data.memberships)).toBe(true);
 	});
@@ -117,8 +79,6 @@ describe("status", () => {
 
 describe("the environment argument", () => {
 	it("refuses a request with no environment", async () => {
-		// There is no sensible default: guessing would mint access to somewhere
-		// the operator did not name.
 		const { result } = await run(["request"]);
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_ACCESS_ENV_REQUIRED");
@@ -130,8 +90,6 @@ describe("the environment argument", () => {
 	});
 
 	it("refuses an environment that is not an isolation class", async () => {
-		// "prod" is not "production"; accepting near-misses would grant access
-		// to a class the operator did not name.
 		const { result } = await run(["request"], { env: "prod-ish" });
 		expect(result.code).toBe("HOBO_ACCESS_ENV_REQUIRED");
 	});
@@ -152,7 +110,6 @@ describe("the environment argument", () => {
 	});
 
 	it("prefers the flag over the positional", async () => {
-		// The flag is the more deliberate of the two.
 		const { result } = await run(["request", "development"], {
 			env: "staging",
 		});
@@ -168,7 +125,6 @@ describe("the environment argument", () => {
 
 describe("break-glass is dual control", () => {
 	it("grants nothing on a bare request", async () => {
-		// Single-party break-glass is the exact failure the ceremony prevents.
 		const { result } = await run(["break-glass"], { env: "production" });
 		expect(result.status).toBe("requested");
 		expect(result.code).toBe("HOBO_BREAK_GLASS_REQUESTED");
@@ -181,15 +137,11 @@ describe("break-glass is dual control", () => {
 	});
 
 	it("says an approver is needed, and that they must differ", async () => {
-		// The remediation is the ceremony: an operator reading only this line
-		// has to learn that approving their own request is not the path.
 		const { result } = await run(["break-glass"], { env: "production" });
 		expect(result.message).toMatch(/approver.*distinct from requester/su);
 	});
 
 	it("records the pending request so it can be approved later", async () => {
-		// A request that left no record could not be approved by a second party
-		// at all.
 		const { result } = await run(["break-glass"], { env: "production" });
 		expect(result.data.grant).toBeDefined();
 	});
@@ -204,8 +156,6 @@ describe("break-glass is dual control", () => {
 	});
 
 	it("mints an expiring capability on approval", async () => {
-		// The grant is a capability with an expiry, not an ACL edit somebody has
-		// to remember to undo.
 		const { result } = await run(["break-glass"], {
 			env: "production",
 			approver: "role:security-officer",
@@ -215,7 +165,6 @@ describe("break-glass is dual control", () => {
 	});
 
 	it("returns the token for session bootstrap but keeps it out of progress", async () => {
-		// The operator needs the token; the audit line must not carry it.
 		const { result, progress } = await run(["break-glass"], {
 			env: "production",
 			approver: "role:security-officer",
@@ -225,7 +174,6 @@ describe("break-glass is dual control", () => {
 	});
 
 	it("names the grant and its expiry in the progress line", async () => {
-		// That is the audit trail an operator reads while it happens.
 		const { progress } = await run(["break-glass"], {
 			env: "production",
 			approver: "role:security-officer",
@@ -234,7 +182,6 @@ describe("break-glass is dual control", () => {
 	});
 
 	it("carries a token reference alongside the token", async () => {
-		// The reference is what a log may hold; the token is not.
 		const { result } = await run(["break-glass"], {
 			env: "production",
 			approver: "role:security-officer",
@@ -251,15 +198,11 @@ describe("requesting elevated access", () => {
 	});
 
 	it("issues a cross-environment grant behind the capability", async () => {
-		// The grant is the auditable record; the capability is what the operator
-		// carries.
 		const { result } = await run(["request"], { env: "staging" });
 		expect(result.data.crossEnvGrantId).toBeDefined();
 	});
 
 	it("defaults the prior class to development", async () => {
-		// Elevation is from somewhere; assuming the lowest class means the
-		// evidence requirement is at its strictest by default.
 		const { result } = await run(["request"], { env: "staging" });
 		expect(result.ok).toBe(true);
 	});
@@ -273,8 +216,6 @@ describe("requesting elevated access", () => {
 	});
 
 	it("ignores an unparseable prior class rather than failing the request", async () => {
-		// The target class is what is being granted and it is already validated;
-		// a bad `--from` falls back to the strictest prior rather than blocking.
 		const { result } = await run(["request"], {
 			env: "staging",
 			from: "nonsense",
@@ -283,8 +224,6 @@ describe("requesting elevated access", () => {
 	});
 
 	it("carries the capability's obligations", async () => {
-		// Obligations are the conditions attached to the grant; dropping them
-		// would hand out an unconditional capability.
 		const { result } = await run(["request"], { env: "staging" });
 		expect(result.data.obligations).toBeDefined();
 	});
@@ -358,8 +297,6 @@ describe("the duration parser", () => {
 	};
 
 	it("defaults to thirty minutes when none is given", async () => {
-		// Not zero, which would mint a dead capability, and not unbounded, which
-		// would mint a permanent one.
 		expect(await expiry(undefined)).toBe(1800 * 1000);
 	});
 
@@ -380,8 +317,6 @@ describe("the duration parser", () => {
 	});
 
 	it("falls back rather than accepting a typo", async () => {
-		// A typo in --duration must not produce a grant that outlives the
-		// incident, and must not produce one that expires instantly either.
 		expect(await expiry("2 hours")).toBe(1800 * 1000);
 	});
 

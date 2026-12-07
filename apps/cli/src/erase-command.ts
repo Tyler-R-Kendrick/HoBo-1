@@ -11,19 +11,11 @@ import type { PrincipalRef } from "@hobo/core";
 import { must } from "@hobo/core/total-access";
 
 export interface EraseCommandDeps {
-	// The shared Yard runtime whose durable log records the erasure request.
 	readonly runtime?: YardRuntime;
 }
 
 const ERASE_ACTOR: PrincipalRef = { kind: "system", id: "yard/erasure" };
 
-// `hobo erase <subject>` — request crypto-shred erasure for a data subject
-// (HOBO-295). It appends a `subject.ErasureRequested` fact to the authoritative
-// log — historical events are NEVER rewritten — after which projections redact
-// the subject on rebuild (e.g. `hobo attest` masks the subject's identifier).
-// The append-only request is the auditable record; field-level key-shred of
-// encrypted PII is the downstream crypto-shred processor. Reads/writes only the
-// local event store; no cloud call, no credential.
 export function createEraseCommand(deps: EraseCommandDeps = {}): CommandModule {
 	return {
 		run: async ({ context, flags, args, emitProgress }) => {
@@ -70,8 +62,7 @@ export function createEraseCommand(deps: EraseCommandDeps = {}): CommandModule {
 
 			const lastSeq =
 				events.length > 0 ? must(events[events.length - 1]).seq : 0;
-			// Continue the fenced deployment stream with the current owner epoch
-			// rather than bypassing the fence (same rule as drift).
+
 			const fenceToken = currentFenceToken(runtime.store, stream);
 			await runtime.store.append(
 				stream,
@@ -90,7 +81,6 @@ export function createEraseCommand(deps: EraseCommandDeps = {}): CommandModule {
 			);
 			emitProgress(`erasure requested: ${subject}`);
 
-			// The DeploymentView still holds the deployment; nothing is rewritten.
 			const view = deploymentViewProjection.get(
 				await deploymentViewProjection.rebuildFromZero(runtime.store, stream),
 				deploymentId,
@@ -105,7 +95,7 @@ export function createEraseCommand(deps: EraseCommandDeps = {}): CommandModule {
 					command: "erase",
 					deploymentId,
 					subject,
-					// Proof the append did not rewrite history: the deployment is intact.
+
 					deploymentStatus: view?.status ?? "unknown",
 					historyPreserved: true,
 				},

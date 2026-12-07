@@ -37,8 +37,7 @@ const IMPORT_ACTOR: PrincipalRef = { kind: "user", id: "user:importer" };
 export const RESOURCE_ADOPTED_EVENT = "resource.Adopted";
 
 // domain-view: one adopted-manifest resource entry produced by estate
-// discovery — the adopt-in-place record for a resource that already exists in
-// the IaC state backend but is not (or not fully) declared in the Bindle.
+
 export interface AdoptedResourceEntry {
 	readonly type: string;
 	readonly externalId: string;

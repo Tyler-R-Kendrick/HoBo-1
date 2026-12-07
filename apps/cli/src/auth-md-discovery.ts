@@ -19,7 +19,6 @@ function absent(error: Error, url: string): boolean {
 	);
 }
 
-/** Standard metadata stays authoritative; only absence permits a broker's explicit alternative. */
 export async function discoverAuthMdForLifecycle(input: {
 	readonly port: HttpPort;
 	readonly resource: string;

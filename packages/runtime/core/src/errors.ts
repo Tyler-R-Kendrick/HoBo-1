@@ -1,9 +1,3 @@
-// Typed failures for the authoring surface. These mirror the `runtime-error`
-// variant in `hobo:runtime@0.1.0` (retryable / fatal / cancelled): workflow and
-// agent handlers throw these instead of log-and-continue, so replay and the
-// capability membrane observe a single, typed error channel.
-
-/** Base class for every authoring-surface error. */
 export class RuntimeAuthoringError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -11,12 +5,6 @@ export class RuntimeAuthoringError extends Error {
 	}
 }
 
-/**
- * Deny-by-default capability denial (`ctx` is scoped to declared capabilities,
- * sdk-api.md §Layer 4 / wasm-runtime-wit.md §Security substrate). Reaching for
- * an undeclared capability — an agent tool or a broker token that was never
- * granted — throws this, never a silent no-op.
- */
 export class CapabilityDeniedError extends RuntimeAuthoringError {
 	readonly code = "capability.denied" as const;
 	readonly capability: string;

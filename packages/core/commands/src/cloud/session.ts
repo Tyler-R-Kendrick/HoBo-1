@@ -7,8 +7,8 @@ import { isJsonString } from "@hobo/core/json";
 import type { YardSession } from "./yard-client.js";
 
 export const SESSION_FILE = path.join(".hobo", "session.json");
-export const DEFAULT_TENANT = "hobo-dev"; // public-contract: tenant id recorded for a session opened without one
-export const ANONYMOUS_SUBJECT = "anonymous"; // public-contract: subject recorded for an unauthenticated session
+export const DEFAULT_TENANT = "hobo-dev";
+export const ANONYMOUS_SUBJECT = "anonymous";
 
 function sessionPath(dir: string): string {
 	return path.join(dir, SESSION_FILE);

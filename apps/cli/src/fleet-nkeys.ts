@@ -4,7 +4,6 @@ const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const PKCS8_ED25519 = Buffer.from("302e020100300506032b657004220420", "hex");
 const PKCS8_X25519 = Buffer.from("302e020100300506032b656e04220420", "hex");
 
-// public-contract: the nkeys role prefixes (nats-io/nkeys) the server parses.
 const ROLE = { seed: 18 << 3, account: 0, curve: 23 << 3 } as const;
 
 export type NkeyRole = "account" | "curve";

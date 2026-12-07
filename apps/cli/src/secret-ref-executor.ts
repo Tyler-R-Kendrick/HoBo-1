@@ -9,16 +9,6 @@ import type { EventStore } from "@hobo/core";
 
 import { planFromStream } from "./resolver-iac-provider.js";
 
-// The executor for `secretRef` placements (`secret-store-providers.ts`).
-//
-// A secret store realizes a reference, never a value, so executing a
-// placement on one provisions nothing. It opens the owner's store (without a
-// page), confirms the store is the one the plan chose and that it answers, and
-// returns the reference the workload reads at run time. Destroy leaves the
-// store's entries alone: they are the owner's, not the deployment's.
-//
-// Every other program goes to the IaC provider this wraps.
-
 const PREFIX = "secret-store:";
 
 export class SecretRefExecutionError extends Error {
@@ -34,14 +24,12 @@ export class SecretRefExecutionError extends Error {
 	}
 }
 
-/** A provider id as a Yard provider: `@hobo/provider-cloudflare` is `cloudflare`. */
 function yardProviderOf(providerId: string): string {
 	return providerId
 		.replace(/^@hobo\/(?:cloud|data)-/u, "")
 		.replace(/^secret-store:/u, "");
 }
 
-/** A DNS-safe name part. */
 function namePart(text: string): string {
 	return text
 		.toLowerCase()
@@ -55,11 +43,6 @@ type PlannedNode = Readonly<{
 	deps: readonly string[];
 }>;
 
-/**
- * The provider junctions a secret placed on a store needs: for each provider
- * whose planned resources depend on it, that provider's Yard joined to the
- * store's.
- */
 export function secretRefJunctions(
 	deploymentId: string,
 	secret: string,
@@ -87,9 +70,8 @@ export function secretRefJunctions(
 export function withSecretRefExecution(
 	inner: IacProvider,
 	options: {
-		/** The owner's store, opened without a page; undefined when none opens. */
 		readonly open: () => Promise<OpenedSecretStore | undefined>;
-		/** Where the deployment's plan is recorded. */
+
 		readonly store: EventStore;
 	},
 ): IacProvider {

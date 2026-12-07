@@ -1,13 +1,3 @@
-// In-process fakes of the frozen @hobo/cd ports `hobo up`/`down`/`build`
-// consume (code against frozen ports, write your own fakes).
-//
-// They are deliberately faithful where the CLI depends on behavior: the
-// ledger is idempotent per content id, promotions are idempotent per key and
-// write Sets to the Camp spec stream, the reconciler converges through the
-// real @hobo/cloud orchestrator and reports to the Camp status stream. Every
-// event lands on the runtime's journal with the frozen CD_EVENTS names, so a
-// test can assert the journal order `freight.Recorded` -> `set.Created` ->
-// `deployment.Converged`. The real modules replace them at merge (WP18).
 import { createHash } from "node:crypto";
 import {
 	create,
@@ -80,18 +70,17 @@ export type DeliverySlice = Pick<
 >;
 
 export type FakeKnobs = {
-	/** Gate effect for every promotion. */
 	gate: "allow" | "deny" | "require-approval";
-	/** Resource whose apply the reconciler reports as BLOCKED. */
+
 	blockResource?: string;
-	/** The reconciler never finishes converging (provider still working). */
+
 	stall?: boolean;
 };
 
 export type FakeDelivery = Readonly<{
 	cd: DeliverySlice;
 	knobs: FakeKnobs;
-	/** Every port call in order, for the PACT consumer test. */
+
 	calls: Array<Readonly<{ port: string; input: JsonValue }>>;
 	blobs: Map<string, Uint8Array>;
 	metrics: OtelMetricPoint[];
@@ -113,13 +102,11 @@ function setOf(event: EventEnvelope): SetRecord {
 	return fromJson(SetRecordSchema, event.data as ProtoJson);
 }
 
-/** A port call's input as plain JSON, as the pact records it. */
 function jsonOf<T>(value: T): JsonValue {
 	// SAFETY: JSON.parse of JSON.stringify output is a JSON value by construction.
 	return JSON.parse(JSON.stringify(value ?? null)) as JsonValue;
 }
 
-/** Sorted-key compact JSON (the canonical form the real writer emits). */
 function canonical(value: ProtoJson): string {
 	return stableStringify(value).trimEnd();
 }
@@ -747,7 +734,6 @@ export function createFakeDelivery(input: {
 	};
 }
 
-/** The test-side stand-in for `@hobo/cd/freight` `writeFreightManifest`/`parseFreightManifest`. */
 export const fakeFreightManifestCodec = Object.freeze({
 	write(manifest: FreightManifestRecord): Uint8Array {
 		return new TextEncoder().encode(

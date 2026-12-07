@@ -18,39 +18,28 @@ import { evaluateResidencyPolicy } from "@hobo/policy";
 import { isJsonString } from "./json.js";
 
 export interface VerifyResidencyDeps {
-	// The tenant's residency constraint (Tenant.residency, ADR-0146) — supplied
-	// by whoever configured the tenant, never inferred.
 	readonly constraint: ResidencyConstraint;
-	// Region the plan would land in. `--region` on the CLI overrides this.
+
 	readonly region?: string;
 }
 
 export interface VerifyCommandDeps {
-	// Policy pack the Gatekeeper runs. Defaults to the permissive pack (records a
-	// `policy.Decided` fact on every deploy without blocking — governed by
-	// default). Inject a stricter pack to gate real changes; a test injects a
-	// denying rule to prove explainable denial.
 	readonly policyPack?: PolicyPack;
-	// Resource-count budget the cost gate checks the plan against. Defaults to a
-	// generous ceiling so the permissive lane allows; inject a low limit to
-	// exercise the quota-exceeded denial.
+
 	readonly costLimit?: number;
-	// Residency dimension (ADR-0146). When present, verify evaluates the tenant
-	// constraint against the plan region fail-closed and the Gatekeeper emits
-	// gate:"residency" reasons on conflict. Absent = no constraint to evaluate.
+
 	readonly residency?: VerifyResidencyDeps;
 }
 
 const DEFAULT_COST_LIMIT = 100;
 
-// public-contract: env var naming the jurisdictions tenant data may live in.
 export const HOBO_RESIDENCY_ALLOW_ENV = "HOBO_RESIDENCY_ALLOW";
-// public-contract: env var naming explicitly denied jurisdictions.
+
 export const HOBO_RESIDENCY_DENY_ENV = "HOBO_RESIDENCY_DENY";
-// public-contract: env var scoping the constraint to data classifications.
+
 export const HOBO_RESIDENCY_CLASSIFICATIONS_ENV =
 	"HOBO_RESIDENCY_CLASSIFICATIONS";
-// public-contract: env var naming the default plan region (--region overrides).
+
 export const HOBO_REGION_ENV = "HOBO_REGION";
 
 function splitList(value: string | undefined): string[] {
@@ -60,14 +49,6 @@ function splitList(value: string | undefined): string[] {
 		.filter((entry) => entry.length > 0);
 }
 
-/**
- * Tenant residency from the environment (ADR-0146): the default source when
- * no deps are injected, so the SHIPPED `hobo verify` runs the residency
- * dimension rather than silently skipping it. No HOBO_RESIDENCY_ALLOW =
- * no constraint (today's permissive behavior); a malformed value throws the
- * core JurisdictionParseError, which run() surfaces as a typed config error
- * — never a silent pass.
- */
 export function residencyFromEnv(
 	env: Record<string, string | undefined> = process.env,
 ): VerifyResidencyDeps | undefined {
@@ -86,9 +67,6 @@ export function residencyFromEnv(
 	});
 }
 
-// Map a parsed manifest's resources to the Gatekeeper's plan refs. A resource's
-// `port` (kv/objectStore/…) is its channel; components without one contribute
-// their `type` so every resource is represented in the plan.
 function planRefs(
 	resources: Record<string, { type: string; port?: string }>,
 ): ResourcePlanRef[] {
@@ -104,13 +82,6 @@ function remediationFor(decision: GatekeeperDecision): string[] {
 	);
 }
 
-// `hobo verify` — run the unified Gatekeeper preflight over the project's Bindle
-// BEFORE any deploy. It composes the four gates (contract compatibility, policy
-// pack, obligations, cost/quota) into ONE explainable, machine-readable decision
-// via the real `@hobo/contracts` engine — the same evaluation `hobo up` is
-// governed by. It reads only the local manifest (no cloud call, no credential),
-// so it is safe to run anywhere and answers "would this deploy be allowed, and
-// if not, exactly why?" from the binary.
 export function createVerifyCommand(
 	deps: VerifyCommandDeps = {},
 ): CommandModule {
@@ -141,12 +112,6 @@ export function createVerifyCommand(
 				requested: refs.length,
 			};
 
-			// Residency (ADR-0146): evaluate the tenant constraint against the plan
-			// region fail-closed and hand Gatekeeper the precomputed verdict.
-			// Injected deps win; otherwise the environment supplies the tenant
-			// constraint so the shipped CLI actually runs this dimension. The core
-			// verdict is layered through the @hobo/policy residency pack (deny for
-			// regulated classifications, warn for unregulated) per ADR-0146 §4.
 			let residencyDeps: VerifyResidencyDeps | undefined;
 			try {
 				residencyDeps = deps.residency ?? residencyFromEnv();

@@ -12,11 +12,6 @@ import {
 } from "../src/index.js";
 import { isJsonString } from "../src/json.js";
 
-// `hobo erase <subject>` appends a crypto-shred erasure request (HOBO-295) —
-// history is never rewritten — and projections redact the subject on rebuild.
-// The key test proves the observable effect: `hobo attest` masks the erased
-// subject in its OCSF credential chain after erase, while the deployment stands.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -58,7 +53,6 @@ function envelope(stdout: string): any {
 	return JSON.parse(stdout);
 }
 
-// Collect every svidSubject that appears in an attest export's credential chains.
 // biome-ignore lint/suspicious/noExplicitAny: test-only shape.
 function subjectsIn(attest: any): string[] {
 	const subjects: string[] = [];
@@ -81,7 +75,6 @@ describe("createEraseCommand", () => {
 
 			await cli.run(["up", "--json"], { cwd });
 
-			// The deploy actor (svidSubject) appears in the pre-erase evidence.
 			const before = envelope(
 				(await cli.run(["attest", "--json"], { cwd })).stdout,
 			);
@@ -90,25 +83,23 @@ describe("createEraseCommand", () => {
 			const subject = first(subjects);
 			expect(subject.startsWith("[erased:")).toBe(false);
 
-			// Erase that subject.
 			const erase = envelope(
 				(await cli.run(["erase", subject, "--json"], { cwd })).stdout,
 			);
 			expect(erase.code).not.toBe("HOBO_CLI_STUB");
 			expect(erase.ok).toBe(true);
 			expect(erase.status).toBe("erasure_requested");
-			// History was not rewritten — the deployment still stands.
+
 			expect(erase.data.deploymentStatus).toBe("deployed");
 			expect(erase.data.historyPreserved).toBe(true);
 
-			// After erase, the subject is redacted in the rebuilt evidence.
 			const after = envelope(
 				(await cli.run(["attest", "--json"], { cwd })).stdout,
 			);
 			const afterSubjects = subjectsIn(after);
 			expect(afterSubjects).not.toContain(subject);
 			expect(afterSubjects.every((s) => s.startsWith("[erased:"))).toBe(true);
-			// Same record count — nothing deleted, only redacted.
+
 			expect(after.data.records).toBe(before.data.records);
 		});
 	});

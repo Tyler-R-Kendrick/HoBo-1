@@ -9,7 +9,6 @@ import {
 import { type InsightRun, runJobMinutes } from "./types.js";
 import { utcDay } from "./usage.js";
 
-// public-contract: the ways a signal breakdown slices runs, in report order.
 export const SIGNAL_DIMENSIONS = [
 	"person",
 	"repository",

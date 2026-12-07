@@ -64,16 +64,20 @@ function candidate(
 		cost: { sku: id, unit, marginalPrice: price },
 	};
 }
-function brokerFor(definitions: BrokerCatalogDefinition[]) {
+function brokerFor(
+	definitions: BrokerCatalogDefinition[],
+	extraPolicies: Partial<typeof policies> = {},
+) {
 	return createBroker({
 		...common,
+		policies: { ...policies, ...extraPolicies },
 		catalog: { catalogHash: "sha256:catalog", definitions: () => definitions },
 		trustCallerEstimates: true,
 	});
 }
 
 describe("broker catalog price ordering", () => {
-	it("routes SDK declarations only when their resource price is available", async () => {
+	it("routes SDK declarations only when priced or verified-zero and prefers priced over unpriced in matchResource", async () => {
 		const unknown = defineResource({
 			type: "service",
 			regions: ["region"],
@@ -87,13 +91,11 @@ describe("broker catalog price ordering", () => {
 				cost: { sku: "zero", unit: "hour", marginalPrice: "0" },
 			},
 		});
-		for (const candidate of [unknown, unverifiedZero]) {
-			const result = await brokerFor([candidate]).resolve(request);
-			expect(candidate.cost.pricingStatus).toBe("unknown");
-			expect(result.outcome).toBe("rejected");
-			expect(result.rejection?.reasons[0]?.code).toBe(
-				"catalog-price-unavailable",
-			);
+		for (const c of [unknown, unverifiedZero]) {
+			expect(c.cost.pricingStatus).toBe("unknown");
+			expect(
+				(await brokerFor([c]).resolve(request)).rejection?.reasons[0]?.code,
+			).toBe("catalog-price-unavailable");
 		}
 		const priced = defineResource({
 			type: "service",
@@ -143,134 +145,238 @@ describe("broker catalog price ordering", () => {
 			expect(plan.decision.rationale).toContain("unpriced-candidates");
 		}
 	});
-	it("refuses an explicitly unknown candidate price even if it carries a numeric placeholder", async () => {
-		const unknown = candidate("unknown", "unknown", "0");
-		unknown.cost = { ...unknown.cost, pricingStatus: "unknown" };
-		const result = await brokerFor([
-			unknown,
-			candidate("paid", "paid", "1"),
-		]).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
+
+	it.each([
+		[
+			"explicit unknown with placeholder",
+			[
+				{
+					...candidate("u", "u", "0"),
+					cost: {
+						sku: "u",
+						unit: "hour",
+						marginalPrice: "0",
+						pricingStatus: "unknown" as const,
+					},
+				},
+				candidate("paid", "paid", "1"),
+			],
 			"catalog-price-unavailable",
-		);
+		],
+		[
+			"zero missing status",
+			[candidate("z", "z", "0")],
+			"catalog-price-unavailable",
+		],
+		[
+			"zero estimate status",
+			[
+				{
+					...candidate("z", "z", "0"),
+					cost: {
+						sku: "z",
+						unit: "hour",
+						marginalPrice: "0",
+						pricingStatus: "estimate" as const,
+					},
+				},
+			],
+			"catalog-price-unavailable",
+		],
+		[
+			"nonzero verified-zero",
+			[
+				{
+					...candidate("z", "z", "1"),
+					cost: {
+						sku: "z",
+						unit: "hour",
+						marginalPrice: "1",
+						pricingStatus: "verified-zero" as const,
+					},
+				},
+			],
+			"catalog-price-invalid",
+		],
+		[
+			"unknown unit",
+			[candidate("a", "a", "1", "unknown")],
+			"catalog-price-unavailable",
+		],
+		[
+			"oversized decimal",
+			[candidate("a", "a", `0.${"1".repeat(127)}`)],
+			"catalog-price-invalid",
+		],
+		[
+			"bad price string",
+			[candidate("a", "a", "0garbage"), candidate("z", "z", "1")],
+			"catalog-price-invalid",
+		],
+		[
+			"negative price",
+			[candidate("a", "a", "-1"), candidate("z", "z", "1")],
+			"catalog-price-invalid",
+		],
+		[
+			"empty price",
+			[candidate("a", "a", ""), candidate("z", "z", "1")],
+			"catalog-price-invalid",
+		],
+		[
+			"Infinity price",
+			[candidate("a", "a", "Infinity"), candidate("z", "z", "1")],
+			"catalog-price-invalid",
+		],
+		[
+			"incomparable units",
+			[
+				candidate("a", "a", "1", "hour"),
+				candidate("z", "z", "0.01", "request"),
+			],
+			"catalog-price-incomparable",
+		],
+		[
+			"duplicate definitions",
+			[candidate("provider", "same", "1"), candidate("provider", "same", "2")],
+			"catalog-definition-conflict",
+		],
+		[
+			"missing provider",
+			[candidate("", "bad", "1")],
+			"catalog-definition-invalid",
+		],
+		[
+			"blank provider",
+			[candidate(" ", "bad", "1")],
+			"catalog-definition-invalid",
+		],
+		[
+			"missing sku",
+			[
+				{
+					...candidate("a", "bad", "1"),
+					cost: { sku: "", unit: "hour", marginalPrice: "1" },
+				},
+			],
+			"catalog-definition-invalid",
+		],
+		[
+			"throwing satisfies",
+			[
+				{
+					...candidate("a", "bad", "1"),
+					satisfies: () => {
+						throw new Error("broken");
+					},
+				},
+			],
+			"catalog-definition-invalid",
+		],
+	] as const)("refuses %s with %s", async (_label, defs, code) => {
+		const res = await brokerFor([...defs]).resolve(request);
+		expect(res.outcome).toBe("rejected");
+		expect(res.rejection?.reasons[0]?.code).toBe(code);
 	});
 
-	it("rejects pricing status changed after comparison", async () => {
-		let reads = 0;
-		const changing = {
-			...candidate("a", "a", "1"),
+	it("rejects unrecognized status, post-comparison mutations, and respects exact decimals, ties, and pinning", async () => {
+		const zero = candidate("zero", "zero", "0");
+		zero.cost.pricingStatus = "verified-zero";
+		expect((await brokerFor([zero]).resolve(request)).outcome).toBe("resolved");
+
+		const badStatus = candidate("a", "a", "1");
+		Object.assign(badStatus.cost, { pricingStatus: "unexpected" });
+		expect(
+			(await brokerFor([badStatus]).resolve(request)).rejection?.reasons[0]
+				?.code,
+		).toBe("catalog-price-invalid");
+
+		let sReads = 0;
+		expect(
+			(
+				await brokerFor([
+					{
+						...candidate("a", "a", "1"),
+						cost: {
+							sku: "a",
+							unit: "hour",
+							marginalPrice: "1",
+							get pricingStatus() {
+								return ++sReads === 1
+									? ("estimate" as const)
+									: ("unknown" as const);
+							},
+						},
+					},
+				]).resolve(request)
+			).rejection?.reasons[0]?.code,
+		).toBe("catalog-definition-invalid");
+
+		const exp = {
+			...candidate("a", "exp", "2"),
 			cost: {
-				sku: "a",
-				unit: "hour",
-				marginalPrice: "1",
-				get pricingStatus() {
-					return ++reads === 1 ? ("estimate" as const) : ("unknown" as const);
-				},
+				...candidate("a", "exp", "2").cost,
+				pricingStatus: "estimate" as const,
 			},
 		};
-		const result = await brokerFor([changing]).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-definition-invalid",
-		);
-	});
-
-	it("rejects a nonwinning candidate whose pricing status changes during comparison", async () => {
-		const expensive = candidate("a", "expensive", "2");
-		expensive.cost.pricingStatus = "estimate";
-		const cheap = {
-			...candidate("b", "cheap", "1"),
+		const chp = {
+			...candidate("b", "chp", "1"),
 			cost: {
-				sku: "cheap",
+				sku: "chp",
 				unit: "hour",
 				marginalPrice: "1",
 				get pricingStatus() {
-					expensive.cost.pricingStatus = "unknown";
+					exp.cost.pricingStatus = "unknown";
 					return "estimate" as const;
 				},
 			},
 		};
-		const result = await brokerFor([expensive, cheap]).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-definition-invalid",
-		);
-	});
+		expect(
+			(await brokerFor([exp, chp]).resolve(request)).rejection?.reasons[0]
+				?.code,
+		).toBe("catalog-definition-invalid");
 
-	it("requires an explicit verified-zero status for a zero catalog price", async () => {
-		for (const status of [undefined, "estimate"] as const) {
-			const zero = candidate("zero", "zero", "0");
-			if (status !== undefined) zero.cost.pricingStatus = status;
-			const result = await brokerFor([zero]).resolve(request);
-			expect(result.outcome).toBe("rejected");
-			expect(result.rejection?.reasons[0]?.code).toBe(
-				"catalog-price-unavailable",
-			);
+		for (const nextRegions of [[], ["other"]]) {
+			let rReads = 0;
+			expect(
+				(
+					await brokerFor([
+						{
+							...candidate("a", "a", "1"),
+							get regions() {
+								return ++rReads === 1 ? ["region"] : nextRegions;
+							},
+						},
+					]).resolve(request)
+				).rejection?.reasons[0]?.code,
+			).toBe("catalog-definition-invalid");
 		}
-		const zero = candidate("zero", "zero", "0");
-		zero.cost.pricingStatus = "verified-zero";
-		expect((await brokerFor([zero]).resolve(request)).outcome).toBe("resolved");
-		zero.cost.marginalPrice = "1";
+		let pReads = 0;
 		expect(
-			(await brokerFor([zero]).resolve(request)).rejection?.reasons[0]?.code,
-		).toBe("catalog-price-invalid");
-	});
+			(
+				await brokerFor([
+					{
+						...candidate("a", "a", "1"),
+						cost: {
+							sku: "a",
+							unit: "hour",
+							get marginalPrice() {
+								return ++pReads === 1 ? "1" : "0";
+							},
+						},
+					},
+				]).resolve(request)
+			).rejection?.reasons[0]?.code,
+		).toBe("catalog-definition-invalid");
 
-	it("refuses a price with an unknown unit", async () => {
-		const result = await brokerFor([
-			candidate("a", "a", "1", "unknown"),
-		]).resolve(request);
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-price-unavailable",
-		);
-	});
-
-	it("rejects catalog price strings above the bounded decimal limit", async () => {
-		const tooLong = candidate("a", "a", `0.${"1".repeat(127)}`);
 		expect(
-			(await brokerFor([tooLong]).resolve(request)).rejection?.reasons[0]?.code,
-		).toBe("catalog-price-invalid");
-	});
-
-	it("rejects an unrecognized pricing status", async () => {
-		const malformed = candidate("a", "a", "1");
-		Object.assign(malformed.cost, { pricingStatus: "unexpected" });
-		const result = await brokerFor([malformed]).resolve(request);
-		expect(result.rejection?.reasons[0]?.code).toBe("catalog-price-invalid");
-	});
-	it("compares decimal prices exactly beyond floating point precision", async () => {
-		const broker = brokerFor([
-			candidate("a", "a", "0.10000000000000001"),
-			candidate("z", "z", "0.10000000000000000"),
-		]);
-		expect(
-			(await broker.resolve(request)).receipt?.placements[0]?.providerId,
+			(
+				await brokerFor([
+					candidate("a", "a", "0.10000000000000001"),
+					candidate("z", "z", "0.10000000000000000"),
+				]).resolve(request)
+			).receipt?.placements[0]?.providerId,
 		).toBe("z");
-	});
-	it("refuses malformed or negative candidate prices before choosing a winner", async () => {
-		for (const price of ["0garbage", "-1", "", "Infinity"]) {
-			const broker = brokerFor([
-				candidate("a", "a", price),
-				candidate("z", "z", "1"),
-			]);
-			const result = await broker.resolve(request);
-			expect(result.outcome).toBe("rejected");
-			expect(result.rejection?.reasons[0]?.code).toBe("catalog-price-invalid");
-		}
-	});
-	it("does not compare prices with different units", async () => {
-		const broker = brokerFor([
-			candidate("a", "a", "1", "hour"),
-			candidate("z", "z", "0.01", "request"),
-		]);
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-price-incomparable",
-		);
-	});
-	it("breaks exact price ties by provider and definition identity independent of input order", async () => {
 		const a = candidate("provider", "a", "1.00");
 		const z = candidate("provider", "z", "1.0");
 		for (const defs of [
@@ -281,27 +387,39 @@ describe("broker catalog price ordering", () => {
 				(await brokerFor(defs).resolve(request)).receipt?.placements[0]
 					?.definitionId,
 			).toBe("a");
-	});
-	it("refuses duplicate candidate definition identities", async () => {
-		const broker = brokerFor([
-			candidate("provider", "same", "1"),
-			candidate("provider", "same", "2"),
-		]);
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-definition-conflict",
-		);
-	});
-
-	it("breaks provider ties by code-unit identity instead of locale collation", async () => {
-		const broker = brokerFor([
-			candidate("a", "a-id", "1"),
-			candidate("Z", "z-id", "1"),
-		]);
 		expect(
-			(await broker.resolve(request)).receipt?.placements[0]?.providerId,
+			(
+				await brokerFor([
+					candidate("a", "a-id", "1"),
+					candidate("Z", "z-id", "1"),
+				]).resolve(request)
+			).receipt?.placements[0]?.providerId,
 		).toBe("Z");
+
+		const pinned = brokerFor(
+			[
+				candidate("chosen", "chosen", "1", "hour"),
+				{
+					...candidate("other", "other", "0.01", "request"),
+					satisfies: () => {
+						throw new Error("unrelated");
+					},
+				},
+			],
+			{
+				placementPolicies: [
+					{
+						id: "pin",
+						scopeKind: "bindle",
+						objective: "pinned",
+						pinnedProviderId: "chosen",
+					},
+				],
+			},
+		);
+		expect(
+			(await pinned.resolve(request)).receipt?.placements[0]?.providerId,
+		).toBe("chosen");
 	});
 
 	it("matches an integer reference across generated high-precision prices and permutations", async () => {
@@ -343,101 +461,5 @@ describe("broker catalog price ordering", () => {
 			),
 			{ seed: 614519, numRuns: 300 },
 		);
-	});
-
-	it("refuses incomplete catalog identities and failing capability checks", async () => {
-		const missingProvider = candidate("", "bad", "1");
-		const blankIdentity = candidate(" ", "bad", "1");
-		const missingSku = {
-			...candidate("a", "bad", "1"),
-			cost: { sku: "", unit: "hour", marginalPrice: "1" },
-		};
-		const failing = {
-			...candidate("a", "bad", "1"),
-			satisfies: () => {
-				throw new Error("broken capability");
-			},
-		};
-		for (const definition of [
-			missingProvider,
-			blankIdentity,
-			missingSku,
-			failing,
-		]) {
-			const result = await brokerFor([definition]).resolve(request);
-			expect(result.outcome).toBe("rejected");
-			expect(result.rejection?.reasons[0]?.code).toBe(
-				"catalog-definition-invalid",
-			);
-		}
-	});
-
-	it("rejects a definition whose region changes during selection", async () => {
-		for (const nextRegions of [[], ["other"]]) {
-			let reads = 0;
-			const changing = {
-				...candidate("a", "a", "1"),
-				get regions() {
-					return ++reads === 1 ? ["region"] : nextRegions;
-				},
-			};
-			const result = await brokerFor([changing]).resolve(request);
-			expect(result.outcome).toBe("rejected");
-			expect(result.rejection?.reasons[0]?.code).toBe(
-				"catalog-definition-invalid",
-			);
-		}
-	});
-
-	it("rejects a price that changes between comparison and the placement", async () => {
-		let reads = 0;
-		const changing = {
-			...candidate("a", "a", "1"),
-			cost: {
-				sku: "a",
-				unit: "hour",
-				get marginalPrice() {
-					return ++reads === 1 ? "1" : "0";
-				},
-			},
-		};
-		const result = await brokerFor([changing]).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"catalog-definition-invalid",
-		);
-	});
-
-	it("compares prices only within the explicitly pinned provider", async () => {
-		const broker = createBroker({
-			...common,
-			policies: {
-				...policies,
-				placementPolicies: [
-					{
-						id: "pin",
-						scopeKind: "bindle",
-						objective: "pinned",
-						pinnedProviderId: "chosen",
-					},
-				],
-			},
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => [
-					candidate("chosen", "chosen", "1", "hour"),
-					{
-						...candidate("other", "other", "0.01", "request"),
-						satisfies: () => {
-							throw new Error("unrelated provider");
-						},
-					},
-				],
-			},
-			trustCallerEstimates: true,
-		});
-		expect(
-			(await broker.resolve(request)).receipt?.placements[0]?.providerId,
-		).toBe("chosen");
 	});
 });

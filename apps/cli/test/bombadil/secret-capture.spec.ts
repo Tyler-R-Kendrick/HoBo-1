@@ -1,19 +1,3 @@
-/**
- * Bombadil spec: the HoBo secret-capture page the MCP server serves on
- * 127.0.0.1 (`packages/mcp/src/secret-capture/html.ts`, loopback mode).
- *
- * Bombadil types, clicks, presses keys, reloads and goes back and forward,
- * and also pastes a value of the right shape and submits it; at every state:
- *
- * - the one-time token stays in the fragment (never a query a server or a
- *   proxy log sees);
- * - the value is never shown: the field stays a password field and no text
- *   on the page contains what was typed;
- * - once stored, the form is gone and its fields are empty;
- * - a submit always ends: the button comes back, or the page says stored;
- * - a hand-over's page never claims a secret store;
- * - nothing throws, and no CSP violation or console error.
- */
 import {
 	actions,
 	always,
@@ -36,9 +20,6 @@ export {
 	noUnhandledPromiseRejections,
 } from "@antithesishq/bombadil/browser/defaults/properties";
 
-/** What the owner pastes: synthetic, the shape the capture expects. */
-// Base64, as Infisical's Copy to clipboard gives it: the capture accepts
-// this shape, so exploration reaches the stored state too.
 const PASTED = "aG9iby1ib21iYWRpbC1zeW50aGV0aWMtc2Vzc2lvbg==";
 
 const pasteAndSubmit = registerCustomAction(
@@ -76,7 +57,6 @@ const page = extract((state: { document: Document; window: Window }) => {
 	const done = document.getElementById("capture-done");
 	const submit = document.getElementById("capture-submit");
 	return {
-		// The capture page is loaded (the browser starts on about:blank).
 		onPage: document.getElementById("capture-form") !== null,
 		search: state.window.location.search,
 		lineType: line?.getAttribute("type") ?? "",
@@ -113,7 +93,6 @@ export const a_submit_always_ends = always(() =>
 		: true,
 );
 
-/** A hand-over goes only to the waiting run: its page never claims a store. */
 export const a_hand_over_never_claims_a_store = always(
 	() =>
 		!page.current.onPage ||

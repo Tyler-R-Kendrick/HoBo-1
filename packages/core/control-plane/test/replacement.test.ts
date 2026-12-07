@@ -98,7 +98,6 @@ describe("residency", () => {
 	});
 
 	it("blocks an opportunistic move when no permitted region is available", () => {
-		// Better capacity exists but every candidate region is forbidden. Saying
 		const verdict = evaluateReplacement(
 			inputs({
 				catalogContentHash: "sha256:catalog-v2",

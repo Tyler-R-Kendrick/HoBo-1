@@ -22,14 +22,12 @@ const OCSF_AUTHORIZATION_CLASS_UID = 3004;
 const OCSF_AUTHORIZATION_CLASS_NAME = "Authorization";
 const OCSF_AUTHENTICATION_CLASS_UID = 3002;
 const OCSF_AUTHENTICATION_CLASS_NAME = "Authentication";
-// ADR-0046 §2's "Configuration/Change" shorthand maps onto OCSF 1.1's
-// config-state-change class in the Discovery category.
+
 const OCSF_DISCOVERY_CATEGORY_UID = 5;
 const OCSF_DISCOVERY_CATEGORY_NAME = "Discovery";
 const OCSF_CONFIG_CHANGE_CLASS_UID = 5019;
 const OCSF_CONFIG_CHANGE_CLASS_NAME = "Device Config State Change";
 
-// activity_id per the draft OCSF_MAPPING: Granted=1, Used=2, Revoked=4.
 const ACTIVITY_BY_STATUS = {
 	granted: { id: 1, name: "Token Granted" },
 	used: { id: 2, name: "Token Used" },
@@ -71,9 +69,6 @@ export interface OcsfAuthorizationRecord {
 	};
 }
 
-// One OCSF record per wider ADR-0046 §2 audit event, with per-line
-// traceability back to the source event (id/type/seq/stream) and the exported
-// payload passed through the crypto-shred redaction boundary.
 export interface OcsfAuditEventRecord {
 	readonly schema_version: "ocsf-1.x";
 	readonly category_uid: number;
@@ -109,8 +104,6 @@ export interface OcsfAuditEventRecord {
 
 export type OcsfExportRecord = OcsfAuthorizationRecord | OcsfAuditEventRecord;
 
-// A verifiable signature envelope over the batch's `sealDigest`: the KMS key id,
-// the JWS algorithm, and a compact JWS whose payload binds the digest.
 export interface OcsfSealSignature {
 	readonly kid: string;
 	readonly alg: string;
@@ -120,31 +113,22 @@ export interface OcsfSealSignature {
 export interface OcsfBatch {
 	readonly export_version: typeof OCSF_EXPORT_VERSION;
 	readonly correlationId: string;
-	// Monotonic when the source timeline is ordered; otherwise labeled with a
-	// reason (mirrors the draft contract's ordering guarantee).
+
 	readonly ordering: {
 		readonly mode: "ordered" | "unordered";
 		readonly reason?: string;
 	};
 	readonly records: readonly OcsfExportRecord[];
-	// A content digest over the canonical records — an integrity seal for the
-	// export.
+
 	readonly sealDigest: string;
-	// Present only when a signer is configured: a KMS-backed JWS over the seal
-	// digest (verify with `verifyOcsfBatchSignature` + the issuer's JWKS).
+
 	readonly sealSignature?: OcsfSealSignature;
 }
 
-// A crypto-shredded subject is redacted to a stable, non-reversible ref so the
-// evidence stays linkable (same subject -> same ref) without exposing the
-// erased identifier (HOBO-295).
 function redactSubject(subject: string): string {
 	return `[erased:${createHash("sha256").update(subject).digest("hex").slice(0, 16)}]`;
 }
 
-// Deep-redact every erased-subject string in an exported payload — the export
-// is a one-way boundary the erasure tombstone cannot reach (ADR-0046 §2), so
-// no raw erased identifier may cross it, wherever it sits in the event data.
 function redactDeep(
 	value: JsonValue | undefined,
 	erased: ReadonlySet<string>,
@@ -199,7 +183,7 @@ function recordFor(
 	erased: ReadonlySet<string>,
 ): OcsfAuthorizationRecord {
 	const activity = ACTIVITY_BY_STATUS[grant.status];
-	// A revoked grant is a benign, expected end-of-life (severity Informational=1).
+
 	const severity_id = 1;
 	return {
 		schema_version: "ocsf-1.x",
@@ -226,9 +210,6 @@ function recordFor(
 	};
 }
 
-// The ADR-0046 §2 audit-family taxonomy: `policy.Decided` is an Authentication
-// access decision; classification, erasure lifecycle, flag changes, and bundle
-// imports are configuration-change facts. Activity ids are HoBo's contract
 interface AuditClassMapping {
 	readonly category_uid: number;
 	readonly category_name: string;
@@ -279,8 +260,6 @@ const AUDIT_EVENT_MAPPING: AuditEventMap = {
 	"erasure.Completed": configChangeMapping(5, "Erasure Completed"),
 };
 
-// Every `erasure.*` fact is exportable (the family is open-ended); other
-// unmapped families are not part of the ADR-0046 §2 export surface.
 function auditMappingFor(eventType: string): AuditClassMapping | undefined {
 	const mapped = AUDIT_EVENT_MAPPING[eventType];
 	if (mapped) return mapped;
@@ -290,8 +269,6 @@ function auditMappingFor(eventType: string): AuditClassMapping | undefined {
 	return undefined;
 }
 
-// `policy.Decided` carries its decision in `data.effect`; a deny is the only
-// failed outcome — everything else (allow, obligations, approvals) succeeded.
 function auditStatusFor(event: EventEnvelope): string {
 	if (event.type === "policy.Decided") {
 		// SAFETY: assertion required at this I/O or test boundary.
@@ -317,8 +294,7 @@ function auditRecordFor(
 		type_uid: mapping.class_uid * 100 + mapping.activity_id,
 		severity_id: 1,
 		status: auditStatusFor(event),
-		// Message carries only the event type + id — never payload fields, so no
-		// PII can leak through it.
+
 		message: `${event.type} audit event ${event.id}`,
 		metadata: {
 			version: "1.0.0",
@@ -342,8 +318,6 @@ function auditRecordFor(
 	};
 }
 
-// Canonicalize + digest the records for a stable integrity seal. Sorting object
-// keys makes the digest independent of property insertion order.
 function sealFor(records: readonly OcsfExportRecord[]): string {
 	const canonical = JSON.stringify(records, sortedReplacer());
 	return `sha256:${createHash("sha256").update(canonical).digest("hex")}`;
@@ -367,19 +341,11 @@ function sortedReplacer(): (
 }
 
 export interface OcsfExportOptions {
-	// Data subjects that have requested crypto-shred erasure (HOBO-295). Their
-	// identifiers are redacted from the exported credential chains on rebuild,
-	// without rewriting any historical event.
 	readonly erasedSubjects?: ReadonlySet<string>;
-	// Optional batch signer (reuses the identity plane's KMS-backed issuer).
-	// When present, the batch carries a `sealSignature` JWS over the seal
-	// digest; when absent, output is the existing digest-only shape.
+
 	readonly signer?: JwtSvidIssuer;
 }
 
-// Sign the batch's seal digest with the issuer's active KMS key: a compact JWS
-// (RS256) whose payload binds the digest + export version, so any SIEM holding
-// the issuer's JWKS can verify the batch was produced by this identity plane.
 function signSeal(
 	signer: JwtSvidIssuer,
 	sealDigest: string,
@@ -408,9 +374,6 @@ export interface OcsfSealVerification {
 	readonly reason?: string;
 }
 
-// Verify a signed batch against a JWKS (e.g. `issuer.jwks()`): the seal digest
-// must match the batch's records (tamper evidence), the JWS payload must bind
-// that digest, and the RS256 signature must verify under the declared kid.
 export function verifyOcsfBatchSignature(
 	batch: OcsfBatch,
 	jwks: Readonly<{ keys: JsonObject[] }>,
@@ -474,10 +437,6 @@ function assembleBatch(
 	};
 }
 
-// Map a folded CredentialAuditRow to a signed-ready OCSF Authorization batch,
-// one record per grant (its terminal lifecycle state), each carrying the full
-// credential_chain. Ordering follows the row's timeline monotonicity. Erased
-// subjects (from `options.erasedSubjects`) are redacted on rebuild.
 export function credentialAuditToOcsf(
 	row: CredentialAuditRow,
 	options: OcsfExportOptions = {},
@@ -503,13 +462,6 @@ function orderingFor(seqs: readonly number[]): OcsfBatch["ordering"] {
 	return { mode: "ordered" };
 }
 
-// Map the wider ADR-0046 §2 audit families (`policy.Decided`, `data.Classified`,
-// `erasure.*`, `flag.Changed`, `registry.BundleImported`) onto OCSF
-// Authentication / configuration-change records — one record per source event,
-// with per-line traceability (`hobo.source_event`). Events outside the export
-// surface are skipped, never guessed. Erased subjects are deep-redacted from
-// every exported payload (the one-way PII boundary), and a configured signer
-// yields the same `sealSignature` envelope as the credential export.
 export function auditEventsToOcsf(
 	events: readonly EventEnvelope[],
 	options: OcsfExportOptions = {},

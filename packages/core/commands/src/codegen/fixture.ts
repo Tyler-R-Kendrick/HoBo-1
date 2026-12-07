@@ -3,10 +3,6 @@ import { dirname, join } from "node:path";
 import { stableStringify } from "ts-autocode-grounding";
 import { type CodegenLayout, defaultCodegenLayout } from "./types.js";
 
-// The canonical ticket/incident fixture project used by build/codegen tests
-// and CI timing gates. `reverse` shuffles source ordering to prove the
-// engine's output is order-insensitive (deterministic normalization).
-
 export interface CodegenFixtureOptions {
 	readonly reverse?: boolean;
 	readonly layout?: CodegenLayout;
@@ -22,8 +18,7 @@ export async function writeFixtureProject(
 	await writeJson(join(projectRoot, layout.sources.zod), sources.zod);
 	await writeJson(join(projectRoot, layout.sources.allow), sources.allow);
 	await writeJson(join(projectRoot, layout.sources.bindle), sources.bindle);
-	// A bare "use training" marker (ADR-0125 syntax 3): codegen scans the
-	// layout's scanDir and generates its inferred bindings.
+
 	await writeText(
 		join(projectRoot, layout.sources.scanDir, "rank.ts"),
 		`export async function rankFeed(input: { items: string[] }): Promise<{ ranked: string[] }> {\n` +
@@ -36,9 +31,7 @@ export async function writeFixtureProject(
 
 export interface FixtureSources {
 	readonly wit: string;
-	// Written out through `writeJson` -> `stableStringify` and never read back
-	// as JSON here. These carry `Map`s and `Set`s, which the serializer's
-	// replacer handles and `JsonValue` cannot describe.
+
 	readonly zod: unknown;
 	readonly allow: unknown;
 	readonly bindle: unknown;

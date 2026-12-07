@@ -10,20 +10,9 @@ import {
 } from "@hobo/fleet-connectivity";
 
 export interface InspectCommandDeps {
-	// The shared Yard runtime whose durable event store `inspect` folds. The
-	// composed CLI injects the SAME runtime `up`/`down` write to, so `inspect`
-	// renders their real history. Un-injected, `inspect` reports that no runtime
-	// is wired rather than fabricating a view.
 	readonly runtime?: YardRuntime;
 }
 
-// `hobo inspect` — render the DeploymentView projection for the current project's
-// deployment by folding the durable event log from zero (the log is
-// authoritative; the view is derived). It answers "what is the current state of
-// my deployment, and how did each resource get there?" straight from the event
-// store — no cloud call, no credential. Rebuilding from zero is exactly the
-// property the data-plane guarantees: drop the sink, replay the stream, get the
-// same view.
 export function createInspectCommand(
 	deps: InspectCommandDeps = {},
 ): CommandModule {
@@ -44,11 +33,6 @@ export function createInspectCommand(
 			const projectDir = context.projectDir ?? flags.cwd ?? context.cwd;
 			const deploymentId = deploymentIdFor(projectDir);
 
-			// `hobo inspect graph` — render the TopologyView app-graph projection
-			// (E21): nodes are the bindle, its resources, and the yards they land
-			// on; edges are bindings and placements. Same durable log, same
-			// rebuild-from-zero discipline; `--json` gets the structured graph, the
-			// text path gets a readable adjacency listing via emitProgress.
 			if (args[0] === "graph") {
 				const graphSnapshot = await topologyViewProjection.rebuildFromZero(
 					runtime.store,
@@ -72,7 +56,7 @@ export function createInspectCommand(
 						},
 					};
 				}
-				// Adjacency listing: every node, then its outbound edges.
+
 				for (const node of graphRow.nodes) {
 					const detail = [
 						node.port !== undefined ? `port=${node.port}` : undefined,
@@ -117,8 +101,6 @@ export function createInspectCommand(
 			);
 			const row = deploymentViewProjection.get(snapshot, deploymentId);
 
-			// MCP/agent discovery of the current session's hierarchical named endpoints
-			// (list_local_named_endpoints surface via inspect).
 			const namedSessions = listNamedEndpointSessions();
 			const activeNamed =
 				getNamedEndpointSession("default") ??

@@ -290,12 +290,11 @@ export function createSqliteYardGenerationQuotaAuthority(options: {
 		)
 			throw new Error("invalid stored generation quota claim");
 		const claim: YardGenerationQuotaClaim = {
-			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: hashes have been validated above.
 			idempotencyKey: row.idempotency_key as ContentHash,
 			attemptId: row.attempt_id,
 			ownerTenantId: row.owner_tenant_id,
 			yardId: row.yard_id,
-			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: hashes have been validated above.
+
 			planHash: row.plan_hash as ContentHash,
 			maxConcurrentGenerations: row.max_concurrent,
 			maxYardsPerTenant: row.max_yards,
@@ -321,7 +320,7 @@ export function createSqliteYardGenerationQuotaAuthority(options: {
 		if (!row) return undefined;
 		if (!isJsonString(row.request_digest) || !validHash(row.request_digest))
 			throw new Error("invalid stored generation quota cancellation");
-		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: the stored digest has been validated above.
+
 		return row.request_digest as ContentHash;
 	}
 

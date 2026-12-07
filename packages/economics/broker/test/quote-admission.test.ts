@@ -73,353 +73,318 @@ function quote(amount: string) {
 }
 
 describe("broker quote-backed admission", () => {
-	it("refuses caller estimates when no host pricing authority is configured", async () => {
-		const gate = vi.fn(() => ({
+	it("enforces pricing authority requirement, attestation binding, receipt signing, and pre-hold failure guards", async () => {
+		const allowGate = () => ({
 			effect: "allow" as const,
 			reasons: [],
 			events: [],
-		}));
-		const billing = vi.fn(() => ({
+		});
+		const allowBill = () => ({
 			ok: true,
 			reasons: [],
 			reservationCreated: true,
-		}));
-		const broker = createBroker({
-			...common,
-			gatePlane: { evaluate: gate },
-			billingPlane: { authorize: billing },
 		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons.map((r) => r.code)).toContain(
+		const g0 = vi.fn(allowGate);
+		const b0 = vi.fn(allowBill);
+		const missingAuth = await createBroker({
+			...common,
+			gatePlane: { evaluate: g0 },
+			billingPlane: { authorize: b0 },
+		}).resolve(request);
+		expect(missingAuth.outcome).toBe("rejected");
+		expect(missingAuth.rejection?.reasons.map((r) => r.code)).toContain(
 			"quote-authority-required",
 		);
-		expect(gate).not.toHaveBeenCalled();
-		expect(billing).not.toHaveBeenCalled();
-	});
+		expect(g0).not.toHaveBeenCalled();
+		expect(b0).not.toHaveBeenCalled();
 
-	it("gates and reserves the attested liability for the selected immutable work", async () => {
-		const gate = vi.fn(() => ({
-			effect: "allow" as const,
-			reasons: [],
-			events: [],
-		}));
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const pricing = {
-			quote: vi.fn(async (context) => {
-				expect(context.placements[0].definitionId).toBe(definition.id);
-				expect(context.request.requestId).toBe(request.requestId);
-				expect(context.bindingDigest).toMatch(/^sha256:/u);
-				return quote("1");
-			}),
-			attest: vi.fn((context, candidate) =>
-				candidate.quoteHash === quoteHashOf(candidate) &&
-				context.placements[0].definitionId === definition.id
-					? { liabilityBoundUsd: "5" }
-					: undefined,
+		const g1 = vi.fn(allowGate);
+		const b1 = vi.fn(allowBill);
+		const p1 = {
+			quote: vi.fn(
+				async (
+					context: Parameters<
+						NonNullable<
+							Parameters<typeof createBroker>[0]["pricingAuthority"]
+						>["quote"]
+					>[0],
+				) => {
+					expect(context.placements[0].definitionId).toBe(definition.id);
+					expect(context.request.requestId).toBe(request.requestId);
+					expect(context.bindingDigest).toMatch(/^sha256:/u);
+					return quote("1");
+				},
+			),
+			attest: vi.fn(
+				(
+					context: Parameters<
+						NonNullable<
+							Parameters<typeof createBroker>[0]["pricingAuthority"]
+						>["attest"]
+					>[0],
+					candidate: ReturnType<typeof quote>,
+				) =>
+					candidate.quoteHash === quoteHashOf(candidate) &&
+					context.placements[0].definitionId === definition.id
+						? { liabilityBoundUsd: "5" }
+						: undefined,
 			),
 		};
-		const broker = createBroker({
-			...common,
-			pricingAuthority: pricing,
-			gatePlane: { evaluate: gate },
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("resolved");
-		expect(gate.mock.calls[0]?.[0].request.context.costEstimateUsd).toBe(5);
-		expect(billing.mock.calls[0]?.[0].spendEstimateUsd).toBe(5);
-		expect(billing.mock.calls[0]?.[0].requestDigest).toContain(
-			pricing.quote.mock.calls[0]?.[0].bindingDigest,
+		expect(
+			(
+				await createBroker({
+					...common,
+					pricingAuthority: p1,
+					gatePlane: { evaluate: g1 },
+					billingPlane: { authorize: b1 },
+				}).resolve(request)
+			).outcome,
+		).toBe("resolved");
+		expect(g1.mock.calls[0]?.[0].request.context.costEstimateUsd).toBe(5);
+		expect(b1.mock.calls[0]?.[0].spendEstimateUsd).toBe(5);
+		expect(b1.mock.calls[0]?.[0].requestDigest).toContain(
+			p1.quote.mock.calls[0]?.[0].bindingDigest,
 		);
-	});
 
-	it("includes pricing authorization in signed receipts", async () => {
 		const key = generateResolutionSigningKey();
 		const offered = quote("1");
-		const broker = createBroker({
+		const signed = await createBroker({
 			...common,
 			signingKey: key,
 			pricingAuthority: {
 				quote: () => offered,
 				attest: () => ({ liabilityBoundUsd: "5" }),
 			},
-		});
-		const result = await broker.resolve(request);
-		if (!result.receipt || !result.signature)
+		}).resolve(request);
+		if (!signed.receipt || !signed.signature)
 			throw new Error("expected a signed receipt");
-		expect(result.receipt.quoteHash).toBe(offered.quoteHash);
-		expect(result.receipt.pricingBindingDigest).toMatch(/^sha256:/u);
-		expect(result.receipt.authorizedUsd).toBe(5);
-		expect(
-			verifyResolution(result.receipt, result.signature, key.publicKeyPem),
-		).toBe(true);
-		expect(
+		expect([
+			signed.receipt.quoteHash,
+			signed.receipt.authorizedUsd,
+			verifyResolution(signed.receipt, signed.signature, key.publicKeyPem),
 			verifyResolution(
-				{ ...result.receipt, authorizedUsd: 0 },
-				result.signature,
+				{ ...signed.receipt, authorizedUsd: 0 },
+				signed.signature,
 				key.publicKeyPem,
 			),
-		).toBe(false);
-		expect(
 			verifyResolution(
-				{ ...result.receipt, quoteHash: "sha256:forged" },
-				result.signature,
+				{ ...signed.receipt, quoteHash: "sha256:forged" },
+				signed.signature,
 				key.publicKeyPem,
 			),
-		).toBe(false);
-	});
+		]).toEqual([offered.quoteHash, 5, true, false, false]);
+		expect(signed.receipt.pricingBindingDigest).toMatch(/^sha256:/u);
 
-	it("refuses an unattested or over-budget quote before making a hold", async () => {
 		for (const attestation of [undefined, { liabilityBoundUsd: "11" }]) {
-			const billing = vi.fn(() => ({
-				ok: true,
-				reasons: [],
-				reservationCreated: true,
-			}));
-			const broker = createBroker({
-				...common,
-				pricingAuthority: {
-					quote: () => quote("1"),
-					attest: () => attestation,
-				},
-				billingPlane: { authorize: billing },
-			});
-			expect((await broker.resolve(request)).outcome).toBe("rejected");
-			expect(billing).not.toHaveBeenCalled();
+			const b = vi.fn(allowBill);
+			expect(
+				(
+					await createBroker({
+						...common,
+						pricingAuthority: {
+							quote: () => quote("1"),
+							attest: () => attestation,
+						},
+						billingPlane: { authorize: b },
+					}).resolve(request)
+				).outcome,
+			).toBe("rejected");
+			expect(b).not.toHaveBeenCalled();
 		}
-	});
 
-	it("rechecks quote attestation after the policy gate waits", async () => {
 		let checks = 0;
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const broker = createBroker({
+		const bRecheck = vi.fn(allowBill);
+		const rechecked = await createBroker({
 			...common,
 			pricingAuthority: {
 				quote: () => quote("1"),
 				attest: () => (++checks === 1 ? { liabilityBoundUsd: "5" } : undefined),
 			},
-			gatePlane: {
-				evaluate: async () => ({ effect: "allow", reasons: [], events: [] }),
-			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons.map((entry) => entry.code)).toContain(
+			gatePlane: { evaluate: async () => allowGate() },
+			billingPlane: { authorize: bRecheck },
+		}).resolve(request);
+		expect(rechecked.rejection?.reasons.map((e) => e.code)).toContain(
 			"quote-provenance-invalid",
 		);
 		expect(checks).toBe(2);
-		expect(billing).not.toHaveBeenCalled();
-	});
+		expect(bRecheck).not.toHaveBeenCalled();
 
-	it("refuses a catalog change while the policy gate waits", async () => {
-		const changedCatalog = { ...catalog };
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const broker = createBroker({
+		const changedCat = { ...catalog };
+		const bCat = vi.fn(allowBill);
+		const catRes = await createBroker({
 			...common,
-			catalog: changedCatalog,
+			catalog: changedCat,
 			pricingAuthority: {
 				quote: () => quote("1"),
 				attest: () => ({ liabilityBoundUsd: "5" }),
 			},
 			gatePlane: {
 				evaluate: async () => {
-					changedCatalog.catalogHash = "sha256:changed";
-					return { effect: "allow", reasons: [], events: [] };
+					changedCat.catalogHash = "sha256:changed";
+					return allowGate();
 				},
 			},
-			billingPlane: { authorize: billing },
-		});
-		expect(
-			(await broker.resolve(request)).rejection?.reasons.map(
-				(entry) => entry.code,
-			),
-		).toContain("catalog-snapshot-stale");
-		expect(billing).not.toHaveBeenCalled();
-	});
+			billingPlane: { authorize: bCat },
+		}).resolve(request);
+		expect(catRes.rejection?.reasons.map((e) => e.code)).toContain(
+			"catalog-snapshot-stale",
+		);
+		expect(bCat).not.toHaveBeenCalled();
 
-	it("pins a copy of the quote even if the authority mutates its original", async () => {
-		const offered = quote("1");
-		const originalHash = offered.quoteHash;
-		const broker = createBroker({
+		const mutOffered = quote("1");
+		const origHash = mutOffered.quoteHash;
+		const pinned = await createBroker({
 			...common,
 			pricingAuthority: {
-				quote: () => offered,
+				quote: () => mutOffered,
 				attest: () => {
-					if (!offered.incremental?.billed) throw new Error("fixture");
-					offered.incremental.billed.decimal = "0";
-					offered.quoteHash = quoteHashOf(offered);
+					if (!mutOffered.incremental?.billed) throw new Error("fixture");
+					mutOffered.incremental.billed.decimal = "0";
+					mutOffered.quoteHash = quoteHashOf(mutOffered);
 					return { liabilityBoundUsd: "5" };
 				},
 			},
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("resolved");
+		}).resolve(request);
+		expect(pinned.outcome).toBe("resolved");
 		expect(
-			result.events.find((event) => event.type === "broker.Resolved")?.data
-				.quoteHash,
-		).toBe(originalHash);
+			pinned.events.find((e) => e.type === "broker.Resolved")?.data.quoteHash,
+		).toBe(origHash);
+
+		const bWork = vi.fn(allowBill);
+		expect(
+			(
+				await createBroker({
+					...common,
+					pricingAuthority: {
+						quote: (ctx) => {
+							ctx.placements[0].providerId = "other";
+							return quote("0");
+						},
+						attest: () => ({ liabilityBoundUsd: "0" }),
+					},
+					billingPlane: { authorize: bWork },
+				}).resolve(request)
+			).outcome,
+		).toBe("rejected");
+		expect(bWork).not.toHaveBeenCalled();
 	});
 
-	it("refuses an authority that mutates the selected work", async () => {
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: (context) => {
-					context.placements[0].providerId = "other";
-					return quote("0");
-				},
-				attest: () => ({ liabilityBoundUsd: "0" }),
-			},
-			billingPlane: { authorize: billing },
-		});
-		expect((await broker.resolve(request)).outcome).toBe("rejected");
-		expect(billing).not.toHaveBeenCalled();
-	});
-
-	it("refuses success without proof that a new hold was created", async () => {
-		const broker = createBroker({
+	it("refuses missing holds, mid-gate environment/catalog changes, guest requests, and preserves receipt wire fields", async () => {
+		const missingHold = await createBroker({
 			...common,
 			pricingAuthority: {
 				quote: () => quote("1"),
 				attest: () => ({ liabilityBoundUsd: "5" }),
 			},
 			billingPlane: { authorize: () => ({ ok: true, reasons: [] }) },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons.map((entry) => entry.code)).toContain(
+		}).resolve(request);
+		expect(missingHold.outcome).toBe("rejected");
+		expect(missingHold.rejection?.reasons.map((e) => e.code)).toContain(
 			"reservation-evidence-required",
 		);
-	});
 
-	it("refuses environment revocation while the gate waits", async () => {
-		const environment = {
+		const env1 = {
 			environmentId: "env",
 			approved: true,
 			approvedProviders: ["provider"],
 		};
-		const billing = vi.fn(() => ({
+		const bEnv = vi.fn(() => ({
 			ok: true,
 			reasons: [],
 			reservationCreated: true,
 		}));
-		const broker = createBroker({
+		const revEnv = await createBroker({
 			...common,
-			environment,
+			environment: env1,
 			pricingAuthority: {
 				quote: () => quote("1"),
 				attest: () => ({ liabilityBoundUsd: "5" }),
 			},
 			gatePlane: {
 				evaluate: async () => {
-					environment.approved = false;
+					env1.approved = false;
 					return { effect: "allow", reasons: [], events: [] };
 				},
 			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons.map((entry) => entry.code)).toContain(
+			billingPlane: { authorize: bEnv },
+		}).resolve(request);
+		expect(revEnv.rejection?.reasons.map((e) => e.code)).toContain(
 			"environment-stale",
 		);
-		expect(billing).not.toHaveBeenCalled();
-	});
+		expect(bEnv).not.toHaveBeenCalled();
 
-	it("releases only a new unused hold if the catalog changes during admission", async () => {
-		const changedCatalog = { ...catalog };
+		const chCat = { ...catalog };
 		const release = vi.fn();
-		const broker = createBroker({
-			...common,
-			catalog: changedCatalog,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "5" }),
-			},
-			billingPlane: {
-				authorize: () => {
-					changedCatalog.catalogHash = "sha256:changed";
-					return { ok: true, reasons: [], reservationCreated: true };
-				},
-				release,
-			},
-		});
-		expect((await broker.resolve(request)).outcome).toBe("rejected");
+		expect(
+			(
+				await createBroker({
+					...common,
+					catalog: chCat,
+					pricingAuthority: {
+						quote: () => quote("1"),
+						attest: () => ({ liabilityBoundUsd: "5" }),
+					},
+					billingPlane: {
+						authorize: () => {
+							chCat.catalogHash = "sha256:changed";
+							return { ok: true, reasons: [], reservationCreated: true };
+						},
+						release,
+					},
+				}).resolve(request)
+			).outcome,
+		).toBe("rejected");
 		expect(release).toHaveBeenCalledWith(request.requestId, true);
-	});
 
-	it("rejects guest requests rather than silently dropping their consent evidence", async () => {
-		const billing = vi.fn(() => ({
+		const bGuest = vi.fn(() => ({
 			ok: true,
 			reasons: [],
 			reservationCreated: true,
 		}));
-		const broker = createBroker({
-			...common,
-			billingPlane: { authorize: billing },
-		});
 		await expect(
-			broker.resolve({ ...request, guest: { recipeId: "recipe" } }),
+			createBroker({
+				...common,
+				billingPlane: { authorize: bGuest },
+			}).resolve({ ...request, guest: { recipeId: "recipe" } }),
 		).rejects.toThrow(/guest-resolution-unavailable/u);
-		expect(billing).not.toHaveBeenCalled();
-	});
+		expect(bGuest).not.toHaveBeenCalled();
 
-	it("rechecks catalog and environment after the final attestation", async () => {
-		for (const field of ["catalog", "environment"]) {
-			const changedCatalog = { ...catalog };
-			const environment = {
+		for (const field of ["catalog", "environment"] as const) {
+			const c2 = { ...catalog };
+			const env2 = {
 				environmentId: "env",
 				approved: true,
 				approvedProviders: ["provider"],
 			};
-			const billing = vi.fn(() => ({
+			const b2 = vi.fn(() => ({
 				ok: true,
 				reasons: [],
 				reservationCreated: true,
 			}));
 			let checks = 0;
-			const broker = createBroker({
-				...common,
-				catalog: changedCatalog,
-				environment,
-				pricingAuthority: {
-					quote: () => quote("1"),
-					attest: () => {
-						if (++checks === 2) {
-							if (field === "catalog")
-								changedCatalog.catalogHash = "sha256:changed";
-							else environment.approved = false;
-						}
-						return { liabilityBoundUsd: "5" };
-					},
-				},
-				billingPlane: { authorize: billing },
-			});
-			expect((await broker.resolve(request)).outcome).toBe("rejected");
-			expect(billing).not.toHaveBeenCalled();
+			expect(
+				(
+					await createBroker({
+						...common,
+						catalog: c2,
+						environment: env2,
+						pricingAuthority: {
+							quote: () => quote("1"),
+							attest: () => {
+								if (++checks === 2) {
+									if (field === "catalog") c2.catalogHash = "sha256:changed";
+									else env2.approved = false;
+								}
+								return { liabilityBoundUsd: "5" };
+							},
+						},
+						billingPlane: { authorize: b2 },
+					}).resolve(request)
+				).outcome,
+			).toBe("rejected");
+			expect(b2).not.toHaveBeenCalled();
 		}
-	});
 
-	it("preserves all pricing fields over protobuf and HTTP delivery", async () => {
 		const wire = create(ResolutionReceiptSchema, {
 			quoteHash: "sha256:quote",
 			pricingBindingDigest: "sha256:binding",
@@ -429,16 +394,19 @@ describe("broker quote-backed admission", () => {
 			ResolutionReceiptSchema,
 			toBinary(ResolutionReceiptSchema, wire),
 		);
-		expect(decoded.authorizedUsd).toBe(0);
-		expect(decoded.quoteHash).toBe("sha256:quote");
-		expect(decoded.pricingBindingDigest).toBe("sha256:binding");
+		expect([
+			decoded.authorizedUsd,
+			decoded.quoteHash,
+			decoded.pricingBindingDigest,
+		]).toEqual([0, "sha256:quote", "sha256:binding"]);
+
 		const delivered = vi.fn((receipt) => ({
 			reconcilerMode: "conductor" as const,
 			target: "local",
 			document: {},
 			receipt,
 		}));
-		const broker = createBroker({
+		const br = createBroker({
 			...common,
 			pricingAuthority: {
 				quote: () => quote("0"),
@@ -446,20 +414,20 @@ describe("broker quote-backed admission", () => {
 			},
 			deliveryPlane: { submit: delivered },
 		});
-		const result = await broker.resolve(request);
-		if (!result.receipt) throw new Error("expected a receipt");
-		const handler = createBrokerHttpHandler(broker);
+		const res = await br.resolve(request);
+		if (!res.receipt) throw new Error("expected a receipt");
+		const handler = createBrokerHttpHandler(br);
 		expect(
 			(
 				await handler({
 					method: "POST",
 					path: "/broker/deliver",
-					body: result.receipt,
+					body: res.receipt,
 				})
 			).status,
 		).toBe(200);
-		expect(delivered.mock.calls[0]?.[0]).toEqual(result.receipt);
-		const partial = { ...result.receipt };
+		expect(delivered.mock.calls[0]?.[0]).toEqual(res.receipt);
+		const partial = { ...res.receipt };
 		delete partial.authorizedUsd;
 		expect(
 			(

@@ -29,7 +29,6 @@ const failed = (code: string, message: string): Failure => ({
 	message,
 });
 
-/** Read small responses without allowing a remote server to fill the CLI's memory. */
 async function json(response: Response): Promise<JsonValue> {
 	const reader = response.body?.getReader();
 	if (!reader) throw new Error("empty response");
@@ -52,7 +51,6 @@ async function json(response: Response): Promise<JsonValue> {
 	}
 }
 
-/** Open `url` in the browser; the caller also prints it for headless systems. */
 export function openBrowser(url: string): void {
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(
@@ -80,10 +78,6 @@ export function openBrowser(url: string): void {
 	}
 }
 
-/**
- * The hosted relay owns manifest conversion and the App vault. The CLI observes
- * its authenticated API and never receives an App key or browser session cookie.
- */
 export async function runGithubCeremony(input: {
 	origin: string;
 	credential: string;
@@ -186,8 +180,6 @@ export async function runGithubCeremony(input: {
 			);
 		}
 
-		// GitHub's manifest has no device-flow setting. Verify the setting by
-		// completing the documented device grant; never retain its user token.
 		let authorized = false;
 		for (let attempt = 0; attempt < 3 && !authorized; attempt++) {
 			const codeResponse = await request(

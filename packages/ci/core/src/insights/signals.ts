@@ -12,7 +12,6 @@ import {
 	runnerKey,
 } from "./types.js";
 
-// public-contract: the signal ids, in the order a report lists them.
 export const CI_SIGNAL_IDS = [
 	"no-concurrency",
 	"same-commit",
@@ -40,7 +39,6 @@ export type SignalThresholds = Readonly<{
 	minRowMinutes: number;
 }>;
 
-// public-contract: the thresholds a signal report uses unless the caller overrides them.
 export const DEFAULT_SIGNAL_THRESHOLDS: SignalThresholds = {
 	queueWaitMs: 60_000,
 	slowestJobMs: 60_000,

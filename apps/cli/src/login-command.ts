@@ -1,20 +1,3 @@
-/**
- * Composed `hobo login` — fixture session by default; real OAuth 2.0
- * device-code grant (RFC 8628) when `HOBO_OIDC_ISSUER` is configured; plus
- * optional default broker association persisted under HOBO_HOME.
- *
- * Fail-closed: once an issuer is explicitly configured, any grant failure
- * (discovery, metadata, denial, expiry, verification) is a typed error —
- * never a silent fixture fallback. Without an issuer, the offline fixture
- * lane is unchanged and first-class.
- *
- * SPIRE-shaped seam: this grant authenticates the HUMAN principal only.
- * Node/workload attestation stays behind @hobo/identity's fixture attestor
- * (`createFixtureHostAttestor`) — a production SPIRE agent replaces that
- * fixture behind the same attestor port (node attestation → workload SVIDs);
- * it is a later adapter, deliberately not part of the login grant.
- */
-
 import {
 	type CommandModule,
 	type CommandResult,
@@ -83,15 +66,11 @@ export interface HoboAlchemyAuthCommandDeps {
 
 export interface BrokerAwareLoginCommandDeps extends LoginCommandDeps {
 	readonly env?: NodeJS.ProcessEnv;
-	/**
-	 * Injected fetch for the device-code grant. The composition root wires the
-	 * platform fetch; this module never reaches for the global itself, so tests
-	 * run the whole grant offline.
-	 */
+
 	readonly fetchImpl?: typeof fetch;
-	/** Injected sleep seam (poll interval waits). Tests inject a fake; default is a real timer. */
+
 	readonly sleep?: (ms: number) => Promise<void>;
-	/** Injected clock (epoch ms). */
+
 	readonly now?: () => number;
 	readonly relay?: RelayLoginCommandDeps;
 	readonly alchemyAuth?: HoboAlchemyAuthCommandDeps;
@@ -478,7 +457,6 @@ export function createBrokerAwareLoginCommand(
 			let result: CommandResult;
 			let grant: DeviceGrantResult | null = null;
 			if (oidc === null) {
-				// Offline default lane: deterministic fixture session, unchanged.
 				result = await fixtureBase.run(input);
 			} else {
 				const authenticated = await runConfiguredGrant(deps, oidc, input);
@@ -542,7 +520,7 @@ export function createBrokerAwareLoginCommand(
 					command: "login",
 					profilePath: `${hoboHome}/profile.json`,
 					defaultBrokerUri: profile.defaultBrokerUri ?? null,
-					// Dual principal note: agent SVIDs are separate from human login.
+
 					principalPlane: "identity",
 					...(grant !== null
 						? {
@@ -572,8 +550,6 @@ async function runConfiguredGrant(
 ): Promise<ConfiguredGrantOutcome> {
 	const { fetchImpl } = deps;
 	if (fetchImpl === undefined) {
-		// Fail closed: an issuer was explicitly configured, so a missing network
-		// seam is an error — never a silent fixture fallback.
 		return {
 			ok: false,
 			failure: {
@@ -633,7 +609,6 @@ async function runConfiguredGrant(
 	}
 }
 
-/** Map verified grant claims onto the Yard session shape the CLI persists. */
 function sessionFromVerifiedGrant(
 	grant: DeviceGrantResult,
 	now: () => number,

@@ -9,7 +9,6 @@ import type {
 	GuestResolutionInput,
 } from "./guest-evidence.js";
 
-// public-contract: the broker wire schema version every receipt/rejection pins.
 export const BROKER_SCHEMA_VERSION = "hobo.broker/v1";
 
 export const SCOPE_KINDS = ["bindle", "camp", "yard", "junction"] as const;
@@ -33,7 +32,6 @@ export type RejectionPlane = (typeof REJECTION_PLANES)[number];
 export const SCALE_DIRECTIONS = ["up", "down", "zero"] as const;
 export type ScaleDirection = (typeof SCALE_DIRECTIONS)[number];
 
-// public-contract: how a Camp converges (ADR-0182 D14). Neutral: the broker
 export const RECONCILER_MODES = DELIVERY_RECONCILER_MODES;
 export type ReconcilerModeName = DeliveryReconcilerMode;
 

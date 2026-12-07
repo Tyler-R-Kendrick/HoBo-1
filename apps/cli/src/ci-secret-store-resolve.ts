@@ -4,7 +4,6 @@ import {
 } from "@hobo/secrets-infisical";
 import { z } from "zod";
 
-// public-contract: the names connect finds the relay's Infisical layout by.
 export const RELAY_LAYOUT_NAMES = Object.freeze({
 	project: "hobo-ci",
 	deployProject: "hobo-ci-deploy",
@@ -13,7 +12,6 @@ export const RELAY_LAYOUT_NAMES = Object.freeze({
 	readerIdentity: "hobo-ci-deploy-reader",
 } as const);
 
-// public-contract: the Vercel project whose team the relay is deployed to.
 export const RELAY_VERCEL_PROJECT = "hobo-ci";
 
 export type RelayLayoutIds = Readonly<{

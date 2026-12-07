@@ -116,204 +116,156 @@ describe("whole-request quote routing", () => {
 		expect(billed).toEqual([2]);
 	});
 
-	it("finds a statically affordable alternative when the first candidate exceeds the cap", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: (context) =>
-					quote(context.placements[0].providerId === "a" ? "11" : "2"),
-				attest: (_context, offered) => ({
-					liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-				}),
-			},
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("resolved");
-		expect(result.receipt?.placements[0]?.providerId).toBe("z");
+	const defs = [candidate("a", "a", "0.01"), candidate("z", "z", "0.02")];
+	const defsCat = (d = defs) => ({
+		catalogHash: "sha256:catalog",
+		definitions: () => d,
 	});
-
-	it("compares complete USD quotes even when marginal units differ", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01", "hour"),
-			candidate("z", "z", "0.02", "request"),
-		];
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: (context) =>
-					quote(context.placements[0].providerId === "a" ? "9" : "2"),
-				attest: (_context, offered) => ({
-					liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-				}),
-			},
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("resolved");
-		expect(result.receipt?.placements[0]?.providerId).toBe("z");
+	type AttestArgs = Parameters<
+		NonNullable<HoboBrokerDeps["pricingAuthority"]>["attest"]
+	>;
+	const attestBilled = (_c: AttestArgs[0], o: AttestArgs[1]) => ({
+		liabilityBoundUsd: o.incremental?.billed?.decimal ?? "0",
 	});
+	const denyBilling = () =>
+		vi.fn(() => ({ ok: true, reasons: [], reservationCreated: true }));
 
-	it("fails closed when a candidate quote is unavailable", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: (context) =>
-					context.placements[0].providerId === "a" ? quote("1") : undefined,
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe(
-			"quote-authority-unavailable",
-		);
-		expect(billing).not.toHaveBeenCalled();
-	});
+	it("selects cheapest eligible quote and rejects unavailable, ineligible, over-limit, or duplicate resources", async () => {
+		for (const [d, quoteFn] of [
+			[
+				defs,
+				(c: { placements: { providerId: string }[] }) =>
+					quote(c.placements[0].providerId === "a" ? "11" : "2"),
+			],
+			[
+				[
+					candidate("a", "a", "0.01", "hour"),
+					candidate("z", "z", "0.02", "request"),
+				],
+				(c: { placements: { providerId: string }[] }) =>
+					quote(c.placements[0].providerId === "a" ? "9" : "2"),
+			],
+		] as const) {
+			const res = await createBroker({
+				...common,
+				catalog: defsCat([...d]),
+				pricingAuthority: { quote: quoteFn, attest: attestBilled },
+			}).resolve(request);
+			expect([res.outcome, res.receipt?.placements[0]?.providerId]).toEqual([
+				"resolved",
+				"z",
+			]);
+		}
 
-	it("refuses an exhaustive search that exceeds its safety bound", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
+		for (const quoteFn of [
+			(c: { placements: { providerId: string }[] }) =>
+				c.placements[0].providerId === "a" ? quote("1") : undefined,
+			(c: { placements: { providerId: string }[] }) => {
+				const q = quote("1");
+				if (c.placements[0].providerId === "z") {
+					if (!q.eligibility) throw new Error("missing eligibility");
+					q.eligibility.eligible = false;
+					q.quoteHash = quoteHashOf(q);
+				}
+				return q;
+			},
+		]) {
+			const billing = denyBilling();
+			const res = await createBroker({
+				...common,
+				catalog: defsCat(),
+				pricingAuthority: {
+					quote: quoteFn,
+					attest: () => ({ liabilityBoundUsd: "1" }),
+				},
+				billingPlane: { authorize: billing },
+			}).resolve(request);
+			expect(res.outcome).toBe("rejected");
+			expect(billing).not.toHaveBeenCalled();
+		}
+		expect(
+			(
+				await createBroker({
+					...common,
+					catalog: defsCat(),
+					pricingAuthority: {
+						quote: (c) =>
+							c.placements[0].providerId === "a" ? quote("1") : undefined,
+						attest: () => ({ liabilityBoundUsd: "1" }),
+					},
+					billingPlane: { authorize: denyBilling() },
+				}).resolve(request)
+			).rejection?.reasons[0]?.code,
+		).toBe("quote-authority-unavailable");
+
 		const pricing = vi.fn(() => quote("1"));
-		const broker = createBroker({
+		const bounded = createBroker({
 			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
+			catalog: defsCat(),
 			pricingAuthority: {
 				quote: pricing,
 				attest: () => ({ liabilityBoundUsd: "1" }),
 			},
 		});
-		const many = {
-			...request,
-			requirements: Array.from({ length: 9 }, (_, index) => ({
-				resourceId: `r${index}`,
+		const mkReqs = (n: number) =>
+			Array.from({ length: n }, (_, i) => ({
+				resourceId: `r${i}`,
 				port: "service",
 				features: [],
-			})),
-		};
-		const result = await broker.resolve(many);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("quote-search-limit");
+			}));
+		expect(
+			(await bounded.resolve({ ...request, requirements: mkReqs(9) })).rejection
+				?.reasons[0]?.code,
+		).toBe("quote-search-limit");
+		await expect(
+			bounded.resolve({
+				...request,
+				requirements: [
+					{ resourceId: "same", port: "service" },
+					{ resourceId: "same", port: "service" },
+				],
+			}),
+		).rejects.toThrow(/duplicate-resource-id/u);
 		expect(pricing).not.toHaveBeenCalled();
-	});
+		expect(
+			(await bounded.resolve({ ...request, requirements: mkReqs(7) })).outcome,
+		).toBe("resolved");
+		expect(pricing).toHaveBeenCalledTimes(128);
 
-	it("quotes complete combinations instead of ranking each resource separately", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const broker = createBroker({
+		const regional = createBroker({
 			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
+			catalog: defsCat([
+				{ ...candidate("a", "a", "1"), regions: ["region", "cheap-region"] },
+			]),
 			pricingAuthority: {
-				quote: (context) =>
-					quote(
-						context.placements.every((entry) => entry.providerId === "z")
-							? "1"
-							: "9",
-					),
-				attest: (_context, offered) => ({
-					liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-				}),
+				quote: (c) => quote(c.placements[0].region === "region" ? "9" : "2"),
+				attest: attestBilled,
 			},
 		});
-		const result = await broker.resolve({
-			...request,
-			requirements: [
-				{ resourceId: "one", port: "service" },
-				{ resourceId: "two", port: "service" },
-			],
-		});
-		expect(result.receipt?.placements.map((entry) => entry.providerId)).toEqual(
-			["z", "z"],
-		);
-	});
+		expect(
+			(await regional.resolve(request)).receipt?.placements[0]?.region,
+		).toBe("cheap-region");
 
-	it("quotes eligible regions rather than assuming the first region is cheapest", async () => {
-		const regional = {
-			...candidate("a", "a", "1"),
-			regions: ["region", "cheap-region"],
-		};
-		const broker = createBroker({
+		const joint = createBroker({
 			...common,
-			catalog: { catalogHash: "sha256:catalog", definitions: () => [regional] },
+			catalog: defsCat(),
 			pricingAuthority: {
-				quote: (context) =>
-					quote(context.placements[0].region === "region" ? "9" : "2"),
-				attest: (_context, offered) => ({
-					liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-				}),
+				quote: (c) =>
+					quote(c.placements.every((e) => e.providerId === "z") ? "1" : "9"),
+				attest: attestBilled,
 			},
 		});
-		const result = await broker.resolve(request);
-		expect(result.receipt?.placements[0]?.region).toBe("cheap-region");
-	});
-
-	it("fails closed on an ineligible or incomplete competing quote", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: (context) => {
-					const offered = quote("1");
-					if (context.placements[0].providerId === "z") {
-						if (!offered.eligibility) throw new Error("missing eligibility");
-						offered.eligibility.eligible = false;
-						offered.quoteHash = quoteHashOf(offered);
-					}
-					return offered;
-				},
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(billing).not.toHaveBeenCalled();
+		expect(
+			(
+				await joint.resolve({
+					...request,
+					requirements: [
+						{ resourceId: "one", port: "service" },
+						{ resourceId: "two", port: "service" },
+					],
+				})
+			).receipt?.placements.map((e) => e.providerId),
+		).toEqual(["z", "z"]);
 	});
 
 	it("chooses the lowest statically affordable attested total in generated candidate sets", async () => {
@@ -327,12 +279,8 @@ describe("whole-request quote routing", () => {
 					{ minLength: 1, maxLength: 6 },
 				),
 				async (rows) => {
-					const definitions = rows.map((_, index) =>
-						candidate(
-							`p-${index}`,
-							`d-${index}`,
-							`0.${String(index).padStart(2, "0")}`,
-						),
+					const definitions = rows.map((_, i) =>
+						candidate(`p-${i}`, `d-${i}`, `0.${String(i).padStart(2, "0")}`),
 					);
 					const billing = vi.fn((input) => ({
 						ok: true,
@@ -340,33 +288,27 @@ describe("whole-request quote routing", () => {
 						reservationCreated: true,
 						amount: input.spendEstimateUsd,
 					}));
-					const pricing = vi.fn((context) => {
-						const index = Number(context.placements[0].providerId.slice(2));
-						return quote(String(rows[index].price));
-					});
+					const pricing = vi.fn((c) =>
+						quote(
+							String(rows[Number(c.placements[0].providerId.slice(2))].price),
+						),
+					);
 					const broker = createBroker({
 						...common,
-						catalog: {
-							catalogHash: "sha256:catalog",
-							definitions: () => definitions,
-						},
+						catalog: defsCat(definitions),
 						pricingAuthority: {
 							quote: pricing,
-							attest: (context) => {
-								const index = Number(context.placements[0].providerId.slice(2));
-								return {
-									liabilityBoundUsd: String(
-										rows[index].price + rows[index].extra,
-									),
-								};
+							attest: (c) => {
+								const row = rows[Number(c.placements[0].providerId.slice(2))];
+								return { liabilityBoundUsd: String(row.price + row.extra) };
 							},
 						},
 						billingPlane: { authorize: billing },
 					});
 					const result = await broker.resolve(request);
 					const eligible = rows
-						.map((row, index) => ({ ...row, index }))
-						.filter((row) => row.price + row.extra <= 10)
+						.map((r, index) => ({ ...r, index }))
+						.filter((r) => r.price + r.extra <= 10)
 						.sort((a, b) => a.price - b.price || a.index - b.index);
 					if (!eligible.length) {
 						expect(result.outcome).toBe("rejected");
@@ -388,30 +330,23 @@ describe("whole-request quote routing", () => {
 	});
 
 	it("tries another quoted plan when existing holds make the cheapest unaffordable", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
 		const broker = createBroker({
 			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
+			catalog: defsCat(),
 			pricingAuthority: {
-				quote: (context) =>
+				quote: (c) =>
 					quote(
-						context.request.requestId === "prior"
+						c.request.requestId === "prior"
 							? "0"
-							: context.placements[0].providerId === "a"
+							: c.placements[0].providerId === "a"
 								? "1"
 								: "2",
 					),
-				attest: (context) => ({
+				attest: (c) => ({
 					liabilityBoundUsd:
-						context.request.requestId === "prior"
+						c.request.requestId === "prior"
 							? "8"
-							: context.placements[0].providerId === "a"
+							: c.placements[0].providerId === "a"
 								? "3"
 								: "2",
 				}),
@@ -421,44 +356,32 @@ describe("whole-request quote routing", () => {
 			(await broker.resolve({ ...request, requestId: "prior" })).outcome,
 		).toBe("resolved");
 		const result = await broker.resolve({ ...request, requestId: "next" });
-		expect(result.outcome).toBe("resolved");
-		expect(result.receipt?.placements[0]?.providerId).toBe("z");
-		expect(result.receipt?.authorizedUsd).toBe(2);
-		const declined = result.events.find(
-			(event) => event.type === "broker.CandidateUnaffordable",
-		);
-		expect(declined?.data).toMatchObject({
+		expect([
+			result.outcome,
+			result.receipt?.placements[0]?.providerId,
+			result.receipt?.authorizedUsd,
+		]).toEqual(["resolved", "z", 2]);
+		expect(
+			result.events.find((e) => e.type === "broker.CandidateUnaffordable")
+				?.data,
+		).toMatchObject({
 			authorizedUsd: 3,
 			quoteHash: expect.stringMatching(/^sha256:/u),
 			bindingDigest: expect.stringMatching(/^sha256:/u),
 		});
 	});
 
-	it("never retries a candidate after ambiguous or non-budget billing denial", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
+	it("handles ambiguous billing denials, empty reasons, policy gates, and stale catalogs", async () => {
+		const deniedReason = {
+			plane: "billing" as const,
+			code: "budget-exceeded",
+			message: "denied",
+		};
 		for (const denial of [
+			{ ok: false, reasons: [deniedReason] },
 			{
 				ok: false,
-				reasons: [
-					{
-						plane: "billing" as const,
-						code: "budget-exceeded",
-						message: "denied",
-					},
-				],
-			},
-			{
-				ok: false,
-				reasons: [
-					{
-						plane: "billing" as const,
-						code: "budget-exceeded",
-						message: "denied",
-					},
-				],
+				reasons: [deniedReason],
 				noReservationCreated: true as const,
 				reservationCreated: true,
 			},
@@ -475,158 +398,98 @@ describe("whole-request quote routing", () => {
 			},
 		]) {
 			const billing = vi.fn(() => denial);
-			const broker = createBroker({
+			const b = createBroker({
 				...common,
-				catalog: {
-					catalogHash: "sha256:catalog",
-					definitions: () => definitions,
-				},
+				catalog: defsCat(),
 				pricingAuthority: {
-					quote: (context) =>
-						quote(context.placements[0].providerId === "a" ? "1" : "2"),
-					attest: (_context, offered) => ({
-						liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-					}),
+					quote: (c) => quote(c.placements[0].providerId === "a" ? "1" : "2"),
+					attest: attestBilled,
 				},
 				billingPlane: { authorize: billing },
 			});
-			expect((await broker.resolve(request)).outcome).toBe("rejected");
+			expect((await b.resolve(request)).outcome).toBe("rejected");
 			expect(billing).toHaveBeenCalledTimes(1);
 		}
-	});
+		expect(
+			(
+				await createBroker({
+					...common,
+					pricingAuthority: {
+						quote: () => quote("1"),
+						attest: () => ({ liabilityBoundUsd: "1" }),
+					},
+					billingPlane: { authorize: () => ({ ok: false, reasons: [] }) },
+				}).resolve(request)
+			).rejection?.reasons[0]?.code,
+		).toBe("billing-denied");
 
-	it("refuses a changed catalog before retrying a denied candidate", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const changingCatalog = {
-			catalogHash: "sha256:catalog",
-			definitions: () => definitions,
-		};
-		const billing = vi.fn(() => {
-			changingCatalog.catalogHash = "sha256:changed";
+		const cat1 = { catalogHash: "sha256:catalog", definitions: () => defs };
+		const b1 = vi.fn(() => {
+			cat1.catalogHash = "sha256:changed";
 			return {
 				ok: false,
-				reasons: [
-					{
-						plane: "billing" as const,
-						code: "budget-exceeded",
-						message: "denied",
-					},
-				],
+				reasons: [deniedReason],
 				noReservationCreated: true as const,
 			};
 		});
-		const broker = createBroker({
+		const stale1 = await createBroker({
 			...common,
-			catalog: changingCatalog,
+			catalog: cat1,
 			pricingAuthority: {
-				quote: (context) =>
-					quote(context.placements[0].providerId === "a" ? "1" : "2"),
-				attest: (_context, offered) => ({
-					liabilityBoundUsd: offered.incremental?.billed?.decimal ?? "0",
-				}),
+				quote: (c) => quote(c.placements[0].providerId === "a" ? "1" : "2"),
+				attest: attestBilled,
 			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("catalog-snapshot-stale");
-		expect(billing).toHaveBeenCalledTimes(1);
-	});
+			billingPlane: { authorize: b1 },
+		}).resolve(request);
+		expect(stale1.rejection?.reasons[0]?.code).toBe("catalog-snapshot-stale");
+		expect(b1).toHaveBeenCalledTimes(1);
 
-	it("returns a cataloged billing refusal when a billing plane gives no reasons", async () => {
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-			billingPlane: { authorize: () => ({ ok: false, reasons: [] }) },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("billing-denied");
-	});
-
-	it("refuses a catalog change during candidate enumeration before requesting quotes", async () => {
-		const changingCatalog = {
+		const cat2 = {
 			catalogHash: "sha256:catalog",
-			definitions: () => [changing],
-		};
-		const changing = {
-			...candidate("a", "a", "1"),
-			satisfies: () => {
-				changingCatalog.catalogHash = "sha256:changed";
-				return { kind: "full" as const };
-			},
-		};
-		const pricing = vi.fn(() => quote("1"));
-		const broker = createBroker({
-			...common,
-			catalog: changingCatalog,
-			pricingAuthority: {
-				quote: pricing,
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("catalog-snapshot-stale");
-		expect(pricing).not.toHaveBeenCalled();
-	});
-
-	it("evaluates every plan when the search reaches the limit exactly", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const pricing = vi.fn(() => quote("1"));
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: pricing,
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-		});
-		const many = {
-			...request,
-			requirements: Array.from({ length: 7 }, (_, index) => ({
-				resourceId: `r${index}`,
-				port: "service",
-				features: [],
-			})),
-		};
-		const result = await broker.resolve(many);
-		expect(result.outcome).toBe("resolved");
-		expect(pricing).toHaveBeenCalledTimes(128);
-	});
-
-	it("refuses duplicate resource identities before quoting any plan", async () => {
-		const pricing = vi.fn(() => quote("1"));
-		const broker = createBroker({
-			...common,
-			pricingAuthority: {
-				quote: pricing,
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-		});
-		const duplicate = {
-			...request,
-			requirements: [
-				{ resourceId: "same", port: "service" },
-				{ resourceId: "same", port: "service" },
+			definitions: () => [
+				{
+					...candidate("a", "a", "1"),
+					satisfies: () => {
+						cat2.catalogHash = "sha256:changed";
+						return { kind: "full" as const };
+					},
+				},
 			],
 		};
-		await expect(broker.resolve(duplicate)).rejects.toThrow(
-			/duplicate-resource-id/u,
-		);
-		expect(pricing).not.toHaveBeenCalled();
+		const p2 = vi.fn(() => quote("1"));
+		const stale2 = await createBroker({
+			...common,
+			catalog: cat2,
+			pricingAuthority: {
+				quote: p2,
+				attest: () => ({ liabilityBoundUsd: "1" }),
+			},
+		}).resolve(request);
+		expect(stale2.rejection?.reasons[0]?.code).toBe("catalog-snapshot-stale");
+		expect(p2).not.toHaveBeenCalled();
+
+		const billing = denyBilling();
+		const gate = vi.fn(() => ({
+			effect: "require-approval" as const,
+			reasons: [],
+			events: [],
+		}));
+		expect(
+			(
+				await createBroker({
+					...common,
+					catalog: defsCat(),
+					pricingAuthority: {
+						quote: () => quote("1"),
+						attest: () => ({ liabilityBoundUsd: "1" }),
+					},
+					gatePlane: { evaluate: gate },
+					billingPlane: { authorize: billing },
+				}).resolve(request)
+			).outcome,
+		).toBe("rejected");
+		expect(gate).toHaveBeenCalledTimes(1);
+		expect(billing).not.toHaveBeenCalled();
 	});
 
 	it("finds the lowest quoted plan that fits generated existing holds", async () => {
@@ -641,41 +504,34 @@ describe("whole-request quote routing", () => {
 					{ minLength: 1, maxLength: 5 },
 				),
 				async (held, rows) => {
-					const definitions = rows.map((_, index) =>
-						candidate(
-							`p-${index}`,
-							`d-${index}`,
-							`0.${String(index).padStart(2, "0")}`,
-						),
+					const definitions = rows.map((_, i) =>
+						candidate(`p-${i}`, `d-${i}`, `0.${String(i).padStart(2, "0")}`),
 					);
-					const rowFor = (providerId: string) => {
-						const row = rows[Number(providerId.slice(2))];
+					const rowFor = (id: string) => {
+						const row = rows[Number(id.slice(2))];
 						if (!row) throw new Error("missing candidate");
 						return row;
 					};
 					const broker = createBroker({
 						...common,
-						catalog: {
-							catalogHash: "sha256:catalog",
-							definitions: () => definitions,
-						},
+						catalog: defsCat(definitions),
 						pricingAuthority: {
-							quote: (context) =>
+							quote: (c) =>
 								quote(
-									context.request.requestId === "prior"
+									c.request.requestId === "prior"
 										? "0"
-										: String(rowFor(context.placements[0].providerId).price),
+										: String(rowFor(c.placements[0].providerId).price),
 								),
-							attest: (context) => {
-								const row = rowFor(context.placements[0].providerId);
-								return {
-									liabilityBoundUsd: String(
-										context.request.requestId === "prior"
-											? held
-											: row.price + row.extra,
-									),
-								};
-							},
+							attest: (c) => ({
+								liabilityBoundUsd: String(
+									c.request.requestId === "prior"
+										? held
+										: (() => {
+												const r = rowFor(c.placements[0].providerId);
+												return r.price + r.extra;
+											})(),
+								),
+							}),
 						},
 					});
 					expect(
@@ -686,8 +542,8 @@ describe("whole-request quote routing", () => {
 						requestId: "next",
 					});
 					const eligible = rows
-						.map((row, index) => ({ ...row, index }))
-						.filter((row) => row.price + row.extra <= 10 - held)
+						.map((r, index) => ({ ...r, index }))
+						.filter((r) => r.price + r.extra <= 10 - held)
 						.sort((a, b) => a.price - b.price || a.index - b.index);
 					if (!eligible.length) expect(result.outcome).toBe("rejected");
 					else {
@@ -705,192 +561,73 @@ describe("whole-request quote routing", () => {
 		);
 	});
 
-	it("does not bypass a policy approval requirement by trying another quote", async () => {
-		const definitions = [
-			candidate("a", "a", "0.01"),
-			candidate("z", "z", "0.02"),
-		];
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const gate = vi.fn(() => ({
-			effect: "require-approval" as const,
-			reasons: [],
-			events: [],
-		}));
-		const broker = createBroker({
-			...common,
-			catalog: {
-				catalogHash: "sha256:catalog",
-				definitions: () => definitions,
-			},
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-			gatePlane: { evaluate: gate },
-			billingPlane: { authorize: billing },
-		});
-		expect((await broker.resolve(request)).outcome).toBe("rejected");
-		expect(gate).toHaveBeenCalledTimes(1);
-		expect(billing).not.toHaveBeenCalled();
-	});
-
-	it("refuses a pricing authority replacement while the policy gate waits", async () => {
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const replacement = {
-			quote: () => quote("1"),
-			attest: () => ({ liabilityBoundUsd: "1" }),
-		};
-		const deps: HoboBrokerDeps = {
-			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
-			gatePlane: {
-				evaluate: async () => {
-					deps.pricingAuthority = replacement;
-					return { effect: "allow", reasons: [], events: [] };
-				},
-			},
-			billingPlane: { authorize: billing },
-		};
-		const result = await createBroker(deps).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("quote-authority-stale");
-		expect(billing).not.toHaveBeenCalled();
-	});
-
-	it("refuses a changed authority callback while the policy gate waits", async () => {
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
-		const authority = {
-			quote: () => quote("1"),
-			attest: () => ({ liabilityBoundUsd: "1" }),
-		};
-		const broker = createBroker({
-			...common,
-			pricingAuthority: authority,
-			gatePlane: {
-				evaluate: async () => {
-					authority.attest = () => ({ liabilityBoundUsd: "1" });
-					return { effect: "allow", reasons: [], events: [] };
-				},
-			},
-			billingPlane: { authorize: billing },
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("quote-authority-stale");
-		expect(billing).not.toHaveBeenCalled();
-	});
-
-	it("releases a new hold when the final attestation replaces its callback", async () => {
-		let attestations = 0;
-		const release = vi.fn();
-		const authority = {
-			quote: () => quote("1"),
-			attest: () => {
-				attestations++;
-				if (attestations === 3)
-					authority.attest = () => ({ liabilityBoundUsd: "1" });
-				return { liabilityBoundUsd: "1" };
-			},
-		};
-		const broker = createBroker({
-			...common,
-			pricingAuthority: authority,
-			billingPlane: {
-				authorize: () => ({ ok: true, reasons: [], reservationCreated: true }),
-				release,
-			},
-		});
-		const result = await broker.resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("quote-authority-stale");
-		expect(release).toHaveBeenCalledWith(request.requestId, true);
-	});
-
 	it.each([
 		"quote",
 		"search attestation",
 		"pre-hold attestation",
 		"post-hold attestation",
-	])("refuses pricing authority replacement during %s", async (stage) => {
-		const billing = vi.fn(() => ({
-			ok: true,
-			reasons: [],
-			reservationCreated: true,
-		}));
+		"gate replacement",
+		"gate callback mutation",
+		"final callback mutation",
+		"billing replacement",
+	] as const)("refuses stale or mutated pricing authority during %s", async (stage) => {
+		const billing = denyBilling();
 		const release = vi.fn();
 		let attestations = 0;
 		const replacement = {
 			quote: () => quote("1"),
 			attest: () => ({ liabilityBoundUsd: "1" }),
 		};
-		const deps: HoboBrokerDeps = {
-			...common,
-			pricingAuthority: {
-				quote: () => {
-					if (stage === "quote") deps.pricingAuthority = replacement;
-					return quote("1");
-				},
-				attest: () => {
-					attestations++;
-					if (
-						(stage === "search attestation" && attestations === 1) ||
-						(stage === "pre-hold attestation" && attestations === 2) ||
-						(stage === "post-hold attestation" && attestations === 3)
-					)
-						deps.pricingAuthority = replacement;
-					return { liabilityBoundUsd: "1" };
-				},
+		const authority = {
+			quote: () => {
+				if (stage === "quote") deps.pricingAuthority = replacement;
+				return quote("1");
 			},
-			billingPlane: { authorize: billing, release },
-		};
-		const result = await createBroker(deps).resolve(request);
-		expect(result.outcome).toBe("rejected");
-		expect(result.rejection?.reasons[0]?.code).toBe("quote-authority-stale");
-		if (stage === "post-hold attestation") {
-			expect(release).toHaveBeenCalledWith(request.requestId, true);
-		} else {
-			expect(billing).not.toHaveBeenCalled();
-		}
-	});
-
-	it("releases a new unused hold if pricing authority changes during billing", async () => {
-		const release = vi.fn();
-		const replacement = {
-			quote: () => quote("1"),
-			attest: () => ({ liabilityBoundUsd: "1" }),
+			attest: () => {
+				attestations++;
+				if (stage === "final callback mutation" && attestations === 3)
+					authority.attest = () => ({ liabilityBoundUsd: "1" });
+				if (
+					(stage === "search attestation" && attestations === 1) ||
+					(stage === "pre-hold attestation" && attestations === 2) ||
+					(stage === "post-hold attestation" && attestations === 3)
+				)
+					deps.pricingAuthority = replacement;
+				return { liabilityBoundUsd: "1" };
+			},
 		};
 		const deps: HoboBrokerDeps = {
 			...common,
-			pricingAuthority: {
-				quote: () => quote("1"),
-				attest: () => ({ liabilityBoundUsd: "1" }),
-			},
+			pricingAuthority: authority,
 			billingPlane: {
 				authorize: () => {
-					deps.pricingAuthority = replacement;
-					return { ok: true, reasons: [], reservationCreated: true };
+					if (stage === "billing replacement")
+						deps.pricingAuthority = replacement;
+					return billing();
 				},
 				release,
 			},
 		};
+		if (stage === "gate replacement" || stage === "gate callback mutation") {
+			deps.gatePlane = {
+				evaluate: async () => {
+					if (stage === "gate replacement") deps.pricingAuthority = replacement;
+					else authority.attest = () => ({ liabilityBoundUsd: "1" });
+					return { effect: "allow", reasons: [], events: [] };
+				},
+			};
+		}
 		const result = await createBroker(deps).resolve(request);
 		expect(result.outcome).toBe("rejected");
 		expect(result.rejection?.reasons[0]?.code).toBe("quote-authority-stale");
-		expect(release).toHaveBeenCalledWith(request.requestId, true);
+		if (
+			stage === "post-hold attestation" ||
+			stage === "final callback mutation" ||
+			stage === "billing replacement"
+		) {
+			expect(release).toHaveBeenCalledWith(request.requestId, true);
+		} else {
+			expect(billing).not.toHaveBeenCalled();
+		}
 	});
 });

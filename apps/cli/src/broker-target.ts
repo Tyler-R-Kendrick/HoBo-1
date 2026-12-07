@@ -1,13 +1,3 @@
-/**
- * Broker target resolution for `hobo up` / `hobo claim`.
- *
- * Order (locked):
- *   1. CLI `--broker` / `--broker-uri` (aliases)
- *   2. Env `HOBO_BROKER` / `HOBO_BROKER_URI`
- *   3. Persisted profile default under HOBO_HOME
- *   4. Embedded local broker
- */
-
 import { loadHoboProfile } from "./hobo-profile.js";
 import { isJsonString } from "./json.js";
 
@@ -34,9 +24,6 @@ export interface BrokerTargetFlags {
 	readonly temporary?: boolean;
 }
 
-/**
- * Canonical URI from flag aliases: prefer --broker, then --broker-uri.
- */
 export function resolveBrokerUriFromFlags(
 	flags: BrokerTargetFlags,
 ): string | null {
@@ -91,13 +78,12 @@ export function resolveBrokerTarget(input: {
 		return {
 			kind: "remote",
 			uri: normalizeBrokerUri(fromProfile.trim()),
-			// Profile implies authenticated association unless anonymous flags force mode.
+
 			mode,
 			source: "profile",
 		};
 	}
 
-	// Anonymous without a remote URI is meaningless — stay local.
 	return { kind: "local" };
 }
 

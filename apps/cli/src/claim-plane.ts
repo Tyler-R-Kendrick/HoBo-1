@@ -16,22 +16,8 @@ import { DEFAULT_TENANT } from "@hobo/commands";
 import { collectStream } from "@hobo/control-plane";
 import type { JsonObject } from "./json.js";
 
-// The durable side of the claim plane.
-//
-// `@hobo/claims` is a pure reducer: it takes a command and returns the next
-// state plus the facts that command produced. It deliberately owns no storage.
-// This module is where those facts become durable, on the same fenced event
-// store `hobo up` writes to.
-//
-// Both halves are persisted. The command journal is what the state is rebuilt
-// from — `reduce` is pure, so replaying commands is deterministic — and the
-// emitted events are the published facts every projection and subscriber
-// reads. Persisting only the events would leave nothing to rebuild from;
-// persisting only the commands would leave subscribers with nothing to watch.
-
-// public-contract: persisted claim journals replay this event type.
 export const CLAIM_COMMAND_EVENT = "claim.CommandApplied";
-// public-contract: claim-plane readers use this namespace to identify facts.
+
 export const CLAIM_FACT_PREFIX = "claim.";
 
 export function claimStreamFor(deploymentRef: string): string {
@@ -45,17 +31,11 @@ type StoredCommand = {
 
 export interface ClaimPlaneSnapshot {
 	readonly state: ClaimCoordinatorState;
-	/** Store sequence the snapshot was folded at, for optimistic append. */
+
 	readonly seq: number;
 	readonly commandCount: number;
 }
 
-/**
- * Rebuild coordinator state from the durable command journal.
- *
- * A bundle attached out of band (the compiler's typed bundle) is re-attached
- * before replay so item-scoped commands have items to address.
- */
 export async function rebuildClaimState(
 	runtime: YardRuntime,
 	deploymentRef: string,
@@ -88,22 +68,10 @@ export async function rebuildClaimState(
 export interface ApplyClaimCommandResult {
 	readonly state: ClaimCoordinatorState;
 	readonly events: readonly ClaimEvent[];
-	/**
-	 * The stream sequence after the append, for a caller that applies a second
-	 * command without re-reading. One command is one envelope *plus one per
-	 * emitted fact*, so a caller that assumed `+1` would send a stale
-	 * `expectedSeq` on its next append and be rejected.
-	 */
+
 	readonly seq: number;
 }
 
-/**
- * Apply one command and make it durable.
- *
- * The secret guard runs on every emitted fact before the append, not only in
- * tests: a claim URL or a connection string in a durable payload cannot be
- * taken back once it is written.
- */
 export async function applyClaimCommand(
 	runtime: YardRuntime,
 	snapshot: ClaimPlaneSnapshot,
@@ -134,8 +102,7 @@ export async function applyClaimCommand(
 		],
 		{
 			expectedSeq: snapshot.seq,
-			// The claim plane acts as the control plane itself: the human's
-			// ownership is recorded in the facts, not in who appended them.
+
 			actor: { kind: "service", id: "hobo.claim-coordinator" },
 			tenant: DEFAULT_TENANT,
 		},
@@ -151,7 +118,7 @@ export interface ClaimItemView {
 	readonly mode: ClaimItem["mode"];
 	readonly deadline: number | null;
 	readonly creatorAuthorityAfterClaim: ClaimItem["creatorAuthorityAfterClaim"];
-	/** Post-claim work that must finish before this item may complete. */
+
 	readonly outstandingObligations: readonly string[];
 	readonly hasOneTimeAction: boolean;
 }
@@ -169,13 +136,6 @@ export interface ClaimStatusView {
 	readonly agentAuthorized: boolean;
 }
 
-/**
- * The read model `hobo claim status` renders.
- *
- * Deadlines and obligations are reported per item rather than collapsed into
- * one green check: a bundle with two providers has two clocks, and hiding the
- * second is how a partial claim gets reported as done.
- */
 export function claimStatusView(state: ClaimCoordinatorState): ClaimStatusView {
 	const bundle = state.bundle;
 	const items = (bundle?.items ?? []).map(

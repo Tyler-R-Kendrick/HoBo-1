@@ -262,7 +262,6 @@ export {
 	yardEvent,
 } from "./yard-placement/index.js";
 
-// public-contract: the package identity consumers assert in boundary contracts.
 export const HOBO_BROKER_PACKAGE = "@hobo/economics-broker";
 export * from "./budget-authority.js";
 export * from "./budget-fence-settlement.js";

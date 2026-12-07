@@ -11,10 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import { neonJournalProvisioner } from "../src/cd-journal-provisioners.js";
 import { secretStoreClaims } from "../src/secret-store-claims.js";
 
-// Neon Claimable Postgres has no server-side idempotency: a second create is a
-// second anonymous database, and its credential is lost. The provisioner
-// creates only after an atomic claim in the owner's store.
-
 function memoryStore(): OpenedSecretStore {
 	return {
 		id: "infisical",
@@ -45,7 +41,7 @@ describe("the CD journal provisioner", () => {
 	it("does not create an anonymous database without a durable atomic claim", async () => {
 		const fetch = vi.fn<typeof globalThis.fetch>();
 		const provisioner = neonJournalProvisioner(fetch);
-		// A fixture store, or a real one without an atomic create, holds no claim.
+
 		const withoutCreateOnly: OpenedSecretStore = {
 			...memoryStore(),
 			port: { ...createMemorySecretsPort(), createOnly: undefined },
@@ -126,7 +122,7 @@ describe("the CD journal provisioner", () => {
 			idempotencyKey: "hobo-cd-journal:journal-1",
 			store,
 		};
-		// Two machines at once: one claim, one database.
+
 		const attempts = await Promise.allSettled([
 			provisioner.create(input),
 			provisioner.create(input),
@@ -135,7 +131,7 @@ describe("the CD journal provisioner", () => {
 		const posts = () =>
 			fetch.mock.calls.filter(([, init]) => init?.method === "POST").length;
 		expect(posts()).toBe(1);
-		// The claim, with the database id, is in the store.
+
 		const claim = await store.port.access(
 			"HOBO_CD_JOURNAL_CLAIM_HOBO_CD_JOURNAL_JOURNAL_1_1_RESULT",
 		);
@@ -145,7 +141,7 @@ describe("the CD journal provisioner", () => {
 			state: "created",
 			databaseId: created.id,
 		});
-		// A later run adopts the database it made instead of creating another.
+
 		const again = await provisioner.create(input);
 		expect(again.connectionString).toBe(created.connection_string);
 		expect(posts()).toBe(1);

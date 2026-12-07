@@ -1,17 +1,3 @@
-// HoBo's own builds as Freight. When HoBo CI builds main, each deliverable
-// (the relay bundle, the runner image, the CLI and SDK tarballs, the site
-// bundle) leaves the run as three CI outputs: its bytes, its
-// `hobo.freight-manifest/v1` document, and the run's in-toto/SLSA provenance
-// statement. A `HOBO_CI` Freight source in @hobo/cd reads them through its
-// CiEventReader: the CI event only triggers, the source re-reads the bytes and
-// checks the digest (I15).
-//
-// The manifest is the wire form @hobo/cd's `writeFreightManifest` writes,
-// byte for byte (test/freight.test.ts checks a fixture @hobo/cd produced).
-// @hobo/ci cannot import @hobo/cd: @hobo/cd depends on @hobo/stations, which
-// depends on @hobo/ci, so the edge would close a cycle. The schema is the
-// contract between them, not a shared module. Parse, don't validate: nothing
-// leaves this module as a manifest without passing `writeCiFreightManifest`.
 import { createHash } from "node:crypto";
 import { containsProviderCredential } from "@hobo/secrets-locators/credential-patterns";
 import type { PipelineArtifact } from "./_generated/ci_pb.js";
@@ -29,7 +15,6 @@ export const CI_FREIGHT_REASON = Object.freeze({
 	secretInRecord: "freight-secret-in-record",
 } as const);
 
-/** cd.proto ArtifactKind, as its protobuf JSON name. */
 export type CiFreightArtifactKind =
 	| "ARTIFACT_KIND_WASM_COMPONENT"
 	| "ARTIFACT_KIND_FUNCTION_BUNDLE"
@@ -62,9 +47,9 @@ const ECOSYSTEMS: ReadonlySet<string> = new Set([
 
 export type HoboDeliverable = Readonly<{
 	id: string;
-	/** The Bindle the Freight is for. */
+
 	bindle: string;
-	/** CI output path; a HOBO_CI subscription names it as `artifactName`. */
+
 	output: string;
 	kind: CiFreightArtifactKind;
 	ecosystem: string;
@@ -116,13 +101,12 @@ export const HOBO_DELIVERABLES = Object.freeze({
 
 export type HoboDeliverableId = keyof typeof HOBO_DELIVERABLES;
 
-/** The run that built the deliverables. Every field is observed from the CI. */
 export type CiBuild = Readonly<{
 	repository: string;
-	/** The built commit, 7-64 lowercase hex. */
+
 	commit: string;
 	ref: string;
-	/** The CI pipeline (or repository) a HOBO_CI subscription names as its locator. */
+
 	pipeline: string;
 	runId: string;
 	ciSystem: string;
@@ -136,7 +120,6 @@ export type CiFreightReason = Readonly<{
 	subject: string;
 }>;
 
-/** Thrown for a manifest or build the Freight boundary would refuse. */
 export class CiFreightError extends Error {
 	readonly reasons: readonly CiFreightReason[];
 	constructor(reasons: readonly CiFreightReason[]) {
@@ -148,7 +131,6 @@ export class CiFreightError extends Error {
 	}
 }
 
-/** cd.proto ProvenanceRef; proto3 defaults ("" and false) are written as omitted. */
 export type CiProvenanceRef = Readonly<{
 	statementDigest: string;
 	predicateType: string;
@@ -160,7 +142,6 @@ export type CiProvenanceRef = Readonly<{
 	subjectDigests: readonly string[];
 }>;
 
-/** cd.proto ArtifactRef; `kind` is the protobuf JSON enum name. */
 export type CiFreightArtifact = Readonly<{
 	name: string;
 	kind: string;
@@ -171,7 +152,6 @@ export type CiFreightArtifact = Readonly<{
 	ecosystem: string;
 }>;
 
-/** cd.proto SourceRef. */
 export type CiFreightSource = Readonly<{
 	repository: string;
 	commit: string;
@@ -182,7 +162,7 @@ export type CiFreightSource = Readonly<{
 }>;
 
 // domain-view: the fields of @hobo/cd's FreightManifestRecord that a HoBo CI
-// build writes; @hobo/ci has no cd.proto codegen and cannot import @hobo/cd.
+
 export type CiFreightManifest = Readonly<{
 	schemaVersion: string;
 	bindle: string;
@@ -200,7 +180,7 @@ const LABEL_KEY = /^[a-z0-9]([a-z0-9._/-]{0,62}[a-z0-9])?$/;
 const COMMIT = /^[0-9a-f]{7,64}$/;
 const CONTROL = /\p{Cc}/u;
 const MAX_TEXT = 1024;
-// The credential shapes @hobo/cd refuses (I9). Matching refuses; nothing is redacted.
+
 const SECRET_PATTERNS: readonly RegExp[] = [
 	/[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i,
 
@@ -208,9 +188,6 @@ const SECRET_PATTERNS: readonly RegExp[] = [
 	/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
 ];
 
-// Canonical JSON (keys sorted by code unit, no whitespace), written field by
-// field: every writer below lists its keys already in that order and leaves
-// out proto3 defaults, as protobuf toJson does.
 const text = (value: string) => JSON.stringify(value);
 const field = (key: string, json: string) => `${text(key)}:${json}`;
 const object = (fields: readonly string[]) => `{${fields.join(",")}}`;
@@ -338,7 +315,7 @@ function artifactJson(item: CiFreightArtifact): string {
 	textField(fields, "kind", item.kind);
 	textField(fields, "mediaType", item.mediaType);
 	textField(fields, "name", item.name);
-	// uint64 is a JSON string in protobuf JSON; zero is the default and is omitted.
+
 	if (item.sizeBytes > 0)
 		textField(fields, "sizeBytes", String(item.sizeBytes));
 	return object(fields);
@@ -374,7 +351,6 @@ function sourceJson(source: CiFreightSource): string {
 	return object(fields);
 }
 
-/** The canonical `hobo.freight-manifest/v1` document @hobo/cd parses, or a CiFreightError. */
 export function writeCiFreightManifest(
 	manifest: CiFreightManifest,
 ): Uint8Array {
@@ -412,15 +388,10 @@ export function writeCiFreightManifest(
 	return new TextEncoder().encode(object(fields));
 }
 
-/** Where a HOBO_CI subscription finds an output: @hobo/cd's `ciCoordinate`. */
 export function ciFreightCoordinate(build: CiBuild, path: string): string {
 	return `hobo-ci://${encodeURIComponent(build.pipeline)}/${encodeURIComponent(build.runId)}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-/**
- * The deliverable's declaration hash: sha256 over its canonical declaration.
- * A change to the declaration with the same bytes is new Freight, as in @hobo/cd.
- */
 export function ciDeclarationHash(deliverable: HoboDeliverable): string {
 	const declaration = object([
 		field("bindle", text(deliverable.bindle)),
@@ -446,12 +417,6 @@ function refuseBuild(build: CiBuild): void {
 		]);
 }
 
-/**
- * The run's in-toto Statement v1 with an SLSA provenance v1 predicate over
- * every subject it built. It is unsigned: the reference CD records says
- * `verified: false` with no verifier, so a source with `requireProvenance`
- * refuses it until a sigstore or hobo-jwt signer signs it.
- */
 export function ciProvenanceStatement(
 	build: CiBuild,
 	subjects: readonly Readonly<{ name: string; digest: string }>[],
@@ -521,7 +486,6 @@ export function ciProvenanceStatement(
 	};
 }
 
-/** One deliverable's Freight manifest (not yet checked: write it with writeCiFreightManifest). */
 export function ciFreightManifest(
 	input: Readonly<{
 		deliverable: HoboDeliverable;
@@ -564,12 +528,11 @@ export function ciFreightManifest(
 export type CiFreightOutput = Readonly<{
 	path: string;
 	bytes: Uint8Array;
-	/** Lowercase hex, as PipelineArtifact.sha256 records it. */
+
 	sha256: string;
 }>;
 
 export type CiFreightOutputs = Readonly<{
-	/** Sorted by path. */
 	outputs: readonly CiFreightOutput[];
 	manifests: readonly CiFreightManifest[];
 }>;
@@ -583,11 +546,6 @@ function deliverableOf(id: string): HoboDeliverable {
 	return found;
 }
 
-/**
- * Every CI output of a HoBo build: each deliverable's bytes at its output
- * path, its Freight manifest beside it, and one provenance statement over all
- * of them. Pure; the caller exposes the outputs as its CI system does.
- */
 export function ciFreightOutputs(
 	build: CiBuild,
 	built: readonly Readonly<{ id: string; bytes: Uint8Array }>[],
@@ -636,12 +594,6 @@ export function ciFreightOutputs(
 	return { outputs, manifests };
 }
 
-/**
- * The outputs as PipelineArtifacts of a @hobo/ci pipeline result. The store
- * journals the passing result as `ci.PipelineResultObserved`, the event a
- * HOBO_CI source's CiEventReader reads. An output over the pipeline artifact
- * limit (one MiB) is refused by createArtifact, never truncated.
- */
 export async function ciFreightPipelineArtifacts(
 	build: CiBuild,
 	built: readonly Readonly<{ id: string; bytes: Uint8Array }>[],
@@ -652,7 +604,6 @@ export async function ciFreightPipelineArtifacts(
 	);
 }
 
-/** A passing `ci.PipelineResultObserved` lease, as far as a HOBO_CI source reads it. */
 export type CiFreightResult = Readonly<{
 	pipelineId: string;
 	repository: string;

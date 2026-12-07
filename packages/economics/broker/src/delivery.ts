@@ -1,7 +1,6 @@
 import type { JsonObject } from "@hobo/core/json";
 import type { DeliveryTicket } from "./planes.js";
 
-// public-contract: current broker.DeliverySubmitted body schema.
 export const DELIVERY_SUBMITTED_SCHEMA =
 	"hobo.broker.delivery-submitted/v1" as const;
 

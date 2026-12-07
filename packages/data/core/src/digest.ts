@@ -3,7 +3,6 @@ import { recordDigest } from "./canonical.js";
 import { DataCoreError } from "./errors.js";
 import { canonicalEncode, sha256Hex } from "./json.js";
 
-// public-contract: the schema id a dataset digest is published under.
 export const DATASET_DIGEST_CONTRACT = "hobo.dataset-digest/v1";
 
 export const DEFAULT_DIGEST_BUCKETS = 16;

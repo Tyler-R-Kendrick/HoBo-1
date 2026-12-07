@@ -1,10 +1,3 @@
-// Past-tense control-plane facts the Yard kernel appends (control-plane.md
-// "Command / event API surface": commands are validated and authorized and the
-// only side effect is appending events). The event *type* obeys core's
-// `family.PastTenseFact` envelope pattern (no colon), so the per-resource subject
-// (`match.Decided:<resource>` in the reference architecture) is carried in the
-// fact body's `resource`/`deploymentId` fields, never in the type string.
-
 import { isMessage, toJson } from "@bufbuild/protobuf";
 import type { EventInput, JsonObject, JsonValue } from "@hobo/core";
 import { isJsonString } from "@hobo/core/json";
@@ -40,23 +33,18 @@ export const CLOUD_EVENTS = Object.freeze({
 	DeploymentTransitionCompleted: "deployment.TransitionCompleted",
 	DeploymentReopened: "deployment.Reopened",
 	DeploymentClaimed: "deployment.Claimed",
-	// Crypto-shred erasure REQUEST for a data subject (HOBO-295). Append-only —
-	// historical events are never rewritten; projections redact the subject on
-	// rebuild.
+
 	SubjectErasureRequested: "subject.ErasureRequested",
 	DeploymentImported: "deployment.Imported",
 	DerivativeUpgradeStarted: "derivative.UpgradeStarted",
 	DerivativeUpgradeSucceeded: "derivative.UpgradeSucceeded",
 	DerivativeUpgradeFailed: "derivative.UpgradeFailed",
-	// Credential-audit facts (NFR-018): the per-resource scoped-credential
-	// lifecycle the Orchestrator brokers around each apply. Folded by
-	// `credentialAuditProjection` into a grant -> use -> revoke trail.
+
 	TokenGranted: "token.Granted",
 	TokenUsed: "token.Used",
 	TokenRevoked: "token.Revoked",
 } as const);
 
-// The audited (port, resource, action) scope of a brokered credential.
 export interface CredentialGrantScope {
 	port: string;
 	resource: string;
@@ -115,9 +103,6 @@ export function derivativeUpgradeFailed(data: {
 	return { type: CLOUD_EVENTS.DerivativeUpgradeFailed, data };
 }
 
-// Fold the erased-subject set from a stream's events. Append-only crypto-shred:
-// the events stay, but any subject named by a `subject.ErasureRequested` fact is
-// redacted from rebuilt projections (HOBO-295).
 export function foldErasedSubjects(
 	events: Iterable<{ type: string; data?: unknown }>,
 ): Set<string> {

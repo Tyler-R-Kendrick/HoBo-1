@@ -1,29 +1,3 @@
-/**
- * `hobo identity` — the observe-only continuous identity-migration surface.
- *
- * Continuous identity migration is the promise that a workload can move
- * between identity providers without a cutover and without anything in the
- * Bindle. Starting, linking, and cutting over are Matching/policy-gated
- * platform operations, so this command only observes: `status` and `inspect`.
- *
- * **Zero Bindle config is the product guarantee**, and `bindleConfigRequired:
- * false` in every payload is where it is machine-checkable rather than just
- * documented. A change that made identity migration require manifest fields
- * should fail a test, not arrive as a support question.
- *
- * **No active migration is a normal, reportable state.** A machine with
- * nothing in flight still has the continuous dual path available, so `status`
- * reports `idle` and says so rather than refusing. Treating "nothing here" as
- * an error would make the healthy case look broken.
- *
- * **`inspect` requires an id and matches it exactly.** The stored record
- * belongs to one migration in one tenant. Returning it for any id asked would
- * make a typo look like a successful lookup of a different migration.
- *
- * The injectable service seam distinguishes three states that read the same
- * from outside: no service wired (read the on-disk event log), a service that
- * reports no migration, and a service that has one.
- */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,8 +80,6 @@ async function run(
 
 describe("subcommand dispatch", () => {
 	it("defaults to status", async () => {
-		// `hobo identity` alone is "what is happening with my identity?", and a
-		// usage error there would make the shortest useful invocation fail.
 		expect((await run([])).data as { subcommand: string }).toMatchObject({
 			subcommand: "status",
 		});
@@ -125,8 +97,6 @@ describe("subcommand dispatch", () => {
 	});
 
 	it("explains that migration is policy-driven rather than just omitting the verbs", async () => {
-		// A user reaching for `start` or `link` needs to learn that there is
-		// nothing to run, not that they guessed the wrong name.
 		const remediation = ((await run(["start"])).remediation ?? []).join(" ");
 		expect(remediation).toContain("Matching/policy-driven");
 		expect(remediation).toContain("nothing required in the Bindle");
@@ -135,8 +105,6 @@ describe("subcommand dispatch", () => {
 
 describe("tenant resolution", () => {
 	it("prefers a non-empty --tenant flag, then the env, then the profile", async () => {
-		// Migrations are scoped by tenant, so looking in the wrong one returns
-		// "not found" for a migration that exists — a wrong answer, not an error.
 		const dir = home();
 		saveHoboProfile(dir, {
 			schemaVersion: HOBO_PROFILE_SCHEMA,
@@ -183,8 +151,6 @@ describe("tenant resolution", () => {
 
 describe("status with nothing in flight", () => {
 	it("reports idle and says the dual path is available anyway", async () => {
-		// The healthy no-migration case must not read as broken. It is also the
-		// place the zero-config promise is stated in prose.
 		const result = await run(["status"]);
 		expect(result.ok).toBe(true);
 		expect(result.status).toBe("idle");
@@ -194,8 +160,6 @@ describe("status with nothing in flight", () => {
 	});
 
 	it("marks itself observe-only and dry-run", async () => {
-		// A consumer of this payload has no other way to tell a projection from
-		// work that happened.
 		const data = (await run(["status"])).data as {
 			observeOnly: boolean;
 			bindleConfigRequired: boolean;
@@ -208,9 +172,6 @@ describe("status with nothing in flight", () => {
 	});
 
 	it("reports the dual-fixture adapters and oracle verdict", async () => {
-		// The dual path is what makes a migration safe: both providers answer
-		// and their claims are compared. Which adapters, and whether the oracle
-		// agreed, is the whole basis of the can-migrate verdict.
 		const fixtures = (
 			(await run(["status"])).data as {
 				dualFixtures: {
@@ -228,9 +189,6 @@ describe("status with nothing in flight", () => {
 	});
 
 	it("shows the Matching signal a provider switch would produce", async () => {
-		// The point is that nothing in the Bindle triggers a migration — a
-		// resource decision does. Showing the derived signal is how that claim
-		// is made concrete rather than asserted.
 		const signal = (
 			(await run(["status"])).data as {
 				matchingSignal: {
@@ -240,11 +198,7 @@ describe("status with nothing in flight", () => {
 				};
 			}
 		).matchingSignal;
-		// The port that produced the decision is deliberately not carried
-		// forward — the signal is "this tenant moves from this provider to that
-		// one", and which resource happened to trigger it is not part of the
-		// migration's identity. Pinned as-is: the tenant and the two adapters
-		// are exactly what a migration needs to be started from.
+
 		expect(signal.tenant).toBe("local");
 		expect(signal.sourceAdapter).toBeTruthy();
 		expect(signal.targetAdapter).not.toBe(signal.sourceAdapter);
@@ -260,9 +214,6 @@ describe("status with a migration in flight", () => {
 	const record = migrationRecord({ failedChecks: 0 });
 
 	it("reports the migration's state and ramp as the command's own status", async () => {
-		// `ok` says the observation succeeded; `status` says what the migration
-		// is doing. Collapsing them would make a healthy ramp indistinguishable
-		// from an idle machine.
 		const result = await run(["status"], {
 			service: {
 				snapshot: () => record,
@@ -275,8 +226,6 @@ describe("status with a migration in flight", () => {
 	});
 
 	it("treats a service reporting nothing as idle", async () => {
-		// A wired service that has no migration is a different code path from no
-		// service at all, and both are legitimately idle.
 		const result = await run(["status"], {
 			service: {
 				snapshot: () => null,
@@ -286,8 +235,6 @@ describe("status with a migration in flight", () => {
 	});
 
 	it("reads the on-disk event log when no service is wired", async () => {
-		// The platform writes events; the CLI is read-mostly. A command that only
-		// consulted an injected service would show nothing on a real machine.
 		const dir = home();
 		persistMigrationEvents(dir, []);
 		const result = await run(["status"], { hoboHome: dir });
@@ -302,8 +249,6 @@ describe("inspect", () => {
 	};
 
 	it("requires a migration id", async () => {
-		// Defaulting to "the one migration" would make a mistyped command report
-		// on something the user did not ask about.
 		for (const args of [["inspect"], ["inspect", ""]]) {
 			const result = await run(args, { service });
 			expect(result.ok).toBe(false);
@@ -315,8 +260,6 @@ describe("inspect", () => {
 	});
 
 	it("refuses an id that does not match the stored record", async () => {
-		// The record belongs to one migration. Returning it for any id asked
-		// would make a typo look like a successful lookup of another migration.
 		const result = await run(["inspect", "mig-other"], { service });
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_IDENTITY_MIGRATION_NOT_FOUND");
@@ -327,8 +270,6 @@ describe("inspect", () => {
 	});
 
 	it("names the tenant it searched in the refusal", async () => {
-		// A migration missing *in this tenant* is a different problem from one
-		// that does not exist. Without the tenant the message cannot say which.
 		const result = await run(["inspect", "mig-other"], {
 			service,
 			flags: { tenant: "acme" },
@@ -343,9 +284,6 @@ describe("inspect", () => {
 	});
 
 	it("returns the migration view with the can-migrate verdict beside it", async () => {
-		// The verdict is about whether the move is safe *now*; the view is what
-		// has happened so far. An operator deciding whether to let a ramp
-		// continue needs both in one answer.
 		const result = await run(["inspect", "mig-1"], { service });
 		expect(result.ok).toBe(true);
 		expect(result.status).toBe("ramping");
@@ -361,9 +299,6 @@ describe("inspect", () => {
 	});
 
 	it("emits a progress line carrying the ramp and the failed dual checks", async () => {
-		// Failed dual checks are the signal that the two providers disagree,
-		// which is exactly when a ramp should stop. It belongs in the streamed
-		// line, not only in the payload.
 		await run(["inspect", "mig-1"], { service });
 		expect(progress.join(" ")).toContain("ramp=25%");
 		expect(progress.join(" ")).toContain("dual-failed=2");

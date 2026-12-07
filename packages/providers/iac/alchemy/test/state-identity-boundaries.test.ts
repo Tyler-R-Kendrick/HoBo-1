@@ -35,7 +35,7 @@ describe("Alchemy persisted identity arrays", () => {
 					return Effect.succeed([]);
 				},
 			};
-			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: this fixture supplies the exact state methods exercised before the scan.
+
 			const plan = {
 				context: Context.make(State, state as never),
 				stack: { name: "App", stage: "test" },

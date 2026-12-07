@@ -1,19 +1,3 @@
-/**
- * Invariant I14 (ADR-0182): every package under `packages/providers`
- * resolves to a realization path and a traffic profile, or to a typed refusal.
- *
- * The catalog's `PROVIDER_DELIVERY_COVERAGE` table is checked against the
- * directory listing (no provider can be added without a row), and every row's
- * named exports are loaded from the provider package itself and checked: the
- * resolver export is callable, the traffic profile parses at the core
- * boundary, and a published coverage document agrees with the profile and
- * declares every portable offering present or absent.
- *
- * `@hobo/hobo` does not depend on every provider package, so each module is
- * loaded from its source entry point. Exports a sibling work package adds
- * (convex, flux, webernetes, railway coverage) are checked as
- * soon as they exist; until then their cases are skipped with that reason.
- */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

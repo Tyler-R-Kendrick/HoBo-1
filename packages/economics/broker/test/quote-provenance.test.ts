@@ -110,7 +110,7 @@ describe("trusted quote provenance and liability", () => {
 		});
 	});
 
-	it("refuses absent, insufficient, invalid or over-budget attested liability", () => {
+	it("refuses absent, insufficient, invalid, mutated, throwing, or over-budget attestations and binds policy first", () => {
 		const current = quote("5");
 		for (const bound of ["4.99", "-1", "not-a-decimal"]) {
 			expect(
@@ -124,16 +124,34 @@ describe("trusted quote provenance and liability", () => {
 				reasons: [{ code: "quote-bound-invalid" }],
 			});
 		}
-		expect(
-			authorizeBillingSpend({
-				quote: current,
-				billing,
-				attestQuote: () => undefined,
+		for (const attestQuote of [
+			() => undefined,
+			() => {
+				throw new Error("unavailable");
+			},
+			(candidate: typeof current) => ({
+				get liabilityBoundUsd() {
+					if (!candidate.incremental?.billed) throw new Error("fixture");
+					candidate.incremental.billed.decimal = "0";
+					candidate.quoteHash = quoteHashOf(candidate);
+					return "0";
+				},
 			}),
-		).toMatchObject({
-			ok: false,
-			reasons: [{ code: "quote-provenance-invalid" }],
-		});
+			(candidate: typeof current) => {
+				if (!candidate.incremental?.billed) throw new Error("fixture");
+				candidate.incremental.billed.decimal = "0";
+				candidate.quoteHash = quoteHashOf(candidate);
+				return { liabilityBoundUsd: "0" };
+			},
+		]) {
+			expect(
+				authorizeBillingSpend({ quote: current, billing, attestQuote }),
+			).toMatchObject({
+				ok: false,
+				reasons: [{ code: "quote-provenance-invalid" }],
+			});
+		}
+		expect(current.incremental?.billed?.decimal).toBe("5");
 		expect(
 			authorizeBillingSpend({
 				quote: current,
@@ -141,9 +159,23 @@ describe("trusted quote provenance and liability", () => {
 				attestQuote: () => ({ liabilityBoundUsd: "10.0000000001" }),
 			}).ok,
 		).toBe(false);
-	});
 
-	it("catalogs every quote and estimate rejection for remediation", () => {
+		const mutable = { ...billing, budgetUsd: 1, spendCapUsd: 1 };
+		const boundPolicy = authorizeBillingSpend({
+			quote: quote("0"),
+			billing: mutable,
+			attestQuote: () => {
+				mutable.budgetUsd = 100;
+				mutable.spendCapUsd = 100;
+				return { liabilityBoundUsd: "5" };
+			},
+		});
+		expect(boundPolicy.ok).toBe(false);
+		expect(boundPolicy.reasons.map((r) => r.code)).toEqual([
+			"spend-cap-exceeded",
+			"budget-exceeded",
+		]);
+
 		for (const code of [
 			"quote-invalid",
 			"quote-ineligible",
@@ -186,74 +218,5 @@ describe("trusted quote provenance and liability", () => {
 			),
 			{ seed: 614515, numRuns: 500 },
 		);
-	});
-
-	it("binds the budget policy before invoking the quote authority", () => {
-		const mutable = { ...billing, budgetUsd: 1, spendCapUsd: 1 };
-		const result = authorizeBillingSpend({
-			quote: quote("0"),
-			billing: mutable,
-			attestQuote: () => {
-				mutable.budgetUsd = 100;
-				mutable.spendCapUsd = 100;
-				return { liabilityBoundUsd: "5" };
-			},
-		});
-		expect(result.ok).toBe(false);
-		expect(result.reasons.map((reason) => reason.code)).toEqual([
-			"spend-cap-exceeded",
-			"budget-exceeded",
-		]);
-	});
-
-	it("refuses quote mutation from an attestation getter", () => {
-		const result = authorizeBillingSpend({
-			quote: quote("5"),
-			billing,
-			attestQuote: (candidate) => ({
-				get liabilityBoundUsd() {
-					if (!candidate.incremental?.billed) throw new Error("fixture");
-					candidate.incremental.billed.decimal = "0";
-					candidate.quoteHash = quoteHashOf(candidate);
-					return "0";
-				},
-			}),
-		});
-		expect(result).toMatchObject({
-			ok: false,
-			reasons: [{ code: "quote-provenance-invalid" }],
-		});
-	});
-
-	it("refuses authority exceptions and mutations of the quote during verification", () => {
-		const current = quote("5");
-		expect(
-			authorizeBillingSpend({
-				quote: current,
-				billing,
-				attestQuote: () => {
-					throw new Error("unavailable");
-				},
-			}),
-		).toMatchObject({
-			ok: false,
-			reasons: [{ code: "quote-provenance-invalid" }],
-		});
-		expect(
-			authorizeBillingSpend({
-				quote: current,
-				billing,
-				attestQuote: (candidate) => {
-					if (!candidate.incremental?.billed) throw new Error("fixture");
-					candidate.incremental.billed.decimal = "0";
-					candidate.quoteHash = quoteHashOf(candidate);
-					return { liabilityBoundUsd: "0" };
-				},
-			}),
-		).toMatchObject({
-			ok: false,
-			reasons: [{ code: "quote-provenance-invalid" }],
-		});
-		expect(current.incremental?.billed?.decimal).toBe("5");
 	});
 });

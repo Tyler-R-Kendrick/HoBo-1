@@ -17,22 +17,22 @@ import {
 export type RunnerProviderState = Readonly<{
 	model: RunnerFinancialModel;
 	enabled: boolean;
-	/** Authored ceiling on jobs at once; intersects the provider's own. */
+
 	concurrency?: number;
-	/** Jobs this member is running or holding a reservation for. */
+
 	activeJobs: number;
-	/** False while the member's circuit breaker is open. */
+
 	healthy: boolean;
 	commercial: RunnerCommercialState;
-	/** The owner turned on public repositories at an opt-in provider. */
+
 	publicRepositoriesEnabled?: boolean;
-	/** Exact payer the budget policy's `provider.cost` constraint names. */
+
 	payer: CiPayerId;
-	/** That payer's spend and held commitments this budget period. */
+
 	payerExposureMicros: number;
-	/** The operator's own ceiling on that payer. Absent means none. */
+
 	payerBudgetMicros?: number;
-	/** Labels its runners register with besides the model's `runsOn`. */
+
 	servesLabels?: readonly string[];
 	prepaid?: PrepaidBalance;
 }>;
@@ -47,9 +47,8 @@ export type RunnerSpending = "budgeted" | "prepaid-only";
 export const PREPAID_BALANCE_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 
 export type RunnerDemand = Readonly<{
-	/** Stable dispatch identity, for example `owner/repo:run:job:attempt`. */
 	id: string;
-	/** Reserved runner minutes, startup included. */
+
 	minutes: number;
 	repository: Readonly<{
 		visibility: "public" | "private";
@@ -57,15 +56,9 @@ export type RunnerDemand = Readonly<{
 	}>;
 	forkPullRequest: boolean;
 	needsDocker: boolean;
-	/**
-	 * The smallest machine the job can run on. Absent parts constrain nothing:
-	 * a job that says nothing about its size fits every machine class.
-	 */
+
 	machine?: Readonly<{ vcpus?: number; memoryGb?: number }>;
-	/**
-	 * The job must run on a machine nothing else shares: admission requires it
-	 * for public repositories, pull requests and isolated-only connections.
-	 */
+
 	isolationRequired: boolean;
 	queuedOnLabel?: string;
 	queueDurationMs?: number;
@@ -76,14 +69,14 @@ export type RunnerBalanceInput = Readonly<{
 	members: readonly RunnerProviderState[];
 	demand: RunnerDemand;
 	policy: BudgetPolicy;
-	/** Spend and held commitments against the whole budget this period. */
+
 	exposureMicros: number;
-	/** CI work already held by the admitting authority. */
+
 	activeWork: number;
 
 	ceilingMicros?: number;
 	now: string;
-	/** Opening a new provider account to place this job is permitted. */
+
 	allowNewProviderAgreements: boolean;
 	phase?: "plan" | "admit";
 	spending?: RunnerSpending;
@@ -94,9 +87,9 @@ export type RunnerChoice = Readonly<{
 	provider: string;
 	binding: RunnerBinding;
 	runsOn: string;
-	/** Conservative whole microdollars the job adds to this month's bill. */
+
 	incrementalBilledMicros: number;
-	/** The job is covered by included minutes. */
+
 	usesAllowance: boolean;
 	quoteHash: string;
 }>;
@@ -188,9 +181,8 @@ export type RunnerRefusal = Readonly<{
 }>;
 
 export type RunnerBalance = Readonly<{
-	/** Best admitted member, or undefined when the job must wait. */
 	selected: RunnerChoice | undefined;
-	/** Every admitted member, best first. */
+
 	ranking: readonly RunnerChoice[];
 	refusals: readonly RunnerRefusal[];
 }>;
@@ -203,7 +195,6 @@ function ceilingOf(member: RunnerProviderState): number | undefined {
 	return Math.min(authored, provider);
 }
 
-/** Why this member cannot run the job, or undefined when it can. */
 function ineligible(
 	member: RunnerProviderState,
 	input: RunnerBalanceInput,
@@ -350,7 +341,7 @@ function policyContext(
 		nowMs: Date.parse(input.now),
 		costBoundMicros,
 		exposureMicros: input.exposureMicros,
-		// A vendor's published rate is not a provider-enforced ceiling.
+
 		boundKind: "conservative",
 		phase: input.phase ?? "plan",
 		measurements: [
@@ -396,7 +387,6 @@ export function balanceRunnerProviders(
 		else eligible.push(member);
 	}
 
-	// One payer can back several members; its exposure is counted once.
 	const payerExposure = new Map<string, number>();
 	for (const member of input.members)
 		payerExposure.set(

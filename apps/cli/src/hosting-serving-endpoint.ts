@@ -21,8 +21,7 @@ function endpoint(value: string, allowInsecureLoopback: boolean) {
 		);
 	return url;
 }
-/** Match native readback to the exact active Station backends, then require an
- * independently configured health probe under each routed native endpoint. */
+
 export function assertHostingServingEndpoints(input: {
 	readonly observations: readonly ResourceLifecycleObservation[];
 	readonly routing: RoutingPlan;

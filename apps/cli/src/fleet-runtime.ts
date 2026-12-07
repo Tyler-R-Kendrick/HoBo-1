@@ -118,7 +118,6 @@ import {
 	parseJsonObject,
 } from "./json.js";
 
-// public-contract: the agent version the CLI reports to the authority.
 const FLEET_AGENT_VERSION = "0.0.1";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -621,7 +620,6 @@ async function noSecretStore(
 	);
 }
 
-// public-contract: the event kind of a session-close fact on FLEET_EVENTS (§7.3 EventChannel).
 const SESSION_CLOSE_KIND = "session-close";
 
 export function createFleetRuntime(options: RuntimeOptions): FleetCommandDeps {

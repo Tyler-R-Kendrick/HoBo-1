@@ -1,11 +1,3 @@
-/**
- * `hobo access` — elevated / cross-env access requests (observe + request).
- * Produces auditable, expiring grants/capabilities — not raw ACL JSON.
- *
- * Subcommands: request | break-glass | status
- * Mutations that grant production access require dual control in the control plane.
- */
-
 import type { CommandModule } from "@hobo/commands";
 import {
 	BreakGlassService,
@@ -139,7 +131,7 @@ export function createAccessCommand(
 					reason,
 					requester: actor,
 				});
-				// Dual approval: operator can pass --approver for the second party.
+
 				const approver = isJsonString(f.approver) ? f.approver : undefined;
 				if (approver) {
 					const granted = breakGlass.approve({
@@ -171,7 +163,7 @@ export function createAccessCommand(
 							grant: granted,
 							capabilityId: minted.capability.id,
 							tokenRef: minted.capability.tokenRef,
-							// token available for operator session bootstrap; not logged
+
 							elevatedToken: minted.token,
 							expiresAt: minted.capability.expiresAt,
 						},
@@ -194,12 +186,10 @@ export function createAccessCommand(
 				};
 			}
 
-			// request — elevated capability after lower-env evidence
 			const fromClass: IsolationClass =
 				parseIsolationClass(isJsonString(f.from) ? f.from : "development") ??
 				"development";
 
-			// Ensure membership in prior class (control-plane) for the subject.
 			if (!membership.getActive(subject, fromClass, now())) {
 				membership.assign({
 					principalId: subject,

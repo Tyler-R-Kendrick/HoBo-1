@@ -28,9 +28,8 @@ export type CiInsightOptions = Readonly<
 	Record<string, string | boolean | readonly string[] | undefined>
 >;
 
-// public-contract: runs `hobo ci signals` reads when --runs is not given.
 export const DEFAULT_SIGNAL_RUNS = 50;
-// public-contract: failed jobs `hobo ci diagnose` reads from one run.
+
 export const MAX_DIAGNOSED_JOBS = 5;
 
 const LOG_TAIL_BYTES = 256 * 1024;

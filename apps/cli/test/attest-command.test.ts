@@ -18,11 +18,6 @@ import {
 } from "../src/index.js";
 import type { JsonObject } from "../src/json.js";
 
-// `hobo attest` folds the CredentialAudit projection (emitted on the deploy path)
-// and exports it as OCSF 1.x Authorization evidence. The happy path deploys for
-// real, then attests the SAME runtime and asserts the OCSF taxonomy + credential
-// chain + integrity seal. Also covers the no-facts and no-runtime cases.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -95,7 +90,7 @@ describe("createAttestCommand", () => {
 			expect(attest.ok).toBe(true);
 			expect(attest.status).toBe("attested");
 			expect(attest.data.format).toBe("ocsf-1.x");
-			// One grant per provisioned resource (service + sessions).
+
 			expect(attest.data.records).toBe(2);
 
 			const batch = attest.data.batches[0];
@@ -104,14 +99,14 @@ describe("createAttestCommand", () => {
 			expect(batch.ordering.mode).toBe("ordered");
 
 			const record = batch.records[0];
-			// Faithful OCSF taxonomy: IAM category 3, Authorization class 3004.
+
 			expect(record.category_uid).toBe(3);
 			expect(record.class_uid).toBe(3004);
 			expect(record.class_name).toBe("Authorization");
-			// Terminal lifecycle state is revoked -> activity 4, type_uid 300404.
+
 			expect(record.activity_id).toBe(4);
 			expect(record.type_uid).toBe(300404);
-			// The linked credential chain carries the grant lifecycle + scope.
+
 			const chain = record.hobo.credential_chain;
 			expect(chain.grantId).toBeTruthy();
 			expect(chain.scope.action).toBe("apply");
@@ -157,9 +152,6 @@ describe("createAttestCommand", () => {
 		expect(result.code).toBe("HOBO_NO_RUNTIME");
 	});
 });
-
-// --- ADR-0046 §2 widening: Authentication + configuration-change classes over
-// the wider audit families, batch signing, and the one-way PII boundary. ---
 
 function auditEvent(
 	type: string,
@@ -257,7 +249,7 @@ describe("auditEventsToOcsf (ADR-0046 §2 widening)", () => {
 			expect(record.activity_name).toBe(activityName);
 			expect(record.type_uid).toBe(5019 * 100 + activityId);
 		}
-		// The erasure.* family is open-ended: unknown facts still export.
+
 		const progressed = auditEventsToOcsf([
 			auditEvent("erasure.KeyDestroyed", 1, { subject: "user:alice" }),
 		]);
@@ -270,7 +262,7 @@ describe("auditEventsToOcsf (ADR-0046 §2 widening)", () => {
 			...ADR_0046_EVENTS,
 			auditEvent("token.Granted", 7, { grantId: "g1" }),
 		]);
-		// token.* stays on the credential-audit exporter, not this surface.
+
 		expect(batch.records).toHaveLength(ADR_0046_EVENTS.length);
 		// SAFETY: assertion required at this I/O or test boundary.
 		const record = batch.records[1] as {
@@ -311,7 +303,7 @@ describe("auditEventsToOcsf (ADR-0046 §2 widening)", () => {
 
 		const issuer = testIssuer();
 		const signed = auditEventsToOcsf(ADR_0046_EVENTS, { signer: issuer });
-		// Signing never changes the digest — the seal is content-addressed.
+
 		expect(signed.sealDigest).toBe(unsigned.sealDigest);
 		expect(signed.sealSignature).toMatchObject({
 			kid: "ocsf-seal-k1",
@@ -382,7 +374,7 @@ describe("auditEventsToOcsf (ADR-0046 §2 widening)", () => {
 		expect(verifyOcsfBatchSignature(signed, issuer.jwks())).toEqual({
 			valid: true,
 		});
-		// No signer -> the pre-existing digest-only shape, byte for byte.
+
 		const unsigned = credentialAuditToOcsf(row);
 		expect(unsigned.sealSignature).toBeUndefined();
 		expect(unsigned.sealDigest).toBe(signed.sealDigest);
@@ -392,14 +384,13 @@ describe("auditEventsToOcsf (ADR-0046 §2 widening)", () => {
 		const erasedSubjects = new Set(["user:alice"]);
 		const batch = auditEventsToOcsf(ADR_0046_EVENTS, { erasedSubjects });
 		const serialized = JSON.stringify(batch);
-		// The one-way PII boundary: no raw erased identifier crosses the export,
-		// not in actor refs, decision subjects, nested labels, or erasure facts.
+
 		expect(serialized).not.toContain("user:alice");
 		expect(serialized).toContain("[erased:");
-		// Redaction is stable so evidence stays linkable across records.
+
 		const refs = new Set(serialized.match(/\[erased:[0-9a-f]{16}\]/g));
 		expect(refs.size).toBe(1);
-		// Non-PII payload survives untouched.
+
 		expect(serialized).toContain("checkout-v2");
 		expect(serialized).toContain("bundle:hello");
 	});

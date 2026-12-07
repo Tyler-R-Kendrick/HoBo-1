@@ -15,7 +15,6 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { parseOwnerCredentialLocator } from "../runners/owner-credentials.js";
 
-// public-contract: Alchemy AuthProvider registry identifier for HoBo auth.
 export const HOBO_AUTH_PROVIDER_NAME = "HoboAuth";
 
 const SECRET_STORE_LITERALS = Schema.Literals([

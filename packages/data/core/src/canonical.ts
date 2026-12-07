@@ -65,7 +65,7 @@ const UUID_PATTERN =
 	/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
 const TIMESTAMP_PATTERN =
 	/^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt ]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?(Z|z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])$/u;
-/** The only members an `encrypted` value has. */
+
 const ENCRYPTED_MEMBERS: readonly string[] = Object.freeze([
 	"alg",
 	"keyRef",
@@ -367,17 +367,6 @@ export function instantMicros(value: string): bigint | undefined {
 		: undefined;
 }
 
-/**
- * An encrypted value is opaque by contract (ADR-0177 decision 9): it moves as
- * ciphertext, so destroying the forgetting key erases every copy at once and
- * no engine, relay, or artifact ever needs the key.
- *
- * It has exactly three members. Anything a cipher needs beside the ciphertext
- * — a nonce, an authentication tag, associated data — is packed into the
- * `ciphertext` bytes by whoever encrypted it. A fourth member is refused, not
- * dropped: dropping `iv` or `tag` would leave a value nobody can decrypt whose
- * digest still agrees on both sides of a move.
- */
 function normalizeEncrypted(value: JsonValue, field: string): JsonObject {
 	if (!isJsonObject(value)) {
 		return invalidRecord(
@@ -422,14 +411,6 @@ function wellFormed(value: string, field: string): string {
 	return value;
 }
 
-/**
- * The one normal form of a number. Negative zero becomes zero: `-0` and `0`
- * encode to the same canonical bytes (`0`), so they digest equal, yet an
- * engine may store them apart (a document store keeps the sign, SQLite's REAL
- * and a text-encoded parameter do not). One value, one form. NaN and the
- * infinities have no JSON encoding at all — they would digest as `null` — so
- * they are refused, never rounded to anything.
- */
 function finiteNumber(value: number, what: string, field: string): number {
 	if (!Number.isFinite(value)) {
 		return invalidRecord(
@@ -448,7 +429,6 @@ function normalizeJson(value: JsonValue, field: string): JsonValue {
 		return value.map((item) => normalizeJson(item, field));
 	}
 	if (isJsonObject(value)) {
-		// Entries, not property assignment: a member named `__proto__` is data.
 		return Object.fromEntries(
 			Object.keys(value).map((key) => [
 				wellFormed(key, field),
@@ -503,8 +483,7 @@ export function parseCanonicalRecord(
 	value: JsonValue | undefined,
 ): CanonicalRecord {
 	if (!isJsonObject(value)) invalidRecord("record must be an object", "record");
-	// Entries, not property assignment: assigning a key named `__proto__`
-	// sets the prototype and silently drops the field.
+
 	const entries: [string, JsonValue][] = [];
 	const declared = new Set<string>();
 	for (const field of schema.fields) {

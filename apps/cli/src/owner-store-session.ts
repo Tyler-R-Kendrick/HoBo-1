@@ -126,16 +126,14 @@ export class OwnerCredentialUnavailable extends Error {
 	}
 }
 
-// public-contract: the owner-store entry hobo ci app create writes with HoBo's GitHub App id.
 export const GITHUB_APP_ID_ENTRY = "HOBO_CI_GITHUB_APP_ID";
-// public-contract: the owner-store entry hobo ci app create writes with HoBo's GitHub App private key.
+
 export const GITHUB_APP_PRIVATE_KEY_ENTRY = "HOBO_CI_GITHUB_APP_PRIVATE_KEY";
 
 const RepositoryInstallation = z.object({
 	id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 });
 
-// public-contract: the credential locator scheme that reads an entry from the owner's store session.
 export const OWNER_CREDENTIAL_SCHEME = "owner://";
 
 const ENTRY_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/u;

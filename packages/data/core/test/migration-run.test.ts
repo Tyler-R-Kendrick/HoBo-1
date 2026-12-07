@@ -54,7 +54,6 @@ const FULL = [
 
 function verdict(targetRegion: string): PolicyVerdict {
 	return evaluateCustodyPath({
-		// creates. Only the target's region varies.
 		path: parseCustodyPath({
 			points: CUSTODY_ROLES.map((role) => ({
 				id: role,
@@ -95,7 +94,7 @@ describe("continuous policy", () => {
 		const source = await seeded(8);
 		const target = createReferenceEngine({ engine: "target" });
 		const journal = createMemoryMigrationJournal();
-		// The residency rule changes after the seed: the target's region is no
+
 		let allowed = true;
 		const asked: MigrationPhase[] = [];
 		const policy = (phase: MigrationPhase): PolicyVerdict => {

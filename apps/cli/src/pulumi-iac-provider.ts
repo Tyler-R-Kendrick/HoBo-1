@@ -23,40 +23,6 @@ import {
 	parseJsonObject,
 } from "./json.js";
 
-// ---------------------------------------------------------------------------
-// The REAL IaC backend on the deploy path (S0-01 integration gap closed).
-//
-// @hobo/cloud's Executor drives an injected `IacProvider` port whose methods
-// receive the kernel's EXECUTION descriptor (shape-A `IacProgram`:
-// programId/deploymentId/resourceId/provider/driver/action/stackName). The real
-// @hobo/iac-pulumi adapter, however, consumes a DECLARATIVE `hobo.iac-program/v1`
-// program (shape-B: { apiVersion, kind:"iac-program", resources:[...] }) that
-// `validateIacProgram` accepts and `createCloudflareProvider().realize()` already
-// emits (proven in provider-cloudflare/test/conformance-iac-pulumi.test.ts).
-//
-// This bridge is the composition-layer seam that connects them, keeping
-// @hobo/cloud/src adapter-free: for each shape-A program the Executor hands us we
-//   1. resolve the resource's real `ResourcePlan` from the durable
-//      `deployment.Planned` fact already on the deployment stream (no cloud seam,
-//      no fabricated plan — the same content-addressed plan the gateway stored),
-//   2. call the REAL `provider.realize(resourcePlan)` -> shape-B program,
-//   3. drive the REAL `@hobo/iac-pulumi` adapter's preview/apply/destroy/refresh
-//      on that shape-B program (per-resource stack keyed off the plan's
-//      deploymentId, threaded from the shape-A program so preview/apply/destroy
-//      hit the same stack), and
-//   4. map the adapter's per-resource-stack outputs/diff back to the kernel's
-//      `IacDiff`/`IacOutputs`/`IacDriftReport`.
-//
-// HONEST SCOPE: the DEFAULT Pulumi backend is @hobo/iac-pulumi's in-memory
-// Automation-API stand-in; the real pinned `pulumi` CLI engine exists
-// (createPulumiCliAutomationEngine) and is selected with HOBO_PULUMI_LIVE=1 —
-// binary- and credential-gated, exercised by the deploy-hello-bindle-pulumi
-// workflow lane. Either way the deploy path runs the REAL adapter code and the
-// REAL provider.realize() — there is no mock IacProvider.
-// ---------------------------------------------------------------------------
-
-// The subset of the @hobo/iac-pulumi adapter surface this bridge drives. The
-// adapter is authored in loosely-typed JS-in-TS, so we pin the shapes we consume.
 interface PulumiPreviewDiff {
 	readonly changes: readonly unknown[];
 	readonly dirty: boolean;
@@ -81,8 +47,7 @@ export interface PulumiAutomationAdapter {
 export interface PulumiBackedIacProviderOptions {
 	readonly store: EventStore;
 	readonly providers: readonly CloudProvider[];
-	// The real @hobo/iac-pulumi adapter. Defaults to a fresh in-memory-backed
-	// adapter; injectable so tests can spy on the adapter the deploy path drives.
+
 	readonly adapter?: PulumiAutomationAdapter;
 }
 

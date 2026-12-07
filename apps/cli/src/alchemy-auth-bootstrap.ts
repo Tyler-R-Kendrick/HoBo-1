@@ -58,15 +58,12 @@ import {
 	upsertAlchemyAuthProfile,
 } from "./hobo-profile.js";
 
-// public-contract: default owner secret locator for Better Auth session signing key.
 export const DEFAULT_HOBO_AUTH_SIGNING_KEY_LOCATOR =
 	"owner://HOBO_AUTH_SECRET" as const;
 
-// public-contract: default owner secret locator for reusable Better Auth session cookie custody.
 export const DEFAULT_HOBO_AUTH_SESSION_COOKIE_LOCATOR =
 	"owner://HOBO_AUTH_SESSION_COOKIE" as const;
 
-// public-contract: default owner secret locator for Better Auth bootstrap owner credential.
 export const DEFAULT_HOBO_AUTH_OWNER_CREDENTIAL_LOCATOR =
 	"owner://HOBO_AUTH_OWNER_PASSCODE" as const;
 

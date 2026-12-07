@@ -229,7 +229,7 @@ describe("Yard deployment request validation", () => {
 			},
 		};
 		let authorizations = 0;
-		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion -- SAFETY: exercise the untyped boundary with an intentionally invalid request.
+
 		const result = await resolveBindleDeployment(input as never, {
 			brokerId: "broker:test",
 			catalog: createLocalHostCatalog(),

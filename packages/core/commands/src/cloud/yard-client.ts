@@ -177,18 +177,16 @@ export interface DownResult {
 	readonly progress: ProgressEvent[];
 }
 
-// public-contract: where `hobo build` writes the hobo.freight-manifest/v1 document.
 export const FREIGHT_FILE = ".hobo/freight.json";
-// public-contract: media type of the canonical Bindle bytes stored under declaration_hash.
+
 export const DECLARATION_MEDIA_TYPE = "application/vnd.hobo.bindle+json";
-// public-contract: artifact name of the stored declaration.
+
 export const DECLARATION_ARTIFACT = "declaration";
-// public-contract: Freight label marking an anonymous (claimable) deploy.
+
 export const ANONYMOUS_LABEL = "hobo.dev/anonymous";
-// public-contract: bounded conductor passes before `up` reports "waiting".
+
 export const DELIVERY_MAX_PASSES = 16;
 
-// public-contract: typed delivery refusals; each carries a remediation.
 export const DELIVERY_REFUSAL = Object.freeze({
 	freightInvalid: "HOBO_FREIGHT_INVALID",
 	freightStale: "HOBO_FREIGHT_STALE",
@@ -206,7 +204,6 @@ export const DELIVERY_REFUSAL = Object.freeze({
 export type DeliveryRefusalCode =
 	(typeof DELIVERY_REFUSAL)[keyof typeof DELIVERY_REFUSAL];
 
-// public-contract: metric names `hobo up`/`down` emit through the TelemetrySink.
 export const DELIVERY_METRIC = Object.freeze({
 	outcome: "hobo.cli.delivery.outcome",
 	passes: "hobo.cli.delivery.passes",
@@ -370,7 +367,6 @@ function planConfig(
 	};
 }
 
-// public-contract: plans with the same financial and binding authorities used for admission, without exposing the gateway, event store, broker, or provider effects.
 export async function planHostingAuthoritatively(
 	runtime: YardPreflightRuntime,
 	bindle: HoboManifest,
@@ -801,7 +797,7 @@ const STATUS_EVENT = {
 } as const satisfies Readonly<Record<ReconcileStatus, string>>;
 
 const ANONYMOUS_CLAIM_HINT =
-	"Claim this deployment: `hobo login` then `hobo up` (local Yard), or `hobo claim <account> --broker <uri> --token <token>` (remote)."; // public-contract: claim next step printed after `hobo up --anonymous`
+	"Claim this deployment: `hobo login` then `hobo up` (local Yard), or `hobo claim <account> --broker <uri> --token <token>` (remote).";
 
 function remediationOf(
 	resource: string,

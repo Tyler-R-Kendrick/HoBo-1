@@ -8,7 +8,6 @@ import {
 import { describe, expect, it } from "vitest";
 import { targetFromBindleDefinition } from "../src/cloud/loader.js";
 
-/** A test-only capability contract; it is not a provider authorization. */
 function definition(id: string, features: string[]): ResourceDefinition {
 	return {
 		id,

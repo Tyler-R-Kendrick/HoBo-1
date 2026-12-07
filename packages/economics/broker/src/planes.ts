@@ -122,7 +122,6 @@ export function createBillingPlane(): BillingPlane {
 	return createMeteredBillingPlane([]);
 }
 
-// public-contract: typed delivery-plane failures with remediation.
 export const DELIVERY_FAILURES = Object.freeze({
 	"delivery-plane-unwired": {
 		remediation:

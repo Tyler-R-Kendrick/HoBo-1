@@ -46,11 +46,6 @@ import {
 	vercelBuildRunnerFrom,
 } from "./vercel-prebuilt.js";
 
-// `hobo cd plan|up` place the CD project with this machine's providers plus
-// the Yards `hobo cd up` makes for it (`@hobo/hobo-cd` `placement.ts`): the
-// journal's fleet and the owner's config service. Neither is registered here,
-// so a plan without them rejects `cd-journal` and `cd-config`.
-
 export function withYardOfferings(
 	base: PlannerRegistry,
 	yards: readonly Yard[],

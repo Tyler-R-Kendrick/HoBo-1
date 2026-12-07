@@ -492,6 +492,33 @@ export function selectRelevantChecks(
 		});
 	}
 
+	const oracleGovernedChanged = touchedAny([
+		/^packages\/(?:ci\/core|core\/commands|core\/control-plane|economics\/broker|economics\/dispatcher)\/(?:src|test)\//u,
+		/^eslint\.oracle\.config\.mjs$/u,
+	]);
+	if (oracleGovernedChanged) {
+		checks.push({
+			command: "pnpm",
+			args: ["run", "lint:oracles"],
+			reason:
+				"oracle-governed package or oracle lint config changed; run lint:oracles",
+		});
+	}
+
+	const tlaSpecsChanged = touchedAny([
+		/^specs\//u,
+		/^packages\/.*\/model\//u,
+		/^scripts\/checks\/(?:specs-drift|run-tla-suite)\.mts$/u,
+		/^scripts\/lib\/tla-model-runner\.mts$/u,
+	]);
+	if (tlaSpecsChanged) {
+		checks.push({
+			command: "pnpm",
+			args: ["run", "specs:drift"],
+			reason: "TLA+ specs manifest or model runner changed; verify specs drift",
+		});
+	}
+
 	if (sourceChanged || automationChanged || konsistentConfigChanged) {
 		checks.push({
 			command: "pnpm",

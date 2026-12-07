@@ -1,0 +1,73 @@
+name: Fleet sandbox and iroh relay setup
+description: Provision the pinned iroh-relay binary, build workspace dependencies, and prepare the fleet sandbox runtime.
+inputs:
+  iroh-relay-version:
+    description: Version of iroh-relay to download and verify
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Provision the iroh relay
+      shell: bash
+      env:
+        IROH_RELAY_VERSION: ${{ inputs.iroh-relay-version }}
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          x86_64) target=x86_64-unknown-linux-musl; sum=75254641e3fad7fcbac6dee4d485556fbe06ef708340a9d8810469270ba626b8 ;;
+          aarch64) target=aarch64-unknown-linux-musl; sum=3fc0c2d67c1cd66250bf82f3e2f17a985b7081a3d272186bad9d63e3f2347b38 ;;
+          *) echo "no pinned iroh relay for $(uname -m)" >&2; exit 1 ;;
+        esac
+        archive="${RUNNER_TEMP}/iroh-relay.tar.gz"
+        curl -fsSL -o "$archive" "https://github.com/n0-computer/iroh/releases/download/v${IROH_RELAY_VERSION}/iroh-relay-v${IROH_RELAY_VERSION}-${target}.tar.gz"
+        echo "${sum}  ${archive}" | sha256sum -c -
+        mkdir -p "${RUNNER_TEMP}/iroh-relay/bin"
+        tar -xzf "$archive" -C "${RUNNER_TEMP}/iroh-relay/bin" ./iroh-relay
+        echo "${RUNNER_TEMP}/iroh-relay/bin" >> "$GITHUB_PATH"
+    - name: Check the binaries
+      shell: bash
+      run: |
+        set -euo pipefail
+        nats-server --version
+        iroh-relay --help > /dev/null
+    - shell: bash
+      run: pnpm run install:check
+    - shell: bash
+      run: pnpm run build
+    - name: Provision the sandbox runtime
+      shell: bash
+      run: |
+        set -euo pipefail
+        cache="${RUNNER_TEMP}/hobo-sandbox"
+        probe() {
+          set +e
+          report=$(node --import tsx packages/fleet/agent/src/cli/sandbox-provision.ts --cache "$cache" --probe)
+          code=$?
+          set -e
+          echo "$report"
+        }
+        probe
+        if [ "$code" -eq 3 ] && sudo -n true 2> /dev/null; then
+          lifted=""
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo -n sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            lifted=yes
+          fi
+          if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+            sudo -n sysctl -w kernel.unprivileged_userns_clone=1
+            lifted=yes
+          fi
+          if [ -n "$lifted" ]; then probe; fi
+        fi
+        if [ "$code" -ne 0 ]; then
+          reason=$(printf '%s' "$report" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{try{console.log(JSON.parse(s).reason??"")}catch{console.log(s)}})')
+          case "$reason" in
+            no-root-or-userns*)
+              echo "::error::this runner's kernel lets the job user neither run as root nor create unprivileged user namespaces, so no sandbox can start (${reason}). Allow user namespaces (user.max_user_namespaces > 0, kernel.unprivileged_userns_clone=1, kernel.apparmor_restrict_unprivileged_userns=0) or run the job as root." >&2 ;;
+            *)
+              echo "::error::the sandbox runtime is unavailable on this runner: ${reason}" >&2 ;;
+          esac
+          exit 1
+        fi
+        echo "HOBO_FLEET_SANDBOX_CACHE=${cache}" >> "$GITHUB_ENV"
+        echo "HOBO_FLEET_SANDBOX_DOWNLOAD=0" >> "$GITHUB_ENV"

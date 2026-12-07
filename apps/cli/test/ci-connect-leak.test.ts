@@ -9,14 +9,12 @@ import { createCiCommand } from "../src/ci-command.js";
 import { runCiConnect } from "../src/ci-connect.js";
 import type { JsonObject } from "../src/json.js";
 
-// Synthetic, real-looking credentials generated per run. They live only in
-// memory: no fixture, snapshot or file ever contains them.
 const BASE62 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 function base62(length: number): string {
 	const bytes = randomBytes(length);
 	let out = "";
 	for (const byte of bytes) out += BASE62[byte % 62];
-	// Guarantee the mixed-class shape real tokens have.
+
 	return `aZ9${out}`.slice(0, length);
 }
 function b64url(length: number) {
@@ -62,7 +60,7 @@ function assertNoLeak(
 	const all = haystacks.join("\n");
 	for (const [name, secret] of Object.entries(secrets)) {
 		expect(all.includes(secret), `${name} leaked`).toBe(false);
-		// Also no sizeable fragment of it.
+
 		expect(all.includes(secret.slice(-20)), `${name} fragment leaked`).toBe(
 			false,
 		);
@@ -142,7 +140,7 @@ describe("hobo ci connect never leaks credentials", () => {
 			},
 			run: async (_command, _args, env) => {
 				seen.push(env);
-				// A misbehaving provider CLI that prints credentials.
+
 				return {
 					stdout: `authorized ${secrets.jwt} ${secrets.fineGrained}`,
 					stderr: `debug key=${secrets.depotProject} ${secrets.blacksmith}`,

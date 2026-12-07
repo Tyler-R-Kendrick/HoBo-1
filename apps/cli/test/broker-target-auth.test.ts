@@ -123,8 +123,7 @@ describe("remote anonymous up + claim", () => {
 		const discovery = createBrokerDiscoveryClient({
 			fixed: new Map([["https://public.example.com", mock.discovery]]),
 		});
-		// The commands' home. The presenter's offline fixture writes its DPoP key there, and an
-		// env with no HOBO_HOME would put it in the user's own ~/.hobo.
+
 		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-anon-home-"));
 		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
 		const up = createBrokerAwareUpCommand({

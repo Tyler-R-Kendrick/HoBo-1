@@ -60,7 +60,6 @@ export interface CiConnectOptions {
 	readonly emitProgress?: (message: string) => void;
 }
 
-/** `usejog` is the product's domain name; the provider id is `jog`. */
 function canonicalProvider(name: string): string {
 	const lowered = name.toLowerCase();
 	return lowered === "usejog" ? "jog" : lowered;
@@ -76,7 +75,6 @@ function isAuthMethod(name: string): name is RunnerIntegrationAuthMethod {
 
 type ConnectValue = string | boolean | readonly string[] | undefined;
 
-/** CLI flag values arrive from parseArgs; only plain strings are meaningful here. */
 function flagText(value: ConnectValue): string | undefined {
 	return isJsonString(value) ? value : undefined;
 }
@@ -90,7 +88,6 @@ function isMissingFile(error: Error | null | undefined): boolean {
 	);
 }
 
-/** Environment variables a provider ceremony must never inherit. */
 const STRIPPED_ENV =
 	/(?:TOKEN|SECRET|PASSWORD|API_KEY|PRIVATE_KEY|CREDENTIAL)/i;
 
@@ -141,11 +138,6 @@ async function writeAtomic(path: string, text: string): Promise<void> {
 	}
 }
 
-/**
- * `hobo ci connect <provider>`: record a references-only runner integration in
- * `.hobo/ci.json` and walk the owner through the provider's own sign-in
- * ceremony. It never asks for, reads, prints or stores a credential value.
- */
 export async function runCiConnect(
 	options: CiConnectOptions,
 ): Promise<CommandResult> {

@@ -248,7 +248,6 @@ export function createWorkspaceBackend(options: {
 	};
 }
 
-/** Only host plumbing is inherited. Credentials must be explicit step inputs. */
 export function workspaceEnvironment(
 	env: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {

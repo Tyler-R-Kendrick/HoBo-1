@@ -42,7 +42,6 @@ function home(): string {
 	return dir;
 }
 
-/** A config document that parses, for tests that vary one field at a time. */
 function doc(overrides: Record<string, JsonValue | undefined> = {}) {
 	return parseJsonValue(
 		JSON.stringify({
@@ -77,8 +76,6 @@ describe("normalizeComponentHostKind", () => {
 	});
 
 	it("refuses a host it does not recognise", () => {
-		// An unrecognised host written to config would be read back by every
-		// later command and fail there instead of here.
 		for (const raw of [
 			"frobnicate",
 			"docker",
@@ -95,17 +92,12 @@ describe("normalizeComponentHostKind", () => {
 
 describe("path helpers", () => {
 	it("takes HOBO_HOME from the environment when it is non-empty", () => {
-		// An exported-but-empty variable is how a shell leaves a value that was
-		// never set — honouring it would put the install root at the filesystem
-		// root.
 		expect(defaultHoboHome({ HOBO_HOME: "/custom/home" })).toBe("/custom/home");
 		expect(defaultHoboHome({ HOBO_HOME: "" })).toContain(".hobo");
 		expect(defaultHoboHome({})).toContain(".hobo");
 	});
 
 	it("puts the config beside the home and the data under a named yard", () => {
-		// Two yards on one machine must not share a dataDir, which is why the
-		// name is part of the path rather than a field inside one directory.
 		expect(yardConfigPath("/home/x")).toBe(join("/home/x", "yard.json"));
 		expect(defaultYardDataDir("/home/x", "alpha")).not.toBe(
 			defaultYardDataDir("/home/x", "beta"),
@@ -121,8 +113,6 @@ describe("parseBareMetalYardConfig", () => {
 	});
 
 	it("refuses a wrong schema version or kind, naming the expected value", () => {
-		// Reading a future document with today's shape would discard fields this
-		// version does not know and write them away on the next save.
 		expect(() =>
 			parseBareMetalYardConfig(doc({ schemaVersion: "hobo.yard/v2" })),
 		).toThrow(/schemaVersion/);
@@ -132,8 +122,6 @@ describe("parseBareMetalYardConfig", () => {
 	});
 
 	it("requires a non-empty name and dataDir", () => {
-		// A defaulted `dataDir` would point a second install at a different
-		// durable log than the one holding the user's deployments.
 		for (const [override, field] of [
 			[{ name: "" }, "name"],
 			[{ name: 7 }, "name"],
@@ -150,17 +138,12 @@ describe("parseBareMetalYardConfig", () => {
 	});
 
 	it("refuses a providerId that is not the bare-metal one", () => {
-		// This file describes a local Yard specifically. A cloud provider id
-		// here would be read as one and drive placement against a provider the
-		// machine cannot reach.
 		expect(() =>
 			parseBareMetalYardConfig(doc({ providerId: "vercel" })),
 		).toThrow(/providerId/);
 	});
 
 	it("defaults a missing or non-integer port instead of refusing", () => {
-		// A wrong port fails visibly at bind time, so it is recoverable in a way
-		// a wrong dataDir is not — the parser does not need to be strict here.
 		for (const defaultPort of ["4000", 3.5, null]) {
 			expect(parseBareMetalYardConfig(doc({ defaultPort })).defaultPort).toBe(
 				DEFAULT_DEV_PORT,
@@ -226,8 +209,6 @@ describe("scaffoldBareMetalYardConfig", () => {
 	});
 
 	it("produces a document its own parser accepts", () => {
-		// Scaffold and parse are two halves of one contract. A scaffold the
-		// parser rejects would make `yard init` write a file no command can read.
 		const config = scaffoldBareMetalYardConfig({ hoboHome: "/home/x" });
 		expect(parseBareMetalYardConfig(config)).toEqual(config);
 	});
@@ -235,9 +216,6 @@ describe("scaffoldBareMetalYardConfig", () => {
 
 describe("initBareMetalYard", () => {
 	it("writes the config and creates both directories", () => {
-		// The dataDir has to exist before the first append, and nothing else
-		// creates it — a config pointing at a missing directory would fail on
-		// the first deploy rather than at install time.
 		const dir = home();
 		const { config, configPath } = initBareMetalYard({ hoboHome: dir });
 		expect(existsSync(configPath)).toBe(true);
@@ -246,9 +224,6 @@ describe("initBareMetalYard", () => {
 	});
 
 	it("refuses to overwrite an existing config, saying first-run already happened", () => {
-		// Re-scaffolding would point the machine at a fresh empty dataDir while
-		// the old one still holds every deployment. The message says so rather
-		// than reporting a bare file conflict.
 		const dir = home();
 		initBareMetalYard({ hoboHome: dir });
 		expect(() => initBareMetalYard({ hoboHome: dir })).toThrow(
@@ -289,14 +264,10 @@ describe("initBareMetalYard", () => {
 
 describe("loadBareMetalYardConfig", () => {
 	it("reports no config when none was written", () => {
-		// A first run has none, and that is the signal to init — not an error.
 		expect(loadBareMetalYardConfig(home())).toBeNull();
 	});
 
 	it("throws on a config that exists but does not parse", () => {
-		// Unlike a missing file, a present-but-invalid one means someone edited
-		// it. Returning null would silently re-init over their edit; throwing
-		// puts the mistake in front of them.
 		const dir = home();
 		initBareMetalYard({ hoboHome: dir });
 		writeFileSync(yardConfigPath(dir), JSON.stringify({ kind: "cloud" }));
@@ -306,8 +277,6 @@ describe("loadBareMetalYardConfig", () => {
 
 describe("openBareMetalYard", () => {
 	it("initializes a Yard when none exists", () => {
-		// Zero-config is the product: `hobo up` on a fresh machine must not stop
-		// to ask the user to run an install command first.
 		const dir = home();
 		const yard = openBareMetalYard({ hoboHome: dir });
 		closers.push(yard.close);
@@ -316,17 +285,12 @@ describe("openBareMetalYard", () => {
 	});
 
 	it("refuses to auto-init when explicitly told not to, naming the command", () => {
-		// A caller that wants to observe rather than install needs the refusal —
-		// and the user reading it needs to know which command creates one.
 		expect(() =>
 			openBareMetalYard({ hoboHome: home(), autoInit: false }),
 		).toThrow(/hobo yard init/);
 	});
 
 	it("opens the existing Yard's own dataDir rather than a fresh one", () => {
-		// The runtime is what holds deployments. Opening a different dataDir
-		// than the config names would present an empty machine to a user who
-		// has deployed.
 		const dir = home();
 		const { config } = initBareMetalYard({ hoboHome: dir, name: "alpha" });
 		const yard = openBareMetalYard({ hoboHome: dir });
@@ -336,11 +300,6 @@ describe("openBareMetalYard", () => {
 	});
 
 	it("closes the underlying store, and is not idempotent", () => {
-		// `close` reaches through to the store's own `close` when it has one, so
-		// a second call lands on an already-closed database and throws. Pinned
-		// as-is rather than smoothed over: a caller that closes twice has a
-		// lifetime bug, and hiding it here would move the failure to whichever
-		// later append found the handle gone.
 		const yard = openBareMetalYard({ hoboHome: home() });
 		expect(() => yard.close()).not.toThrow();
 		expect(() => yard.close()).toThrow(/not open/);

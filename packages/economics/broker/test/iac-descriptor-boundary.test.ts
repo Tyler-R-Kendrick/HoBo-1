@@ -1,4 +1,3 @@
-/* oxlint-disable anti-slop/require-safety-comment-for-type-assertion -- SAFETY: these malformed inputs exercise the JavaScript boundary. */
 import { types as utilTypes } from "node:util";
 import { expect, it } from "vitest";
 import { createIacFinancialServices } from "../src/iac-financial-services.js";

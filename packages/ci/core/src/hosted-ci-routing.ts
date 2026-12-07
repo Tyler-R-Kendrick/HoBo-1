@@ -11,7 +11,6 @@ export interface CiBudgetRoutingOutcome {
 
 import { ciBudgetSignalUpdate } from "./policy.js";
 
-/** Account-scoped v2 relay port. The credential needs observations:write. */
 export interface HostedCiBudgetRoutingClient {
 	getSignalState(): Promise<AccountState>;
 	publishBudgetSignal(
@@ -20,7 +19,6 @@ export interface HostedCiBudgetRoutingClient {
 	): Promise<AccountState>;
 }
 
-/** Publish Broker's facts; hosted policy and provider state stay owned by the relay. */
 export function createHostedCiBudgetRoutingBridge(options: {
 	accountId: string;
 	tenantId: string;
@@ -38,7 +36,7 @@ export function createHostedCiBudgetRoutingBridge(options: {
 			const signal = fromJsonString(BudgetSignalSchema, serializedBrokerFact);
 			if (!signal.data || signal.data.tenantId !== options.tenantId)
 				throw new Error("foreign CI budget signal");
-			// Each retry rereads the current account revision; replay is idempotent at the relay.
+
 			for (let attempt = 0; attempt < 5; attempt++) {
 				const current = await options.client.getSignalState();
 				if (current.account?.id !== options.accountId)

@@ -1,28 +1,3 @@
-/**
- * `hobo claim` — binding a deployment to an account without re-provisioning.
- *
- * Claiming is the moment an anonymous deploy stops being temporary. The whole
- * point is that nothing moves: the URL, the resources, and the running
- * workload are preserved, and only ownership changes. `urlPreserved: true` in
- * the remote payload is that promise stated where a consumer can check it.
- *
- * **The remote and local lanes are chosen by what the user supplied, and a
- * half-supplied remote claim is refused rather than silently falling back.**
- * A `--token` with no `--broker` is not a local claim — it is a user who
- * copied half a command, and running the local path for them would either
- * claim the wrong deployment or report "no deployment" for one that exists on
- * a broker.
- *
- * **Claiming twice is a success, not an error.** The ceremony is triggered by
- * a token that may reach the user through a retried script or a re-read
- * terminal. Reporting failure on the second run would make a correct outcome
- * look broken; `already_claimed` says what happened without pretending work
- * was done.
- *
- * **A local claim continues the fenced stream rather than bypassing it.** The
- * deployment stream is fenced by owner epoch. Appending outside the fence
- * would let a stale process overwrite an ownership change it never saw.
- */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,7 +37,6 @@ function runtime(): YardRuntime {
 	return created;
 }
 
-/** A remote client that records its claim call and answers what a test needs. */
 function fakeRemote(answer: Partial<RemoteClaimResult> = {}) {
 	const calls: RemoteClaimRequest[] = [];
 	const unused = async () => {
@@ -93,7 +67,6 @@ function fakeRemote(answer: Partial<RemoteClaimResult> = {}) {
 	};
 }
 
-/** A presenter that answers without touching disk or minting anything. */
 const NO_PRESENTER: NonNullable<ClaimCommandDeps["presenter"]> = {
 	presentAuthenticated: async () => null,
 	presentAnonymous: () => {
@@ -133,9 +106,6 @@ async function run(
 
 describe("account argument", () => {
 	it("refuses without an account, showing both ways to give one", async () => {
-		// Claiming to nobody is not a meaningful operation, and the positional
-		// and flag forms are both in circulation — a user who knows only one
-		// would otherwise be told the other is required.
 		const result = await run([]);
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_CLAIM_NO_ACCOUNT");
@@ -158,8 +128,6 @@ describe("account argument", () => {
 	});
 
 	it("treats an empty account as no account at all", async () => {
-		// A shell expanding an unset variable produces exactly this, and binding
-		// a deployment to the empty-string account would be worse than refusing.
 		for (const [args, flags] of [
 			[[""], {}],
 			[[], { to: "" }],
@@ -173,9 +141,6 @@ describe("account argument", () => {
 
 describe("remote lane selection", () => {
 	it("refuses a token with no broker rather than falling back to local", async () => {
-		// A half-copied command is not a local claim. Running the local path
-		// would report "no deployment" for one that exists on a broker — a
-		// message that sends the user looking in the wrong place entirely.
 		const result = await run(["acme"], { flags: { token: "tok" } });
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_CLAIM_NO_BROKER");
@@ -184,8 +149,6 @@ describe("remote lane selection", () => {
 	});
 
 	it("refuses a broker with no token, naming where the token comes from", async () => {
-		// The token is printed once, by an anonymous `hobo up`. A user who did
-		// not keep it needs to be told that, not just that a flag is missing.
 		const result = await run(["acme"], { flags: { broker: BROKER } });
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_CLAIM_NO_TOKEN");
@@ -195,8 +158,6 @@ describe("remote lane selection", () => {
 	});
 
 	it("accepts the broker under either flag spelling", async () => {
-		// `--broker` and `--brokerUri` both appear in the docs and in existing
-		// scripts; honouring one would make the other silently select local.
 		for (const flags of [
 			{ broker: BROKER, token: "tok" },
 			{ brokerUri: BROKER, token: "tok" },
@@ -220,9 +181,6 @@ describe("remote lane selection", () => {
 
 describe("remote claim", () => {
 	it("binds the deployment and reports the URL as preserved", async () => {
-		// Not re-provisioning is the entire product claim. Stating it in the
-		// payload is what lets a caller assert it rather than infer it from the
-		// URL happening to look the same.
 		const { client, calls } = fakeRemote();
 		const result = await run(["acme"], {
 			flags: { broker: BROKER, token: "tok-1" },
@@ -240,8 +198,6 @@ describe("remote claim", () => {
 	});
 
 	it("counts the preserved resources in the message", async () => {
-		// "Bound to acme" alone does not say whether the datastore came along.
-		// The count is the cheapest confirmation that nothing was dropped.
 		const { client } = fakeRemote();
 		const result = await run(["acme"], {
 			flags: { broker: BROKER, token: "tok" },
@@ -251,9 +207,6 @@ describe("remote claim", () => {
 	});
 
 	it("reports a second claim as already bound, not as a failure", async () => {
-		// The token can reach the user twice — a retried script, a re-read
-		// terminal. Failing the second run would make a correct outcome look
-		// broken and invite a destructive retry.
 		const { client } = fakeRemote({ alreadyClaimed: true });
 		const result = await run(["acme"], {
 			flags: { broker: BROKER, token: "tok" },
@@ -265,8 +218,6 @@ describe("remote claim", () => {
 	});
 
 	it("offers the credential when the presenter has one, and claims without", async () => {
-		// Step-up is optional metadata for a token claim — an agent holds no
-		// passkey. Requiring a principal would make claiming impossible from CI.
 		const withNone = fakeRemote();
 		await run(["acme"], {
 			flags: { broker: BROKER, token: "tok" },
@@ -298,9 +249,6 @@ describe("remote claim", () => {
 	});
 
 	it("surfaces a broker refusal under its own code, with expiry guidance", async () => {
-		// Expired, unknown, and already-consumed tokens are three different
-		// problems. The broker's code separates them; the remediation covers the
-		// most common one without hiding the others.
 		const result = await run(["acme"], {
 			flags: { broker: BROKER, token: "stale" },
 			deps: {
@@ -326,8 +274,6 @@ describe("remote claim", () => {
 	});
 
 	it("lets a non-broker throw escape rather than reporting it as a claim failure", async () => {
-		// Only `RemoteBrokerClientError` describes something the broker decided.
-		// Catching everything would report a local bug as "your token is bad".
 		await expect(
 			run(["acme"], {
 				flags: { broker: BROKER, token: "tok" },
@@ -346,18 +292,12 @@ describe("remote claim", () => {
 
 describe("local lane", () => {
 	it("refuses without a wired Yard runtime", async () => {
-		// The local claim writes to the durable log. Without the runtime there is
-		// nothing to write to, and that is a composition problem rather than
-		// anything the user typed.
 		const result = await run(["acme"]);
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_NO_RUNTIME");
 	});
 
 	it("reports no deployment for a project that was never deployed", async () => {
-		// The deployment id is derived from the project directory, so this is
-		// also what a user sees when they claim from the wrong folder. Naming
-		// the id and pointing at `hobo up` covers both readings.
 		const result = await run(["acme"], {
 			cwd: "/tmp/hobo-claim-never-deployed",
 			deps: { runtime: runtime() },

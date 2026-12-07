@@ -49,6 +49,10 @@ fi
 
 result=0
 for test_file in "${tests[@]}"; do
+	if [[ "${HOBO_SM_SKIP_VITEST_DUPLICATES:-0}" == "1" ]] && grep -q 'vitest/vitest\.mjs' "$test_file"; then
+		printf '\nSkipping vitest duplicate: %s\n' "$(basename "$test_file")"
+		continue
+	fi
 	printf '\nExecutable check: %s\n' "$(basename "$test_file")"
 	(cd "$repo_dir" && node --disable-warning=ExperimentalWarning --import tsx "$test_file") || result=1
 done

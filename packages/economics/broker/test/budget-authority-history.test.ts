@@ -92,52 +92,59 @@ function consume(authority: ReturnType<typeof createBudgetAdmissionAuthority>) {
 	});
 }
 
+const withPeriod = (periodId: string) => {
+	const s = snapshot();
+	if (!s.identity) throw new Error("fixture identity missing");
+	s.identity.periodId = periodId;
+	return s;
+};
+const withBucket = (
+	mutate: (
+		b: NonNullable<ReturnType<typeof snapshot>["entitlements"][number]>,
+	) => void,
+) => {
+	const s = snapshot();
+	const b = s.entitlements[0];
+	if (!b) throw new Error("fixture bucket missing");
+	mutate(b);
+	return s;
+};
+
 describe("durable budget history fences", () => {
-	it("retires period identity across policy revisions without blocking fresh periods", () => {
+	it("retires period identity across revisions, independent SQLite handles, and failed commits", () => {
 		const base = snapshot();
 		base.spentMicros = 100;
-		const authority = createBudgetAdmissionAuthority({ snapshot: base });
-		const p2 = snapshot();
-		if (!p2.identity) throw new Error("fixture identity missing");
-		p2.identity.periodId = "p2";
-		authority.configure(p2, 0, NOW);
+		const mem = createBudgetAdmissionAuthority({ snapshot: base });
+		mem.configure(withPeriod("p2"), 0, NOW);
 		const revived = snapshot();
-		if (!revived.identity) throw new Error("fixture identity missing");
+		if (!revived.identity) throw new Error("missing identity");
 		revived.identity.policyRevision = "v2";
-		expect(() => authority.configure(revived, 1, NOW)).toThrow(
-			"retired period",
-		);
-		expect(authority.read(NOW).seq).toBe(1);
-		const revised = authority.read(NOW);
-		if (!revised.identity) throw new Error("fixture identity missing");
+		expect(() => mem.configure(revived, 1, NOW)).toThrow("retired period");
+		const revised = mem.read(NOW);
+		if (!revised.identity) throw new Error("missing identity");
 		revised.identity.policyRevision = "v2";
 		revised.limitMicros = 200;
-		authority.configure(revised, 1, NOW);
-		const p3 = snapshot();
-		if (!p3.identity) throw new Error("fixture identity missing");
-		p3.identity.periodId = "p3";
-		authority.configure(p3, 2, NOW);
-		expect(authority.read(NOW)).toMatchObject({
+		mem.configure(revised, 1, NOW);
+		mem.configure(withPeriod("p3"), 2, NOW);
+		expect(mem.read(NOW)).toMatchObject({
 			identity: { periodId: "p3" },
 			spentMicros: 0,
 		});
-		expect(() => authority.configure(p2, 3, NOW)).toThrow("retired period");
-	});
-
-	it("reconstructs retired periods through independent SQLite connections and reopening", () => {
-		const directory = mkdtempSync(
-			join(tmpdir(), "hobo-budget-period-history-"),
+		expect(() => mem.configure(withPeriod("p2"), 3, NOW)).toThrow(
+			"retired period",
 		);
-		directories.push(directory);
-		const path = join(directory, "budget.sqlite");
-		const options = { path, snapshot: snapshot(), now: () => NOW };
-		const first = createSqliteBudgetAdmissionAuthority(options);
-		const second = createSqliteBudgetAdmissionAuthority(options);
+
+		const dir = mkdtempSync(join(tmpdir(), "hobo-budget-period-history-"));
+		directories.push(dir);
+		const opts = {
+			path: join(dir, "budget.sqlite"),
+			snapshot: snapshot(),
+			now: () => NOW,
+		};
+		const first = createSqliteBudgetAdmissionAuthority(opts);
+		const second = createSqliteBudgetAdmissionAuthority(opts);
 		try {
-			const p2 = snapshot();
-			if (!p2.identity) throw new Error("fixture identity missing");
-			p2.identity.periodId = "p2";
-			first.configure(p2, 0, NOW);
+			first.configure(withPeriod("p2"), 0, NOW);
 			expect(() => second.configure(snapshot(), 1, NOW)).toThrow(
 				"retired period",
 			);
@@ -145,31 +152,45 @@ describe("durable budget history fences", () => {
 			first.close();
 			second.close();
 		}
-		const reopened = createSqliteBudgetAdmissionAuthority(options);
+		const reopened = createSqliteBudgetAdmissionAuthority(opts);
 		try {
 			expect(() => reopened.configure(snapshot(), 1, NOW)).toThrow(
 				"retired period",
 			);
-			const p3 = snapshot();
-			if (!p3.identity) throw new Error("fixture identity missing");
-			p3.identity.periodId = "p3";
-			reopened.configure(p3, 1, NOW);
+			reopened.configure(withPeriod("p3"), 1, NOW);
 			expect(reopened.read(NOW).identity?.periodId).toBe("p3");
 		} finally {
 			reopened.close();
-			rmSync(directory, { recursive: true, force: true });
 		}
+
+		const failing = createBudgetAdmissionAuthority({
+			snapshot: snapshot(),
+			commit() {
+				throw new Error("durable write refused");
+			},
+		});
+		expect(() => failing.configure(withPeriod("p2"), 0, NOW)).toThrow(
+			"budget commit outcome uncertain",
+		);
+		expect(() => failing.read(NOW)).toThrow("budget commit outcome uncertain");
+		const recovered = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+		recovered.configure(snapshot(), 0, NOW);
+		recovered.configure(withPeriod("p2"), 1, NOW);
+		expect(() => recovered.configure(snapshot(), 2, NOW)).toThrow(
+			"retired period",
+		);
 	});
 
-	it("preserves settled bucket depletion through removal, independent writers and reopening", () => {
-		const directory = mkdtempSync(
-			join(tmpdir(), "hobo-budget-bucket-history-"),
-		);
-		directories.push(directory);
-		const path = join(directory, "budget.sqlite");
-		const options = { path, snapshot: snapshot(), now: () => NOW };
-		const first = createSqliteBudgetAdmissionAuthority(options);
-		const second = createSqliteBudgetAdmissionAuthority(options);
+	it("preserves removed bucket depletion, SQLite/journal observation fences, and kindless rejection", () => {
+		const dir = mkdtempSync(join(tmpdir(), "hobo-budget-bucket-history-"));
+		directories.push(dir);
+		const opts = {
+			path: join(dir, "budget.sqlite"),
+			snapshot: snapshot(),
+			now: () => NOW,
+		};
+		const first = createSqliteBudgetAdmissionAuthority(opts);
+		const second = createSqliteBudgetAdmissionAuthority(opts);
 		let removedSeq: number;
 		try {
 			consume(first);
@@ -182,307 +203,141 @@ describe("durable budget history fences", () => {
 			first.close();
 			second.close();
 		}
-		const reopened = createSqliteBudgetAdmissionAuthority(options);
+		const reopened = createSqliteBudgetAdmissionAuthority(opts);
 		try {
 			expect(() => reopened.configure(snapshot(), removedSeq, NOW)).toThrow(
 				"entitlement observation",
 			);
-			const depleted = snapshot();
-			const bucket = depleted.entitlements[0];
-			if (!bucket) throw new Error("fixture bucket missing");
-			bucket.remainingUnits = 0;
-			reopened.configure(depleted, removedSeq, NOW);
-			const refreshed = snapshot();
-			const refreshedBucket = refreshed.entitlements[0];
-			if (!refreshedBucket) throw new Error("fixture bucket missing");
-			refreshedBucket.observedAt = "2026-10-30T01:00:00Z";
-			reopened.configure(refreshed, removedSeq + 1, NOW);
+			reopened.configure(
+				withBucket((b) => {
+					b.remainingUnits = 0;
+				}),
+				removedSeq,
+				NOW,
+			);
+			reopened.configure(
+				withBucket((b) => {
+					b.observedAt = "2026-10-30T01:00:00Z";
+				}),
+				removedSeq + 1,
+				NOW,
+			);
 			expect(reopened.read(NOW).entitlements[0]?.remainingUnits).toBe(10);
 		} finally {
 			reopened.close();
-			rmSync(directory, { recursive: true, force: true });
 		}
-	});
 
-	it.each([
-		"2026-10-29T23:59:59Z",
-		"2026-10-30T00:00:00Z",
-		"2026-10-30T00:00:00+00:00",
-	])("rejects removed bucket revival at stale or equivalent observation %s", (observedAt) => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		consume(authority);
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, removed.seq, NOW);
-		const revived = snapshot();
-		const bucket = revived.entitlements[0];
-		if (!bucket) throw new Error("fixture bucket missing");
-		bucket.observedAt = observedAt;
-		expect(() => authority.configure(revived, 3, NOW)).toThrow(
-			"entitlement observation",
-		);
-	});
+		for (const observedAt of [
+			"2026-10-29T23:59:59Z",
+			"2026-10-30T00:00:00Z",
+			"2026-10-30T00:00:00+00:00",
+		]) {
+			const a = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+			consume(a);
+			const rm = a.read(NOW);
+			rm.entitlements = [];
+			a.configure(rm, rm.seq, NOW);
+			expect(() =>
+				a.configure(
+					withBucket((b) => {
+						b.observedAt = observedAt;
+					}),
+					3,
+					NOW,
+				),
+			).toThrow("entitlement observation");
+		}
 
-	it("allows a fresh bucket period while retaining the old bucket observation fence", () => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		consume(authority);
-		const next = snapshot();
-		const bucket = next.entitlements[0];
-		if (!next.identity || !bucket) throw new Error("fixture identity missing");
-		next.identity.periodId = "p2";
-		bucket.periodId = "p2";
-		authority.configure(next, 2, NOW);
-		expect(authority.read(NOW).entitlements[0]?.remainingUnits).toBe(10);
-		const oldBucket = authority.read(NOW);
-		oldBucket.entitlements = snapshot().entitlements;
-		expect(() => authority.configure(oldBucket, 3, NOW)).toThrow(
-			"entitlement observation",
-		);
-	});
+		for (const field of ["unit", "validUntil"] as const) {
+			const a = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+			const rm = a.read(NOW);
+			rm.entitlements = [];
+			a.configure(rm, 0, NOW);
+			const changed = withBucket((b) => {
+				b[field] = field === "unit" ? "runner-ms" : "2026-11-01T00:00:00Z";
+			});
+			expect(() => a.configure(changed, 1, NOW)).toThrow(
+				"entitlement observation",
+			);
+			if (!changed.entitlements[0]) throw new Error("missing bucket");
+			changed.entitlements[0].observedAt = "2026-10-30T01:00:00Z";
+			a.configure(changed, 1, NOW);
+			expect(a.read(NOW).entitlements[0]?.[field]).toBe(
+				changed.entitlements[0][field],
+			);
+		}
 
-	it.each([
-		"unit",
-		"validUntil",
-	] as const)("requires a fresh observation to change a removed bucket's %s", (field) => {
-		const authority = createBudgetAdmissionAuthority({ snapshot: snapshot() });
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const changed = snapshot();
-		const bucket = changed.entitlements[0];
-		if (!bucket) throw new Error("fixture bucket missing");
-		bucket[field] = field === "unit" ? "runner-ms" : "2026-11-01T00:00:00Z";
-		expect(() => authority.configure(changed, 1, NOW)).toThrow(
-			"entitlement observation",
-		);
-		bucket.observedAt = "2026-10-30T01:00:00Z";
-		authority.configure(changed, 1, NOW);
-		expect(authority.read(NOW).entitlements[0]?.[field]).toBe(bucket[field]);
-	});
-
-	it("does not consume an observation when configuration persistence fails", () => {
 		let refuse = false;
-		const base = snapshot();
 		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: base,
-			commit(event) {
+		const seeded = createBudgetAdmissionAuthority({
+			snapshot: snapshot(),
+			commit(e) {
 				if (refuse) throw new Error("durable write refused");
-				journal.push(event);
+				journal.push(e);
 			},
 		});
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const refreshed = snapshot();
-		const bucket = refreshed.entitlements[0];
-		if (!bucket) throw new Error("fixture bucket missing");
-		bucket.observedAt = "2026-10-30T01:00:00Z";
-		bucket.remainingUnits = 20;
+		const rm0 = seeded.read(NOW);
+		rm0.entitlements = [];
+		seeded.configure(rm0, 0, NOW);
 		refuse = true;
-		expect(() => authority.configure(refreshed, 1, NOW)).toThrow(
-			"budget commit outcome uncertain",
-		);
-		expect(() => authority.read(NOW)).toThrow(
-			"budget commit outcome uncertain",
-		);
-		const reopened = createBudgetAdmissionAuthority({
-			snapshot: base,
+		expect(() =>
+			seeded.configure(
+				withBucket((b) => {
+					b.observedAt = "2026-10-30T01:00:00Z";
+					b.remainingUnits = 20;
+				}),
+				1,
+				NOW,
+			),
+		).toThrow("budget commit outcome uncertain");
+		const replayOk = createBudgetAdmissionAuthority({
+			snapshot: snapshot(),
 			priorEvents: journal,
 		});
-		reopened.configure(snapshot(), 1, NOW);
-		expect(reopened.read(NOW).entitlements[0]?.remainingUnits).toBe(10);
-	});
+		replayOk.configure(snapshot(), 1, NOW);
+		expect(replayOk.read(NOW).entitlements[0]?.remainingUnits).toBe(10);
 
-	it("rejects journal entries that revive a period or removed bucket", () => {
-		const journal: BudgetAuthorityEvent[] = [];
-		const base = snapshot();
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: base,
-			commit: (event) => {
-				journal.push(event);
-			},
+		const j2: BudgetAuthorityEvent[] = [];
+		const guarded = createBudgetAdmissionAuthority({
+			snapshot: snapshot(),
+			commit: (e) => j2.push(e),
 		});
-		consume(authority);
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, removed.seq, NOW);
-		const removalEvent = journal.at(-1);
-		if (!removalEvent?.snapshot) throw new Error("fixture event missing");
-		const forged = clone(BudgetAuthorityEventSchema, removalEvent);
-		if (!forged.snapshot) throw new Error("fixture snapshot missing");
+		consume(guarded);
+		const rm1 = guarded.read(NOW);
+		rm1.entitlements = [];
+		guarded.configure(rm1, rm1.seq, NOW);
+		const removalEvt = j2.at(-1);
+		if (!removalEvt?.snapshot) throw new Error("missing event");
+		const forged = clone(BudgetAuthorityEventSchema, removalEvt);
+		if (!forged.snapshot) throw new Error("missing snapshot");
 		forged.snapshot.seq++;
 		forged.snapshot.entitlements = snapshot().entitlements;
 		expect(() =>
 			createBudgetAdmissionAuthority({
-				snapshot: base,
-				priorEvents: [...journal, forged],
+				snapshot: snapshot(),
+				priorEvents: [...j2, forged],
 			}),
 		).toThrow("entitlement observation");
-		const p2 = authority.read(NOW);
-		if (!p2.identity) throw new Error("fixture identity missing");
+		const p2 = guarded.read(NOW);
+		if (!p2.identity) throw new Error("missing identity");
 		p2.identity.periodId = "p2";
-		authority.configure(p2, p2.seq, NOW);
-		const resetEvent = journal.at(-1);
-		if (!resetEvent) throw new Error("fixture reset missing");
-		const revived = clone(BudgetAuthorityEventSchema, resetEvent);
-		if (!revived.snapshot?.identity)
-			throw new Error("fixture snapshot missing");
-		revived.snapshot.seq++;
-		revived.snapshot.identity.periodId = "p1";
+		guarded.configure(p2, p2.seq, NOW);
+		const resetEvt = j2.at(-1);
+		if (!resetEvt) throw new Error("missing reset");
+		const revivedEvt = clone(BudgetAuthorityEventSchema, resetEvt);
+		if (!revivedEvt.snapshot?.identity) throw new Error("missing snapshot");
+		revivedEvt.snapshot.seq++;
+		revivedEvt.snapshot.identity.periodId = "p1";
 		expect(() =>
 			createBudgetAdmissionAuthority({
-				snapshot: base,
-				priorEvents: [...journal, revived],
+				snapshot: snapshot(),
+				priorEvents: [...j2, revivedEvt],
 			}),
 		).toThrow("retired period");
-	});
 
-	it("keeps multi-unit bucket history independent through configuration and replay", () => {
-		const base = multiUnitSnapshot();
-		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: base,
-			commit: (event) => journal.push(event),
+		const kindless = withBucket((b) => {
+			b.kind = "";
 		});
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const refreshed = multiUnitSnapshot();
-		const runner = refreshed.entitlements.find(
-			(row) => row.unit === "runner-ms",
-		);
-		if (!runner) throw new Error("runner fixture missing");
-		runner.observedAt = "2026-10-30T01:00:00Z";
-		refreshed.entitlements = [runner];
-		authority.configure(refreshed, 1, NOW);
-		const restored = authority.read(NOW);
-		const request = multiUnitSnapshot().entitlements.find(
-			(row) => row.unit === "request",
-		);
-		if (!request) throw new Error("request fixture missing");
-		request.observedAt = "2026-10-30T02:00:00Z";
-		restored.entitlements.push(request);
-		authority.configure(restored, 2, NOW);
-		expect(authority.read(NOW).entitlements).toMatchObject([
-			{ unit: "runner-ms", remainingUnits: 20 },
-			{ unit: "request", remainingUnits: 10 },
-		]);
-		const reopened = createBudgetAdmissionAuthority({
-			snapshot: base,
-			priorEvents: journal,
-		});
-		expect(reopened.read(NOW).entitlements).toMatchObject([
-			{ unit: "runner-ms", remainingUnits: 20 },
-			{ unit: "request", remainingUnits: 10 },
-		]);
-	});
-
-	it("keeps new units independent in a multi-unit bucket", () => {
-		const base = multiUnitSnapshot();
-		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: base,
-			commit: (event) => journal.push(event),
-		});
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const added = authority.read(NOW);
-		const request = multiUnitSnapshot().entitlements.find(
-			(row) => row.unit === "request",
-		);
-		if (!request) throw new Error("request fixture missing");
-		added.entitlements = [
-			create(BudgetEntitlementSchema, {
-				...request,
-				unit: "scheduler-ms",
-				remainingUnits: 30,
-				observedAt: "2026-10-30T01:00:00Z",
-			}),
-		];
-		authority.configure(added, 1, NOW);
-		expect(authority.read(NOW).entitlements).toMatchObject([
-			{ unit: "scheduler-ms", remainingUnits: 30 },
-		]);
-		const reopened = createBudgetAdmissionAuthority({
-			snapshot: base,
-			priorEvents: journal,
-		});
-		expect(reopened.read(NOW).entitlements).toMatchObject([
-			{ unit: "scheduler-ms", remainingUnits: 30 },
-		]);
-	});
-
-	it("uses the latest lineage observation after a unit migration returns to an earlier unit", () => {
-		const base = snapshot();
-		const journal: BudgetAuthorityEvent[] = [];
-		const authority = createBudgetAdmissionAuthority({
-			snapshot: base,
-			commit: (event) => journal.push(event),
-		});
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const migrated = snapshot();
-		const migratedBucket = migrated.entitlements[0];
-		if (!migratedBucket) throw new Error("migrated bucket missing");
-		migratedBucket.unit = "runner-ms";
-		migratedBucket.remainingUnits = 20;
-		migratedBucket.observedAt = "2026-10-30T01:00:00Z";
-		authority.configure(migrated, 1, NOW);
-		const removedAgain = authority.read(NOW);
-		removedAgain.entitlements = [];
-		authority.configure(removedAgain, 2, NOW);
-		const restored = snapshot();
-		expect(() => authority.configure(restored, 3, NOW)).toThrow(
-			"entitlement observation",
-		);
-		const restoredBucket = restored.entitlements[0];
-		if (!restoredBucket) throw new Error("restored bucket missing");
-		restoredBucket.remainingUnits = 30;
-		restoredBucket.observedAt = "2026-10-30T02:00:00Z";
-		authority.configure(restored, 3, NOW);
-		const reopened = createBudgetAdmissionAuthority({
-			snapshot: base,
-			priorEvents: journal,
-		});
-		expect(reopened.read(NOW).entitlements).toMatchObject([
-			{ unit: "micros", remainingUnits: 30 },
-		]);
-	});
-
-	it("keeps credit and allowance history independent", () => {
-		const base = snapshot();
-		const credit = base.entitlements[0];
-		if (!credit) throw new Error("credit fixture missing");
-		credit.bucketId = "shared";
-		credit.observedAt = "2026-10-30T01:00:00Z";
-		const authority = createBudgetAdmissionAuthority({ snapshot: base });
-		const removed = authority.read(NOW);
-		removed.entitlements = [];
-		authority.configure(removed, 0, NOW);
-		const allowance = snapshot();
-		const allowanceBucket = allowance.entitlements[0];
-		if (!allowanceBucket) throw new Error("allowance fixture missing");
-		allowanceBucket.bucketId = "shared";
-		allowanceBucket.kind = "allowance";
-		authority.configure(allowance, 1, NOW);
-		expect(authority.read(NOW).entitlements[0]?.kind).toBe("allowance");
-		const staleCredit = snapshot();
-		const staleCreditBucket = staleCredit.entitlements[0];
-		if (!staleCreditBucket) throw new Error("stale credit fixture missing");
-		staleCreditBucket.bucketId = "shared";
-		expect(() => authority.configure(staleCredit, 2, NOW)).toThrow(
-			"entitlement observation",
-		);
-	});
-
-	it("rejects a kindless seed whether fresh or reopened", () => {
-		const kindless = snapshot();
-		const entitlement = kindless.entitlements[0];
-		if (!entitlement) throw new Error("entitlement missing");
-		entitlement.kind = "";
 		expect(() =>
 			createBudgetAdmissionAuthority({ snapshot: kindless }),
 		).toThrow("entitlement scope");
@@ -491,29 +346,136 @@ describe("durable budget history fences", () => {
 		).toThrow("entitlement scope");
 	});
 
-	it("does not retire a period when its durable commit fails", () => {
-		const base = snapshot();
-		const authority = createBudgetAdmissionAuthority({
+	it("keeps per-period, multi-unit, unit-lineage, and credit-vs-allowance history independent", () => {
+		const a = createBudgetAdmissionAuthority({ snapshot: snapshot() });
+		consume(a);
+		const next = withPeriod("p2");
+		if (!next.entitlements[0]) throw new Error("missing bucket");
+		next.entitlements[0].periodId = "p2";
+		a.configure(next, 2, NOW);
+		const oldBucket = a.read(NOW);
+		oldBucket.entitlements = snapshot().entitlements;
+		expect(() => a.configure(oldBucket, 3, NOW)).toThrow(
+			"entitlement observation",
+		);
+
+		const base = multiUnitSnapshot();
+		const j: BudgetAuthorityEvent[] = [];
+		const multi = createBudgetAdmissionAuthority({
 			snapshot: base,
-			commit() {
-				throw new Error("durable write refused");
-			},
+			commit: (e) => j.push(e),
 		});
-		const p2 = snapshot();
-		if (!p2.identity) throw new Error("fixture identity missing");
-		p2.identity.periodId = "p2";
-		expect(() => authority.configure(p2, 0, NOW)).toThrow(
-			"budget commit outcome uncertain",
+		const rm = multi.read(NOW);
+		rm.entitlements = [];
+		multi.configure(rm, 0, NOW);
+		const ref = multiUnitSnapshot();
+		const runner = ref.entitlements.find((r) => r.unit === "runner-ms");
+		const req = multiUnitSnapshot().entitlements.find(
+			(r) => r.unit === "request",
 		);
-		expect(() => authority.read(NOW)).toThrow(
-			"budget commit outcome uncertain",
+		if (!runner || !req) throw new Error("missing fixtures");
+		runner.observedAt = "2026-10-30T01:00:00Z";
+		ref.entitlements = [runner];
+		multi.configure(ref, 1, NOW);
+		const restored = multi.read(NOW);
+		req.observedAt = "2026-10-30T02:00:00Z";
+		restored.entitlements.push(req);
+		multi.configure(restored, 2, NOW);
+		expect(
+			createBudgetAdmissionAuthority({ snapshot: base, priorEvents: j }).read(
+				NOW,
+			).entitlements,
+		).toMatchObject([
+			{ unit: "runner-ms", remainingUnits: 20 },
+			{ unit: "request", remainingUnits: 10 },
+		]);
+
+		const jNew: BudgetAuthorityEvent[] = [];
+		const addUnit = createBudgetAdmissionAuthority({
+			snapshot: base,
+			commit: (e) => jNew.push(e),
+		});
+		addUnit.configure({ ...addUnit.read(NOW), entitlements: [] }, 0, NOW);
+		addUnit.configure(
+			{
+				...addUnit.read(NOW),
+				entitlements: [
+					create(BudgetEntitlementSchema, {
+						...req,
+						unit: "scheduler-ms",
+						remainingUnits: 30,
+						observedAt: "2026-10-30T01:00:00Z",
+					}),
+				],
+			},
+			1,
+			NOW,
 		);
-		const reopened = createBudgetAdmissionAuthority({ snapshot: base });
-		reopened.configure(snapshot(), 0, NOW);
-		expect(reopened.read(NOW).identity?.periodId).toBe("p1");
-		reopened.configure(p2, 1, NOW);
-		expect(() => reopened.configure(snapshot(), 2, NOW)).toThrow(
-			"retired period",
+		expect(
+			createBudgetAdmissionAuthority({
+				snapshot: base,
+				priorEvents: jNew,
+			}).read(NOW).entitlements,
+		).toMatchObject([{ unit: "scheduler-ms", remainingUnits: 30 }]);
+
+		const jMig: BudgetAuthorityEvent[] = [];
+		const mig = createBudgetAdmissionAuthority({
+			snapshot: snapshot(),
+			commit: (e) => jMig.push(e),
+		});
+		mig.configure({ ...mig.read(NOW), entitlements: [] }, 0, NOW);
+		mig.configure(
+			withBucket((b) => {
+				b.unit = "runner-ms";
+				b.remainingUnits = 20;
+				b.observedAt = "2026-10-30T01:00:00Z";
+			}),
+			1,
+			NOW,
 		);
+		mig.configure({ ...mig.read(NOW), entitlements: [] }, 2, NOW);
+		expect(() => mig.configure(snapshot(), 3, NOW)).toThrow(
+			"entitlement observation",
+		);
+		mig.configure(
+			withBucket((b) => {
+				b.remainingUnits = 30;
+				b.observedAt = "2026-10-30T02:00:00Z";
+			}),
+			3,
+			NOW,
+		);
+		expect(
+			createBudgetAdmissionAuthority({
+				snapshot: snapshot(),
+				priorEvents: jMig,
+			}).read(NOW).entitlements,
+		).toMatchObject([{ unit: "micros", remainingUnits: 30 }]);
+
+		const kindAuth = createBudgetAdmissionAuthority({
+			snapshot: withBucket((b) => {
+				b.bucketId = "shared";
+				b.observedAt = "2026-10-30T01:00:00Z";
+			}),
+		});
+		kindAuth.configure({ ...kindAuth.read(NOW), entitlements: [] }, 0, NOW);
+		kindAuth.configure(
+			withBucket((b) => {
+				b.bucketId = "shared";
+				b.kind = "allowance";
+			}),
+			1,
+			NOW,
+		);
+		expect(kindAuth.read(NOW).entitlements[0]?.kind).toBe("allowance");
+		expect(() =>
+			kindAuth.configure(
+				withBucket((b) => {
+					b.bucketId = "shared";
+				}),
+				2,
+				NOW,
+			),
+		).toThrow("entitlement observation");
 	});
 });

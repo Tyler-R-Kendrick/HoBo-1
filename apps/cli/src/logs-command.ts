@@ -7,12 +7,6 @@ export interface LogsCommandDeps {
 	readonly runtimeFactory?: () => DevRuntime;
 }
 
-// `hobo logs` — live-tail the Camp runtime streams. It boots the runtime-local
-// Camp, serves the probe to exercise the component host, and returns the
-// component-host event tail mirrored through the Streamer (the frames a live
-// `hobo dev` session would print). Read-only and offline — no cloud call, no
-// credential. Unlike `hobo dev` (which serves and holds the loop open), this
-// captures the current stream tail and returns it.
 export function createLogsCommand(deps: LogsCommandDeps = {}): CommandModule {
 	return {
 		run: async ({ context, flags, emitProgress }) => {

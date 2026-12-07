@@ -11,7 +11,6 @@ import {
 	parseJsonValue,
 } from "./json.js";
 
-// public-contract: profile document schema under HOBO_HOME.
 export const HOBO_PROFILE_SCHEMA = "hobo.profile/v1" as const;
 
 export interface HoboProfileSession {

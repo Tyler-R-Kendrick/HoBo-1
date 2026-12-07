@@ -1,11 +1,3 @@
-/**
- * `hobo identity` — observe-only continuous identity migration surface.
- *
- * Subcommands: status | inspect
- * Mutations (start/link/cutover) are Matching/policy-gated platform ops —
- * not exposed here. Agents auto-rebind on identity.Migrated with zero config.
- */
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CommandModule } from "@hobo/commands";
@@ -26,7 +18,7 @@ import { isJsonString, type JsonObject } from "./json.js";
 export interface IdentityCommandDeps {
 	readonly env?: NodeJS.ProcessEnv;
 	readonly hoboHome?: string;
-	/** Injectable service for tests. */
+
 	readonly service?: Pick<IdentityMigrationService, "snapshot"> | null;
 }
 
@@ -58,10 +50,6 @@ function resolveTenant(
 	return loadHoboProfile(hoboHome)?.session?.tenant ?? "local";
 }
 
-/**
- * Persist migration events for local observe (platform writes; CLI is read-mostly).
- * Exported for tests that seed dual-path state.
- */
 export function persistMigrationEvents(
 	hoboHome: string,
 	events: readonly IdentityMigrationEvent[],
@@ -179,13 +167,12 @@ export function createIdentityCommand(
 				};
 			}
 
-			// status
 			const view = migrationStatusView(record);
 			const message = view.present
 				? `identity migration ${view.migrationId}: ${view.state} (ramp ${view.rampPercent}%)`
 				: "no active identity migration — continuous dual path available by default (zero Bindle config)";
 			emitProgress(message);
-			// Illustrate Matching→migration signal extraction (no Bindle fields).
+
 			const exampleMatchSignal = matchingSignalsFromResourceDecision({
 				tenant,
 				port: "auth",

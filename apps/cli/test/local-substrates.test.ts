@@ -20,7 +20,6 @@ import {
 	registerLocalSubstrateYards,
 } from "../src/local-substrates.js";
 
-/** A machine described entirely as data: binaries on PATH, paths that exist. */
 interface FakeMachine {
 	readonly platform?: NodeJS.Platform;
 	readonly nodeVersion?: string;
@@ -44,14 +43,12 @@ function fakeProbes(machine: FakeMachine): LocalSubstrateProbes {
 	};
 }
 
-/** Bare Linux: Node only, no container engine, no virtualization. */
 const BARE_LINUX: FakeMachine = {
 	platform: "linux",
 	nodeVersion: "22.11.0",
 	files: { "/proc/version": "Linux version 6.8.0-generic (gcc 13)" },
 };
 
-/** Linux with docker (engine socket up) and an initialized LXD. */
 const LINUX_DOCKER_LXC: FakeMachine = {
 	platform: "linux",
 	nodeVersion: "22.11.0",
@@ -64,7 +61,6 @@ const LINUX_DOCKER_LXC: FakeMachine = {
 	files: { "/proc/version": "Linux version 6.8.0-generic (gcc 13)" },
 };
 
-/** A WSL2 guest: real Linux kernel with the WSL2 marker plus interop. */
 const WSL2_BOX: FakeMachine = {
 	platform: "linux",
 	nodeVersion: "22.11.0",
@@ -76,7 +72,6 @@ const WSL2_BOX: FakeMachine = {
 	},
 };
 
-/** A WSL1 guest: Microsoft marker, interop wired, but no WSL2 kernel. */
 const WSL1_BOX: FakeMachine = {
 	platform: "linux",
 	nodeVersion: "22.11.0",
@@ -85,7 +80,6 @@ const WSL1_BOX: FakeMachine = {
 	files: { "/proc/version": "Linux version 4.4.0-19041-Microsoft (Microsoft)" },
 };
 
-/** macOS with Docker Desktop's client and podman, but only the docker socket. */
 const MACOS_BOX: FakeMachine = {
 	platform: "darwin",
 	nodeVersion: "22.11.0",
@@ -93,7 +87,6 @@ const MACOS_BOX: FakeMachine = {
 	paths: ["/var/run/docker.sock"],
 };
 
-/** Binary present, socket absent: the "client only" trap. */
 const CLIENT_ONLY_BOX: FakeMachine = {
 	platform: "linux",
 	nodeVersion: "22.11.0",
@@ -279,7 +272,7 @@ describe("report shape and invariants", () => {
 	it("is independent of probe answer order", () => {
 		const reversed: LocalSubstrateProbes = {
 			...fakeProbes(LINUX_DOCKER_LXC),
-			// Same machine, different iteration order behind the probes.
+
 			exists: (path) =>
 				["/var/lib/lxd/unix.socket", "/var/run/docker.sock"]
 					.reverse()
@@ -358,7 +351,7 @@ describe("Linux box with docker + lxc", () => {
 			"sock:/var/run/docker.sock",
 		]);
 		expect(oci.detail).toContain("engine endpoint evidenced");
-		// Even with a socket we refuse to claim the daemon answered.
+
 		expect(oci.detail).toContain("not proven");
 	});
 
@@ -400,7 +393,7 @@ describe("Linux box with docker + lxc", () => {
 			"bin:/usr/bin/podman",
 			"sock:/run/user/1000/podman/podman.sock",
 		]);
-		// Without the env var the same socket is invisible: no ambient reads.
+
 		const blind = findingFor({ ...machine, env: {} }, "oci");
 		expect(blind.evidence).toEqual(["bin:/usr/bin/podman"]);
 		expect(blind.detail).toContain("client binary only");
@@ -424,7 +417,7 @@ describe("WSL2 box", () => {
 	it("reports the weaker claim on WSL1 rather than overclaiming v2", () => {
 		const wsl2 = findingFor(WSL1_BOX, "wsl2");
 		expect(wsl2.present).toBe(false);
-		// Evidence is kept: we did see WSL, we just could not prove v2.
+
 		expect(wsl2.evidence).toEqual([
 			"file:/proc/version",
 			"env:WSL_DISTRO_NAME",
@@ -441,7 +434,7 @@ describe("macOS box", () => {
 		for (const kind of ["firecracker", "lxc", "nspawn", "wsl2"] as const) {
 			const finding = findSubstrate(report, kind);
 			expect(finding.present).toBe(false);
-			// Nothing was inspected, so nothing is claimed as evidence.
+
 			expect(finding.evidence).toEqual([]);
 			expect(finding.detail).toContain("Linux-only substrate");
 			expect(finding.detail).toContain("darwin");
@@ -523,7 +516,7 @@ describe("substrate yards", () => {
 		expect(process?.yardName).toBe("yard:local");
 		expect(process?.yard.name).toBe("yard:local");
 		expect(process?.yard.providerId).toBe("local");
-		// The seed's own honest labels ride through unchanged.
+
 		expect(
 			process?.rows.find((r) => r.profile === "api.http/v1")?.fidelity,
 		).toBe("real");
@@ -609,8 +602,7 @@ describe("substrate yards", () => {
 			discoverLocalSubstrates(fakeProbes(LINUX_DOCKER_LXC)),
 			{ observations: NODE_OBSERVATIONS },
 		);
-		// Profile names legitimately mention secrets ("secret-ref.locator/v1"),
-		// so the check is on carried property bags, where a credential would hide.
+
 		for (const entry of set.yards) {
 			const bags = [
 				entry.yard.properties,
@@ -683,7 +675,7 @@ describe("default probes", () => {
 		expect(probes.which instanceof Function).toBe(true);
 		expect(probes.platform).toBe(process.platform);
 		expect(probes.nodeVersion).toBe(process.versions.node);
-		// readText never throws on an unreadable path.
+
 		expect(probes.readText("/definitely/not/here")).toBeNull();
 		const report = discoverLocalSubstrates(probes);
 		expect(report.substrates.map((s) => s.kind)).toEqual([

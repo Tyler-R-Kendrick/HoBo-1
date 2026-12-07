@@ -26,11 +26,6 @@ interface LoweredDataPort {
 	require: string[];
 }
 
-// The capability port a generic `data` resource asks for, by its paradigm
-// (the Bindle loader writes `data(<paradigm>)` for every backing resource:
-// `kv` is key-value, `queue` is a queue, and so on). Without this a KV cache,
-// a queue and a secret all asked for the bare `data` port, which no provider
-// advertises, so nothing a Bindle declared could ever be matched.
 const DATA_PARADIGM_PORTS = new Map<string, LoweredDataPort>([
 	["project", { capabilityPort: "project", require: [] }],
 	["key-value", { capabilityPort: "kv", require: [] }],
@@ -56,9 +51,7 @@ function lowerDataPort(port: string, paradigm?: string): LoweredDataPort {
 			return { capabilityPort: rule.capabilityPort, require: rule.require };
 		}
 	}
-	// Unmapped ports pass through their bare token (e.g. `hobo:database` ->
-	// `database`); no seed provider advertises them, so matching rejects with
-	// remediation — exactly the agent-self-correction path.
+
 	const bare = port.includes(":") ? (port.split(":").pop() ?? port) : port;
 	return { capabilityPort: bare, require: [] };
 }

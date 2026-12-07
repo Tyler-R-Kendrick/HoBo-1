@@ -11,13 +11,6 @@ import { createOfferCommand } from "../src/offer-command.js";
 import { EVIDENCE_DIRECTORY } from "../src/recipe-plane.js";
 import { TRUST_ROOTS_DIRECTORY } from "../src/trust-root.js";
 
-// The pre-provision path, whole: the products the binary ships with, evidence
-// signed by a key the Station was told to trust, and an offer a human could
-//
-// The negative cases matter as much as the positive one. An offer that
-// compiles without a trust root, or with a signature from a key nobody
-// registered, would mean the trust plumbing is decorative.
-
 const dirs: string[] = [];
 afterEach(async () => {
 	for (const dir of dirs) await rm(dir, { recursive: true, force: true });
@@ -39,7 +32,7 @@ async function projectWithStaticSite(installRecipe = true): Promise<string> {
 	const dir = await mkdtemp(path.join(tmpdir(), "hobo-offer-accept-"));
 	dirs.push(dir);
 	await mkdir(path.join(dir, "src"), { recursive: true });
-	// A real Bindle module: the loader imports it, so it has to execute.
+
 	await writeFile(
 		path.join(dir, "src", "bindle.mjs"),
 		[
@@ -76,7 +69,6 @@ async function projectWithStaticSite(installRecipe = true): Promise<string> {
 	return dir;
 }
 
-/** Evidence for the real Netlify definition, signed by a real Ed25519 key. */
 async function publishNetlifyEvidence(
 	home: string,
 	options: { readonly signWith?: ReturnType<typeof generateKeyPairSync> } = {},
@@ -191,8 +183,6 @@ describe("hobo offer against the shipped catalog", () => {
 
 		const result = await runOffer(projectDir, home);
 
-		// Report the rejections when there are any: "expected true to be false"
-		// tells whoever broke this nothing at all.
 		expect(result.remediation ?? []).toEqual([]);
 		expect(result.code).toBe("HOBO_OFFER_COMPILED");
 		// SAFETY: assertion required at this I/O or test boundary.
@@ -207,7 +197,7 @@ describe("hobo offer against the shipped catalog", () => {
 		// SAFETY: assertion required at this I/O or test boundary.
 		const claimSummary = offer.claimSummary as { actionCount: number };
 		expect(claimSummary.actionCount).toBe(1);
-		// An offer reaches a browser and a terminal. No bearer material, ever.
+
 		expect(JSON.stringify(offer)).not.toMatch(/nfp_|Bearer\s+\S+/u);
 	});
 

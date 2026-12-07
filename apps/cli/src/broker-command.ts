@@ -66,7 +66,6 @@ export interface BrokerCommandDeps {
 	readonly fetchFn?: FetchLike;
 }
 
-// public-contract: the broker config artifact name projects commit and review.
 export const BROKER_CONFIG_FILENAME = "hobo.broker.json";
 
 interface AssembledBroker {

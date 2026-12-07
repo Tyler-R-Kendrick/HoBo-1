@@ -35,11 +35,10 @@ import {
 
 const DAY_MS = 86_400_000;
 
-// public-contract: how far back `hobo ci usage` and `performance` read when --since is not given.
 export const INSIGHT_DEFAULT_WINDOW_MS = 30 * DAY_MS;
-// public-contract: runs `--source github` reads when --runs is not given.
+
 export const GITHUB_HISTORY_DEFAULT_RUNS = 50;
-// public-contract: the most runs `--source github` reads.
+
 export const GITHUB_HISTORY_MAX_RUNS = 100;
 
 export const GITHUB_STANDARD_RATE: MinuteRate = {

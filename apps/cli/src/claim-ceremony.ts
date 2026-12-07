@@ -16,17 +16,6 @@ import {
 import { isJsonString, type JsonObject } from "./json.js";
 import { createFileOneTimeActionStore } from "./one-time-action-store-file.js";
 
-// The ownership ceremony verbs.
-//
-//   hobo claim status                what is outstanding, per item, with clocks
-//   hobo claim open <item>           redeem the one-time action for one item
-//   hobo claim finalize <item>       verify ownership and discharge obligations
-//
-// These are separate from `hobo claim <account>`, which rebinds a HoBo
-// deployment's owner. Provider ownership is a different state machine: the
-// human can own the infrastructure while the agent is revoked, and both facts
-// have to be representable.
-
 export interface ClaimCeremonyInput {
 	readonly subcommand: "status" | "open" | "finalize";
 	readonly args: readonly string[];
@@ -44,8 +33,7 @@ export interface ClaimCeremonyInput {
 export type ClaimOwnershipVerifier = (input: {
 	readonly item: ClaimItem;
 	readonly nowMs: number;
-	// Where the item's one-time actions live, for a verifier that must redeem
-	// HoBo's own revocation material (a secret store's bootstrap token).
+
 	readonly deploymentRef?: string;
 	readonly home?: string;
 }) => Promise<{ readonly verified: boolean; readonly evidenceRef: string }>;
@@ -76,8 +64,6 @@ export async function runClaimCeremony(
 			? input.flags.home
 			: defaultHoboHome(env);
 
-	// The fence is the lease's, once a lease exists. Before then a rebuild
-	// establishes it, and a mismatch is what stops a stale worker from acting.
 	const bootstrapFence = `${deploymentRef}:0`;
 	let snapshot = await rebuildClaimState(
 		runtime,
@@ -204,9 +190,6 @@ export async function runClaimCeremony(
 				now: nowMs,
 			});
 
-			// Observation only. A provider's redirect says a human went to the
-			// page; it does not say ownership moved, and treating it as proof is
-			// exactly the failure this state machine exists to prevent.
 			const observed = await applyClaimCommand(runtime, snapshot, {
 				kind: "ObserveClaimItem",
 				itemId,
@@ -224,8 +207,7 @@ export async function runClaimCeremony(
 					subcommand: "open",
 					itemId,
 					providerId: item.providerId,
-					// The bearer URL is returned to the caller once and never
-					// persisted; the durable record holds only the action ref.
+
 					actionUrl: redeemed.value,
 					deadline: item.deadline ?? null,
 					lifecycle: observed.state.lifecycle,
@@ -233,7 +215,6 @@ export async function runClaimCeremony(
 			};
 		}
 
-		// finalize
 		if (input.deps.verifyOwnership === undefined) {
 			return {
 				ok: false,
@@ -259,9 +240,7 @@ export async function runClaimCeremony(
 			evidenceRef: verification.evidenceRef,
 			creatorAuthorityAfterClaim: item.creatorAuthorityAfterClaim,
 		});
-		// The seq comes back from the append rather than being guessed: verifying
-		// ownership emits a fact, so the stream advanced by more than one and the
-		// CompleteClaimItem below would otherwise be rejected as stale.
+
 		snapshot = { ...snapshot, state: verified.state, seq: verified.seq };
 
 		const pending = outstandingObligations(requireItem(snapshot.state, itemId));

@@ -35,10 +35,6 @@ import {
 } from "@hobo/runtime-local";
 import { afterEach, describe, expect, it } from "vitest";
 
-// Consumer contracts (control-plane.md service boundaries): the Yard kernel is
-// the ControlPlaneReferenceApp consumer of the lifted epic pacts. Each test
-// verifies our side honors the documented boundary schema.
-
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 function loadPact(name: string) {
 	return JSON.parse(
@@ -135,7 +131,6 @@ describe("ManifestIrCollector boundary (consumer contract)", () => {
 		const resources = intents.map((i) => i.name);
 		const links = intents.flatMap((i) => i.deps.map((dep) => [dep, i.name]));
 
-		// Same shape the boundary documents: a resource list + directed links.
 		expect(Object.keys(body).sort()).toEqual(["links", "resources"]);
 		expect(resources.length).toBeGreaterThan(0);
 		expect(resources).toEqual(["assets", "service", "sessions"]);
@@ -216,7 +211,7 @@ describe("EventStoreActorHost boundary (consumer contract)", () => {
 		for await (const e of store.read(deploymentStreamId("cp-1")))
 			events.push(e);
 		expect(events[0]?.type).toBe("deployment.Requested");
-		// Per-stream monotonic seq is the single-writer guarantee.
+
 		expect(events.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5]);
 	});
 });
@@ -254,7 +249,7 @@ describe("DeploymentViewProjection boundary (consumer contract)", () => {
 			deploymentStreamId("cp-2"),
 		);
 		const row = deploymentViewProjection.get(view, "cp-2");
-		// Graph reconstructed: requested -> decided(xN) -> planned, no gaps.
+
 		expect(row?.status).toBe("planned");
 		expect(row?.decisions.length).toBe(3);
 		expect(body.missingEvents).toEqual([]);
@@ -344,7 +339,6 @@ describe("CredentialAuditProjection boundary (consumer contract)", () => {
 			},
 		);
 
-		// Replayable: rebuild-from-zero reconstructs the grant/use trail from the log.
 		const rebuilt = await credentialAuditProjection.rebuildFromZero(
 			store,
 			CRED_STREAM,
@@ -353,7 +347,6 @@ describe("CredentialAuditProjection boundary (consumer contract)", () => {
 		expect(row).toBeDefined();
 		expect(row?.timeline.map((e) => e.type)).toEqual(body.tokenTrail);
 
-		// No static secrets found: the audit surface carries only references.
 		const events = await collectStream(store, CRED_STREAM);
 		const surface = JSON.stringify({ row, events });
 		expect(surface.includes("hobotok_")).toBe(false);

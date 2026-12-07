@@ -24,11 +24,6 @@ import {
 	withSecretRefExecution,
 } from "../src/secret-ref-executor.js";
 
-// A secret placed on the owner's store is executed as a reference: the store
-// opened and answering, the reference returned, nothing provisioned or
-// deleted, and the provider junction that joins the reader's Yard to the
-// store's named. Every other program goes to the lane underneath.
-
 const DEPLOYMENT = "app";
 const stores: RuntimeLocalEventStore[] = [];
 afterEach(() => {
@@ -147,7 +142,7 @@ describe("secretRef execution", () => {
 			junctions: "app-config-cloudflare",
 		});
 		await iac.apply(program("api", "@hobo/cloud-cloudflare"));
-		// The store's entries are the owner's: destroy deletes nothing there.
+
 		await iac.destroy(program("config", "secret-store:bitwarden"));
 		expect(applied).toEqual(["api"]);
 	});

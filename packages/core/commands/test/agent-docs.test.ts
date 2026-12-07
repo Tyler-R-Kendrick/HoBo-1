@@ -14,8 +14,6 @@ import {
 	writeAgentDocs,
 } from "../src/index.js";
 
-// S3-05 — the agent-docs surface is generated from CANONICAL_VERBS (single
-
 const checkedInDir = join(
 	dirname(fileURLToPath(import.meta.url)),
 	"../agent-docs",

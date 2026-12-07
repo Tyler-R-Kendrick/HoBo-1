@@ -3,7 +3,6 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import * as Schema from "effect/Schema";
 import type { CurrentAuthActor } from "./CurrentActor.context.js";
 
-// public-contract: HTTP header carrying signed AuthOnboarding actor proof between client and host middleware.
 export const AUTH_ONBOARDING_ACTOR_HEADER = "x-hobo-auth-actor" as const;
 
 export class UnauthorizedAuthRequest extends Schema.TaggedError<

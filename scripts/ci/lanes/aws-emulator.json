@@ -48,7 +48,12 @@
     "scripts/test/bounded-tlc.test.ts",
     "scripts/test/pricing-workflow-model-trigger.test.ts",
     "docs/reference/provider-pricing-scorecard.md",
-    ".github/workflows/pricing-ci.yml"
+    ".github/workflows/pricing-ci.yml",
+    "scripts/checks/run-tla-suite.mts",
+    "scripts/checks/specs-drift.mts",
+    "scripts/lib/tla-model-runner.mts",
+    "scripts/test/tla-model-runner.test.ts",
+    "specs/specs.json"
   ],
   "turbo": true,
   "seconds": 260,

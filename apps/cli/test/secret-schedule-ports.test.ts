@@ -46,8 +46,7 @@ describe("the secretRef and schedule ports", () => {
 		const unmet = result.ok
 			? []
 			: result.remediations.map((r) => `${r.resource}:${r.requiredPort}`);
-		// Everything places: Workers, KV, Queues and Cron Triggers on Cloudflare,
-		// the config on the secret store.
+
 		expect(unmet).toEqual([]);
 	});
 });
