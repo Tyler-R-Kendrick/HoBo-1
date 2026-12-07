@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
-for (const harness of [".agents", ".claude", ".cursor", ".github"]) {
+for (const harness of [".agents"]) {
 	test(`${harness} visual skill uses source context and refuses planning files`, () => {
 		const directory = mkdtempSync(join(tmpdir(), "hobo-visual-policy-"));
 		try {

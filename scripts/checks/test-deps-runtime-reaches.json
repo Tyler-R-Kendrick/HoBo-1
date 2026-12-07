@@ -301,6 +301,13 @@
 				"@hobo/runtime-wit#build"
 			],
 			"why": "builds an asynchronous storage and queue component using WIT tools and sources reached through a computed path"
+		},
+		{
+			"from": "packages/providers/iac/alchemy-rivet/test/rivet-http-wit-queue-live.test.ts",
+			"needs": [
+				"@hobo/runtime-wit#build"
+			],
+			"why": "builds a queue component using WIT tools and sources reached through computed workspace paths"
 		}
 	]
 }

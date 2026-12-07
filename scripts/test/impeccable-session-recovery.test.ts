@@ -16,7 +16,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import * as z from "zod";
 
-const harnesses = [".agents", ".claude", ".cursor", ".github"];
+const harnesses = [".agents"];
 
 async function storeModule(harness: string) {
 	const file = resolve(

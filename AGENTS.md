@@ -289,13 +289,7 @@ Do not hand-edit generated files. Avoid manual barrel-file edits; prefer direct 
 
 The generated-files pre-commit guard (`scripts/checks/generated-files.mts`) accepts generated-output changes only when the same commit also touches their driving sources: protobuf/CUE schemas, WIT interfaces, or a recognized generator (schema-tools, `packages/runtime/wit` codegen + `wit-lock.json`). A regenerated `@hobo/relay` relay-assets snapshot or sandbox proxy bundle committed alone passes when its generator's `--check` confirms it matches its sources. Regenerate with the owning codegen command (`pnpm run codegen`, `pnpm --filter @hobo/runtime-wit run wit:gen`) rather than editing outputs.
 
-## Generated-art rules (Spriterrific, Higgsfield, any image/video model)
-
-**Skill precedence: the local `spriterrific` CLI skill beats `spriterrific-api`.**
-Same engine; the local one writes a reviewable run folder and catches a bad
-anchor before it is animated, which is where the cost is. Use the hosted API
-only when the CLI genuinely cannot run (no `FAL_KEY` in its environment, no Python, no tool) or the
-user asks for it — and say which you used.
+## Generated-art rules (Higgsfield, any image/video model)
 
 ### Where assets land
 
@@ -337,8 +331,7 @@ look**, not a path they have to go find:
 - a **live URL** when it is deployed — the catalogue is
   `https://tyler-r-kendrick.github.io/HoBo/media/`, the site is `/HoBo/`;
 - the **local page** otherwise (`pnpm --filter hobo-media run dev`), plus the
-  repo path;
-- for Spriterrific specifically, the run's own `review/index.md`.
+  repo path.
 
 State plainly what is **promoted** versus what is **sitting in a run for
 review**, and if the output is off-model, say so and leave it in the run. An
