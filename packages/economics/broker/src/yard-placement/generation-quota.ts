@@ -290,7 +290,6 @@ export function createSqliteYardGenerationQuotaAuthority(options: {
 		)
 			throw new Error("invalid stored generation quota claim");
 		const claim: YardGenerationQuotaClaim = {
-
 			idempotencyKey: row.idempotency_key as ContentHash,
 			attemptId: row.attempt_id,
 			ownerTenantId: row.owner_tenant_id,

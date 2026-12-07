@@ -1,4 +1,3 @@
-
 import {
 	isJsonNumber,
 	isJsonObject,
@@ -358,7 +357,6 @@ export function createLocalYardEventStoreFoldResolver(
 		providerId,
 		resolverId: `${providerId}.yard.event-store/v1`,
 		normalize(signal) {
-
 			if (signal.kind === "componentHost.ready") {
 				const yardId = String(signal.payload.yardId ?? "yard:local");
 				return [

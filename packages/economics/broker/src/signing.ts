@@ -37,7 +37,6 @@ function canonicalJsonValue(value: JsonValue): string {
 		return `[${value.map(canonicalJsonValue).join(",")}]`;
 	}
 	if (value !== null && isJsonObject(value)) {
-
 		const entries = Object.entries(value as JsonObject)
 			.filter(([, entryValue]) => entryValue !== undefined)
 			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

@@ -184,7 +184,6 @@ export function foldConnectorRegistry(
 		{ connectorId: string; kind: string; enabled: boolean }
 	>();
 	for (const event of events) {
-
 		const data = (event.data ?? {}) as JsonObject;
 		const connectorId = data.connectorId;
 		if (!isJsonString(connectorId) || connectorId.length === 0) continue;

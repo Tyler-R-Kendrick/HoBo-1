@@ -354,7 +354,6 @@ export function contentHashOf<T>(value: T): ContentHash {
 
 export function emptyYardLayout(): YardLayout {
 	return Object.freeze({
-
 		regions: Object.freeze([] as string[]),
 
 		require: Object.freeze([] as string[]),
@@ -408,7 +407,6 @@ export function parseYardLayout(input: JsonValue | undefined): YardLayout {
 export function parseCampLayout(input: JsonValue | undefined): CampLayout {
 	if (!isJsonObject(input) || input === null || Array.isArray(input)) {
 		return Object.freeze({
-
 			require: Object.freeze([] as string[]),
 
 			prefer: Object.freeze([] as string[]),
@@ -453,7 +451,6 @@ function stringMap(
 	const entries: Array<[string, string]> = [];
 
 	for (const key of Object.keys(value as object).sort()) {
-
 		const v = (value as JsonObject)[key];
 		if (isJsonString(v)) entries.push([key, v]);
 	}
@@ -469,7 +466,6 @@ function jsonMap(
 	const entries: Array<[string, JsonValue]> = [];
 
 	for (const key of Object.keys(value as object).sort()) {
-
 		entries.push([key, toJson((value as JsonObject)[key])]);
 	}
 	return Object.freeze(Object.fromEntries(entries));

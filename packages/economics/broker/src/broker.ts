@@ -1421,7 +1421,6 @@ export function parseScaleDirective(
 	const direction = raw.direction;
 	if (
 		!isJsonString(direction) ||
-
 		!SCALE_DIRECTIONS.includes(direction as ScaleDirection)
 	) {
 		throw new BrokerParseError(
@@ -1466,7 +1465,6 @@ export function foldBrokerDecisions(
 ): BrokerDecisionRow[] {
 	const rows = new Map<string, BrokerDecisionRow>();
 	for (const event of events) {
-
 		const data = (event.data ?? {}) as JsonObject;
 		const requestId = data.requestId;
 		if (!isJsonString(requestId) || requestId.length === 0) continue;
@@ -1502,7 +1500,6 @@ export function snapshotBrokerDecisions(rows: BrokerDecisionRow[]): string {
 }
 
 export function restoreBrokerDecisions(snapshot: string): BrokerDecisionRow[] {
-
 	const parsed = JSON.parse(snapshot) as {
 		schemaVersion?: string;
 		rows?: BrokerDecisionRow[];

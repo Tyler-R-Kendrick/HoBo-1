@@ -149,7 +149,6 @@ function requireMember<T extends string>(
 	allowed: readonly T[],
 	field: string,
 ): T {
-
 	if (!isJsonString(value) || !allowed.includes(value as T)) {
 		throw fail(GUEST_CODE, `${field} must be one of ${allowed.join(" | ")}`);
 	}
