@@ -4,7 +4,7 @@ import {
 	isJsonObject,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const BINDLE_FEATURES_SCHEMA = "hobo.bindle-features/v1" as const;
 

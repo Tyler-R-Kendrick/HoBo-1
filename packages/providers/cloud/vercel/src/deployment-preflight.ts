@@ -7,6 +7,8 @@ import {
 	ResolverError,
 	type TransportRequest,
 } from "@hobo/core";
+import { isJsonString, parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import {
 	type VercelBillingPlan,
@@ -14,12 +16,6 @@ import {
 	verifyVercelDeploymentComponent,
 } from "./deployment-components.js";
 import { vercelPreviewBranch } from "./git-branch.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	parseJsonValue,
-} from "./json.js";
 import type { VercelResolverOptions } from "./resolvers.js";
 
 export type VercelDeploymentPreflightInput = Readonly<{

@@ -6,7 +6,7 @@ import {
 	isJsonString,
 	type JsonBag,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const POLICY_IR_SCHEMA_VERSION = "hobo.policy-ir/v1";
 export const POLICY_DECIDED_EVENT_TYPE = "policy.Decided";

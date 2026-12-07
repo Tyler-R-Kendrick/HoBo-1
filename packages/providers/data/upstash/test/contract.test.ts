@@ -14,24 +14,24 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryIdempotencyStore,
 	createUpstashClient,
 	UPSTASH_START_REDIS_URL,
 } from "../src/client.js";
 import { isProviderError } from "../src/errors.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 import type { TransportRequest, UpstashTransport } from "../src/transport.js";
 
 type PactHeaders = Readonly<Record<string, string>>;

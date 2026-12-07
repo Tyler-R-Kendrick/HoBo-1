@@ -15,13 +15,13 @@ import {
 	type TrajectoryReward,
 	TrajectoryRewardSchema,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	type AgentVGrade,
 	AgentVGradeSchema,
 } from "./_generated/agent_v_grade_pb.js";
-import type { JsonValue } from "./json.js";
 
-export type { JsonValue } from "./json.js";
+export type { JsonValue } from "@hobo/core/json";
 export type TrajectoryInput = JsonValue;
 
 export type { AssertionResult } from "@agentv/core";

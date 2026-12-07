@@ -19,6 +19,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { isJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	cleanupWorkload,
@@ -30,7 +31,6 @@ import {
 	provisionWorkload,
 	type WorkloadPlacement,
 } from "../src/index.js";
-import { isJsonObject } from "../src/json.js";
 import type {
 	KubernetesTransport,
 	TransportRequest,

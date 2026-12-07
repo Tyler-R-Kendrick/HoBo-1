@@ -1,10 +1,10 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	EQUIVALENCE_CLASSES,
 	equivalenceForPort,
 	INITIAL_CAPABILITY_PORTS,
 } from "../src/equivalence.js";
-import type { JsonObject } from "../src/json.js";
 import { DIGITALOCEAN_PROVIDER_TARGET, digitalocean } from "../src/options.js";
 import {
 	DIGITALOCEAN_YARD_GENERATOR_CONNECTOR_ID,

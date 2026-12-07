@@ -3,7 +3,7 @@ import {
 	isJsonObject,
 	type JsonBag,
 	type JsonObject,
-} from "../json.js";
+} from "@hobo/core/json";
 
 export const YARD_EVENTS = {
 	PlacementRequested: "yard.PlacementRequested",

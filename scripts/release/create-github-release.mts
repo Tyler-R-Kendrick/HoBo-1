@@ -321,7 +321,14 @@ export function releaseBlockedRealizerMessage(
 	const parts = (reasons ?? []).map((reason) => {
 		const code = reason.code?.trim() || "unknown";
 		const structured = cdReasonStructured(reason);
-		if (structured) return formatReleaseFreightBlockedReason(code, structured);
+		if (structured) {
+			const formatted = formatReleaseFreightBlockedReason(code, structured);
+			const oci =
+				code === "RESOLVER_PROVIDER_REJECTED"
+					? ociRegistryFailure(reason.message ?? "")
+					: undefined;
+			return oci ? `${formatted} (${oci})` : formatted;
+		}
 		if (
 			code === "RESOLVER_PROVIDER_REJECTED" ||
 			code === "RESOLVER_OUTPUT_UNPARSEABLE"
@@ -1010,7 +1017,7 @@ export async function promoteReleaseFreight(
 						pass + 1 < drive.passes
 					) {
 						console.error(
-							`release Freight ${input.family} -> ${camp}: reconcile blocked (${settled.codes.join(", ")}), reconciling again (${retryableBlocks}/${RELEASE_RETRYABLE_BLOCK_PASSES})`,
+							`release Freight ${input.family} -> ${camp}: reconcile blocked (${releaseFreightLogFragment(settled.message)}), reconciling again (${retryableBlocks}/${RELEASE_RETRYABLE_BLOCK_PASSES})`,
 						);
 						settled = undefined;
 					}
@@ -1242,6 +1249,81 @@ const requestOverHttp: ReleaseApiRequest = async (url, init) => {
 	return { status: response.status, text: await response.text() };
 };
 
+export const RELEASE_BODY_LIMIT = 125_000;
+
+export function releaseTagSeriesPrefix(tag: string): string | undefined {
+	return /^(\D*)\d/u.exec(tag)?.[1];
+}
+
+export function previousSeriesTag(
+	tag: string,
+	tags: readonly string[],
+): string | undefined {
+	const tagPattern = (name: string) => name.replace(/\d+/gu, "#");
+	const numbers = (name: string) =>
+		(name.match(/\d+/gu) ?? []).map((digits) => Number(digits));
+	const before = (a: readonly number[], b: readonly number[]) => {
+		for (let i = 0; i < Math.max(a.length, b.length); i++) {
+			const x = a[i] ?? 0;
+			const y = b[i] ?? 0;
+			if (x !== y) return x < y;
+		}
+		return false;
+	};
+	const own = numbers(tag);
+	if (own.length === 0) return undefined;
+	let best: string | undefined;
+	for (const other of tags) {
+		if (tagPattern(other) !== tagPattern(tag)) continue;
+		const theirs = numbers(other);
+		if (!before(theirs, own)) continue;
+		if (best === undefined || before(numbers(best), theirs)) best = other;
+	}
+	return best;
+}
+
+export function releaseNotesWithinLimit(
+	notes: string,
+	limit = RELEASE_BODY_LIMIT,
+): string {
+	if (notes.length <= limit) return notes;
+	const marker =
+		"_Older changes are left out to fit GitHub's limit on release notes._";
+	const lines = notes.split("\n");
+	let section = "";
+	const changes: number[] = [];
+	for (const [index, line] of lines.entries()) {
+		if (line.startsWith("## ")) section = line;
+		else if (line.startsWith("* ") && section !== "## New Contributors")
+			changes.push(index);
+	}
+	const first = changes[0];
+	if (first !== undefined) {
+		const dropped = new Set<number>();
+		let length = notes.length + marker.length + 1;
+		for (const index of changes) {
+			if (length <= limit) break;
+			dropped.add(index);
+			length -= (lines[index]?.length ?? 0) + 1;
+		}
+		if (length <= limit) {
+			return lines
+				.flatMap((line, index) =>
+					index === first
+						? [marker, ...(dropped.has(index) ? [] : [line])]
+						: dropped.has(index)
+							? []
+							: [line],
+				)
+				.join("\n");
+		}
+	}
+	const head = `${marker}\n\n`;
+	if (head.length >= limit) return marker.slice(0, limit);
+	const tail = notes.slice(notes.length - (limit - head.length));
+	return `${head}${/^[\uDC00-\uDFFF]/u.test(tail) ? tail.slice(1) : tail}`;
+}
+
 export async function ensureGitHubRelease(options: {
 	readonly repository: string;
 	readonly token: string;
@@ -1264,6 +1346,7 @@ export async function ensureGitHubRelease(options: {
 		"x-github-api-version": "2022-11-28",
 	};
 	const base = `${api}/repos/${options.repository}/releases`;
+	const series = releaseTagSeriesPrefix(options.tag);
 	let failure = "";
 	for (let attempt = 1; attempt <= attempts; attempt++) {
 		try {
@@ -1275,6 +1358,44 @@ export async function ensureGitHubRelease(options: {
 			if (found.status !== 404) {
 				failure = `GET release: HTTP ${found.status}`;
 			} else {
+				let previous: string | undefined;
+				if (series !== undefined) {
+					const refs = await request(
+						`${api}/repos/${options.repository}/git/matching-refs/tags/${encodeURIComponent(series)}`,
+						{ method: "GET", headers },
+					);
+					if (refs.status !== 200) {
+						throw new Error(`GET tags: HTTP ${refs.status}`);
+					}
+					const listed: ReadonlyArray<{ readonly ref?: string }> = JSON.parse(
+						refs.text,
+					);
+					previous = previousSeriesTag(
+						options.tag,
+						listed.map((entry) =>
+							(entry.ref ?? "").replace(/^refs\/tags\//u, ""),
+						),
+					);
+				}
+				const notes = await request(`${base}/generate-notes`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						tag_name: options.tag,
+						previous_tag_name: previous,
+					}),
+				});
+				if (notes.status !== 200) {
+					throw new Error(
+						`POST release notes: HTTP ${notes.status} ${notes.text.slice(0, 300)}`,
+					);
+				}
+				let generated: { readonly body?: string };
+				try {
+					generated = JSON.parse(notes.text);
+				} catch {
+					throw new Error("POST release notes: response is not JSON");
+				}
 				const made = await request(base, {
 					method: "POST",
 					headers,
@@ -1282,7 +1403,7 @@ export async function ensureGitHubRelease(options: {
 						tag_name: options.tag,
 						name: options.tag,
 						prerelease: options.prerelease,
-						generate_release_notes: true,
+						body: releaseNotesWithinLimit(generated.body ?? ""),
 					}),
 				});
 				if (made.status === 201) return "created";

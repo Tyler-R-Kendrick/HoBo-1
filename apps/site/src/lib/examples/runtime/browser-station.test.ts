@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { readFile } from "node:fs/promises";
 
@@ -10,6 +12,7 @@ import {
 import {
 	browserWitRuntimeAvailable,
 	buildBrowserWitStationHtml,
+	createBrowserWitStationHost,
 	parseBrowserRuntimeManifest,
 } from "./browser-station.js";
 import {
@@ -57,10 +60,9 @@ function manifest(
 		buildDigest: `sha256:${"e".repeat(64)}`,
 		witWorld: "hobo:try/browser-station@0.1.0",
 		toolchain: { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" },
-		assets: ["station.js", "station.component.wasm"],
+		assets: ["station.js"],
 		assetDigests: {
 			"station.js": `sha256:${"b".repeat(64)}`,
-			"station.component.wasm": `sha256:${"a".repeat(64)}`,
 		},
 		...overrides,
 	} as JsonValue);
@@ -255,11 +257,10 @@ describe("browser WIT Environment Station", () => {
 
 	it("instantiates the component inside the blob host and reports lifecycle only", () => {
 		const runtimeManifest = manifest({
-			assets: ["station.js", "station.core.wasm", "station.component.wasm"],
+			assets: ["station.js", "station.core.wasm"],
 			assetDigests: {
 				"station.js": `sha256:${"b".repeat(64)}`,
 				"station.core.wasm": `sha256:${"c".repeat(64)}`,
-				"station.component.wasm": `sha256:${"a".repeat(64)}`,
 			},
 		});
 		const html = buildBrowserWitStationHtml({
@@ -361,17 +362,106 @@ describe("browser WIT Environment Station", () => {
 			manifest({ assetDigests: undefined }),
 		).toThrow(/assetDigests/);
 		expect(() =>
-			manifest({ assets: ["station.js", "station.js", "station.component.wasm"] }),
+			manifest({ assets: ["station.js", "station.js"] }),
+		).toThrow(/assets/);
+		expect(() =>
+			manifest({ assets: ["station.core.wasm"] }),
 		).toThrow(/assets/);
 		expect(() =>
 			manifest({
 				assetDigests: {
 					"station.js": `sha256:${"b".repeat(64)}`,
-					"station.component.wasm": `sha256:${"c".repeat(64)}`,
 					extra: `sha256:${"d".repeat(64)}`,
 				},
 			}),
 		).toThrow(/assetDigests/);
+	});
+});
+
+describe("createBrowserWitStationHost", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	function stubRuntimeHost(assets: { readonly [name: string]: Uint8Array<ArrayBuffer> }) {
+		const sha = (bytes: Uint8Array) =>
+			`sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+		const runtimeManifest = {
+			schemaVersion: "hobo.browser-wit-runtime/v1",
+			entryModule: "station.js",
+			componentDigest: `sha256:${"a".repeat(64)}`,
+			sourceDigest: `sha256:${"d".repeat(64)}`,
+			buildDigest: `sha256:${"e".repeat(64)}`,
+			witWorld: "hobo:try/browser-station@0.1.0",
+			toolchain: { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" },
+			assets: Object.keys(assets),
+			assetDigests: Object.fromEntries(
+				Object.entries(assets).map(([name, bytes]) => [name, sha(bytes)]),
+			),
+		};
+		const requested: string[] = [];
+		vi.stubGlobal("document", { baseURI: "https://example.test/HoBo/" });
+		vi.stubGlobal(
+			"fetch",
+			async (url: URL) => {
+				const name = url.pathname.split("/").at(-1) ?? "";
+				requested.push(name);
+				if (name === "manifest.json") {
+					return new Response(JSON.stringify(runtimeManifest));
+				}
+				const bytes = assets[name];
+				return bytes === undefined
+					? new Response("missing", { status: 404 })
+					: new Response(bytes);
+			},
+		);
+		return requested;
+	}
+
+	it("loads only the transpiled entry module and core wasm, never the source component", async () => {
+		const requested = stubRuntimeHost({
+			"station.js": new TextEncoder().encode("export const $init = Promise.resolve();"),
+			"station.core.wasm": new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]),
+		});
+
+		const host = await createBrowserWitStationHost({
+			assetBaseUrl: "/HoBo/examples/runtime",
+			exampleId: "hello-counter",
+			title: "Hello Counter",
+			ui: "counter",
+			stationId: "station:browser:test",
+			targetLabel: "Browser WASM",
+			runtime: counterRuntime,
+		});
+		host.revoke();
+
+		expect(requested.sort()).toEqual(["manifest.json", "station.core.wasm", "station.js"]);
+		expect(host.evidence.componentDigest).toBe(`sha256:${"a".repeat(64)}`);
+	});
+
+	it("rejects a core wasm whose bytes do not match the manifest digest", async () => {
+		stubRuntimeHost({
+			"station.js": new TextEncoder().encode("export const $init = Promise.resolve();"),
+			"station.core.wasm": new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]),
+		});
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal("fetch", async (url: URL) =>
+			url.pathname.endsWith("station.core.wasm")
+				? new Response(new Uint8Array([9]))
+				: realFetch(url),
+		);
+
+		await expect(
+			createBrowserWitStationHost({
+				assetBaseUrl: "/HoBo/examples/runtime",
+				exampleId: "hello-counter",
+				title: "Hello Counter",
+				ui: "counter",
+				stationId: "station:browser:test",
+				targetLabel: "Browser WASM",
+				runtime: counterRuntime,
+			}),
+		).rejects.toThrow(/digest mismatch: station.core.wasm/);
 	});
 });
 

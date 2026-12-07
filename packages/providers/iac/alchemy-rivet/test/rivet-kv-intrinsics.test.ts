@@ -172,9 +172,18 @@ it("retains all client slots when cancellation is unknown and the global Promise
 	const script = fileURLToPath(
 		new URL("./rivet-kv-retirement-poison.mjs", import.meta.url),
 	);
+	const loader = fileURLToPath(
+		new URL("./rivet-kv-native-loader.mjs", import.meta.url),
+	);
 	const result = spawnSync(
 		process.execPath,
-		["--no-warnings", "--import", "tsx", script],
+		[
+			"--no-warnings",
+			"--experimental-transform-types",
+			"--import",
+			loader,
+			script,
+		],
 		{
 			encoding: "utf8",
 			timeout: 10_000,

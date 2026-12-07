@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString } from "./json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import type { BindleDefinition, ProviderAnnotation } from "./types.js";
 
 export const CADENCE_OPTION = "cadence" as const;

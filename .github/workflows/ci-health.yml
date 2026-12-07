@@ -28,10 +28,23 @@ env:
   CI_HEALTH_STALL_MINUTES: "30"
 
 jobs:
+  relay-ci-health:
+    if: github.event_name != 'push'
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   ci-health:
     name: CI health
-    if: github.event_name != 'push'
-    runs-on: ubuntu-24.04
+    needs: [relay-ci-health]
+    if: ${{ !cancelled() && needs.relay-ci-health.result == 'success' }}
+    runs-on: ${{ needs.relay-ci-health.outputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -65,9 +78,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  relay-routing-slip-probe:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   routing-slip-probe:
     name: Routing slip transport
-    runs-on: ubuntu-24.04
+    needs: [relay-routing-slip-probe]
+    if: ${{ !cancelled() && needs.relay-routing-slip-probe.result == 'success' }}
+    runs-on: ${{ needs.relay-routing-slip-probe.outputs.runner }}
     timeout-minutes: 5
     concurrency:
       group: routing-slip-probe

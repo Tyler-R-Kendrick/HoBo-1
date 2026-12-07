@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { textDigest } from "ts-autocode-grounding";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 
 export interface DeclarationCache {
 	acquire(
@@ -24,9 +25,9 @@ interface Held {
 export function createDeclarationCache(
 	limit = DECLARATION_CACHE_LIMIT,
 ): DeclarationCache {
-	const registry = ts.createDocumentRegistry(
-		ts.sys.useCaseSensitiveFileNames,
-		ts.sys.getCurrentDirectory(),
+	const registry = typescript.createDocumentRegistry(
+		typescript.sys.useCaseSensitiveFileNames,
+		typescript.sys.getCurrentDirectory(),
 	);
 	const held = new Map<string, Held>();
 	const release = (entry: Held) =>
@@ -44,9 +45,9 @@ export function createDeclarationCache(
 			const source = registry.acquireDocument(
 				file,
 				options,
-				ts.ScriptSnapshot.fromString(text),
+				typescript.ScriptSnapshot.fromString(text),
 				textDigest(text),
-				ts.ScriptKind.TS,
+				typescript.ScriptKind.TS,
 				languageVersion,
 			);
 			const format = source.impliedNodeFormat;
@@ -57,7 +58,7 @@ export function createDeclarationCache(
 			held.set(key, {
 				file,
 				options,
-				scriptKind: ts.ScriptKind.TS,
+				scriptKind: typescript.ScriptKind.TS,
 				format,
 			});
 			for (const [oldest, entry] of held) {

@@ -4,7 +4,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const BUNDLE_MANIFEST_SCHEMA = "hobo.registry.bundle-manifest/v1";
 

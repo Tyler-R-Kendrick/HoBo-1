@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { JsonObject } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
-import type { JsonObject } from "../src/json.js";
 import {
 	createPulumiCliAutomationEngine,
 	PULUMI_CLI_MISSING,

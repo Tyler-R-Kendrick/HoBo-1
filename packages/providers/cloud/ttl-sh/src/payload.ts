@@ -19,14 +19,14 @@
  * inside the artifact's own TTL. An acknowledgement is therefore a statement with a
  * subject and a deadline rather than a boolean somebody flipped.
  */
-import { TtlShProviderError } from "./errors.js";
+
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import { TtlShProviderError } from "./errors.js";
 import type { TtlWindow } from "./reference.js";
 
 /**

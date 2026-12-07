@@ -4,7 +4,7 @@
  */
 
 // public-contract: Environment Network Isolation policy pack id.
-import { isJsonObject, type JsonObject, type JsonValue } from "../json.js";
+import { isJsonObject, type JsonObject, type JsonValue } from "@hobo/core/json";
 
 export const ENV_NETWORK_ISOLATION_POLICY_PACK_ID =
 	"hobo.env-network-isolation/v1" as const;

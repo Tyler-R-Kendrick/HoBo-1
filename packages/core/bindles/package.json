@@ -36,7 +36,7 @@
 		"@types/node": "^22.15.29"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"typecheck:types": "tsc --noEmit -p tsconfig.types.json",
 		"lint": "biome check .",

@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { tsImport } from "tsx/esm/api";
+import { tsImport as tsxImport } from "tsx/esm/api";
 
 import type { BindleDefinition } from "@hobo/bindles";
 import { isProviderYard } from "@hobo/yards";
@@ -95,6 +95,25 @@ type ExampleRuntimeParts = {
 
 const appModuleCache = new Map<string, Promise<ExampleAppModule>>();
 
+const UNLOADABLE_BY_HOST = new Set([
+	"ERR_MODULE_NOT_FOUND",
+	"ERR_UNKNOWN_FILE_EXTENSION",
+	"ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX",
+]);
+
+async function tsImport<T>(url: string, parentURL: string): Promise<T> {
+	try {
+		return (await import(url)) as T;
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		const unloadable =
+			error instanceof SyntaxError ||
+			(code !== undefined && UNLOADABLE_BY_HOST.has(code));
+		if (!unloadable) throw error;
+		return (await tsxImport(url, parentURL)) as T;
+	}
+}
+
 function importAppModule(appPath: string): Promise<ExampleAppModule> {
 	const cached = appModuleCache.get(appPath);
 	if (cached) return cached;
@@ -103,10 +122,11 @@ function importAppModule(appPath: string): Promise<ExampleAppModule> {
 	return loaded;
 }
 
-const catalogCache = new Map<
-	string,
-	Promise<readonly ExampleCatalogEntry[]>
->();
+const CATALOG_CACHE: unique symbol = Symbol.for("hobo.site.examplesCatalog");
+const sharedScope: typeof globalThis & {
+	[CATALOG_CACHE]?: Map<string, Promise<readonly ExampleCatalogEntry[]>>;
+} = globalThis;
+const catalogCache = (sharedScope[CATALOG_CACHE] ??= new Map());
 
 export function loadExamplesCatalog(
 	repoRoot = examplesWorkspaceRoot(),
@@ -349,7 +369,7 @@ async function parseYardPool(repoRoot: string, value: JsonValue): Promise<Parsed
 		const source = sources.get(targetId);
 		if (!source) throw new Error(`No Yard module registered for ${targetId}`);
 		const url = pathToFileURL(path.join(repoRoot, source.sourcePath)).href;
-		const { default: yard } = await tsImport(url, import.meta.url);
+		const { default: yard } = await tsImport<{ default: unknown }>(url, import.meta.url);
 		if (!isYard(yard)) throw new TypeError(`${source.sourcePath} must export a Yard`);
 		const row = {
 			id: string(registration.id, `yards.yards[${index}].id`),

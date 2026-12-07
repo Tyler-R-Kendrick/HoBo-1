@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
 import { clone } from "@bufbuild/protobuf";
 import {
+	cloneAsJson,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "@hobo/core/json";
+import {
 	compareDecimal,
 	type Decimal,
 	parseDecimal,
@@ -12,14 +20,6 @@ import type { ConnectorRegistry } from "./connector-registry.js";
 import { deliverySubmittedBody } from "./delivery.js";
 import type { BrokerEnvironment } from "./environments.js";
 import { BROKER_EVENTS, type BrokerEvent, brokerEvent } from "./events.js";
-import {
-	cloneAsJson,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import {
 	type BillingPlane,
 	createBillingPlane,

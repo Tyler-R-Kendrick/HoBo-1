@@ -12,6 +12,12 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	parseJsonValue,
+} from "@hobo/core/json";
+import {
 	type Capability,
 	type CowTier,
 	detectCapability,
@@ -24,12 +30,6 @@ import {
 	readEvents,
 	type WorkspaceEvent,
 } from "./journal.js";
-import {
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	parseJsonValue,
-} from "./json.js";
 import { parseWorkspaceName, type WorkspaceName } from "./names.js";
 
 export const RIFT_DIR = ".hobo-rift";

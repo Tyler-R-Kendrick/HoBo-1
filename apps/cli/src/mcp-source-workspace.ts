@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,7 +7,14 @@ export type WorkspaceBuild = (
 	root: string,
 	args: readonly string[],
 	signal: AbortSignal,
+	command?: string,
 ) => Promise<number>;
+
+export const SOURCE_WORKSPACE_INSTALL_ARGS = Object.freeze([
+	"install",
+	"--frozen-lockfile",
+	"--prefer-offline",
+]);
 
 export const SOURCE_WORKSPACE_BUILD_ARGS = Object.freeze([
 	"run",
@@ -29,9 +36,28 @@ export function sourceWorkspaceRoot(entryUrl: string): string | undefined {
 		: undefined;
 }
 
-export const turboBuild: WorkspaceBuild = (root, args, signal) =>
+export function workspaceInstalled(root: string): boolean {
+	try {
+		return (
+			readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8") ===
+			readFileSync(
+				path.join(root, "node_modules", ".pnpm", "lock.yaml"),
+				"utf8",
+			)
+		);
+	} catch {
+		return false;
+	}
+}
+
+export const turboBuild: WorkspaceBuild = (
+	root,
+	args,
+	signal,
+	command = turboAt(root),
+) =>
 	new Promise((resolve) => {
-		const child = spawn(turboAt(root), [...args], {
+		const child = spawn(command, [...args], {
 			cwd: root,
 			env: { ...process.env, TURBO_TELEMETRY_DISABLED: "1" },
 			stdio: ["ignore", process.stderr, process.stderr],
@@ -51,9 +77,26 @@ export async function prepareSourceWorkspace(
 	entryUrl: string,
 	signal: AbortSignal,
 	build: WorkspaceBuild = turboBuild,
+	installed: (root: string) => boolean = workspaceInstalled,
 ): Promise<void> {
 	const root = sourceWorkspaceRoot(entryUrl);
 	if (root === undefined) return;
+	if (!installed(root)) {
+		const code = await build(
+			root,
+			SOURCE_WORKSPACE_INSTALL_ARGS,
+			signal,
+			"pnpm",
+		);
+		if (signal.aborted)
+			throw new Error(
+				"the host closed the connection while the workspace was installing",
+			);
+		if (code !== 0)
+			throw new Error(
+				`installing the workspace's locked dependencies failed (pnpm exit ${code}); run pnpm ${SOURCE_WORKSPACE_INSTALL_ARGS.join(" ")} in ${root}`,
+			);
+	}
 	const code = await build(root, SOURCE_WORKSPACE_BUILD_ARGS, signal);
 	if (signal.aborted)
 		throw new Error(

@@ -11,19 +11,27 @@ permissions:
   contents: read
 
 jobs:
-  publish:
-    name: Publish local deps image (non-blocking)
+  relay-publish:
     needs: [runner-image]
-    concurrency:
-      group: ci-deps-publish-${{ github.repository }}-${{ github.event.workflow_run.conclusion == 'cancelled' && 'cancelled' || github.event_name }}
-      cancel-in-progress: false
     if: >-
       !cancelled() &&
       needs.runner-image.result != 'cancelled' &&
       github.repository == 'Hobo-Labs/HoBo' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))
-    runs-on: ubuntu-24.04
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  publish:
+    name: Publish local deps image (non-blocking)
+    needs: [relay-publish, runner-image]
+    if: ${{ !cancelled() && needs.relay-publish.result == 'success' }}
+    concurrency:
+      group: ci-deps-publish-${{ github.repository }}-${{ github.event.workflow_run.conclusion == 'cancelled' && 'cancelled' || github.event_name }}
+      cancel-in-progress: false
+    runs-on: ${{ needs.relay-publish.outputs.runner }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -40,16 +48,24 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh
 
-  runner-image:
-    name: Publish worker image if GHCR lacks it (non-blocking)
+  relay-runner-image:
     if: >-
       github.repository == 'Hobo-Labs/HoBo' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
+
+  runner-image:
+    name: Publish worker image if GHCR lacks it (non-blocking)
+    needs: [relay-runner-image]
+    if: ${{ !cancelled() && needs.relay-runner-image.result == 'success' }}
     concurrency:
       group: ci-runner-image-publish-${{ github.repository }}-${{ github.event.workflow_run.conclusion == 'cancelled' && 'cancelled' || github.event_name }}
       cancel-in-progress: false
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    runs-on: ${{ needs.relay-runner-image.outputs.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -72,10 +88,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MISE_EXPERIMENTAL: "1"
           VERSION: ${{ steps.status.outputs.version }}
+          # ensure-ci-worker-image's default is 10 minutes; the push and checks need the last 5.
           HOBO_CI_WORKER_BUILD_BUDGET_SEC: "900"
         run: |
           set -euo pipefail
           tag="hobo-ci-worker:${VERSION}"
+          # A pull request's job may have built an image under this tag on the box, and build.sh
+          # reuses whatever the tag names. Untag it, even if a container still uses it.
           docker image rm -f "$tag" >/dev/null 2>&1 || true
           if docker image inspect "$tag" >/dev/null 2>&1; then
             echo "::error title=Worker image tag still present::could not remove ${tag} before building"

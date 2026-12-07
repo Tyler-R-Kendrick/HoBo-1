@@ -5,7 +5,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import { STATION_SCHEMA_VERSION } from "./types.js";
 
 // public-contract: wire schema / event catalog constant.

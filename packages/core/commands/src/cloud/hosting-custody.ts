@@ -1,5 +1,5 @@
 import type { EventEnvelope } from "@hobo/core";
-import { isJsonObject } from "../json.js";
+import { isJsonObject } from "@hobo/core/json";
 import { CliError } from "../shell/errors.js";
 
 export function hasHostingCustody(history: readonly EventEnvelope[]): boolean {

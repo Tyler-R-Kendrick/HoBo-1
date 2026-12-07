@@ -23,12 +23,8 @@ import type {
 	RuntimeEnsureResult,
 	ServePrivateContext,
 } from "@hobo/core";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 // public-contract: env var carrying the Cloudflare API token (presence-only gate).
 export const CLOUDFLARE_API_TOKEN_ENV = "CLOUDFLARE_API_TOKEN";

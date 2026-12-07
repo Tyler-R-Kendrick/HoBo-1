@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
-import { parseJsonObject } from "../src/json.js";
 
 const require = createRequire(import.meta.url);
 

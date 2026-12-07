@@ -8,7 +8,11 @@ import {
 } from "../../src/cloudflare-runtime.js";
 
 export const entrypoint = (context?: BindleRuntimeContext) => async () => {
-	const value = await cloudflareBindings(context).kv("cache").get("greeting");
+	const result = await cloudflareBindings(context)
+		.kvWit("cache")
+		.get("greeting");
+	if (result.tag !== "ok") return new Response(result.val, { status: 503 });
+	const value = result.val;
 	return new Response(
 		value === undefined ? "missing" : new TextDecoder().decode(value),
 	);

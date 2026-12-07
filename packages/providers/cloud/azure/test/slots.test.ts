@@ -1,6 +1,6 @@
 import { SlotBindingError } from "@hobo/core";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	aks,
 	apiManagement,
@@ -22,7 +22,6 @@ import {
 	staticWebApps,
 	storageQueue,
 } from "../src/index.js";
-import { isJsonObject } from "../src/json.js";
 
 /** The code core refused a call with, or undefined if it did not refuse. */
 function refusalCode(call: () => void): string | undefined {

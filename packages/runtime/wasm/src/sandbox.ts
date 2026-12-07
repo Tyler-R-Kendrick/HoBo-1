@@ -52,7 +52,13 @@ export interface WasmtimeBinary {
 export interface JcoTool {
 	readonly binPath: string;
 	readonly version: string;
-	readonly source: "package";
+	readonly source: "plugin" | "package";
+}
+
+export const WASM_TOOLCHAIN_PLUGIN = "wasm-toolchain";
+
+export function wasmToolchainPluginDir(hoboHome: string): string {
+	return join(hoboHome, "plugins", WASM_TOOLCHAIN_PLUGIN);
 }
 
 export interface IsolatedWasmToolchain {
@@ -137,6 +143,16 @@ function meetsFloor(version: string, floor = PINNED_WASMTIME_VERSION): boolean {
 	return true;
 }
 
+async function downloadToFile(url: string, path: string): Promise<void> {
+	const response = await fetch(url, {
+		redirect: "follow",
+		signal: AbortSignal.timeout(120_000),
+	});
+	if (!response.ok)
+		throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
+	writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+}
+
 export async function ensureWasmtimeBinary(
 	options: {
 		readonly hoboHome?: string;
@@ -219,13 +235,11 @@ export async function ensureWasmtimeBinary(
 		emit(
 			`hobo: downloading wasmtime ${version} (${triple}) into ${toolsDir(hoboHome)}`,
 		);
-		const curl = spawnSync("curl", ["-fsSL", "-o", archivePath, url], {
-			encoding: "utf8",
-			timeout: 120_000,
-		});
-		if (curl.status !== 0) {
+		try {
+			await downloadToFile(url, archivePath);
+		} catch (error) {
 			throw new Error(
-				`failed to download wasmtime ${version} from ${url}: ${curl.stderr || curl.stdout}`,
+				`failed to download wasmtime ${version} from ${url}: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
 
@@ -297,7 +311,18 @@ function wasiHttpWitDir(): string {
 	return wit;
 }
 
-function resolveJcoBin(): string {
+function jcoEntry(root: string): string {
+	return join(
+		root,
+		"node_modules",
+		"@bytecodealliance",
+		"jco",
+		"src",
+		"jco.js",
+	);
+}
+
+function packagedJcoBin(): string | undefined {
 	const require = createRequire(import.meta.url);
 	try {
 		const jcoPkg = require.resolve("@bytecodealliance/jco/package.json");
@@ -306,37 +331,40 @@ function resolveJcoBin(): string {
 	} catch {}
 	let dir = packageRoot();
 	for (let i = 0; i < 6; i += 1) {
-		const candidate = join(
-			dir,
-			"node_modules",
-			"@bytecodealliance",
-			"jco",
-			"src",
-			"jco.js",
-		);
+		const candidate = jcoEntry(dir);
 		if (existsSync(candidate)) return candidate;
 		const parent = dirname(dir);
 		if (parent === dir) break;
 		dir = parent;
 	}
-	throw new Error(
-		"@bytecodealliance/jco not found; reinstall @hobo/cli dependencies, then run `hobo yard ensure`",
-	);
+	return undefined;
 }
 
-function resolveJcoTool(): JcoTool {
-	const binPath = resolveJcoBin();
-	let version = "unknown";
-	const pkgJson = join(dirname(binPath), "..", "package.json");
-	if (existsSync(pkgJson)) {
-		try {
-			const pkg = JSON.parse(readFileSync(pkgJson, "utf8")) as {
-				version?: string;
-			};
-			if (isJsonString(pkg.version)) version = pkg.version;
-		} catch {}
+function jcoVersion(binPath: string): string {
+	try {
+		const pkg = JSON.parse(
+			readFileSync(join(dirname(binPath), "..", "package.json"), "utf8"),
+		) as { version?: string };
+		return isJsonString(pkg.version) ? pkg.version : "unknown";
+	} catch {
+		return "unknown";
 	}
-	return { binPath, version, source: "package" };
+}
+
+export function resolveJcoTool(hoboHome: string): JcoTool {
+	const plugin = jcoEntry(wasmToolchainPluginDir(hoboHome));
+	if (existsSync(plugin))
+		return { binPath: plugin, version: jcoVersion(plugin), source: "plugin" };
+	const packaged = packagedJcoBin();
+	if (packaged !== undefined)
+		return {
+			binPath: packaged,
+			version: jcoVersion(packaged),
+			source: "package",
+		};
+	throw new Error(
+		`the ${WASM_TOOLCHAIN_PLUGIN} plugin is not installed: copy /plugins/${WASM_TOOLCHAIN_PLUGIN} from the hobo-plugin-${WASM_TOOLCHAIN_PLUGIN} image to ${wasmToolchainPluginDir(hoboHome)}, or install @hobo/cli's dependencies`,
+	);
 }
 
 export async function ensureIsolatedWasmToolchain(
@@ -362,8 +390,8 @@ export async function ensureIsolatedWasmToolchain(
 		`wasmtime ${wasmtime.version} (${wasmtime.source}) at ${wasmtime.binPath}`,
 	);
 
-	const jco = resolveJcoTool();
-	notes.push(`jco ${jco.version} at ${jco.binPath}`);
+	const jco = resolveJcoTool(hoboHome);
+	notes.push(`jco ${jco.version} (${jco.source}) at ${jco.binPath}`);
 	emit(
 		`hobo: wasm toolchain ready (wasmtime ${wasmtime.version}, jco ${jco.version})`,
 	);
@@ -619,7 +647,9 @@ export async function componentizePrivateGuest(options: {
 		};
 	}
 
-	const jco = options.jcoBin ?? resolveJcoBin();
+	const jco =
+		options.jcoBin ??
+		resolveJcoTool(options.hoboHome ?? defaultHoboHome()).binPath;
 	const witDir = wasiHttpWitDir();
 	emit(
 		`hobo: componentizing private ${options.resourceName} → wasi:http/proxy .wasm`,

@@ -18,6 +18,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import {
+	dockerReachable,
+	runDocker,
+	sampleAvailBytes,
+} from "../ci/runner-job-disk-prune.mts";
 import { ciRunnerImageVersion } from "../lib/ci-runner-contract.mts";
 import {
 	isArray,
@@ -39,14 +44,16 @@ import {
 	tryParseReleaseRef,
 } from "../lib/release-version.mts";
 import { jobDiskSamplePath } from "../lib/runner-job-disk-prune.mts";
+import {
+	assembleReleaseImageSync,
+	assemblerEnabled,
+	reuseAssembledLayout,
+} from "./assemble-release-image.mts";
+import { ensureReleaseRuntimeImage } from "./build-release-runtime-image.mts";
 import { extractSdkArtifactsFromImage } from "./extract-sdk-artifacts.mts";
 import {
-	dockerReachable,
-	runDocker,
-	sampleAvailBytes,
-} from "../ci/runner-job-disk-prune.mts";
-import {
 	type ReleaseOciStagingLocation,
+	releaseImageBase,
 	releaseOciStagingLocation,
 	stageReleaseOciApp,
 } from "./stage-release-oci-app.mts";
@@ -134,11 +141,11 @@ export function ensureReleaseBuildHost(): void {
 
 function resolveToolchainImage(
 	manifest: ReturnType<typeof loadReleaseOciManifest>,
+	imageId: string,
 ): string {
 	return (
-		process.env[manifest.toolchainImageEnv] ??
-		process.env.HOBO_CI_WORKER_IMAGE ??
-		manifest.defaultToolchainTag
+		process.env[manifest.toolchainImageEnv]?.trim() ||
+		ensureReleaseRuntimeImage(root, releaseImageBase(imageId))
 	);
 }
 
@@ -182,6 +189,59 @@ function buildArgs(
 	}
 	args.push("-t", releaseImageCandidateRef(image.id), stagingDir);
 	return args;
+}
+
+export function assemblyFromDockerBuild(
+	imageId: string,
+	toolchain: string,
+	args: readonly string[],
+): Parameters<typeof assembleReleaseImageSync>[0] {
+	const buildArgs: Record<string, string> = {};
+	const labels: Record<string, string> = {};
+	let dockerfile = "";
+	let candidateRef = "";
+	for (let index = 1; index < args.length - 1; index++) {
+		const flag = args[index];
+		const value = args[index + 1] ?? "";
+		const eq = value.indexOf("=");
+		if (flag === "-f") dockerfile = value;
+		else if (flag === "-t") candidateRef = value;
+		else if (flag === "--build-arg")
+			buildArgs[value.slice(0, eq)] = value.slice(eq + 1);
+		else if (flag === "--label")
+			labels[value.slice(0, eq)] = value.slice(eq + 1);
+		else continue;
+		index++;
+	}
+	return {
+		imageId,
+		dockerfile,
+		contextDir: args.at(-1) ?? "",
+		toolchainRef: toolchain,
+		candidateRef,
+		buildArgs,
+		labels,
+	};
+}
+
+export function buildCandidate(
+	imageId: string,
+	toolchain: string,
+	args: readonly string[],
+): void {
+	if (assemblerEnabled()) {
+		try {
+			const outcome = assembleReleaseImageSync(
+				assemblyFromDockerBuild(imageId, toolchain, args),
+			);
+			if (outcome === "assembled") return;
+		} catch (error) {
+			process.stderr.write(
+				`::warning::release OCI assembly of ${imageId} failed, building with docker: ${(error as Error).message}\n`,
+			);
+		}
+	}
+	run("docker", [...args]);
 }
 
 function dockerImageExists(ref: string): boolean {
@@ -370,7 +430,7 @@ export function buildReleaseImage(options: {
 		process.env.HOBO_RELEASE_REVISION ??
 		process.env.GITHUB_SHA ??
 		"local";
-	const toolchain = resolveToolchainImage(manifest);
+	const toolchain = resolveToolchainImage(manifest, image.id);
 	ensureReleaseBuildHost();
 	const staging = releaseOciStagingLocation(image.id, { root });
 	recordStoreStaging(image.id, staging);
@@ -404,8 +464,9 @@ export function buildReleaseImage(options: {
 		guardReleaseOciDisk(staging.stagingRoot, requiredImageRefs, [toolchain]);
 		stageReleaseOciApp(image.id, staging.stagingRoot, stageOptions);
 		if (image.id === "hobo-mcp") ensureCliCandidate();
-		run(
-			"docker",
+		buildCandidate(
+			image.id,
+			toolchain,
 			buildArgs(image, toolchain, version, revision, staging.stagingRoot),
 		);
 	} finally {
@@ -673,6 +734,11 @@ export function exportReleaseOciLayout(
 		);
 	}
 	mkdirSync(dir, { recursive: true });
+	if (reuseAssembledLayout(localTag, dir)) {
+		const layout = readOciLayout(dir);
+		assertReleaseOciBlobsFit(layout, true);
+		return layout;
+	}
 	guardReleaseOciDisk(dir, [localTag]);
 	const archive = join(dir, "image.tar");
 	run("docker", ["save", "--output", archive, localTag]);

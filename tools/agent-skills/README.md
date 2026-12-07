@@ -37,8 +37,8 @@ a listing serves (boundary fixtured in
   exemption violation. The portable `hobo-setup` and `hobo-deploy` set is always
   excluded from locking, and callers can add repo-authored names through
   `neverLockSkillNames`.
-  The repo's `skills:mirror-check` remains the parity gate between
-  `.agents/skills` and `.claude/skills`; this check layers the per-skill
+  The repo's `skills:mirror-check` keeps every `.claude/skills` entry a
+  symlink to its `.agents/skills` source; this check layers the per-skill
   contract on top.
 
 For portable installation outside this repository, [`apps/agent-plugin`](../../apps/agent-plugin)

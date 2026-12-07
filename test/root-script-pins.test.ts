@@ -17,11 +17,11 @@ test("fast test script is root-only and full quiet unit lane remains explicit", 
 	);
 	assert.equal(
 		packageJson.scripts["lint:slop"],
-		"oxlint --deny-warnings --no-error-on-unmatched-pattern .",
+		"node --experimental-strip-types --no-warnings scripts/checks/lint.mts --engine=slop",
 	);
 	assert.equal(
 		packageJson.scripts["lint:slop:changed"],
-		"node --import tsx scripts/checks/lint-slop-changed.mts",
+		"node --experimental-strip-types --no-warnings scripts/checks/lint-slop-changed.mts",
 	);
 	assert.equal(
 		packageJson.scripts["typecheck"],

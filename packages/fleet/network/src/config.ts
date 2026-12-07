@@ -8,7 +8,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export interface ConnectivityConfig {
 	readonly overlay: {

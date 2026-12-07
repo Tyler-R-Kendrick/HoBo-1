@@ -59,6 +59,16 @@ function tryKubectl(bin: string): { version: string } | null {
 	}
 }
 
+async function downloadToFile(url: string, path: string): Promise<void> {
+	const response = await fetch(url, {
+		redirect: "follow",
+		signal: AbortSignal.timeout(120_000),
+	});
+	if (!response.ok)
+		throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
+	writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+}
+
 export async function ensureKubectlBinary(
 	options: {
 		readonly hoboHome: string;
@@ -120,14 +130,12 @@ export async function ensureKubectlBinary(
 	emit(
 		`hobo: downloading kubectl ${version} (${triple}) into ${toolsDir(hoboHome)}`,
 	);
-	const curl = spawnSync("curl", ["-fsSL", "-o", archivePath, url], {
-		encoding: "utf8",
-		timeout: 120_000,
-	});
-	if (curl.status !== 0) {
+	try {
+		await downloadToFile(url, archivePath);
+	} catch (error) {
 		rmSync(staging, { recursive: true, force: true });
 		throw new Error(
-			`failed to download kubectl ${version} from ${url}: ${curl.stderr || curl.stdout}`,
+			`failed to download kubectl ${version} from ${url}: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 

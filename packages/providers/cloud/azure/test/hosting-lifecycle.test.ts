@@ -1,10 +1,10 @@
 import { parseResolveRequest } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	AZURE_CONTAINER_APPS_PRODUCT_ID,
 	azureResolverRegistry,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const subscription = "11111111-2222-3333-4444-555555555555";
 const physicalId = `/subscriptions/${subscription}/resourceGroups/hosting/providers/Microsoft.App/containerApps/app`;

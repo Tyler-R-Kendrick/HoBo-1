@@ -1,16 +1,15 @@
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+	parseJsonValue,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import type { InitialCapabilityPort } from "./equivalence.js";
 import {
 	EQUIVALENCE_CLASSES,
 	INITIAL_CAPABILITY_PORTS,
 } from "./equivalence.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-	parseJsonValue,
-} from "./json.js";
 
 /** The resolver product each published port is served by. */
 const PRODUCT_BY_PORT: ReadonlyMap<string, string> = new Map([

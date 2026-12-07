@@ -12,12 +12,12 @@
 
 import type { AwsCredentials } from "@hobo/aws-sigv4";
 import { guardTransport, type HttpTransport } from "@hobo/core";
+import { parseJsonValue } from "@hobo/core/json";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
 
 const PATH = "/v1/credentials";
 const MARGIN_MS = 30_000;

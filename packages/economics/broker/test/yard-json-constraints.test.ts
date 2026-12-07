@@ -1,3 +1,9 @@
+import {
+	cloneAsJson,
+	isJsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,12 +18,6 @@ import {
 	parseBindleDeploymentRequest,
 	parseYardLayout,
 } from "../src/index.js";
-import {
-	cloneAsJson,
-	isJsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 import { placementYard } from "./support/placement-yard.js";
 
 const base = buildDeploymentRequestFromParts({

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, it } from "vitest";
 import {
 	assertGuestEvidenceMatchesOffer,
@@ -7,7 +8,6 @@ import {
 	parseGuestResolutionEvidence,
 	parseGuestResolutionInput,
 } from "../src/guest-evidence.js";
-import type { JsonObject } from "../src/json.js";
 import { canonicalResolutionJson } from "../src/signing.js";
 import type { ResolutionReceipt } from "../src/types.js";
 

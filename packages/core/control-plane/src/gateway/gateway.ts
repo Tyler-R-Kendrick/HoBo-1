@@ -8,6 +8,7 @@ import type {
 	PrincipalRef,
 } from "@hobo/core";
 import { emit } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import type { JsonObject } from "@hobo/data-cqrs";
 import {
 	type Aggregate,
@@ -21,7 +22,6 @@ import {
 	matchDecided,
 } from "../events.js";
 import type { SharedHostingBudgetAuthority } from "../hosting-transition/budget-authority.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import {
 	DeploymentHistoryScopeError,
 	readDeploymentHistory,

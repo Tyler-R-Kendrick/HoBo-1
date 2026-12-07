@@ -1,11 +1,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
+import {
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
 import { SecretValue } from "@hobo/manifest-bindings";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { describe, expect, it } from "vitest";
-
 import {
 	createProjectTransferRequest,
 	getProject,
@@ -17,15 +22,6 @@ import {
 	type TransportResponse,
 	type VercelTransport,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 type PactInteraction = {
 	readonly description: string;

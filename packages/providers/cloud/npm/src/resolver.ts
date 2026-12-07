@@ -52,6 +52,8 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import {
 	fail,
 	NPM_PACKAGE_VERSION_PRODUCT_ID,
@@ -63,13 +65,6 @@ import {
 	unparseable,
 	unsupported,
 } from "./errors.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import {
 	type NpmProvenanceAttachment,
 	parseProvenanceBundle,

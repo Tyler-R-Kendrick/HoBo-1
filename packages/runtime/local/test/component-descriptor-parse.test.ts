@@ -1,7 +1,6 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { ComponentHostError } from "../src/errors.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	isInterfaceId,
 	parseComponentDescriptor,

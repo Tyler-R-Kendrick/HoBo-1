@@ -1,0 +1,35 @@
+{
+  "id": "dev-cold-loop-gate",
+  "name": "hobo dev cold loop (offline <=60s)",
+  "from": [
+    ".github/workflows/hobo-ci.yml#dev-cold-loop-gate",
+    ".github/workflows/hobo-ci.yml#relay-dev-cold-loop-gate"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "turbo": true,
+  "seconds": 55,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false,
+    "github_token": true
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "read"
+    },
+    "secrets": [
+      "GITHUB_TOKEN"
+    ],
+    "environment": null,
+    "reason": "pulls the content-keyed hobo-ci-worker image from GHCR"
+  },
+  "timeout_minutes": 35,
+  "notes": "Required check. No scope step: runs on every pull request. The old job needed ci-runner-image so a PR that changes image inputs ran on the image that job built and pushed; lanes cannot depend on each other, so plan it after ci-runner-image (same bucket, or rely on ensure-ci-worker-image building the image itself). turbo:true so the tar snapshot of the shared checkout is not taken while another turbo lane writes outputs. Needs RUNNER_ENVIRONMENT = runner.environment. The script drops GITHUB_TOKEN/GH_TOKEN/TURBO_TOKEN because the cold loop refuses to boot with a credential in its environment (the old job only had HOBO_GHCR_PULL_TOKEN). Needs passwordless sudo or Docker. Old install used --ignore-scripts; the bucket install is a superset. seconds is the old job's time less setup at p75 over 23 successful runs (median 46 s, p90 54 s; p75 run 47702472802, job 146249935720)."
+}

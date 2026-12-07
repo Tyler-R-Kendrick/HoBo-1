@@ -3,12 +3,8 @@
  * script with only the declarations it reaches, as the oracle the differential
  * test holds the shared detectors to. Not edited by hand; do not import it from src.
  */
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "../../src/json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 type CredentialScanHit = {
 	readonly label: string;

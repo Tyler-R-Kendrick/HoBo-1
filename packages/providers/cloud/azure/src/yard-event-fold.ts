@@ -3,7 +3,8 @@
  * Normalizes Azure control-plane signals (RG, ACA env, etc.) into yard.* facts.
  */
 
-import { isJsonArray, type JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonArray } from "@hobo/core/json-value";
 
 // Lightweight structural types so provider does not hard-depend on broker at runtime
 // for descriptor shape (broker imports provider defaults; provider exports pure fold).

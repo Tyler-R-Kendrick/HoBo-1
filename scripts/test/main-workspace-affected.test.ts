@@ -112,13 +112,16 @@ describe("main workspace affected-only", () => {
 		const mainStart = workflow.indexOf("  main-gate:", planStart);
 		const plan = workflow.slice(planStart, mainStart);
 		assert.match(plan, /plan-main-workspace-shards\.mts/u);
-		assert.match(plan, /needs: \[route, ci-runner-image\]/u);
+		assert.match(
+			plan,
+			/needs: \[relay-main-gate-plan, route, ci-runner-image\]/u,
+		);
 		assert.match(plan, /name: Promote verified deps image/u);
 		assert.doesNotMatch(plan, /pnpm-install\.mts/u);
 		assert.match(plan, /HOBO_TURBO_INVOKER: mise/u);
 	});
 
-	it("wires TURBO_SCM_BASE and HOBO_TURBO_USE_AFFECTED on main workspace shards", () => {
+	it("wires TURBO_SCM_BASE and HOBO_TURBO_USE_AFFECTED on main workspace tests", () => {
 		const start = workflow.indexOf("  main_workspace_tests:");
 		const finish = workflow.indexOf("  main_gate_finish:", start);
 		const block = workflow.slice(start, finish);

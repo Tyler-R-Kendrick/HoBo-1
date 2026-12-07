@@ -1,0 +1,42 @@
+{
+  "id": "ci-deps-image",
+  "name": "CI deps layer (pnpm)",
+  "from": ".github/workflows/hobo-ci.yml#ci-deps-image",
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "packages/providers/ci/gh-actions/deploy/ci-runner/deps/**",
+    "scripts/ci/deps-key.mts",
+    "scripts/ci/deps-layer-buckets.mts",
+    "scripts/ci/deps-layer.mts",
+    "scripts/lib/deps-key.mts",
+    "scripts/lib/ts-source-resolve.mts",
+    "packages/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts",
+    "packages/providers/ci/gh-actions/src/isolated-worker/work-dir-inode-breakdown.ts",
+    "packages/providers/ci/gh-actions/src/isolated-worker/work-dir-local-inodes.ts",
+    "scripts/test/ci-deps-image-mount.test.ts"
+  ],
+  "turbo": false,
+  "seconds": 60,
+  "needs": {
+    "install": false,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false,
+    "github_token": true
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "read"
+    },
+    "secrets": [],
+    "environment": null,
+    "reason": "logs into GHCR to pull the content-keyed deps image read-only"
+  },
+  "timeout_minutes": 20,
+  "notes": "Never promotes. The workflow logs in to GHCR before the lanes run. Needs GITHUB_ACTOR. The old hosted-toolchain step is covered by the bucket preflight. wait-deps-build-window.mts waits for other isolated jobs, which now includes sibling lanes."
+}

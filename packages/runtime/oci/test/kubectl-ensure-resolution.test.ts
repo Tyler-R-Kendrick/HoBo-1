@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	ensureKubectlBinary,
@@ -22,6 +22,7 @@ const dirs: string[] = [];
 const originalPath = process.env.PATH;
 
 afterEach(() => {
+	vi.unstubAllGlobals();
 	process.env.PATH = originalPath;
 	for (const dir of dirs.splice(0))
 		rmSync(dir, { recursive: true, force: true });
@@ -313,26 +314,13 @@ describe("the equipped location", () => {
 });
 
 describe("downloading a pinned client", () => {
-	function curlWriting(writes: string | null): void {
-		const dir = tempDir();
-		writeFileSync(
-			join(dir, "curl"),
-			[
-				"#!/usr/bin/env node",
-				"const fs = require('node:fs');",
-				`const writes = ${JSON.stringify(writes)};`,
-				"if (writes === null) {",
-				"  process.stderr.write('curl: (22) 404');",
-				"  process.exit(22);",
-				"}",
-				"const args = process.argv.slice(2);",
-				"const out = args[args.indexOf('-o') + 1];",
-				"fs.writeFileSync(out, writes, { mode: 0o755 });",
-			].join("\n"),
-			{ mode: 0o755 },
+	function serverAnswering(body: string | null): void {
+		vi.stubGlobal("fetch", async () =>
+			body === null
+				? new Response(null, { status: 404, statusText: "Not Found" })
+				: new Response(body),
 		);
-		chmodSync(join(dir, "curl"), 0o755);
-		process.env.PATH = `${dir}:${dirname(process.execPath)}`;
+		process.env.PATH = dirname(process.execPath);
 	}
 
 	function kubectlBody(version: string | null): string {
@@ -346,7 +334,7 @@ describe("downloading a pinned client", () => {
 	}
 
 	it("equips the downloaded client into the tools directory", async () => {
-		curlWriting(kubectlBody("1.31.0"));
+		serverAnswering(kubectlBody("1.31.0"));
 		const home = tempDir();
 		const result = await ensureKubectlBinary({ hoboHome: home, env: {} });
 		expect(result).toMatchObject({
@@ -357,14 +345,14 @@ describe("downloading a pinned client", () => {
 	});
 
 	it("makes the equipped client executable", async () => {
-		curlWriting(kubectlBody("1.31.0"));
+		serverAnswering(kubectlBody("1.31.0"));
 		const home = tempDir();
 		await ensureKubectlBinary({ hoboHome: home, env: {} });
 		expect(statSync(kubectlToolsPath(home)).mode & 0o111).toBeGreaterThan(0);
 	});
 
 	it("is found without a download on the next ensure", async () => {
-		curlWriting(kubectlBody("1.31.0"));
+		serverAnswering(kubectlBody("1.31.0"));
 		const home = tempDir();
 		await ensureKubectlBinary({ hoboHome: home, env: {} });
 		const again = await ensureKubectlBinary({
@@ -376,7 +364,7 @@ describe("downloading a pinned client", () => {
 	});
 
 	it("reports progress naming the version and where it is going", async () => {
-		curlWriting(kubectlBody("1.31.0"));
+		serverAnswering(kubectlBody("1.31.0"));
 		const home = tempDir();
 		const messages: string[] = [];
 		await ensureKubectlBinary({
@@ -391,28 +379,28 @@ describe("downloading a pinned client", () => {
 	});
 
 	it("refuses when the fetch fails, naming the URL", async () => {
-		curlWriting(null);
+		serverAnswering(null);
 		await expect(
 			ensureKubectlBinary({ hoboHome: tempDir(), env: {} }),
 		).rejects.toThrow(/failed to download kubectl.*dl\.k8s\.io/s);
 	});
 
-	it("carries curl's own stderr into that refusal", async () => {
-		curlWriting(null);
+	it("carries the HTTP status into that refusal", async () => {
+		serverAnswering(null);
 		await expect(
 			ensureKubectlBinary({ hoboHome: tempDir(), env: {} }),
 		).rejects.toThrow(/404/);
 	});
 
 	it("refuses a downloaded file that does not answer a version probe", async () => {
-		curlWriting(kubectlBody(null));
+		serverAnswering(kubectlBody(null));
 		await expect(
 			ensureKubectlBinary({ hoboHome: tempDir(), env: {} }),
 		).rejects.toThrow(/failed version probe/);
 	});
 
 	it("does not download when HOBO_KUBECTL_BIN already answers", async () => {
-		curlWriting(null);
+		serverAnswering(null);
 		const result = await ensureKubectlBinary({
 			hoboHome: tempDir(),
 			env: { HOBO_KUBECTL_BIN: standIn("1.33.0") },

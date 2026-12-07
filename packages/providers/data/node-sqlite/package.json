@@ -1,0 +1,42 @@
+{
+	"name": "@hobo/data-node-sqlite",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo's bundled SQLite provider plugin: the @hobo/core/sqlite provider port over the runtime's built-in node:sqlite (Node, Bun and Deno). Core packages depend only on the port; the default HoBo build installs this plugin, and another provider can be installed in its place.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./install": {
+			"types": "./dist/install.d.ts",
+			"default": "./dist/install.js"
+		}
+	},
+	"sideEffects": [
+		"./dist/install.js"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^4.1.9"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"lint": "biome check .",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run test/ contracts/",
+		"test:unit": "vitest run test/ contracts/"
+	}
+}

@@ -19,6 +19,11 @@ interface messaging {
     event-page-size: u32,
   }
 
+  variant limits-outcome {
+    available(messaging-limits),
+    unavailable,
+  }
+
   record operation {
     id: string,
     expires-at-ms: u64,
@@ -173,6 +178,7 @@ interface messaging {
   variant topic-outcome {
     committed(topic-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -180,6 +186,7 @@ interface messaging {
   variant subscription-outcome {
     committed(subscription-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -187,6 +194,7 @@ interface messaging {
   variant message-outcome {
     committed(message-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -194,6 +202,7 @@ interface messaging {
   variant publish-outcome {
     committed(publish-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -201,6 +210,7 @@ interface messaging {
   variant consume-outcome {
     committed(list<delivery>),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -213,6 +223,7 @@ interface messaging {
   variant nack-outcome {
     committed(nack-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -220,6 +231,7 @@ interface messaging {
   variant compaction-outcome {
     committed(compaction-receipt),
     rejected(rejection-code),
+    invalid-request,
     unknown(operation),
     expired(operation),
   }
@@ -266,7 +278,7 @@ interface messaging {
     rejected(rejection-code),
   }
 
-  limits: async func() -> messaging-limits;
+  limits: async func() -> limits-outcome;
   ensure-topic: async func(input: topic-request) -> topic-outcome;
   ensure-subscription: async func(input: subscription-request) -> subscription-outcome;
   publish: async func(input: publish-request) -> publish-outcome;

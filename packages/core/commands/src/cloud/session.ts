@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { PrincipalRef } from "@hobo/core";
-import { isJsonString } from "../json.js";
+import { isJsonString } from "@hobo/core/json";
 import type { YardSession } from "./yard-client.js";
 
 export const SESSION_FILE = path.join(".hobo", "session.json");

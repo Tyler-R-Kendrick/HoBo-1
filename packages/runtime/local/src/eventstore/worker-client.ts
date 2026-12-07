@@ -11,7 +11,7 @@ import type {
 	SnapshotRecord,
 } from "@hobo/core";
 import { StorageWorkerTerminatedError } from "@hobo/core";
-import { isJsonObject, isJsonString, type JsonValue } from "../json.js";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 
 import type {
 	StorageWorkerRequest,

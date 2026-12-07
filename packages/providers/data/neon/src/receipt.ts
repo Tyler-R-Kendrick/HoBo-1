@@ -8,6 +8,7 @@ import {
 } from "@hobo/core";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { depositSecret, type SecretCustodyPort } from "./custody.js";
+
 /**
  * Receipts and facts — the serialized outputs that leave this package.
  *
@@ -18,6 +19,7 @@ import { depositSecret, type SecretCustodyPort } from "./custody.js";
  * cost of being wrong here is a credential in an append-only log.
  */
 
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 import type {
 	NeonClaimSummary as NeonClaimSummaryWire,
 	NeonNonSecretEndpoint as NeonNonSecretEndpointWire,
@@ -27,7 +29,6 @@ import type {
 } from "./_generated/provider_neon_pb.js";
 import type { NeonClaimableDatabase, NeonClaimState } from "./driver.js";
 import { NeonProviderError } from "./errors.js";
-import { type JsonValue, parseJsonValue } from "./json.js";
 import type { DomainView, WireFields } from "./wire.js";
 
 /** Privileged endpoint description retained for native SDK compatibility. */

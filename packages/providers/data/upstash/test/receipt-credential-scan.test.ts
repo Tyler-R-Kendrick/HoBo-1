@@ -20,6 +20,8 @@
  * and unbroken, so receipt content has to stay below it. That is a real
  * constraint on what may be put in a detail field, not an accident.
  */
+
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	createInMemoryIdempotencyStore,
@@ -28,7 +30,6 @@ import {
 import type { UpstashTemporaryRedis } from "../src/driver.js";
 import { createUpstashTemporaryRedisDriver } from "../src/driver.js";
 import { UpstashProviderError } from "../src/errors.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	assertNoCredentialMaterial,
 	scanForCredentialMaterial,

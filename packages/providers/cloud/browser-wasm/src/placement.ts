@@ -1,12 +1,12 @@
-import { BrowserWasmProviderError } from "./errors.js";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import { BrowserWasmProviderError } from "./errors.js";
 import {
 	GUEST_PORTS,
 	type GuestPort,

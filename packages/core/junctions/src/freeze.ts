@@ -1,4 +1,4 @@
-import { isJsonObject } from "./json.js";
+import { isJsonObject } from "@hobo/core/json";
 export function deepFreeze<T>(value: T): T {
 	if (value === null || value === undefined || Object.isFrozen(value)) {
 		return value;

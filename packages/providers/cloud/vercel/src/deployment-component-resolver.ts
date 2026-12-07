@@ -11,6 +11,13 @@ import {
 	type ResourceResolver,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	isJsonString,
+	type JsonObject,
+	parseJsonObject,
+	parseJsonValue,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import {
 	type VercelBillingPlan,
@@ -18,14 +25,6 @@ import {
 	verifyVercelDeploymentComponent,
 } from "./deployment-components.js";
 import { vercelPreviewBranch } from "./git-branch.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-	parseJsonValue,
-} from "./json.js";
 import type { VercelResolverOptions } from "./resolvers.js";
 
 export const VERCEL_QUEUE_PRODUCT_ID = "vercel.queues/v1";

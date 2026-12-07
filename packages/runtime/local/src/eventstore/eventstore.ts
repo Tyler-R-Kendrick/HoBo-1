@@ -26,15 +26,15 @@ import {
 	SnapshotAheadError,
 } from "@hobo/core";
 import {
-	createNodeSqliteDriver,
-	SqliteJournal,
-} from "@hobo/data-eventstore-sqlite";
-import {
 	isJsonObject,
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
+import {
+	createNodeSqliteDriver,
+	SqliteJournal,
+} from "@hobo/data-eventstore-sqlite";
 
 import {
 	type ParsedAppendContext,

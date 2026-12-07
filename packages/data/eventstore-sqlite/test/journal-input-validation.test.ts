@@ -1,7 +1,6 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { createMemoryNodeSqliteDriver, SqliteJournal } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const clock = { now: () => "2026-07-27T12:00:00.000Z" };
 const actor = { kind: "system" as const, id: "test" };

@@ -50,6 +50,30 @@
 			"types": "./dist/rivet-bindle-messaging-mapper.d.ts",
 			"default": "./dist/rivet-bindle-messaging-mapper.js"
 		},
+		"./bindle-kv": {
+			"types": "./dist/rivet-bindle-kv.d.ts",
+			"default": "./dist/rivet-bindle-kv.js"
+		},
+		"./bindle-kv-mapper": {
+			"types": "./dist/rivet-bindle-kv-mapper.d.ts",
+			"default": "./dist/rivet-bindle-kv-mapper.js"
+		},
+		"./bindle-bucket": {
+			"types": "./dist/rivet-bindle-bucket.d.ts",
+			"default": "./dist/rivet-bindle-bucket.js"
+		},
+		"./bindle-bucket-mapper": {
+			"types": "./dist/rivet-bindle-bucket-mapper.d.ts",
+			"default": "./dist/rivet-bindle-bucket-mapper.js"
+		},
+		"./kv-record": {
+			"types": "./dist/rivet-kv-record.d.ts",
+			"default": "./dist/rivet-kv-record.js"
+		},
+		"./bucket-record": {
+			"types": "./dist/rivet-bucket-record.d.ts",
+			"default": "./dist/rivet-bucket-record.js"
+		},
 		"./mappers": {
 			"types": "./dist/rivet.d.ts",
 			"default": "./dist/rivet.js"
@@ -133,12 +157,12 @@
 		"alchemy": "2.0.0-beta.87",
 		"effect": "4.1.4",
 		"rivetkit": "3.0.0",
-		"tsx": "^4.20.3",
+		"tsx": "^4.23.15",
 		"vitest": "^4.1.9",
 		"ws": "8.21.0"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsc --noEmit -p tsconfig.http-bus-tests.json && tsc --noEmit -p tsconfig.kv-actor-tests.json && tsc --noEmit -p tsconfig.kv-tests.json && tsc --noEmit -p tsconfig.http-kv-tests.json && tsc --noEmit -p tsconfig.http-queue-tests.json && tsc --noEmit -p tsconfig.capability-tests.json && tsc --noEmit -p tsconfig.host-tests.json",

@@ -1,44 +1,27 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export function parseReleaseHoboPullRequestPathFilters(
-	workflowYaml: string,
-): string[] {
-	const marker = "pull_request:";
-	const start = workflowYaml.indexOf(marker);
-	if (start < 0) {
-		throw new Error("release-hobo workflow missing pull_request trigger");
+export const RELEASE_PATHS_LANE = "scripts/ci/lanes/release-contract.json";
+
+export function parseReleasePathFilters(laneJson: string): string[] {
+	const lane: { paths?: readonly string[] } = JSON.parse(laneJson);
+	const paths = lane.paths ?? [];
+	if (paths.length === 0 || paths.some((entry) => entry.length === 0)) {
+		throw new Error(`${RELEASE_PATHS_LANE} lists no release paths`);
 	}
-	const block = workflowYaml.slice(start);
-	const pathsIdx = block.indexOf("\n    paths:");
-	if (pathsIdx < 0) {
-		throw new Error("release-hobo workflow missing pull_request.paths");
-	}
-	const afterPaths = block.slice(pathsIdx + "\n    paths:".length);
-	const filters: string[] = [];
-	for (const line of afterPaths.split("\n")) {
-		if (!line.startsWith("      - ")) {
-			if (filters.length > 0) break;
-			continue;
-		}
-		filters.push(line.slice("      - ".length).replace(/^"|"$/g, "").trim());
-	}
-	if (filters.length === 0) {
-		throw new Error("release-hobo pull_request.paths is empty");
-	}
-	return filters;
+	return [...paths];
 }
 
-export function loadReleaseHoboPullRequestPathFilters(
-	repoRoot: string,
-): string[] {
-	const workflowPath = join(repoRoot, ".github/workflows/release-hobo.yml");
-	return parseReleaseHoboPullRequestPathFilters(
-		readFileSync(workflowPath, "utf8"),
+export function loadReleasePathFilters(repoRoot: string): string[] {
+	return parseReleasePathFilters(
+		readFileSync(join(repoRoot, RELEASE_PATHS_LANE), "utf8"),
 	);
 }
 
-export function parseReleasePagesPathFilters(workflowYaml: string): string[] {
+export function parseReleasePagesPathFilters(
+	workflowYaml: string,
+	laneJson: string,
+): string[] {
 	const filters: string[] = [];
 	for (const key of [
 		"RELEASE_PAGES_SPARSE_PATHS",
@@ -65,10 +48,7 @@ export function parseReleasePagesPathFilters(workflowYaml: string): string[] {
 		filters.push(...entries);
 	}
 	try {
-		return [
-			...parseReleaseHoboPullRequestPathFilters(workflowYaml),
-			...filters,
-		];
+		return [...parseReleasePathFilters(laneJson), ...filters];
 	} catch {
 		return ["**"];
 	}
@@ -79,7 +59,9 @@ export function loadReleasePagesPathFilters(repoRoot: string): string[] {
 		join(repoRoot, ".github/workflows/release-hobo.yml"),
 		"utf8",
 	);
-	return parseReleasePagesPathFilters(workflowYaml);
+	const lanePath = join(repoRoot, RELEASE_PATHS_LANE);
+	const laneJson = existsSync(lanePath) ? readFileSync(lanePath, "utf8") : "";
+	return parseReleasePagesPathFilters(workflowYaml, laneJson);
 }
 
 export function pathMatchesReleaseHoboFilter(

@@ -1,4 +1,5 @@
 import { clone } from "@bufbuild/protobuf";
+import { isJsonString } from "@hobo/core/json";
 import {
 	compareDecimal,
 	type Decimal,
@@ -9,13 +10,11 @@ import {
 	quoteHashOf,
 	RATING_ALGORITHM_VERSION,
 } from "@hobo/economics-pricing";
-
 import {
 	billingBounds,
 	decimalFromNumber,
 	upperNumber,
 } from "./billing-decimal.js";
-import { isJsonString } from "./json.js";
 import type { BillingPolicy, RejectionReason } from "./types.js";
 
 export interface TrustedQuoteAttestation {

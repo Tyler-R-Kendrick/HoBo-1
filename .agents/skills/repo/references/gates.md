@@ -28,7 +28,7 @@ Failed validation is not a completion state. Fix the failure or report the block
 - Technical standards: `pnpm run standards:check -- --base=origin/main`
 - Visual tokens: always for visual/UI/TUI/dashboard changes, run impeccable critique/audit, `pnpm run design:lint`, and the affected package's design-lint and rendered-surface tests; do not wait to be asked
 - OKF structure: `pnpm run docs:okf`
-- Skill validation: no standalone validator ships in-repo; skill integrity is covered by `pnpm run skills:mirror-check` (byte-identical `.claude`/`.agents` mirrors) plus `pnpm run docs:okf` for reference bundles.
+- Skill validation: no standalone validator ships in-repo; skill integrity is covered by `pnpm run skills:mirror-check` (every `.claude/skills` entry is a symlink to `.agents/skills`) plus `pnpm run docs:okf` for reference bundles.
 
 ## Gate Rules
 

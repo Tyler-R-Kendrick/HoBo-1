@@ -1,5 +1,5 @@
+import { isJsonString } from "@hobo/core/json";
 import { type Decimal, parseDecimal } from "@hobo/economics-pricing";
-import { isJsonString } from "./json.js";
 import type { BrokerCatalogDefinition } from "./types.js";
 
 export type CatalogPriceResult =

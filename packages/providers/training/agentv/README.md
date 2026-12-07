@@ -18,6 +18,11 @@ through the `custom` escape hatch with caller-injected provider/keys —
 secretless-first, no network calls of this package's own. The grader holds no
 state and schedules nothing.
 
+The root `package.json` overrides `@agentv/core`'s `@github/copilot-sdk` and
+`@openai/codex-sdk` dependencies to nothing. agentV loads them only for its
+Copilot and Codex agent targets, which this grader never runs, so the install
+skips both SDKs and their per-platform CLI binaries.
+
 ## Commands
 
 ```bash

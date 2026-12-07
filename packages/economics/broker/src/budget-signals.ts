@@ -5,6 +5,13 @@ import {
 	budgetThresholdSignalKey,
 } from "@hobo/core";
 import {
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "@hobo/core/json";
+import {
 	addDecimal,
 	compareDecimal,
 	DECIMAL_ZERO,
@@ -14,13 +21,6 @@ import {
 	subtractDecimal,
 } from "@hobo/economics-pricing";
 import { decimalFromNumber } from "./billing-decimal.js";
-import {
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import { METER_USAGE_RECORDED_EVENT } from "./metering.js";
 
 export const BUDGET_EVENTS = Object.freeze({

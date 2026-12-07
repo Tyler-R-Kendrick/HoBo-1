@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { create } from "@bufbuild/protobuf";
-import type { JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core";
 import type { SourceModel } from "./engine.js";
 import {
 	type CodegenArtifact,

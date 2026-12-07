@@ -6,12 +6,8 @@ import {
 	signAwsRequest,
 } from "@hobo/aws-sigv4";
 import type { HttpTransport } from "@hobo/core";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonObject,
-} from "../../src/json.js";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 export async function seedEmulatorImage(
 	transport: HttpTransport,

@@ -4,13 +4,20 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEPLOY_SUBCOMMANDS } from "@hobo/commands";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+	createComposedHoboCli,
+	createDefaultYardRuntime,
+} from "../src/index.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const REPO = join(PACKAGE, "..", "..");
 const BIN = join(PACKAGE, "dist", "bin", "hobo.js");
 const CD_MD = readFileSync(join(PACKAGE, "CD.md"), "utf8");
+const SHELL_REFUSAL =
+	/Unknown option|HOBO_CLI_USAGE|HOBO_NO_BINDLE|No Bindle here/;
 
+/** `hobo …` lines of ```sh fences and `hobo …` inline code spans. */
 function examples(markdown: string): string[] {
 	const out: string[] = [];
 	for (const fence of markdown.matchAll(/```sh\n([\s\S]*?)```/g))
@@ -23,10 +30,13 @@ function examples(markdown: string): string[] {
 }
 
 function argvOf(example: string): string[] {
-	return example
+	const argv = example
 		.split(/\s+/)
 		.slice(1)
 		.map((token) => token.replace(/^"|"$/g, ""));
+	const port = argv.indexOf("--port");
+	if (port >= 0) argv[port + 1] = "0";
+	return [...argv, "--simulate", "--json"];
 }
 
 type Ran = Readonly<{ code: number | null; output: string }>;
@@ -47,7 +57,7 @@ function runBinary(argv: readonly string[], home: string): Promise<Ran> {
 		let output = "";
 		const collect = (chunk: Buffer) => {
 			output += chunk.toString();
-
+			// `serve cd` runs until stopped: once it has bound, it was accepted.
 			if (serve && output.includes("hobo serve cd:")) child.kill("SIGTERM");
 		};
 		child.stdout.on("data", collect);
@@ -60,7 +70,32 @@ function runBinary(argv: readonly string[], home: string): Promise<Ran> {
 	});
 }
 
+async function inHome<Result>(
+	run: (home: string) => Promise<Result>,
+): Promise<Result> {
+	const home = await mkdtemp(join(tmpdir(), "cd-md-"));
+	try {
+		return await run(home);
+	} finally {
+		await rm(home, { recursive: true, force: true });
+	}
+}
+
 const EXAMPLES = examples(CD_MD);
+const SERVED = EXAMPLES.filter((example) => example.startsWith("hobo serve "));
+const DISPATCHED = EXAMPLES.filter((example) => !SERVED.includes(example));
+const BINARY_RUNS = existsSync(BIN)
+	? [...SERVED, DISPATCHED[0] ?? "hobo deploy"]
+	: [];
+const binaryRan = new Map<string, Promise<Ran>>();
+
+beforeAll(() => {
+	for (const example of BINARY_RUNS)
+		binaryRan.set(
+			example,
+			inHome((home) => runBinary(argvOf(example), home)),
+		);
+});
 
 describe("CD.md examples", () => {
 	it("are concrete commands (no <placeholder>, [optional] or a|b)", () => {
@@ -80,37 +115,31 @@ describe("CD.md examples", () => {
 			).toBe(true);
 	});
 
-	it.skipIf(!existsSync(BIN))(
-		"run from the built binary without a shell refusal",
-		{ timeout: 600_000 },
-		async () => {
-			const failures: string[] = [];
-			const queue = [...EXAMPLES];
-			const worker = async () => {
-				for (let example = queue.shift(); example; example = queue.shift()) {
-					const home = await mkdtemp(join(tmpdir(), "cd-md-"));
-					try {
-						const argv = argvOf(example);
+	it.each(
+		DISPATCHED,
+	)("the composed CLI accepts `%s` from the repository root without a shell refusal", async (example) => {
+		const ran = await inHome(async (home) => {
+			const cli = createComposedHoboCli({
+				yardRuntime: createDefaultYardRuntime({
+					dataDir: join(home, "runtime"),
+					projectDir: REPO,
+				}),
+				requireRealExecution: true,
+			});
+			return cli.run(argvOf(example), {
+				cwd: REPO,
+				env: { PATH: process.env.PATH ?? "", HOME: home, HOBO_HOME: home },
+			});
+		});
+		expect(`${ran.stdout}${ran.stderr}`).not.toMatch(SHELL_REFUSAL);
+	});
 
-						const port = argv.indexOf("--port");
-						if (port >= 0) argv[port + 1] = "0";
-						const ran = await runBinary(
-							[...argv, "--simulate", "--json"],
-							home,
-						);
-						if (
-							/Unknown option|HOBO_CLI_USAGE|HOBO_NO_BINDLE|No Bindle here/.test(
-								ran.output,
-							)
-						)
-							failures.push(`${example}\n${ran.output.slice(0, 400)}`);
-					} finally {
-						await rm(home, { recursive: true, force: true });
-					}
-				}
-			};
-			await Promise.all(Array.from({ length: 6 }, worker));
-			expect(failures).toEqual([]);
+	it.skipIf(BINARY_RUNS.length === 0).each(BINARY_RUNS)(
+		"the built binary accepts `%s` without a shell refusal",
+		{ timeout: 60_000 },
+		async (example) => {
+			const ran = await binaryRan.get(example);
+			expect(ran?.output).not.toMatch(SHELL_REFUSAL);
 		},
 	);
 });

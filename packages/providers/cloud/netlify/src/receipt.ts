@@ -8,19 +8,14 @@
  * leaking the day someone adds one.
  */
 
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { JWT_DETECTOR, PRIVATE_KEY_DETECTOR } from "@hobo/redaction";
 import { redactSecretRef } from "@hobo/secrets-locators";
-
 import type {
 	AnonymousSiteRecord,
 	SiteOwnershipVerification,
 } from "./anonymous-site.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
 import { NetlifyProviderError } from "./provider-errors.js";
 
 export type AnonymousSiteReceipt = {

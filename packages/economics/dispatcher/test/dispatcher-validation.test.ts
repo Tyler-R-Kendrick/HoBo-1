@@ -1,3 +1,4 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	canonicalJson,
@@ -7,7 +8,6 @@ import {
 	parseCreditLedgerView,
 	stableHash,
 } from "../src/dispatcher.js";
-import type { JsonObject } from "../src/json.js";
 
 const LEDGER_DIGEST = `sha256:${"1".repeat(64)}`;
 

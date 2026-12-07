@@ -1,18 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import path from "node:path";
 import process from "node:process";
 
 import { reachRemedy } from "../lib/base-ref.ts";
-import {
-	type CommandInvocation,
-	commandForPlatform,
-	sanitizeNodeOptions,
-	withoutPackageManager,
-} from "../lib/env.ts";
+import { sanitizeNodeOptions, withoutPackageManager } from "../lib/env.ts";
+import { runEngine, workingTreeContentIds } from "../lib/lint-cache.mts";
+import { slopEngine } from "../lib/lint-engines.mts";
 
 const LINTABLE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
-const CHUNK_SIZE = 200;
 
 function git(args: string[]): string | undefined {
 	const result = spawnSync("git", args, {
@@ -61,16 +58,9 @@ function cannotLint(why: string): void {
 	console.error(`fail  lint:slop:changed — ${why}`);
 }
 
-function oxlint(chunk: string[]): CommandInvocation {
+function oxlintBinary(): string {
 	try {
-		const direct = withoutPackageManager("pnpm", [
-			"exec",
-			"oxlint",
-			"--deny-warnings",
-			"--no-error-on-unmatched-pattern",
-			...chunk,
-		]);
-		return commandForPlatform(direct.command, direct.args);
+		return withoutPackageManager("pnpm", ["exec", "oxlint"]).command;
 	} catch (cause) {
 		cannotLint(
 			`${cause instanceof Error ? cause.message : String(cause)}, so nothing was linted.`,
@@ -88,27 +78,21 @@ if (files.length === 0) {
 	process.exit(0);
 }
 
-let failure = 0;
-for (let index = 0; index < files.length; index += CHUNK_SIZE) {
-	const chunk = files.slice(index, index + CHUNK_SIZE);
-	const invocation = oxlint(chunk);
-	const result = spawnSync(invocation.command, invocation.args, {
-		stdio: "inherit",
-		env: sanitizeNodeOptions(),
-	});
-	if (result.error) {
-		cannotLint(
-			`could not start ${invocation.command}: ${result.error.message}`,
-		);
-	}
-	if (result.status !== 0) failure = result.status ?? 1;
-}
-
-if (failure !== 0) {
+const root = process.cwd();
+const run = await runEngine(slopEngine(root, oxlintBinary()), {
+	root,
+	candidates: files,
+	contentIds: await workingTreeContentIds(root),
+	cacheDir: path.join(root, "node_modules", ".cache", "hobo-lint"),
+	prune: false,
+});
+if (run.unexplained) cannotLint(run.unexplained.trim());
+if (run.output) process.stderr.write(run.output.slice(run.unexplained.length));
+if (run.failed) {
 	console.error(
-		`fail  lint:slop:changed — anti-slop/warning findings in changed files (${files.length} file(s) linted).`,
+		`fail  lint:slop:changed — anti-slop/warning findings in changed files (${files.length} file(s) linted, ${files.length - run.linted} from cache).`,
 	);
-	process.exit(failure);
+	process.exit(run.unexplained ? 2 : 1);
 }
 console.log(
 	`ok  lint:slop:changed — ${files.length} changed file(s) clean under anti-slop rules.`,

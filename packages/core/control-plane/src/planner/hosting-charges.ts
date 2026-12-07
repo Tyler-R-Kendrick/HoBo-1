@@ -1,8 +1,8 @@
+import { isJsonString } from "@hobo/core/json";
 import {
 	HostingChargeComponentSchema,
 	HostingPriceQuoteSchema,
 } from "../_generated/hosting_planning_pb.js";
-import { isJsonString } from "../json.js";
 import type {
 	HostingBudgetSnapshot,
 	HostingChargeComponent,

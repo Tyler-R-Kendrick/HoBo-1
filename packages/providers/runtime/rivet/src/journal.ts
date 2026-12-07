@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { isJsonBigInt, isJsonNumber, isJsonString } from "./json.js";
+import { isJsonBigInt, isJsonNumber, isJsonString } from "@hobo/core/json";
 
 import type {
 	AcceptCommandInput,

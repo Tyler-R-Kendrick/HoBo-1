@@ -9,7 +9,9 @@ const workflow = parse(
 	),
 );
 const imageJob = workflow.jobs["ci-runner-image"];
+const imageRelay = workflow.jobs["relay-ci-runner-image"];
 const mainGate = workflow.jobs["main-gate"];
+const mainGateRelay = workflow.jobs["relay-main-gate"];
 const mainFinish = workflow.jobs.main_gate_finish;
 const mainPlan = workflow.jobs["main-gate-plan"];
 const imageInputPrefixes = [
@@ -24,7 +26,7 @@ const imageInputPrefixes = [
 describe("Main full gate image dependency", () => {
 	it("keeps the push condition and Detect regex on the same image-input paths", () => {
 		const containsPaths = [
-			...imageJob.if.matchAll(/contains\(format\(.*?\), '"([^']+)'\)/gu),
+			...imageRelay.if.matchAll(/contains\(format\(.*?\), '"([^']+)'\)/gu),
 		].map((match) => match[1]);
 		expect(containsPaths).toEqual(imageInputPrefixes);
 
@@ -42,13 +44,13 @@ describe("Main full gate image dependency", () => {
 
 		const payload =
 			"format('{0}{1}{2}', toJSON(github.event.commits.*.added), toJSON(github.event.commits.*.modified), toJSON(github.event.commits.*.removed))";
-		expect(imageJob.if.split(payload)).toHaveLength(
+		expect(imageRelay.if.split(payload)).toHaveLength(
 			imageInputPrefixes.length + 1,
 		);
-		expect(imageJob.if).toContain("github.event_name != 'merge_group'");
-		expect(imageJob.if).toContain("github.event_name != 'push'");
-		expect(imageJob.if).toContain("github.event.commits[0] == null");
-		expect(imageJob.if).toContain("github.event.forced == true");
+		expect(imageRelay.if).toContain("github.event_name != 'merge_group'");
+		expect(imageRelay.if).toContain("github.event_name != 'push'");
+		expect(imageRelay.if).toContain("github.event.commits[0] == null");
+		expect(imageRelay.if).toContain("github.event.forced == true");
 	});
 
 	it("builds when neither the box nor GHCR has the image", () => {
@@ -114,11 +116,17 @@ describe("Main full gate image dependency", () => {
 	});
 
 	it("still builds the image before main-gate when image inputs change", () => {
-		expect(mainGate.needs).toEqual([
+		expect(mainGateRelay.needs).toEqual([
 			"route",
 			"ci-runner-image",
 			"agent-plugin-provenance",
 		]);
-		expect(mainGate.if).toContain("!cancelled()");
+		expect(mainGateRelay.if).toContain("!cancelled()");
+		expect(mainGate.needs).toEqual([
+			"relay-main-gate",
+			"route",
+			"ci-runner-image",
+			"agent-plugin-provenance",
+		]);
 	});
 });

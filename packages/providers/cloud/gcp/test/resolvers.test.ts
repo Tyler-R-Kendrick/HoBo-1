@@ -18,8 +18,13 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	GCP_API_ALLOWED_HOSTS,
 	GCP_CLOUD_RUN_JOB_PRODUCT_ID,
@@ -40,12 +45,6 @@ import {
 	guardedGcpTransport,
 	redactGcpText,
 } from "../src/index.js";
-import {
-	isJsonObject,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const PROJECT_ID = "hobo-demo";
 const CREDENTIAL_REF = "owner://GOOGLE_OAUTH_ACCESS_TOKEN";

@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DURABLE_QUEUE_MAX_LIMITS } from "@hobo/core";
+import { instantiateBindleQueueAsync } from "@hobo/runtime-core/bindle-queue-component";
 import { createRivetDurableQueueActor } from "@hobo/runtime-rivet";
 import { setup } from "rivetkit";
 import { setupTest } from "rivetkit/test";
@@ -84,6 +87,22 @@ for (const stream of [engine.stdout, engine.stderr]) {
 	});
 }
 const engineDone = once(engine, "exit");
+async function shutdownWithin(name, action) {
+	let timer;
+	try {
+		await Promise.race([
+			action(),
+			new Promise((_resolve, reject) => {
+				timer = setTimeout(
+					() => reject(new Error(`${name} shutdown timed out`)),
+					5000,
+				);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 const callbacks = [];
 const limits = {
@@ -138,7 +157,39 @@ const app = createRivetHttpWitQueueApplication({
 				attributes: [{ key: "kind", value: "example" }],
 			},
 		});
-		return Response.json(result);
+		const directory = process.env.HOBO_QUEUE_COMPONENT_DIR;
+		if (!directory) throw new Error("queue component directory missing");
+		const { instantiate } = await import(
+			pathToFileURL(join(directory, "probe.js")).href
+		);
+		const factory = (imports) =>
+			instantiate(
+				async (name) =>
+					WebAssembly.compile(await readFile(join(directory, name))),
+				imports,
+			);
+		const digest = `sha256:${createHash("sha256")
+			.update(await readFile(join(directory, "..", "queue.wasm")))
+			.digest("hex")}`;
+		const component = {
+			digest,
+			imports: ["hobo:queue/queue@0.1.0"],
+			instantiate: factory,
+		};
+		const started = await instantiateBindleQueueAsync(host, {
+			component,
+			verify: (candidate, actual) =>
+				candidate.digest === digest &&
+				candidate.instantiate === factory &&
+				actual === host,
+		});
+		if (started.status !== "started")
+			throw new Error(`queue component startup ${started.status}`);
+		const instance = started.value;
+		return Response.json({
+			...result,
+			component: await instance.run(BigInt(expiresAtMs)),
+		});
 	},
 });
 const registry = setup({
@@ -163,8 +214,15 @@ try {
 	runningClient = client;
 	const web = client.web.getOrCreate(["tenant-a"]);
 	const response = await web.fetch("/");
-	if (response.status !== 200 || (await response.json()).tag !== "committed")
-		throw new Error("HTTP application did not enqueue through the Rivet queue");
+	const responseBody = await response.json();
+	if (
+		response.status !== 200 ||
+		responseBody.tag !== "committed" ||
+		responseBody.component !== "invalid-request:committed:component-job"
+	)
+		throw new Error(
+			`HTTP application or component did not enqueue through the Rivet queue: ${JSON.stringify(responseBody)}`,
+		);
 	const denied = await client.web.getOrCreate(["tenant-b"]).fetch("/");
 	if (denied.status !== 403)
 		throw new Error("HTTP actor accepted another tenant");
@@ -183,16 +241,26 @@ try {
 	const revoked = await web.fetch("/");
 	if (revoked.status === 200)
 		throw new Error("revoked queue scope remained available");
-	process.stdout.write("rivet-http-wit-queue-live-ok");
 } catch (error) {
 	process.stderr.write(`Rivet engine log:\n${engineLog}\n`);
 	throw error;
 } finally {
-	for (const callback of callbacks) await callback();
-	await registry.shutdown();
-	if (engine.exitCode === null && engine.signalCode === null)
-		engine.kill("SIGTERM");
-	const timer = setTimeout(() => engine.kill("SIGKILL"), 5000);
-	await engineDone;
-	clearTimeout(timer);
+	try {
+		for (const callback of callbacks)
+			await shutdownWithin("test context", () => callback());
+		await shutdownWithin("registry", () => registry.shutdown());
+	} finally {
+		if (engine.exitCode === null && engine.signalCode === null)
+			engine.kill("SIGTERM");
+		const timer = setTimeout(() => engine.kill("SIGKILL"), 5000);
+		await engineDone;
+		clearTimeout(timer);
+	}
 }
+
+await new Promise((resolve, reject) =>
+	process.stdout.write("rivet-http-wit-queue-live-ok", (error) =>
+		error ? reject(error) : resolve(),
+	),
+);
+process.exit(0);

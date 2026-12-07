@@ -94,11 +94,11 @@ it.each([
 		const { default: timedWriter } = await import(
 			"./fixtures/cloudflare-kv-writer-app.js"
 		);
-		await expect(
-			timedWriter.fetch(request, { HOBO_RESOURCE_0: { fetch } }),
-		).rejects.toMatchObject({
-			code: "KV_MUTATION_OUTCOME_UNKNOWN",
+		const response = await timedWriter.fetch(request, {
+			HOBO_RESOURCE_0: { fetch },
 		});
+		expect(response.status).toBe(503);
+		expect(await response.text()).toBe("denied");
 	} finally {
 		timer.mockRestore();
 	}
@@ -279,14 +279,15 @@ it("retires a late service response and keeps a mutation outcome unknown", async
 				HOBO_RESOURCE_0: { fetch },
 			},
 		);
-		const observed = expect(pending).rejects.toMatchObject({
-			code: "KV_MUTATION_OUTCOME_UNKNOWN",
-		});
+		const observed = pending.then(async (response) => ({
+			status: response.status,
+			body: await response.text(),
+		}));
 		for (let tick = 0; tick < 100 && fetch.mock.calls.length === 0; tick++)
 			await Promise.resolve();
 		expect(fetch).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(10_000);
-		await observed;
+		expect(await observed).toEqual({ status: 503, body: "unknown" });
 		finish(
 			new Response(
 				new ReadableStream<Uint8Array>({
@@ -317,11 +318,14 @@ it("retires an error response body while preserving mutation uncertainty", async
 				{ status: 502 },
 			),
 	);
-	await expect(
-		writer.fetch(new Request("https://application.test/"), {
+	const response = await writer.fetch(
+		new Request("https://application.test/"),
+		{
 			HOBO_RESOURCE_0: { fetch },
-		}),
-	).rejects.toMatchObject({ code: "KV_MUTATION_OUTCOME_UNKNOWN" });
+		},
+	);
+	expect(response.status).toBe(503);
+	expect(await response.text()).toBe("unknown");
 	expect(cancellations).toBe(1);
 	expect(fetch).toHaveBeenCalledTimes(1);
 });

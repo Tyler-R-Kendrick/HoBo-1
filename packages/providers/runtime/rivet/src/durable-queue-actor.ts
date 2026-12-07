@@ -276,37 +276,41 @@ export function createRivetDurableQueueActor(
 	return binding;
 }
 
+type HostResult<K extends keyof DurableQueueWitHost> = Promise<
+	Awaited<ReturnType<DurableQueueWitHost[K]>>
+>;
+
 function defineQueueActor(
 	invoke: <K extends keyof DurableQueueWitHost>(
 		context: RivetDurableQueueContext,
 		method: K,
 		...args: Parameters<DurableQueueWitHost[K]>
-	) => Promise<Awaited<ReturnType<DurableQueueWitHost[K]>>>,
+	) => HostResult<K>,
 ) {
 	return actor({
 		db: db({ onMigrate: async () => {} }),
 		actions: {
-			limits: (context) => invoke(context, "limits"),
+			limits: (context): HostResult<"limits"> => invoke(context, "limits"),
 			enqueue: (
 				context,
 				input: Parameters<DurableQueueWitHost["enqueue"]>[0],
-			) => invoke(context, "enqueue", input),
+			): HostResult<"enqueue"> => invoke(context, "enqueue", input),
 			dequeue: (
 				context,
 				input: Parameters<DurableQueueWitHost["dequeue"]>[0],
-			) => invoke(context, "dequeue", input),
+			): HostResult<"dequeue"> => invoke(context, "dequeue", input),
 			complete: (
 				context,
 				input: Parameters<DurableQueueWitHost["complete"]>[0],
-			) => invoke(context, "complete", input),
+			): HostResult<"complete"> => invoke(context, "complete", input),
 			release: (
 				context,
 				input: Parameters<DurableQueueWitHost["release"]>[0],
-			) => invoke(context, "release", input),
+			): HostResult<"release"> => invoke(context, "release", input),
 			extendLease: (
 				context,
 				input: Parameters<DurableQueueWitHost["extendLease"]>[0],
-			) => invoke(context, "extendLease", input),
+			): HostResult<"extendLease"> => invoke(context, "extendLease", input),
 		},
 	});
 }

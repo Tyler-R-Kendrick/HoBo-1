@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import { SecretValue } from "@hobo/manifest-bindings";
 import { PackError, type ProcessRunner } from "@hobo/packs-framework";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import { describe, it } from "vitest";
-
 import {
 	buildPgDumpArgv,
 	buildPgDumpMigrationPlan,
@@ -13,7 +13,6 @@ import {
 	parsePostgresIdentifier,
 	runPostgresCommand,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import { SUPERUSER_REF } from "./harness.js";
 
 const PASSWORD_REF = parseSecretRef(SUPERUSER_REF).ref;

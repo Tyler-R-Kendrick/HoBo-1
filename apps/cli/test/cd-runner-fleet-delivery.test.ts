@@ -1,3 +1,36 @@
+// HoBo's runner fleet delivered by its own @hobo/cd, end to end and offline
+// (packages/ci-gh-actions/deploy/runner-fleet/README.md).
+//
+// 1. The BUILT binary against the repository's real delivery module: the
+//    agent enrolls by double opt-in, the fleet's Placement is decidable
+//    (its declared Rail approves the fleet's provider), and `agent run` on a
+//    box worker registers the runner-host realizer with the worker's job
+//    ports and runs its loop, and so does a local runner whose controller
+//    is a supervised process (its runner presence read from its state
+//    directory).
+// 2. In process, on the durable SQLite journal, the same records in JSON
+//    form, a Station composed by `openCdRuntime` and an agent composed the
+//    way `agent run` composes it (its job ports read from a fake box
+//    worker's data directory), over a loopback transport to the Station's
+//    own feed (real SVID + DPoP): placement decide, a PROGRESSIVE_PER_GROUP
+//    fan-out over the pilot group that defers an unready host, a converge
+//    that swaps the controller digest, and a failed verify that restores it.
+//
+// 3. The fan-out end to end through the composed PromotionService, over a
+//    pilot (the box) and a fleet-ring host: the pilot's promotion is
+//    admitted (lineage from the recorded placement decision, the aggregate
+//    gate within the Rail's max_fanout_camps and the Station budget), and
+//    Matching plans the Freight its source discovered with the fleet's
+//    declared Bindle on the runner-host offering, so the promotion writes
+//    the box's Set with the Freight's image on its runner-host row. The
+//    agent converges it, the Station's runner-host suite verifies it from
+//    the agent's own report, the pilot qualifies and the fleet group starts.
+//    A version that fails verify is restored by the agent, swapped to once
+//    only, and halts the fan-out before the fleet group.
+//
+// Legs 2 and the process host adopt a host's first Set (what it runs today)
+// through the desired-state ledger: a fresh host is not placed until its
+// agent has reported, and it reports against a Set.
 import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -66,7 +99,7 @@ import {
 } from "@hobo/fleet-core";
 import { mintDpopProof } from "@hobo/fleet-core/keys";
 import { createTestAuthority } from "@hobo/fleet-core/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { agentRealizer } from "../src/cd-agent.js";
 import {
 	CD_RUNNER_HOST_ENV,
@@ -81,12 +114,13 @@ import {
 import { agentReconciler, openCdRuntime } from "../src/cd-runtime.js";
 import { openCdStore } from "../src/cd-store.js";
 import { isJsonArray, isJsonObject } from "../src/json.js";
+import { startTlsWorld } from "./evals/support/tls-world.js";
 import {
 	digestOf,
 	imageAt,
 	runnerHostResolvedSet,
 } from "./fixtures/runner-host-fake.js";
-import { agentRunDuration, slow } from "./support/slow.js";
+import { slow } from "./support/slow.js";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const REPO = join(PACKAGE, "..", "..");
@@ -95,11 +129,15 @@ const MODULE = join(
 	REPO,
 	"packages/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
 );
-const AGENT_RUN_MS = agentRunDuration();
+const AGENT_STOP_BACKSTOP_MS = slow(60_000);
 // SAFETY: the runner fleet's Camp id for host `box` (hobo-ci-runners/<host id>).
 const BOX = "hobo-ci-runners/box" as CampId;
 const FLEET = "hobo-ci-runner-fleet";
-
+/**
+ * Recorded OCI image manifests the fake registry serves: each image's digest
+ * is the sha256 of its manifest bytes, so Freight ingest verifies it at its
+ * coordinate exactly as it would against GHCR.
+ */
 const MANIFESTS = new Map(
 	["previous", "target", "broken"].map((release) => {
 		const body = JSON.stringify({
@@ -120,6 +158,7 @@ const PREVIOUS = imageOf("previous");
 const TARGET = imageOf("target");
 const BROKEN = imageOf("broken");
 
+/** A registry that serves only the recorded manifests (offline). */
 const registry: HttpTransport = async (request) => {
 	for (const body of MANIFESTS.values()) {
 		const digest = `sha256:${createHash("sha256").update(body).digest("hex")}`;
@@ -144,19 +183,43 @@ const AGENT_CONFIG = {
 	credentialRef: "owner://HOBO_CI_GHCR_READ_TOKEN",
 };
 
-const dirs: string[] = [];
-afterEach(async () => {
-	for (const dir of dirs.splice(0))
-		await rm(dir, { recursive: true, force: true });
-});
-async function freshDir(): Promise<string> {
+async function stationFeed() {
+	let reached = () => {};
+	let contacted = false;
+	const firstRequest = new Promise<void>((resolve) => {
+		reached = resolve;
+	});
+	const world = await startTlsWorld({
+		"station.invalid": (_request, response) => {
+			contacted = true;
+			reached();
+			response.writeHead(503).end();
+		},
+	});
+	return {
+		firstRequest,
+		contacted: () => contacted,
+		env: {
+			HTTPS_PROXY: world.proxyUrl,
+			HTTP_PROXY: world.proxyUrl,
+			NO_PROXY: "",
+			NODE_EXTRA_CA_CERTS: world.caBundle,
+		},
+		close: () => world.close(),
+	};
+}
+
+async function freshDir(
+	onFinished: typeof onTestFinished = onTestFinished,
+): Promise<string> {
 	const dir = await mkdtemp(join(tmpdir(), "cd-runner-fleet-"));
-	dirs.push(dir);
+	onFinished(() => rm(dir, { recursive: true, force: true }));
 	return dir;
 }
 
 type AgentKeys = Readonly<{ privateJwk: JsonObject; publicJwk: JsonObject }>;
 
+/** An agent key pair: the private JWK stays with the agent, the public one enrolls. */
 function agentKeys(): AgentKeys {
 	const { privateKey, publicKey } = generateKeyPairSync("ec", {
 		namedCurve: "P-256",
@@ -259,6 +322,7 @@ type Envelope = Readonly<{
 	data?: JsonObject;
 }>;
 
+/** Use an isolated project while loading the repository's real delivery module. */
 function deploy(
 	home: string,
 	argv: readonly string[],
@@ -274,6 +338,7 @@ function deploy(
 					PATH: process.env.PATH ?? "",
 					HOME: home,
 					HOBO_HOME: home,
+					TMPDIR: home,
 					NODE_NO_WARNINGS: "1",
 					HOBO_CD_TOPOLOGY: MODULE,
 					...env,
@@ -300,11 +365,16 @@ function deploy(
 	});
 }
 
+/**
+ * `hobo deploy agent run … --json` of the built binary, stopped with SIGTERM
+ * after `ms` unless it exits first (a refusal exits at once).
+ */
 function runAgentFor(
 	home: string,
 	argv: readonly string[],
 	env: Readonly<Record<string, string>>,
 	ms: number,
+	ready?: Promise<void>,
 ): Promise<Envelope & { exitedEarly: boolean }> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(
@@ -316,6 +386,7 @@ function runAgentFor(
 					PATH: process.env.PATH ?? "",
 					HOME: home,
 					HOBO_HOME: home,
+					TMPDIR: home,
 					NODE_NO_WARNINGS: "1",
 					...env,
 				},
@@ -325,10 +396,13 @@ function runAgentFor(
 		let stdout = "";
 		let stderr = "";
 		let exitedEarly = true;
-		const timer = setTimeout(() => {
+		const stop = () => {
+			if (child.exitCode !== null || child.signalCode !== null) return;
 			exitedEarly = false;
 			child.kill("SIGTERM");
-		}, ms);
+		};
+		const timer = setTimeout(stop, ms);
+		void ready?.then(stop);
 		child.stdout.on("data", (chunk: Buffer) => {
 			stdout += chunk.toString();
 		});
@@ -347,6 +421,7 @@ function runAgentFor(
 	});
 }
 
+/** A member of an envelope or event body, by path (array members by index). */
 function pick(
 	value: JsonValue | undefined,
 	...path: string[]
@@ -360,6 +435,8 @@ function pick(
 	return at;
 }
 
+// The built-binary legs need `pnpm --filter @hobo/hobo build`. Outside CI a
+// missing binary skips them; in CI it fails loudly instead of passing empty.
 it.runIf(Boolean(process.env.CI) && !existsSync(BIN))(
 	"the built binary the runner fleet's binary legs run is present in CI",
 	() => {
@@ -369,65 +446,21 @@ it.runIf(Boolean(process.env.CI) && !existsSync(BIN))(
 	},
 );
 
-describe.skipIf(!existsSync(BIN))(
-	"the runner fleet through the built binary",
-	{ timeout: slow(Math.max(180_000, AGENT_RUN_MS * 2 + 60_000)) },
-	() => {
-		it("refuses agent enrollment without a fleet authority and a token on the command line, and decides the fleet's Placement fail-closed", async () => {
-			const home = await freshDir();
-			const applied = await deploy(home, [
-				"pipeline",
-				"apply",
-				"--file",
-				MODULE,
-			]);
-			expect(applied.ok, applied.message).toBe(true);
-
-			const token = await deploy(home, [
-				"agent",
-				"token",
-				"--camp-set",
-				FLEET,
-				"--camp",
-				BOX,
-			]);
-			expect(token.ok).toBe(false);
-			expect(token.code).toBe("fleet-unavailable");
-
-			const decided = await deploy(home, [
-				"placement",
-				"decide",
-				FLEET,
-				"--pipeline",
-				FLEET,
-				"--node",
-				"fleet",
-				"--station",
-				"local",
-			]);
-			expect(decided.ok).toBe(false);
-			expect(decided.code).toBe("placement-unsatisfiable");
-
-			const camps = join(home, "camps-only.json");
-			const hosts = parseRunnerHosts(
-				await readFile(
-					join(
-						REPO,
-						"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
-					),
-					"utf8",
-				),
-			);
-			if (!hosts.ok) throw new Error("hosts.json does not parse");
-			await writeFile(
-				camps,
-				JSON.stringify({
-					camps: runnerFleetTopology(hosts.value, { stationId: "" }),
-				}),
-			);
-			const railless = await deploy(
-				home,
-				[
+describe
+	.skipIf(!existsSync(BIN))
+	.concurrent(
+		"the runner fleet through the built binary",
+		{ timeout: slow(180_000) },
+		() => {
+			it("refuses agent enrollment without a fleet authority and a token on the command line, and decides the fleet's Placement fail-closed", async ({
+				onTestFinished,
+			}) => {
+				const [home, tokenHome, raillessHome] = await Promise.all([
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+				]);
+				const decideArgs = [
 					"placement",
 					"decide",
 					FLEET,
@@ -437,77 +470,145 @@ describe.skipIf(!existsSync(BIN))(
 					"fleet",
 					"--station",
 					"local",
-				],
-				{ HOBO_CD_TOPOLOGY: camps },
-			);
-			expect(railless.code).toBe("rail-providers-unknown");
-		});
+				];
+				const camps = join(raillessHome, "camps-only.json");
+				const hosts = parseRunnerHosts(
+					await readFile(
+						join(
+							REPO,
+							"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
+						),
+						"utf8",
+					),
+				);
+				if (!hosts.ok) throw new Error("hosts.json does not parse");
+				await writeFile(
+					camps,
+					JSON.stringify({
+						camps: runnerFleetTopology(hosts.value, { stationId: "" }),
+					}),
+				);
+				const applyThen = (where: string, next: () => Promise<Envelope>) =>
+					deploy(where, ["pipeline", "apply", "--file", MODULE]).then(
+						async (applied) => [applied, await next()] as const,
+					);
+				const [[applied, decided], [tokenApplied, token], [, railless]] =
+					await Promise.all([
+						applyThen(home, () => deploy(home, decideArgs)),
+						applyThen(tokenHome, () =>
+							deploy(tokenHome, [
+								"agent",
+								"token",
+								"--camp-set",
+								FLEET,
+								"--camp",
+								BOX,
+							]),
+						),
+						applyThen(raillessHome, () =>
+							deploy(raillessHome, decideArgs, { HOBO_CD_TOPOLOGY: camps }),
+						),
+					]);
+				expect(tokenApplied.ok, tokenApplied.message).toBe(true);
+				expect(applied.ok, applied.message).toBe(true);
 
-		it("agent run on a box worker wires the worker's job ports and runs, and so does a local runner", async () => {
-			const home = await freshDir();
-			const keys = agentKeys();
-			const keyFile = join(home, "agent.jwk.json");
-			const svidFile = join(home, "agent.svid");
-			const config = join(home, "agent.runner-host.json");
-			const workerDir = join(home, "worker");
-			await mkdir(workerDir);
-			await writeFile(keyFile, JSON.stringify(keys.privateJwk));
-			await writeFile(svidFile, "");
-			await writeFile(
-				config,
-				JSON.stringify({
-					...AGENT_CONFIG,
-					worker: { database: join(workerDir, "worker.sqlite") },
-				}),
-			);
-			const argv = [
-				"agent",
-				"run",
-				"--feed",
-				"https://station.invalid/v1/cd/",
-				"--reconciler",
-				"rec_box",
-				"--key-file",
-				keyFile,
-				"--svid-file",
-				svidFile,
-				"--camp",
-				BOX,
-			];
-			const without = await deploy(home, argv);
-			expect(without.code).toBe("compose-realizer-missing");
+				expect(token.ok).toBe(false);
+				expect(token.code, token.message).toBe("fleet-unavailable");
 
-			const runner = await runAgentFor(
-				home,
-				argv.slice(2),
-				{ HOBO_CD_TOPOLOGY: MODULE, [CD_RUNNER_HOST_ENV]: config },
-				AGENT_RUN_MS,
-			);
-			expect(runner.exitedEarly, runner.message).toBe(false);
-			expect(runner.ok, runner.message).toBe(true);
-			expect(pick(runner.data, "reconcilerId")).toBe("rec_box");
+				expect(decided.ok).toBe(false);
+				expect(decided.code).toBe("placement-unsatisfiable");
 
-			await writeFile(
-				config,
-				JSON.stringify({
-					...AGENT_CONFIG,
-					hostKind: "developer-device",
-					worker: { directory: workerDir },
-					controller: { mode: "process", releases: join(home, "releases") },
-				}),
-			);
-			const local = await runAgentFor(
-				home,
-				argv.slice(2),
-				{ HOBO_CD_TOPOLOGY: MODULE, [CD_RUNNER_HOST_ENV]: config },
-				AGENT_RUN_MS,
-			);
-			expect(local.exitedEarly, local.message).toBe(false);
-			expect(local.ok, local.message).toBe(true);
-		});
-	},
-);
+				expect(railless.code).toBe("rail-providers-unknown");
+			});
 
+			it("agent run on a box worker wires the worker's job ports and runs, and so does a local runner", async ({
+				onTestFinished,
+			}) => {
+				const home = await freshDir(onTestFinished);
+				const keys = agentKeys();
+				const keyFile = join(home, "agent.jwk.json");
+				const svidFile = join(home, "agent.svid");
+				const config = join(home, "agent.runner-host.json");
+				const workerDir = join(home, "worker");
+				await mkdir(workerDir);
+				await writeFile(keyFile, JSON.stringify(keys.privateJwk));
+				await writeFile(svidFile, "");
+				await writeFile(
+					config,
+					JSON.stringify({
+						...AGENT_CONFIG,
+						worker: { database: join(workerDir, "worker.sqlite") },
+					}),
+				);
+				const argv = [
+					"agent",
+					"run",
+					"--feed",
+					"https://station.invalid/v1/cd/",
+					"--reconciler",
+					"rec_box",
+					"--key-file",
+					keyFile,
+					"--svid-file",
+					svidFile,
+					"--camp",
+					BOX,
+				];
+				const localConfig = join(home, "agent.local-runner.json");
+				await writeFile(
+					localConfig,
+					JSON.stringify({
+						...AGENT_CONFIG,
+						hostKind: "developer-device",
+						worker: { directory: workerDir },
+						controller: { mode: "process", releases: join(home, "releases") },
+					}),
+				);
+				const [boxFeed, localFeed, boxHome, localHome] = await Promise.all([
+					stationFeed(),
+					stationFeed(),
+					freshDir(onTestFinished),
+					freshDir(onTestFinished),
+				]);
+				const [without, runner, local] = await Promise.all([
+					deploy(home, argv),
+					runAgentFor(
+						boxHome,
+						argv.slice(2),
+						{
+							HOBO_CD_TOPOLOGY: MODULE,
+							[CD_RUNNER_HOST_ENV]: config,
+							...boxFeed.env,
+						},
+						AGENT_STOP_BACKSTOP_MS,
+						boxFeed.firstRequest,
+					).finally(boxFeed.close),
+					runAgentFor(
+						localHome,
+						argv.slice(2),
+						{
+							HOBO_CD_TOPOLOGY: MODULE,
+							[CD_RUNNER_HOST_ENV]: localConfig,
+							...localFeed.env,
+						},
+						AGENT_STOP_BACKSTOP_MS,
+						localFeed.firstRequest,
+					).finally(localFeed.close),
+				]);
+				expect(without.code).toBe("compose-realizer-missing");
+				expect(runner.exitedEarly, runner.message).toBe(false);
+				expect(runner.ok, runner.message).toBe(true);
+				expect(pick(runner.data, "reconcilerId")).toBe("rec_box");
+				expect(boxFeed.contacted()).toBe(true);
+
+				expect(local.exitedEarly, local.message).toBe(false);
+				expect(local.ok, local.message).toBe(true);
+				expect(localFeed.contacted()).toBe(true);
+			});
+		},
+	);
+
+/** A loopback "HTTPS" transport into the Station's own delivery feed. */
 function loopback(
 	handle: (
 		request: Parameters<HttpTransport>[0] & object,
@@ -528,6 +629,15 @@ function loopback(
 	};
 }
 
+/**
+ * The in-process fleet: a Station composed by `openCdRuntime` over the
+ * durable SQLite journal and the delivery module's records, each host's
+ * agent enrolled by double opt-in and composed the way `agent run` composes
+ * it (its job ports read from a fake worker's data directory), over a
+ * loopback transport to the Station's own feed. The declared hosts are
+ * hosts.json's, plus `fleetHosts` (each in the `fleet` ring, as a mesh
+ * node). Every host shares one clock: an agent's sleep advances them all.
+ */
 async function openFleet(
 	extra: Partial<Parameters<typeof openCdRuntime>[0]> = {},
 	fleetHosts: readonly string[] = [],
@@ -555,7 +665,7 @@ async function openFleet(
 		]),
 	);
 	if (!hosts.ok) throw new Error(hosts.problems.join("; "));
-
+	// Each host's worker data directory, as its controller mounts it.
 	const boxes = new Map<
 		CampId,
 		Readonly<{
@@ -598,7 +708,7 @@ async function openFleet(
 	const clock = boxes.get(BOX)?.host;
 	if (!clock) throw new Error("hosts.json declares no box");
 	const now = () => clock.nowMs;
-
+	/** Advance the shared clock; each host's worker beats its advert. */
 	async function advance(ms: number) {
 		for (const { host } of boxes.values()) {
 			host.nowMs += ms;
@@ -608,7 +718,9 @@ async function openFleet(
 	const delivery = runnerFleetDelivery(hosts.value, {
 		repository: "Hobo-Labs/HoBo",
 	});
-
+	// The delivery module's exports as data (records, Camps and the
+	// Rail), as a plain ES module: the .ts module itself loads through
+	// tsx, whose state is process-wide (see cd-topology-files.test.ts).
 	const module = join(home, "hobo.delivery.mjs");
 	const exports = {
 		...delivery,
@@ -624,7 +736,8 @@ async function openFleet(
 			.join("\n"),
 	);
 	const env = { HOBO_HOME: home };
-
+	// Every accepted report's health ingest must succeed; a failure is
+	// reported here, never dropped.
 	const ingestErrors: Error[] = [];
 	const fleet = await runnerFleetAuthority(now);
 	const opened = await openCdRuntime({
@@ -655,6 +768,10 @@ async function openFleet(
 		);
 		expect(applied.ok, applied.message).toBe(true);
 
+		// One agent per host, enrolled by double opt-in and composed as
+		// `agent run` composes it on that host: the job ports are its own,
+		// read from the worker's data directory; only the container engine
+		// is the fake's.
 		const agents = new Map<
 			CampId,
 			Readonly<{
@@ -748,7 +865,7 @@ async function openFleet(
 		}
 
 		const ops = operator("ops-alice");
-
+		// Inventory scans the journal from where it starts (cold start).
 		await station.cd.inventory.tick(ops);
 
 		async function recordFreight(image: string) {
@@ -757,7 +874,9 @@ async function openFleet(
 					manifest: fromJson(FreightManifestRecordSchema, {
 						schemaVersion: "hobo.freight-manifest/v1",
 						bindle: FLEET,
-
+						// Ingested by hand, not discovered by the fleet's source:
+						// no declaration is stored under it, so promotion cannot
+						// plan it and the legs that use it write the Set directly.
 						declarationHash: `sha256:${createHash("sha256").update(`${FLEET}@${image}`).digest("hex")}`,
 						artifacts: [
 							{
@@ -775,7 +894,12 @@ async function openFleet(
 			if (!recorded.ok) throw new Error(recorded.reasons[0]?.message);
 			return recorded.value;
 		}
-
+		/**
+		 * One image version as the fleet's source discovers it: its Freight
+		 * names the applied source by its definition digest (the source has
+		 * no declaration member), which is what lets the Station plan it with
+		 * the fleet's declared Bindle.
+		 */
 		async function discoverFreight(image: string) {
 			const source = (await station.cd.sources.list()).find(
 				(entry) => entry.name === RUNNER_IMAGE_SOURCE,
@@ -806,7 +930,9 @@ async function openFleet(
 			if (!recorded.ok) throw new Error(recorded.reasons[0]?.message);
 			return recorded.value;
 		}
-
+		// The Set adopting what a host runs today, written through the
+		// desired-state ledger directly (a fresh host is not placed until
+		// its agent has reported, and it reports against a Set).
 		async function setFor(
 			image: string,
 			deltaId: string,
@@ -896,6 +1022,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			setFor,
 		} = fleet;
 		try {
+			// Before the agent's first report the box was never contacted: it
+			// carries the automatic unreachable taint and is not placed.
 			const unplaced = await station.cd.placement.decide(
 				{
 					placement: FLEET,
@@ -910,6 +1038,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				"placement-unsatisfiable",
 			);
 
+			// Baseline: the digest the box runs today, adopted as its first Set.
 			const baseline = await recordFreight(PREVIOUS);
 			await setFor(PREVIOUS, "delta_e2e_baseline", baseline.freightId);
 			const adopted = await agent.reconcileOnce(BOX, agentCtx);
@@ -927,6 +1056,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				),
 			).toBe(true);
 
+			// Placement decides the fleet: the box, in the pilot group.
 			const decided = await station.cd.placement.decide(
 				{
 					placement: FLEET,
@@ -944,6 +1074,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				decided.value.groups.find((g) => g.name === "pilot")?.campIds,
 			).toEqual([BOX]);
 
+			// An unready report taints the box NO_PLACE (as the feed's ingest
+			// does for an agent's report whose advert expired).
 			const ingest = (ready: boolean) =>
 				ingestRunnerHostHealth({
 					inventory: station.cd.inventory,
@@ -974,6 +1106,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				});
 			expect(await ingest(false)).toEqual({ ingested: true, ready: false });
 
+			// A PROGRESSIVE_PER_GROUP fan-out of new Freight over the decision:
+			// the mandatory pilot group runs first, one host in flight.
 			const freight = await recordFreight(TARGET);
 			const pipeline = await station.cd.pipelines.get(FLEET);
 			const node = pipeline?.nodes.find((n) => n.name === "fleet");
@@ -1008,18 +1142,24 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 						});
 				return out;
 			};
-
+			// The unready pilot host is deferred at its turn, not requested.
 			await station.cd.fanout.tick(ops);
 			expect((await progressed())[0]).toEqual({
 				campId: BOX,
 				outcome: "deferred",
 				code: "camp-tainted",
 			});
-
+			// Ready again: the taint clears and the pilot's one host is
+			// requested on the next tick (max concurrency 1).
 			expect(await ingest(true)).toEqual({ ingested: true, ready: true });
 			await station.cd.fanout.tick(ops);
 			expect((await progressed()).map((p) => p.outcome)).toContain("requested");
+			// What the requested promotion then does is the next test's subject
+			// (file comment, 3); this run's Freight was ingested by hand, not
+			// discovered by the fleet's source, so promotion cannot plan it and
+			// the legs below write the Set directly.
 
+			// The converge the pilot's promotion asks for: drain, swap by digest, verify.
 			const swapped = await setFor(
 				TARGET,
 				"delta_e2e_target",
@@ -1035,9 +1175,10 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			expect(host.calls).toEqual(
 				expect.arrayContaining([`pull ${TARGET}`, `stop ${PREVIOUS}`]),
 			);
-
+			// Admission was closed through the worker's marker and reopened.
 			expect(existsSync(worker.admissionPaused)).toBe(false);
 
+			// A failed verify restores the previous digest.
 			const broken = await recordFreight(BROKEN);
 			await setFor(BROKEN, "delta_e2e_broken", broken.freightId);
 			const blocked = await agent.reconcileOnce(BOX, agentCtx);
@@ -1050,7 +1191,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			);
 			const after = await station.cd.desired.status(BOX);
 			expect(ReconcileStatus[after?.status ?? 0]).toBe("BLOCKED");
-
+			// Restored and serving: the host is ready, so it is not tainted.
 			expect(
 				(await station.cd.inventory.status(BOX))?.taints.some(
 					(t) =>
@@ -1105,7 +1246,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 		};
 		const reconcile = (campId: CampId) =>
 			agentOf(campId).agent.reconcileOnce(campId, agentOf(campId).agentCtx);
-
+		/** The runner-host row of the Camp's current Set, as promotion wrote it. */
 		async function rowOf(campId: CampId) {
 			const current = await station.cd.desired.current(campId);
 			const resolved = current
@@ -1130,7 +1271,10 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 					});
 			return out;
 		}
-
+		/**
+		 * The Station's loop a minute at a time, every host's agent reporting
+		 * each minute (as `agent run` does), until `done` or 30 minutes.
+		 */
 		async function runMinutes(done: () => Promise<boolean>, stepMs = 60_000) {
 			for (let step = 0; step < 30 && !(await done()); step += 1) {
 				await advance(stepMs);
@@ -1139,7 +1283,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			}
 			expect(await done()).toBe(true);
 		}
-
+		/** One pass of the Station's tick loop (the steps `serve cd` runs). */
 		async function stationTick() {
 			await station.cd.inventory.tick(ops);
 			await station.cd.fanout.tick(ops);
@@ -1150,6 +1294,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			await station.cd.fanout.tick(ops);
 		}
 		try {
+			// Each host adopts what it runs today (no pull: already running).
 			const baseline = await recordFreight(PREVIOUS);
 			for (const campId of [BOX, MESH]) {
 				await setFor(
@@ -1185,6 +1330,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			if (!node?.fanout) throw new Error("the fleet node has no fan-out");
 			expect(RolloutStrategy[node.strategy]).toBe("ALL_AT_ONCE");
 
+			// New image Freight, the way the node takes it: from its source.
 			const target = await discoverFreight(TARGET);
 			const started = await station.cd.fanout.start(
 				{
@@ -1202,6 +1348,11 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			if (!started.ok) throw new Error(started.reasons[0]?.message);
 			const fanoutId = started.value.fanoutId;
 
+			// The pilot's turn: its promotion is admitted (lineage from the
+			// recorded decision, the aggregate gate within the Rail's cap and
+			// the Station budget) and Matching resolves the Freight into the
+			// box's Set: the runner-host row on the box's own provider, its
+			// image the Freight's, pinned by digest.
 			await stationTick();
 			await stationTick();
 			expect(budgetAsked).toContain(station.config.stationId);
@@ -1213,12 +1364,13 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			expect(pilot.row?.name).toBe("runner-controller");
 			expect(pilot.row?.realizationParameters).toEqual({ image: TARGET });
 			expect(pilot.match?.providerId).toBe("self-hosted");
-
+			// Only the pilot moves: the fleet group waits for it.
 			expect((await rowOf(MESH)).set?.freightId).toBe(baseline.freightId);
 			expect((await progressed(fanoutId)).map((p) => p.campId)).not.toContain(
 				MESH,
 			);
 
+			// The box's agent converges that Set: drain, swap by digest, verify.
 			const converged = await reconcile(BOX);
 			expect(ReconcileStatus[converged.status]).toBe("CONVERGED");
 			expect(converged.setId).toBe(pilot.set?.setId);
@@ -1227,6 +1379,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				expect.arrayContaining([`pull ${TARGET}`, `stop ${PREVIOUS}`]),
 			);
 
+			// Observed converged and held for the soak: the pilot qualifies,
+			// and the next group (the fleet ring) starts.
 			await runMinutes(async () =>
 				(await progressed(fanoutId)).some((p) => p.campId === MESH),
 			);
@@ -1250,6 +1404,12 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				),
 			);
 
+			// A version that fails verify: the pilot's promotion writes it,
+			// the agent swaps, sees it unhealthy and restores the previous
+			// digest, and does not swap to it again on its later passes. The
+			// BLOCKED report fails the pilot at once (no wait for the progress
+			// deadline), the compensation restores the host's previous Set, and
+			// the fleet group never starts.
 			const broken = await discoverFreight(BROKEN);
 			const halted = await station.cd.fanout.start(
 				{
@@ -1291,7 +1451,9 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				(p) => p.freightId === broken.freightId,
 			);
 			expect(failedPromotion).toBeDefined();
-
+			// The restore is a rollback to the previous Freight, and the host's
+			// desired Set is back on it: nothing is left pointing at the
+			// broken version.
 			expect(
 				promotionsOfBox.some(
 					(p) =>
@@ -1331,7 +1493,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			),
 		);
 		if (!hosts.ok) throw new Error("hosts.json does not parse");
-
+		// The fleet's delivery module with its controller releases published.
 		const delivery = runnerFleetDelivery(hosts.value, {
 			repository: "Hobo-Labs/HoBo",
 			releaseIndexBase: "https://releases.hobo.test/hobo-ci/",
@@ -1357,7 +1519,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				)
 				.join("\n"),
 		);
-
+		// What the release build publishes beside the index: one file per release.
 		const releases = join(home, "releases");
 		await mkdir(releases);
 		const bodies = ["export const v = 1;\n", "export const v = 2;\n"];
@@ -1401,13 +1563,16 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				{ file: module, format: "json" },
 			);
 			expect(applied.ok, applied.message).toBe(true);
-
+			// The applied source pairs the image with the releases.
 			const appliedSource = (await station.cd.sources.list()).find(
 				(entry) => entry.name === RUNNER_IMAGE_SOURCE,
 			);
 			expect(appliedSource?.assembly).toBe(AssemblyRule.SAME_VERSION);
 			expect(appliedSource?.subscriptions).toHaveLength(3);
 
+			// One version's Freight as the source assembles it: the image from
+			// GHCR (its manifest digest) and the worker release from the index
+			// (its bytes' digest, the bytes held in the artifact store).
 			const worker = subscription(RUNNER_RELEASE_ARTIFACTS.workerRelease);
 			const image = subscription("hobo-ci-worker");
 			async function recordVersion(index: number, release: string) {
@@ -1478,7 +1643,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				{ ...ops, principal: { kind: "user", id: "ops-bob" } },
 			);
 			expect(accepted.ok).toBe(true);
-
+			// The agent `agent run` composes on a process host: every port its
+			// own default (the supervisor's control files, the data directory).
 			const chosen = await agentRealizer({
 				simulate: false,
 				env: { [CD_RUNNER_HOST_ENV]: agentConfig },
@@ -1524,7 +1690,10 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 				principal: { kind: "service", id: `agent:${reconcilerId}` },
 				now,
 			};
-
+			// The Set each recorded Freight resolves to: its runner-host row's
+			// parameters come from the Freight's own artifacts, as promotion
+			// binds them (file comment, 3); applied directly here, since this
+			// leg's Freight is ingested by hand rather than source-discovered.
 			async function converge(index: number) {
 				const release = releaseDigests[index] ?? "";
 				const freight = await recordVersion(index, release);
@@ -1575,7 +1744,8 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			expect(host.running()).toEqual([releaseDigests[0]]);
 			const second = await converge(1);
 			expect(ReconcileStatus[second.observed.status]).toBe("CONVERGED");
-
+			// The host runs the release by its bytes' digest, not the image's
+			// manifest digest the same Freight carries.
 			expect(second.parameters.workerRelease).toBe(
 				`${RUNNER_RELEASE_ARTIFACTS.workerRelease}@${releaseDigests[1]}`,
 			);

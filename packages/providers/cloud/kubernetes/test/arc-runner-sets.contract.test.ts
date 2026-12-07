@@ -5,12 +5,6 @@ import type {
 	TransportRequest,
 	TransportResponse,
 } from "@hobo/core";
-import { describe, expect, it } from "vitest";
-import {
-	type ArcRunnerSetClient,
-	createArcRunnerSetClient,
-	KubernetesProviderError,
-} from "../src/index.js";
 import {
 	isJsonArray,
 	isJsonNumber,
@@ -19,7 +13,13 @@ import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "../src/json.js";
+} from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
+import {
+	type ArcRunnerSetClient,
+	createArcRunnerSetClient,
+	KubernetesProviderError,
+} from "../src/index.js";
 
 const API_SERVER_URL = "https://arc.cluster.example.test:6443";
 const TOKEN = "synthetic-arc-bearer-token-0123456789abcdef";

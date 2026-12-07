@@ -5,15 +5,13 @@ import {
 	TransportGuardError,
 } from "@hobo/core";
 import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
 	parseJsonObject,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
 
 type DeploymentState = "BUILDING" | "READY" | "ERROR" | "CANCELED";
 type DeploymentTarget = "preview" | "production";

@@ -29,10 +29,10 @@
 		"@hobo/runtime-componentize": "workspace:*",
 		"@hobo/core": "workspace:*",
 		"@hobo/patterns": "workspace:*",
-		"esbuild": "^0.25.0",
+		"esbuild": "0.28.1",
 		"ts-autocode-grounding": "workspace:*",
 		"ts-autocode-training": "workspace:*",
-		"typescript": "^5.9.3"
+		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
 		"@hobo/runtime-local": "workspace:*",
@@ -47,7 +47,7 @@
 		"@hobo/fleet-core": "workspace:*"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc -p tsconfig.oracles.json",
 		"lint": "biome check .",
 		"test": "pnpm run build && vitest run",

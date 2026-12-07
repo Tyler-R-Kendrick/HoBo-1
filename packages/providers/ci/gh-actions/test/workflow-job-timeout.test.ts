@@ -13,7 +13,7 @@ describe("workflowJobTimeoutMinutes", () => {
 	it("maps a matrix leg to its job's limit", () => {
 		expect(
 			workflowJobTimeoutMinutes(
-				"Publish GHCR images (tagged release) (hobo-cli)",
+				"Publish GHCR OCI images (tagged release) (hobo-cli)",
 			),
 		).toBe(20);
 		expect(

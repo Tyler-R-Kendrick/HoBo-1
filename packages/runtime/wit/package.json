@@ -18,6 +18,12 @@
 		"./wasi-keyvalue-store": {
 			"types": "./src/generated/local-services/interfaces/wasi-keyvalue-store.d.ts"
 		},
+		"./keyvalue": {
+			"types": "./src/generated/keyvalue-guest/interfaces/hobo-keyvalue-store.d.ts"
+		},
+		"./blobstore": {
+			"types": "./src/generated/blobstore-guest/interfaces/hobo-blobstore-store.d.ts"
+		},
 		"./wasi-blobstore": {
 			"types": "./src/generated/local-services/interfaces/wasi-blobstore-blobstore.d.ts"
 		},
@@ -35,7 +41,7 @@
 		"access": "public"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"codegen": "tsx scripts/generate-bindings.ts",
@@ -49,7 +55,7 @@
 		"@bytecodealliance/jco-transpile": "0.24.0",
 		"@types/node": "^22.15.29",
 		"componentize-qjs": "0.5.0",
-		"tsx": "^4.20.3",
+		"tsx": "^4.23.15",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.9"
 	}

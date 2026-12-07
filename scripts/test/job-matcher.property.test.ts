@@ -211,7 +211,7 @@ describe("job matcher conformance with PoolRouting.tla", () => {
 					(l) => l === "ubuntu-24.04" || l === "boat",
 				);
 				const heavy =
-					/emulator|docker|oci image|container|live data engines/iu.test(
+					/emulator|docker|oci image|container|live data engines|testcontainers|image|deps layer|strict v2 store|git tag|npm publish/iu.test(
 						job.name,
 					);
 				const old = NOW - job.createdAtMs >= 45_000;

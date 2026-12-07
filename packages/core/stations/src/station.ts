@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString } from "./json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	STATION_CONTRACT_VERSION,
 	STATION_SCHEMA_VERSION,

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import { PackError } from "@hobo/packs-framework";
 import { redactSecretRef } from "@hobo/secrets-locators";
 import { describe, it } from "vitest";
-
 import {
 	buildPostgresBinding,
 	POSTGRES_BINDING_PROFILE,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	CERTIFICATE_REF,
 	SUPERUSER_REF,

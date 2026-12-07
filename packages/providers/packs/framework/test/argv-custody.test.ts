@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import { describe, it } from "vitest";
-
 import {
 	assertArgvSafe,
 	assertArgvValue,
@@ -10,7 +10,6 @@ import {
 	type PackSecretCustodyPort,
 	type PackSecretScope,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 const SCOPE: PackSecretScope = {
 	packId: "pack.example.oci/v1",

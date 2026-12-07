@@ -15,19 +15,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
-import { describe, it } from "vitest";
-
-import { ttlShErrorForStatus } from "../src/errors.js";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
+} from "@hobo/core/json-value";
+import { describe, it } from "vitest";
+import { ttlShErrorForStatus } from "../src/errors.js";
 import { createTtlShImageReference, manifestPath } from "../src/reference.js";
 import {
 	createGuardedTransport,

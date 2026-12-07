@@ -129,7 +129,6 @@ const MANIFEST = {
 	owner: "hobo-labs",
 	repositoryPrefix: "ghcr.io/hobo-labs/hobo",
 	toolchainImageEnv: "HOBO_RELEASE_TOOLCHAIN_IMAGE",
-	defaultToolchainTag: "hobo-ci-worker:local",
 	images: ["hobo-cli", "hobo-codegen", "hobo-mcp", "hobo-site"].map(image),
 };
 
@@ -164,6 +163,7 @@ const BASE = {
 	"turbo.json": json(TURBO),
 	"deploy/release/oci-images.json": json(MANIFEST),
 	"mise.lock": "node 24\n",
+	"deploy/release/images/hobo-runtime/Dockerfile": "FROM scratch\n",
 	"packages/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
 		"FROM debian\n",
 	"packages/core/kernel/package.json": pkg("@hobo/core"),
@@ -253,6 +253,12 @@ describe("affected release OCI images", () => {
 			affected({
 				"packages/providers/ci/gh-actions/deploy/ci-runner/README.md":
 					"# docs\n",
+			}),
+		).toEqual([]);
+		expect(
+			affected({
+				"packages/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
+					"FROM debian:trixie\n",
 			}),
 		).toEqual([]);
 		expect(
@@ -455,7 +461,7 @@ describe("affected release OCI images", () => {
 
 	it.each([
 		"mise.lock",
-		"packages/providers/ci/gh-actions/deploy/ci-runner/Dockerfile",
+		"deploy/release/images/hobo-runtime/Dockerfile",
 		"scripts/release/build-release-oci-image.mts",
 		"scripts/lib/release-oci-disk-guard.mts",
 		"scripts/lib/runner-job-disk-prune.mts",

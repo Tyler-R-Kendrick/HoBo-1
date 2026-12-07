@@ -26,7 +26,6 @@ export type ReleaseOciManifest = {
 	owner: string;
 	repositoryPrefix: string;
 	toolchainImageEnv: string;
-	defaultToolchainTag: string;
 	images: ReleaseOciImage[];
 };
 

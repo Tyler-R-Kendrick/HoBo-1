@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 
 // The production ACP protocol-connector contract (HOBO-721). HoBo owns NO
 // agent SDK by design (sdk-contracts.md §Protocol connectors,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -16,9 +17,13 @@ import {
 	asText,
 	type JsonValue,
 } from "../ci/attestation.mts";
-import { evaluateExpression } from "../ci/attested-jobs.mts";
+import { HOSTED_RELAY_LABELS } from "../checks/lint-actions.ts";
+import { loadLanes } from "../ci/ci-lanes.mts";
 import { GIT_LOCATION_VARIABLES } from "../ci/local-attest.mts";
-import { anyPathMatchesReleaseHoboFilters } from "../lib/release-path-filters.mts";
+import {
+	anyPathMatchesReleaseHoboFilters,
+	loadReleasePathFilters,
+} from "../lib/release-path-filters.mts";
 import { workflowDocument } from "../lib/workflow-job-steps.mts";
 
 for (const name of GIT_LOCATION_VARIABLES) delete process.env[name];
@@ -34,6 +39,7 @@ type Job = Readonly<{
 	needs: readonly string[];
 	runsOn: string;
 	timeout: number;
+	with: Readonly<Record<string, string>>;
 	shards: readonly number[];
 	steps: readonly Step[];
 }>;
@@ -46,9 +52,14 @@ const readWorkflow = (name: string): Workflow => {
 	const text = readFileSync(`.github/workflows/${name}`, "utf8");
 	return { text, document: workflowDocument(text) };
 };
-const pr = readWorkflow("release-hobo-pr.yml");
 const train = readWorkflow("release-hobo.yml");
 const fabric = readWorkflow("hobo-ci.yml");
+const LANE = "scripts/ci/lanes/release-integration";
+const laneScript = readFileSync(`${LANE}.sh`, "utf8");
+const laneScopeScript = readFileSync(`${LANE}.scope.sh`, "utf8");
+const lane = loadLanes("scripts/ci/lanes").find(
+	(candidate) => candidate.id === "release-integration",
+);
 
 function step(value: JsonValue): Step {
 	const source = asObject(value);
@@ -77,6 +88,12 @@ function job(workflow: Workflow, id: string): Job {
 				: [needs],
 		runsOn: asText(source["runs-on"]) ?? "",
 		timeout: Number(source["timeout-minutes"]),
+		with: Object.fromEntries(
+			Object.entries(asObject(source.with) ?? {}).flatMap(([key, value]) => {
+				const text = asText(value);
+				return text === undefined ? [] : [[key, text]];
+			}),
+		),
 		shards: (
 			asList(asObject(asObject(source.strategy)?.matrix)?.shard) ?? []
 		).map((value) => Number(value)),
@@ -90,19 +107,10 @@ function namedStep(entry: Job, name: string): Step {
 	return found;
 }
 
-function trigger(workflow: Workflow, name: string): JsonValue {
-	const triggers = asObject(workflow.document.on);
-	assert.ok(
-		triggers && Object.hasOwn(triggers, name),
-		`missing trigger ${name}`,
-	);
-	const value = triggers[name];
-	assert.ok(value !== undefined, `trigger ${name} has no value`);
+function triggers(workflow: Workflow): Readonly<Record<string, JsonValue>> {
+	const value = asObject(workflow.document.on);
+	assert.ok(value, "missing triggers");
 	return value;
-}
-
-function jobName(workflow: Workflow, id: string): string | undefined {
-	return asText(asObject(asObject(workflow.document.jobs)?.[id])?.name);
 }
 
 const laneBuildDependencies = (
@@ -118,10 +126,18 @@ const laneBuildDependencies = (
 	return text?.endsWith("#build") ? [text.slice(0, -"#build".length)] : [];
 });
 
-const integrationJobs = [
-	["new workflow", pr, "release-integration"],
-	["release train", train, "release-hobo-integration"],
-] as const;
+const suites = [
+	"apps/cli/vitest.release-integration.config.ts",
+	"apps/cli/test/support/release-integration-test-files.ts",
+	"apps/cli/test/vercel-project.test.ts",
+	"apps/cli/test/evals/ceremony-explorer.eval.test.ts",
+	"apps/cli/test/evals/ceremony-explorer-expired.eval.test.ts",
+	"apps/cli/test/evals/ceremony-explorer-healthy.eval.test.ts",
+	"apps/cli/test/evals/ceremony-explorer-unavailable.eval.test.ts",
+	"apps/cli/test/evals/support/ceremony-explorer.ts",
+	"apps/cli/test/cd-runner-fleet-delivery.test.ts",
+	"apps/cli/test/cd-md-examples.test.ts",
+];
 
 function git(cwd: string, ...args: string[]): string {
 	const run = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -135,7 +151,7 @@ function copy(root: string, path: string, contents?: string): void {
 	writeFileSync(target, contents ?? readFileSync(path, "utf8"));
 }
 
-function scopeRepository() {
+function scopeRepository(changed = "README.md") {
 	const root = mkdtempSync(join(tmpdir(), "hobo-release-scope-"));
 	git(root, "init", "-q", "-b", "main");
 	git(root, "config", "user.email", "test@example.invalid");
@@ -146,6 +162,7 @@ function scopeRepository() {
 		"scripts/ci/affected-lanes.mts",
 		"scripts/lib/read-stdin.mts",
 		"scripts/lib/workspace-packages.mts",
+		`${LANE}.scope.sh`,
 	])
 		copy(root, path);
 	copy(
@@ -155,408 +172,263 @@ function scopeRepository() {
 	);
 	copy(root, "apps/cli/package.json", '{"name":"@hobo/cli"}\n');
 	for (const path of [
-		".github/workflows/release-hobo-pr.yml",
+		`${LANE}.sh`,
+		`${LANE}.json`,
 		"scripts/test/release-integration-job.test.ts",
-		"apps/cli/vitest.release-integration.config.ts",
-		"apps/cli/test/support/release-integration-test-files.ts",
-		"apps/cli/test/vercel-project.test.ts",
-		"apps/cli/test/evals/ceremony-explorer.eval.test.ts",
-		"apps/cli/test/cd-runner-fleet-delivery.test.ts",
-		"apps/cli/test/cd-md-examples.test.ts",
+		...suites,
 	])
 		copy(root, path, "\n");
 	writeFileSync(join(root, "README.md"), "base\n");
 	git(root, "add", "-A");
 	git(root, "commit", "-q", "-m", "base");
 	const base = git(root, "rev-parse", "HEAD");
-	writeFileSync(join(root, "README.md"), "changed\n");
+	writeFileSync(join(root, changed), "changed\n");
 	git(root, "add", "-A");
-	git(root, "commit", "-q", "-m", "docs");
+	git(root, "commit", "-q", "-m", "change");
 	return { root, base };
 }
 
-function runScope(root: string, base: string, path = process.env.PATH) {
-	const output = join(root, "github-output");
-	writeFileSync(output, "");
-	const run = spawnSync(
-		"bash",
-		[
-			"-c",
-			namedStep(
-				job(pr, "release-integration"),
-				"Decide whether the diff reaches the slow integration suites",
-			).run,
-		],
-		{
-			cwd: root,
-			encoding: "utf8",
-			env: {
-				...process.env,
-				GITHUB_EVENT_NAME: "merge_group",
-				GITHUB_OUTPUT: output,
-				MERGE_GROUP_BASE_SHA: base,
-				PATH: path,
-			},
-		},
-	);
-	return { ...run, output: readFileSync(output, "utf8").trim() };
+function runScope(root: string, base: string | undefined) {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	delete env.CI_BASE;
+	if (base !== undefined) env.CI_BASE = base;
+	return spawnSync("bash", [`${LANE}.scope.sh`], {
+		cwd: root,
+		encoding: "utf8",
+		env,
+	});
+}
+
+function withScope(
+	changed: string,
+	check: (root: string, base: string) => void,
+): void {
+	const { root, base } = scopeRepository(changed);
+	try {
+		check(root, base);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 }
 
 describe("release integration pull-request and merge-queue lane", () => {
-	it("runs for pull requests without path or branch filters and for merge groups", () => {
-		const pullRequest = asObject(trigger(pr, "pull_request"));
-		assert.deepEqual(asList(pullRequest?.types), [
-			"opened",
-			"synchronize",
-			"reopened",
-			"ready_for_review",
-			"converted_to_draft",
+	it("runs for pull requests and merge groups without path filters", () => {
+		assert.ok(lane, "missing lane release-integration");
+		assert.deepEqual(lane.events, [
+			"pull_request",
+			"merge_group",
+			"merge_group_reused",
 		]);
-		assert.equal(pullRequest?.paths, undefined);
-		assert.equal(pullRequest?.branches, undefined);
-		assert.equal(trigger(pr, "merge_group"), null);
+		assert.equal(lane.paths, undefined);
+		assert.equal(lane.privileged, null);
+		assert.equal(lane.jobs, undefined);
+		assert.ok(!existsSync(".github/workflows/release-hobo-pr.yml"));
+		for (const event of ["pull_request", "merge_group"])
+			assert.ok(!Object.hasOwn(triggers(train), event), event);
 	});
 
-	it("runs four hosted shards with bash-derived one-based indexes everywhere it is shimmed", () => {
-		for (const [label, workflow, id] of integrationJobs) {
-			const entry = job(workflow, id);
-			assert.equal(entry.runsOn, "ubuntu-24.04", label);
-			assert.equal(entry.timeout, 20, label);
-			assert.deepEqual(entry.shards, [0, 1, 2, 3], label);
-			const build = namedStep(entry, "Build HoBo integration dependencies");
-			assert.match(
-				build.run,
-				/turbo run build --filter=@hobo\/cli\.\.\./u,
-				label,
+	it("runs four shards with one-based indexes derived in bash", () => {
+		assert.ok(lane);
+		assert.equal(lane.shards, 4);
+		assert.equal(lane.timeout_minutes, 20);
+		assert.equal(lane.turbo, true);
+		assert.equal(lane.needs.install, true);
+		const build = laneScript.indexOf(
+			"timeout 12m pnpm exec turbo run build --filter=@hobo/cli...",
+		);
+		const suite = laneScript.indexOf(
+			"timeout 6m pnpm --filter @hobo/cli run test:release-integration",
+		);
+		assert.ok(build > -1, "the lane builds @hobo/cli and its dependencies");
+		assert.ok(suite > build, "the suites run after the build");
+		for (const dependency of laneBuildDependencies)
+			assert.ok(
+				laneScript.slice(build, suite).includes(`--filter=${dependency}...`),
+				dependency,
 			);
-			for (const dependency of laneBuildDependencies)
-				assert.ok(
-					build.run.includes(`--filter=${dependency}...`),
-					`${label}: ${dependency}`,
-				);
-			const lane = namedStep(entry, "HoBo slow integration suites");
-			assert.ok(entry.steps.indexOf(build) < entry.steps.indexOf(lane), label);
-			assert.match(
-				lane.run,
-				/^pnpm --filter @hobo\/cli run test:release-integration /u,
-				label,
-			);
-			assert.doesNotMatch(lane.run, /turbo/u, label);
-			assert.equal(lane.env.SHARD_INDEX, "${{ matrix.shard }}", label);
-			assert.match(lane.run, /\$\(\(SHARD_INDEX \+ 1\)\)\/4/u, label);
-			assert.doesNotMatch(
-				lane.run,
-				/strategy\.job-index|passWithNoTests/u,
-				label,
-			);
-		}
+		const run = laneScript.slice(suite).split("\n").slice(0, 2).join("\n");
+		assert.doesNotMatch(run, /turbo/u);
+		assert.match(
+			run,
+			/--shard="\$\(\( \$\{LANE_SHARD:-0\} \+ 1 \)\)\/\$\{LANE_SHARDS:-1\}"/u,
+		);
+		assert.doesNotMatch(laneScript, /strategy\.job-index|passWithNoTests/u);
+		const shard = spawnSync(
+			"bash",
+			["-c", 'echo "$(( ${LANE_SHARD:-0} + 1 ))/${LANE_SHARDS:-1}"'],
+			{
+				encoding: "utf8",
+				env: { ...process.env, LANE_SHARD: "3", LANE_SHARDS: "4" },
+			},
+		);
+		assert.equal(shard.stdout.trim(), "4/4");
 	});
 
-	it("starts the train lane on pull requests and tags, never on merge groups or ordinary branch pushes", () => {
+	it("runs the train's own unsharded job on its relayed runner with the same build and suite steps", () => {
 		const entry = job(train, "release-hobo-integration");
-		assert.match(entry.if, /github\.event_name == 'pull_request'/u);
-		assert.match(entry.if, /github\.event_name != 'merge_group'/u);
-		assert.doesNotMatch(entry.if, /github\.event_name == 'push'/u);
-		const push = asObject(trigger(train, "push"));
-		assert.equal(push?.branches, undefined);
-		assert.deepEqual(asList(push?.tags), ["sdk-v*", "cli-v*"]);
+		assert.equal(
+			entry.runsOn,
+			"${{ needs.relay-release-hobo-integration.outputs.runner }}",
+		);
+		assert.equal(
+			entry.if,
+			"${{ !cancelled() && needs.relay-release-hobo-integration.result == 'success' }}",
+		);
+		assert.equal(entry.needs[0], "relay-release-hobo-integration");
+		assert.deepEqual(
+			job(train, "relay-release-hobo-integration").with,
+			Object.fromEntries(HOSTED_RELAY_LABELS),
+		);
+		assert.equal(entry.timeout, 40);
+		assert.deepEqual(entry.shards, []);
+		const build = namedStep(entry, "Build HoBo integration dependencies");
+		assert.match(build.run, /turbo run build --filter=@hobo\/cli\.\.\./u);
+		for (const dependency of laneBuildDependencies)
+			assert.ok(build.run.includes(`--filter=${dependency}...`), dependency);
+		const suite = namedStep(entry, "HoBo slow integration suites");
+		assert.ok(entry.steps.indexOf(build) < entry.steps.indexOf(suite));
+		assert.equal(
+			suite.run,
+			"pnpm --filter @hobo/cli run test:release-integration",
+		);
+		assert.doesNotMatch(suite.run, /turbo/u);
+		assert.equal(suite.env.SHARD_INDEX, undefined);
 		assert.doesNotMatch(
-			job(train, "release-integration-measure-gate").if,
-			/github\.event_name == 'push'/u,
+			suite.run,
+			/--shard|SHARD_INDEX|strategy\.job-index|passWithNoTests/u,
 		);
 	});
 
-	it("keeps Turbo credentials for same-repository pull requests and withholds them from merge groups and forks", () => {
+	it("starts the train lane on tags and release trains, never on pull requests, merge groups or branch pushes", () => {
+		const entry = job(train, "relay-release-hobo-integration");
+		assert.doesNotMatch(entry.if, /github\.event_name == 'pull_request'/u);
+		assert.match(entry.if, /github\.event_name != 'merge_group'/u);
+		assert.doesNotMatch(entry.if, /github\.event_name == 'push'/u);
+		const push = asObject(triggers(train).push);
+		assert.equal(push?.branches, undefined);
+		assert.deepEqual(asList(push?.tags), ["sdk-v*", "cli-v*"]);
+		assert.throws(() => job(train, "release-integration-measure-gate"));
+	});
+
+	it("withholds Turbo credentials from the lane and keeps them for the train's same-repository runs only", () => {
+		assert.doesNotMatch(laneScript, /TURBO_TOKEN|TURBO_TEAM|remote:rw/u);
 		const token =
 			"turbo-token: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && secrets.TURBO_TOKEN || '' }}";
 		const remote =
 			"remote-mode: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'remote:rw' || 'remote:ro' }}";
-		for (const workflow of [pr, train]) {
-			assert.ok(workflow.text.includes(token));
-			assert.ok(workflow.text.includes(remote));
-			assert.doesNotMatch(
-				workflow.text,
-				/github\.event\.pull_request\.head\.repo\.fork && '' \|\| secrets\.TURBO_TOKEN/u,
-			);
-			assert.doesNotMatch(
-				workflow.text,
-				/github\.event\.pull_request\.head\.repo\.fork && 'remote:ro' \|\| 'remote:rw'/u,
-			);
-		}
-	});
-
-	it("does not duplicate release-hobo-integration inside Fabric once release-hobo-pr.yml owns PRs", () => {
-		assert.throws(() => job(fabric, "release-hobo-integration"));
-		assert.ok(
-			!job(fabric, "pr-gate").needs.includes("release-hobo-integration"),
-		);
-	});
-
-	it("includes the new lane, scope implementation and every suite in both train path filters", () => {
-		const required = [
-			".github/workflows/release-hobo-pr.yml",
-			"scripts/ci/job-scope.mts",
-			"scripts/test/release-integration-job.test.ts",
-			"apps/cli/vitest.release-integration.config.ts",
-			"apps/cli/test/support/release-integration-test-files.ts",
-			"apps/cli/test/vercel-project.test.ts",
-			"apps/cli/test/evals/ceremony-explorer.eval.test.ts",
-			"apps/cli/test/cd-runner-fleet-delivery.test.ts",
-			"apps/cli/test/cd-md-examples.test.ts",
-		];
-		for (const event of ["pull_request", "merge_group"]) {
-			const paths = (asList(asObject(trigger(train, event))?.paths) ?? []).map(
-				(value) => asText(value),
-			);
-			for (const path of required)
-				assert.ok(paths.includes(path), `${event}: ${path}`);
-		}
-	});
-
-	it("runs the release workflow for OCI registry provider changes", () => {
-		for (const event of ["pull_request", "merge_group"]) {
-			const paths = (
-				asList(asObject(trigger(train, event))?.paths) ?? []
-			).flatMap((value) => {
-				const path = asText(value);
-				return path === undefined ? [] : [path];
-			});
-			for (const path of [
-				"packages/providers/cloud/oci-registry/src/resolver.ts",
-				"packages/providers/cloud/oci-registry/test/resolver.test.ts",
-			])
-				assert.ok(
-					anyPathMatchesReleaseHoboFilters([path], paths),
-					`${event}: ${path}`,
-				);
-		}
-	});
-
-	it("scopes merge groups from base_sha and skips only a successfully computed out-of-scope diff", () => {
-		const scope = namedStep(
-			job(pr, "release-integration"),
-			"Decide whether the diff reaches the slow integration suites",
-		);
-		assert.equal(
-			scope.env.MERGE_GROUP_BASE_SHA,
-			"${{ github.event.merge_group.base_sha }}",
-		);
-		for (const [, workflow, id] of integrationJobs.slice(1))
-			assert.equal(
-				namedStep(
-					job(workflow, id),
-					"Decide whether the diff reaches the slow integration suites",
-				).run,
-				scope.run,
-			);
-		const { root, base } = scopeRepository();
-		try {
-			const run = runScope(root, base);
-			assert.equal(run.status, 0, run.stderr);
-			assert.equal(run.output, "run=false");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-		for (const name of [
-			"Fetch pinned ts-autocode",
-			"Link deps layer or install",
-			"HoBo slow integration suites",
-		])
-			assert.equal(
-				namedStep(job(pr, "release-integration"), name).if,
-				"steps.scope.outputs.run == 'true'",
-			);
-	});
-
-	it("fails scope when a merge-group base cannot be fetched or verified", () => {
-		const root = mkdtempSync(join(tmpdir(), "hobo-release-bad-base-"));
-		const bin = join(root, "bin");
-		mkdirSync(bin);
-		try {
-			for (const fetchStatus of [1, 0]) {
-				writeFileSync(
-					join(bin, "git"),
-					`#!/bin/sh\ncase "$1" in\n  cat-file) exit 1;;\n  fetch) exit ${fetchStatus};;\n  diff) exit 0;;\n  *) exit 1;;\nesac\n`,
-					{ mode: 0o755 },
-				);
-				const run = runScope(
-					root,
-					"a".repeat(40),
-					`${bin}:${process.env.PATH ?? ""}`,
-				);
-				assert.notEqual(run.status, 0, `fetch status ${fetchStatus}`);
-				assert.equal(run.output, "");
-			}
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-	});
-
-	it("runs the lane when the merge-group base is missing", () => {
-		const root = mkdtempSync(join(tmpdir(), "hobo-release-no-base-"));
-		try {
-			const run = runScope(root, "");
-			assert.equal(run.status, 0, run.stderr);
-			assert.equal(run.output, "run=true");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-	});
-
-	it("uses the integration-only gate name without taking the protected release gate name", () => {
-		const newGate = job(pr, "release-integration-gate");
-		const measureGate = job(train, "release-integration-measure-gate");
-		assert.equal(
-			jobName(pr, "release-integration-gate"),
-			"HoBo release integration PR gate",
-		);
-		assert.equal(
-			jobName(train, "release-integration-measure-gate"),
-			"HoBo release integration PR gate",
-		);
-		assert.deepEqual(newGate.needs, ["release-integration"]);
-		assert.deepEqual(measureGate.needs, ["release-hobo-integration"]);
-		assert.match(newGate.if, /always\(\)/u);
-		assert.match(measureGate.if, /always\(\)/u);
-		assert.equal(
-			jobName(train, "release-pr-gate"),
-			"HoBo release PR gate (required)",
+		assert.ok(train.text.includes(token));
+		assert.ok(train.text.includes(remote));
+		assert.doesNotMatch(
+			train.text,
+			/github\.event\.pull_request\.head\.repo\.fork && '' \|\| secrets\.TURBO_TOKEN/u,
 		);
 		assert.doesNotMatch(
-			newGate.if + measureGate.if,
-			/release PR gate \(required\)/u,
+			train.text,
+			/github\.event\.pull_request\.head\.repo\.fork && 'remote:ro' \|\| 'remote:rw'/u,
 		);
 	});
 
-	it("rejects skipped release integration shards even for a draft", () => {
-		const run = (script: string, env: Record<string, string>) =>
-			spawnSync("bash", ["-c", script], {
+	it("does not duplicate release-hobo-integration inside Fabric", () => {
+		assert.throws(() => job(fabric, "release-hobo-integration"));
+		const gate = job(fabric, "pr-gate");
+		assert.ok(!gate.needs.includes("release-hobo-integration"));
+		assert.deepEqual(gate.needs, [
+			"relay-pr-gate",
+			"route",
+			"lanes",
+			"lanes-privileged",
+		]);
+	});
+
+	it("includes the lane, scope implementation and every suite in the release path filters", () => {
+		const filters = loadReleasePathFilters(".");
+		for (const path of [
+			`${LANE}.sh`,
+			`${LANE}.scope.sh`,
+			`${LANE}.json`,
+			"scripts/ci/job-scope.mts",
+			"scripts/test/release-integration-job.test.ts",
+			...suites,
+		])
+			assert.ok(anyPathMatchesReleaseHoboFilters([path], filters), path);
+	});
+
+	it("runs the release lanes for OCI registry provider changes", () => {
+		const filters = loadReleasePathFilters(".");
+		for (const path of [
+			"packages/providers/cloud/oci-registry/src/resolver.ts",
+			"packages/providers/cloud/oci-registry/test/resolver.test.ts",
+		])
+			assert.ok(anyPathMatchesReleaseHoboFilters([path], filters), path);
+	});
+
+	it("scopes from the route base and skips only a successfully computed out-of-scope diff", () => {
+		assert.match(
+			laneScript,
+			/^bash scripts\/ci\/lanes\/release-integration\.scope\.sh \|\| exit \$\?$/mu,
+		);
+		for (const path of [
+			`${LANE}.sh`,
+			`${LANE}.scope.sh`,
+			`${LANE}.json`,
+			...suites.slice(0, 2),
+		])
+			assert.ok(laneScopeScript.includes(`    ${path}`), path);
+		withScope("README.md", (root, base) => {
+			const run = runScope(root, base);
+			assert.equal(run.status, 78, run.stderr);
+			assert.match(run.stdout, /does not reach the slow integration suites/u);
+		});
+		for (const changed of [
+			"apps/cli/test/support/release-integration-test-files.ts",
+			`${LANE}.sh`,
+		])
+			withScope(changed, (root, base) => {
+				const run = runScope(root, base);
+				assert.equal(run.status, 0, `${changed}: ${run.stderr}`);
+			});
+	});
+
+	it("runs the lane when the base is missing or unreachable", () => {
+		withScope("README.md", (root) => {
+			for (const base of [undefined, "", "a".repeat(40)]) {
+				const run = runScope(root, base);
+				assert.equal(run.status, 0, `${base}: ${run.stderr}`);
+			}
+		});
+	});
+
+	it("fails the PR impact gate unless every planned bucket succeeds", () => {
+		const gate = namedStep(
+			job(fabric, "pr-gate"),
+			"Require the route job and every planned lane bucket",
+		);
+		const run = (env: Record<string, string>) =>
+			spawnSync("bash", ["-c", gate.run], {
 				encoding: "utf8",
 				env: { ...process.env, ...env },
-			});
-		for (const [workflow, id] of [
-			[pr, "release-integration-gate"],
-			[train, "release-integration-measure-gate"],
-		] as const) {
-			const gate = namedStep(
-				job(workflow, id),
-				"Require successful release integration shards",
-			);
-			for (const env of [
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "skipped",
-				},
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "false",
-					INTEGRATION_RESULT: "skipped",
-				},
-				{
-					GITHUB_EVENT_NAME: "pull_request",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "failure",
-				},
-				{
-					GITHUB_EVENT_NAME: "merge_group",
-					PULL_REQUEST_DRAFT: "true",
-					INTEGRATION_RESULT: "skipped",
-				},
-			]) {
-				const rejected = run(gate.run, env);
-				assert.notEqual(rejected.status, 0, `${id}: ${JSON.stringify(env)}`);
-				assert.match(rejected.stdout, /must pass/u);
-			}
-		}
-	});
-
-	it("fails both integration-only gates on cancelled, skipped, failed, or missing results", () => {
-		for (const [workflow, id] of [
-			[pr, "release-integration-gate"],
-			[train, "release-integration-measure-gate"],
-		] as const) {
-			const gate = namedStep(
-				job(workflow, id),
-				"Require successful release integration shards",
-			);
-			for (const result of ["success", "failure", "cancelled", "skipped", ""]) {
-				const run = spawnSync("bash", ["-c", gate.run], {
-					encoding: "utf8",
-					env: {
-						...process.env,
-						GITHUB_EVENT_NAME: "pull_request",
-						PULL_REQUEST_DRAFT: "false",
-						INTEGRATION_RESULT: result,
-					},
-				});
-				assert.equal(
-					run.status === 0,
-					result === "success",
-					`${id}: ${result}`,
-				);
-			}
-		}
-	});
-
-	it("runs the PR integration gate whenever its shards are expected", () => {
-		const condition = job(pr, "release-integration-gate").if.replace(
-			/^always\(\) && /u,
-			"",
-		);
-		for (const [event, draft, action, label, expected] of [
-			["pull_request", true, "opened", "", false],
-			["pull_request", true, "synchronize", "", false],
-			["pull_request", true, "labeled", "other", false],
-			["pull_request", true, "labeled", "ci:run-draft-checks", false],
-			["pull_request", false, "ready_for_review", "", true],
-			["merge_group", false, "checks_requested", "", true],
-		] as const) {
-			const values = new Map<string, string | boolean>([
-				["github.event_name", event],
-				["github.event.pull_request.draft", draft],
-				["github.event.action", action],
-				["github.event.label.name", label],
-			]);
+			}).status === 0;
+		for (const result of ["success", "failure", "cancelled", "skipped", ""])
 			assert.equal(
-				evaluateExpression(condition, (path) => values.get(path) ?? null),
-				expected,
+				run({
+					ROUTE_RESULT: "success",
+					LANES_ANY: "true",
+					LANES_RESULT: result,
+					PRIVILEGED_ANY: "false",
+					PRIVILEGED_RESULT: "skipped",
+				}),
+				result === "success",
+				result,
 			);
-		}
-	});
-
-	it("skips the train integration gate on an untested draft and still requires ready pull requests", () => {
-		const condition = job(train, "release-integration-measure-gate").if.replace(
-			/^always\(\) && /u,
-			"",
+		assert.equal(
+			run({
+				ROUTE_RESULT: "failure",
+				LANES_ANY: "false",
+				LANES_RESULT: "skipped",
+				PRIVILEGED_ANY: "false",
+				PRIVILEGED_RESULT: "skipped",
+			}),
+			false,
 		);
-		for (const [event, draft, action, label, expected] of [
-			["pull_request", true, "opened", "", false],
-			["pull_request", true, "synchronize", "", false],
-			["pull_request", true, "labeled", "other", false],
-			["pull_request", true, "labeled", "ci:run-draft-checks", false],
-			["pull_request", false, "ready_for_review", "", true],
-			["merge_group", false, "checks_requested", "", false],
-			["push", false, "", "", false],
-		] as const) {
-			const values = new Map<string, string | boolean>([
-				["github.event_name", event],
-				["github.event.pull_request.draft", draft],
-				["github.event.action", action],
-				["github.event.label.name", label],
-			]);
-			assert.equal(
-				evaluateExpression(condition, (path) => values.get(path) ?? null),
-				expected,
-				`${event} draft=${draft} ${action} ${label}`,
-			);
-		}
-	});
-
-	it("pins every third-party action in the new workflow", () => {
-		for (const match of pr.text.matchAll(/uses:\s*([^\s]+)/g)) {
-			const uses = match[1] ?? "";
-			if (!uses.startsWith("$/")) assert.match(uses, /@[0-9a-f]{40}$/u, uses);
-		}
 	});
 });

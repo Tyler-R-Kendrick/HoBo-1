@@ -15,3 +15,6 @@ export const issuer = {
   supportsOrganizations: false,
 } satisfies AuthAdapterDescriptor;
 ```
+
+The `@hobo/identity-auth-adapter-contract/json` entrypoint re-exports
+`@hobo/core/json`.

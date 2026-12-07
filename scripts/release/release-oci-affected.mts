@@ -17,6 +17,7 @@ const RELEASE_IMAGE_ORDER = [
 	"hobo-codegen",
 	"hobo-cli",
 	"hobo-mcp",
+	"hobo-wasm-toolchain",
 	"hobo-ci-serve",
 	"hobo-site",
 ] as const;
@@ -37,7 +38,9 @@ const RELEASE_BUILD_INPUTS = [
 	".npmrc",
 	"mise.toml",
 	"mise.lock",
-	"packages/providers/ci/gh-actions/deploy/ci-runner/",
+	"deploy/release/images/hobo-runtime/",
+	"scripts/release/build-release-runtime-image.mts",
+	"scripts/release/bundle-workspace-app.mts",
 ] as const;
 
 const EXTRA_INPUTS = new Map<string, readonly string[]>([
@@ -296,6 +299,8 @@ function imagePackages(
 	switch (spec.kind) {
 		case "deploy":
 			return [spec.packageName];
+		case "plugin":
+			return [...new Set(spec.plugins.map((plugin) => plugin.packageName))];
 		case "sdk":
 			return revisionSdkPackages(roots);
 		case "site":

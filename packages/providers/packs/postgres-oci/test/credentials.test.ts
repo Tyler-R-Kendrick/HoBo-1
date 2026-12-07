@@ -4,6 +4,7 @@
  * is treated as a broken custody rather than a convenient shortcut.
  */
 
+import type { JsonValue } from "@hobo/core/json";
 import type {
 	PackSecretCustodyPort,
 	PackSecretPolicy,
@@ -11,14 +12,12 @@ import type {
 } from "@hobo/packs-framework";
 import { isPackError } from "@hobo/packs-framework";
 import { describe, expect, it } from "vitest";
-
 import {
 	POSTGRES_PACK_ID,
 	POSTGRES_PASSWORD_POLICY,
 	provisionPostgresApplicationCredential,
 	provisionPostgresSuperuserCredential,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 type Recorded = {
 	readonly scope: PackSecretScope;

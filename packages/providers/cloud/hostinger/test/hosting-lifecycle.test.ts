@@ -3,13 +3,13 @@ import {
 	parseResolveRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	createHostingerProvider,
 	HOSTINGER_VPS_PRODUCT_ID,
 	hostingerResolvers,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 const resolver = hostingerResolvers({
 	resolveCredential: async () => "fixture-access",

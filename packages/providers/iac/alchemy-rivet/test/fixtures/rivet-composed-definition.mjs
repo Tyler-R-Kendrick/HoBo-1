@@ -26,8 +26,11 @@ import { createClient } from "rivetkit/client";
 import { bindle } from "../../../../../core/bindles/src/bindle.ts";
 import { sessionReplay } from "../../../../../core/bindles/src/session-replay.ts";
 import { createRivetBindleMessagingApplication } from "../../src/rivet-bindle-messaging.ts";
+import { createRivetBucketRecordBinding } from "../../src/rivet-bucket-record.ts";
 import { createRivetDocumentRecordBinding } from "../../src/rivet-http-document.ts";
 import { bindRivetBindleTopicEntrypoint } from "../../src/rivet-http-topic-bus.ts";
+import { createRivetAsyncKvActor } from "../../src/rivet-kv.js";
+import { createRivetKvRecordBinding } from "../../src/rivet-kv-record.ts";
 
 export const testRivetToken = "local-test-token";
 const expiry = Number(process.env.HOBO_TEST_TOPIC_EXPIRY);
@@ -47,6 +50,9 @@ export const bus = createRivetDurableTopicBusActor({
 const applicationKind = process.env.HOBO_TEST_APP_KIND;
 const includeQueue = process.env.HOBO_TEST_QUEUE === "yes";
 const includeTopic = process.env.HOBO_TEST_TOPIC === "yes";
+const includeKv = process.env.HOBO_TEST_KV === "yes";
+const includeBucket = process.env.HOBO_TEST_BUCKET === "yes";
+const includeData = process.env.HOBO_TEST_DATA !== "no";
 if (applicationKind !== "web" && applicationKind !== "ui")
 	throw new Error("test application kind must be web or ui");
 export const queue = createRivetDurableQueueActor({
@@ -81,16 +87,22 @@ const shop = bindle("shop", (b) => {
 	const jobs = b.queue().allow("enqueue");
 	const orders = b.topic().allow("publish");
 	const documents = b.data().allow("read", "write");
+	const settings = b.kv().allow("get", "set");
+	const assets = b.bucket().allow("read", "write");
 	const resources = {};
 	if (includeTopic) resources.orders = orders;
 	if (includeQueue) resources.jobs = jobs;
-	resources.documents = documents;
+	if (includeData) resources.documents = documents;
+	if (includeKv) resources.settings = settings;
+	if (includeBucket) resources.assets = assets;
 	resources.web = b[applicationKind]()
 		.with(sessionReplay({ enabled: false }))
 		.dependsOn(
 			...(includeTopic ? [orders] : []),
 			...(includeQueue ? [jobs] : []),
-			documents,
+			...(includeData ? [documents] : []),
+			...(includeKv ? [settings] : []),
+			...(includeBucket ? [assets] : []),
 		);
 	return resources;
 });
@@ -108,6 +120,18 @@ export const document = createRivetDocumentActor({
 	semanticDigest: digest,
 	maxInFlight: 2,
 	timeoutMs: 5000,
+	authorize: ({ actorKey }) => actorKey[0] === "tenant-a",
+});
+export const kvActor = createRivetAsyncKvActor({
+	actorName: "settings-actor",
+	semanticDigest: digest,
+	verifyIngress: ({ actorKey }) => actorKey[0] === "tenant-a",
+	authorize: ({ actorKey }) => actorKey[0] === "tenant-a",
+});
+export const bucketActor = createRivetAsyncKvActor({
+	actorName: "assets-actor",
+	semanticDigest: digest,
+	verifyIngress: ({ actorKey }) => actorKey[0] === "tenant-a",
 	authorize: ({ actorKey }) => actorKey[0] === "tenant-a",
 });
 const documentHandle = () => {
@@ -132,31 +156,108 @@ export const schema = parseDatasetSchema({
 });
 const record = parseCanonicalRecord(schema, { id: "order-1" });
 const key = encodeRecordKey(schema, record);
-const documentBinding = createRivetDocumentRecordBinding({
-	actorName: "web",
-	document,
-	graph: {
-		bindleName: shop.name,
-		applicationName: "web",
-		resources: shop.resources,
-		edges: shop.edges,
+const documentBinding = includeData
+	? createRivetDocumentRecordBinding({
+			actorName: "web",
+			document,
+			graph: {
+				bindleName: shop.name,
+				applicationName: "web",
+				resources: shop.resources,
+				edges: shop.edges,
+			},
+			client: {
+				actorName: "documents",
+				actorId: "doc-1",
+				actorKey: ["tenant-a", "documents"],
+				semanticDigest: document.semanticDigest,
+				transport: documentTransport,
+				maxInFlight: 2,
+				timeoutMs: 5000,
+				verify: (claim) => claim.transport === documentTransport,
+			},
+			verifyScope: (claim) =>
+				claim.document === document &&
+				claim.client.transport === documentTransport,
+			authorizeRecord: ({ request }) =>
+				request.dataset === "inventory" &&
+				request.keys.every((item) => item.tenant === "tenant-a"),
+		})
+	: undefined;
+const kvTransport = {
+	actorName: kvActor.actorName,
+	actorId: "settings-id",
+	actorKey: ["tenant-a", "settings"],
+	semanticDigest: kvActor.semanticDigest,
+	verifyTransport: () => true,
+	fetch: (path, init) => {
+		queueClient ??= createClient({
+			endpoint: process.env.RIVET_ENDPOINT,
+			token: testRivetToken,
+			disableMetadataLookup: true,
+		});
+		return queueClient["settings-actor"]
+			.getOrCreate(["tenant-a", "settings"])
+			.fetch(path, init);
 	},
-	client: {
-		actorName: "documents",
-		actorId: "doc-1",
-		actorKey: ["tenant-a", "documents"],
-		semanticDigest: document.semanticDigest,
-		transport: documentTransport,
-		maxInFlight: 2,
-		timeoutMs: 5000,
-		verify: (claim) => claim.transport === documentTransport,
+};
+export const kvBinding = includeKv
+	? createRivetKvRecordBinding({
+			actorName: "web",
+			resourceName: "settings",
+			graph: {
+				bindleName: shop.name,
+				applicationName: "web",
+				resources: shop.resources,
+				edges: shop.edges,
+			},
+			storage: kvActor,
+			transport: kvTransport,
+			maxInFlight: 2,
+			timeoutMs: 5000,
+			verifyScope: (claim) =>
+				claim.storage === kvActor &&
+				claim.transport.fetch === kvTransport.fetch,
+			verifyKv: () => true,
+		})
+	: undefined;
+const bucketTransport = {
+	actorName: bucketActor.actorName,
+	actorId: "assets-id",
+	actorKey: ["tenant-a", "assets"],
+	semanticDigest: bucketActor.semanticDigest,
+	verifyTransport: () => true,
+	fetch: (path, init) => {
+		queueClient ??= createClient({
+			endpoint: process.env.RIVET_ENDPOINT,
+			token: testRivetToken,
+			disableMetadataLookup: true,
+		});
+		return queueClient["assets-actor"]
+			.getOrCreate(["tenant-a", "assets"])
+			.fetch(path, init);
 	},
-	verifyScope: (claim) =>
-		claim.document === document && claim.client.transport === documentTransport,
-	authorizeRecord: ({ request }) =>
-		request.dataset === "inventory" &&
-		request.keys.every((item) => item.tenant === "tenant-a"),
-});
+};
+export const bucketBinding = includeBucket
+	? createRivetBucketRecordBinding({
+			actorName: "web",
+			resourceName: "assets",
+			graph: {
+				bindleName: shop.name,
+				applicationName: "web",
+				resources: shop.resources,
+				edges: shop.edges,
+			},
+			storage: bucketActor,
+			transport: bucketTransport,
+			maxInFlight: 2,
+			timeoutMs: 5000,
+			verifyScope: (claim) =>
+				claim.storage === bucketActor &&
+				claim.transport.fetch === bucketTransport.fetch,
+			verifyBucket: () => true,
+		})
+	: undefined;
 export const composition = createRivetBindleMessagingApplication({
 	actorName: "web",
 	bus,
@@ -215,7 +316,9 @@ export const composition = createRivetBindleMessagingApplication({
 			},
 		};
 	},
-	documents: [documentBinding],
+	documents: documentBinding ? [documentBinding] : [],
+	kv: kvBinding ? [kvBinding] : [],
+	buckets: bucketBinding ? [bucketBinding] : [],
 	queues: includeQueue
 		? [
 				{
@@ -230,14 +333,18 @@ export const composition = createRivetBindleMessagingApplication({
 	now: Date.now,
 	verifyQueue: ({ queue: actor, port }) =>
 		actor === queue && port === transport,
-	application: (topics, queues, documents) => async () => {
-		await documents.document("documents").write({
-			dataset: "inventory",
-			mutations: [upsertMutation("tenant-a", key, record)],
-		});
-		const stored = await documents
-			.document("documents")
-			.read({ dataset: "inventory", tenant: "tenant-a", key });
+	application: (topics, queues, documents, kv, buckets) => async () => {
+		let storedId = "not-configured";
+		if (includeData) {
+			await documents.document("documents").write({
+				dataset: "inventory",
+				mutations: [upsertMutation("tenant-a", key, record)],
+			});
+			const stored = await documents
+				.document("documents")
+				.read({ dataset: "inventory", tenant: "tenant-a", key });
+			storedId = stored?.id;
+		}
 		let topicTag = "not-configured";
 		let messageId = null;
 		if (includeTopic) {
@@ -258,6 +365,34 @@ export const composition = createRivetBindleMessagingApplication({
 			messageId = result.tag === "committed" ? result.val.messageId : null;
 		}
 		let queueTag = "not-configured";
+		let kvValue = "not-configured";
+		let bucketValue = "not-configured";
+		if (includeBucket) {
+			const store = buckets.wit("assets");
+			const body = new TextEncoder().encode("picture");
+			const written = await store.write({
+				name: "logo",
+				contentType: "text/plain",
+				size: BigInt(body.length),
+				body,
+				digest: `sha256:${createHash("sha256").update(body).digest("hex")}`,
+			});
+			const read = await store.read("logo");
+			if (written.tag !== "ok" || read.tag !== "ok" || !read.val)
+				throw new Error("bucket operation failed");
+			bucketValue = new TextDecoder().decode(read.val.body);
+		}
+		if (includeKv) {
+			const store = kv.wit("settings");
+			const written = await store.set(
+				"greeting",
+				new TextEncoder().encode("hello"),
+			);
+			const read = await store.get("greeting");
+			if (written.tag !== "ok" || read.tag !== "ok" || !read.val)
+				throw new Error("KV operation failed");
+			kvValue = new TextDecoder().decode(read.val);
+		}
 		if (includeQueue) {
 			const enqueued = await queues.queue("jobs").enqueue({
 				operation: {
@@ -273,7 +408,9 @@ export const composition = createRivetBindleMessagingApplication({
 			queueTag = enqueued.tag;
 		}
 		return Response.json({
-			record: stored?.id,
+			record: storedId,
+			kvValue,
+			bucketValue,
 			queueTag,
 			tag: topicTag,
 			messageId,
@@ -284,7 +421,9 @@ export const application = composition.application;
 export const deployed = bindRivetBindleTopicEntrypoint(shop, application);
 const actors = { web: application.http.actor, events: bus.actor };
 if (includeQueue) actors.jobs = queue.actor;
-actors.documents = document.actor;
+if (includeData) actors.documents = document.actor;
+if (includeKv) actors[kvActor.actorName] = kvActor.actor;
+if (includeBucket) actors[bucketActor.actorName] = bucketActor.actor;
 export const registry = setup({
 	use: actors,
 	noWelcome: true,
@@ -292,3 +431,5 @@ export const registry = setup({
 	token: testRivetToken,
 	shutdown: { gracePeriodMs: 2000 },
 });
+
+import { createHash } from "node:crypto";

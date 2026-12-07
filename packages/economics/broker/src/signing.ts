@@ -13,7 +13,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 import { BrokerParseError } from "./policies.js";
 import type { ResolutionReceipt, ResolutionRejection } from "./types.js";

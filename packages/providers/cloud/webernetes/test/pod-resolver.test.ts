@@ -15,6 +15,7 @@ import {
 	ResolverError,
 	type TransportRequest,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type ResolverMetricPoint,
@@ -29,7 +30,6 @@ import {
 	webernetesProductRefusal,
 	webernetesResolverRegistry,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import { cueVet } from "./support/cue-vet.js";
 import { describeResolverConformance } from "./support/resolver-conformance.js";
 

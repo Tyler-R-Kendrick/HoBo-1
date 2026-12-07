@@ -8,11 +8,30 @@ import {
 	verifyTlcJar,
 } from "../lib/tla-model-runner.mts";
 
+interface ShardSpec {
+	readonly index: number;
+	readonly count: number;
+}
+
 interface SuiteCliOptions {
 	readonly list: boolean;
 	readonly specId: string | undefined;
 	readonly filter: string | undefined;
 	readonly concurrency: number;
+	readonly shard: ShardSpec | undefined;
+}
+
+function parseShardSpec(raw: string): ShardSpec {
+	const match = /^(0|[1-9][0-9]*)\/([1-9][0-9]*)$/u.exec(raw);
+	if (!match) {
+		throw new Error(`Invalid --shard value: ${raw}`);
+	}
+	const index = Number.parseInt(match[1] ?? "", 10);
+	const count = Number.parseInt(match[2] ?? "", 10);
+	if (index >= count) {
+		throw new Error(`Shard index must be less than count: ${raw}`);
+	}
+	return { index, count };
 }
 
 function parseCliArgs(argv: readonly string[]): SuiteCliOptions {
@@ -20,6 +39,7 @@ function parseCliArgs(argv: readonly string[]): SuiteCliOptions {
 	let specId: string | undefined;
 	let filter: string | undefined;
 	let concurrency = 1;
+	let shard: ShardSpec | undefined;
 	for (let index = 0; index < argv.length; index++) {
 		const arg = argv[index] ?? "";
 		if (arg === "--list") {
@@ -70,9 +90,22 @@ function parseCliArgs(argv: readonly string[]): SuiteCliOptions {
 			concurrency = parsed;
 			continue;
 		}
+		if (arg === "--shard") {
+			if (shard !== undefined) throw new Error("Duplicate --shard option");
+			const next = argv[index + 1];
+			if (!next) throw new Error("--shard requires an INDEX/TOTAL argument");
+			shard = parseShardSpec(next);
+			index++;
+			continue;
+		}
+		if (arg.startsWith("--shard=")) {
+			if (shard !== undefined) throw new Error("Duplicate --shard option");
+			shard = parseShardSpec(arg.slice("--shard=".length));
+			continue;
+		}
 		throw new Error(`Unknown option: ${arg}`);
 	}
-	return { list, specId, filter, concurrency };
+	return { list, specId, filter, concurrency, shard };
 }
 
 function runSpecWorker(
@@ -165,8 +198,26 @@ async function main(): Promise<void> {
 	const options = parseCliArgs(process.argv.slice(2));
 	const manifest = loadSpecsManifest(repoRoot);
 
+	if (options.specId !== undefined && options.shard !== undefined) {
+		throw new Error("--spec cannot be combined with --shard");
+	}
+
+	const filtered = options.filter
+		? manifest.specs.filter(
+				(entry) =>
+					entry.id.includes(options.filter ?? "") ||
+					entry.module.includes(options.filter ?? "") ||
+					entry.tla.includes(options.filter ?? ""),
+			)
+		: manifest.specs;
+
+	const shard = options.shard;
+	const selected = shard
+		? filtered.filter((_, index) => index % shard.count === shard.index)
+		: filtered;
+
 	if (options.list) {
-		for (const spec of manifest.specs) {
+		for (const spec of selected) {
 			process.stdout.write(`${spec.id}\n`);
 		}
 		return;
@@ -186,15 +237,6 @@ async function main(): Promise<void> {
 		runSpecEntry(repoRoot, jar, spec);
 		return;
 	}
-
-	const selected = options.filter
-		? manifest.specs.filter(
-				(entry) =>
-					entry.id.includes(options.filter ?? "") ||
-					entry.module.includes(options.filter ?? "") ||
-					entry.tla.includes(options.filter ?? ""),
-			)
-		: manifest.specs;
 
 	if (options.concurrency === 1 || selected.length <= 1) {
 		for (const spec of selected) {

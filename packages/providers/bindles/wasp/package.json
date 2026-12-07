@@ -16,7 +16,7 @@
 	},
 	"description": "Wasp webApp primitive for HoBo Bindles — maps wasp-lang/open-saas (and other Wasp apps) onto b.web() with inferred env/endpoint/config from usage.",
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",

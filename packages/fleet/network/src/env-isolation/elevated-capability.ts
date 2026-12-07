@@ -4,7 +4,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
-} from "../json.js";
+} from "@hobo/core/json";
 import {
 	ACCESS_EVENTS,
 	type AccessEvent,

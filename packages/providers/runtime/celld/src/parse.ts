@@ -3,14 +3,14 @@ import {
 	type LogicalActorIdentity,
 	parseLogicalActorIdentity,
 } from "@hobo/core";
-import type { OverlayProvider } from "@hobo/fleet-core";
 import {
 	cloneAsJson,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import type { OverlayProvider } from "@hobo/fleet-core";
 
 export type CelldOverlay = OverlayProvider;
 export const CELLD_OVERLAYS: readonly CelldOverlay[] = [

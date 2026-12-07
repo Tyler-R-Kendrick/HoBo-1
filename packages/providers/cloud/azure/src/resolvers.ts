@@ -81,21 +81,22 @@ import {
 	type TransportResponse,
 } from "@hobo/core";
 import {
-	createProviderRedactor,
-	LONG_TOKEN_RUN_PROFILE,
-	type ProviderRedactionProfile,
-} from "@hobo/redaction";
-
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonBoolean,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import {
+	createProviderRedactor,
+	LONG_TOKEN_RUN_PROFILE,
+	type ProviderRedactionProfile,
+} from "@hobo/redaction";
 import { AZURE_PROVIDER_TARGET } from "./options.js";
 import {
 	aks,

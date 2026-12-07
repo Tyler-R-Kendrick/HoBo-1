@@ -17,9 +17,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, isJsonString, type JsonValue } from "../src/json.js";
 import { type PactRequest, respond } from "./pact-replay.js";
 
 type Json =

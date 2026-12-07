@@ -42,7 +42,7 @@
  */
 
 import type { CapabilitySlot, SlotBinding } from "@hobo/core";
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 
 import { DEFAULT_REGIONS } from "./manifest.js";
 import {

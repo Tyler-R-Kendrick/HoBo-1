@@ -19,6 +19,12 @@ the synthetic contract bytes from `@hobo/runtime-componentize`. Component bytes 
 `componentize-js` are not byte-reproducible; the generated manifest records the
 exact build digest and source digest used by the page.
 
+Only the jco-transpiled browser assets ship: `station.js`, `station.core.wasm`,
+and `manifest.json`. The page verifies each one against `assetDigests` before
+loading it. The componentized `station.component.wasm` never reaches the browser,
+so the build records its SHA-256 as `componentDigest` in the manifest and does not
+write the 12 MB file.
+
 The Home Station fetches those static bytes, but the sandboxed blob document
 creates the module/WASM blob URLs, initializes the component, and invokes it.
 Only `ready` or `error` lifecycle status crosses back to the Home Station.

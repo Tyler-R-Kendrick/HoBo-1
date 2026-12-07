@@ -7,6 +7,7 @@ import {
 	parseTenantId,
 	type TenantId,
 } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json";
 import {
 	type EnrollmentRequest,
 	type FleetTransport,
@@ -25,7 +26,6 @@ import {
 	isolationClassTag,
 	parseIsolationClass,
 } from "./env-isolation/types.js";
-import { isJsonString } from "./json.js";
 import { createOverlayTransport } from "./overlay-transport.js";
 
 export type JunctionAgentRole = "junction" | "broker";

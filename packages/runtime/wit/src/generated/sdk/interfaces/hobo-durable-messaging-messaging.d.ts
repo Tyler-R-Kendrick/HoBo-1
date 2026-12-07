@@ -1,5 +1,5 @@
 /** @module Interface hobo:durable-messaging/messaging@0.1.0 **/
-export function limits(): Promise<MessagingLimits>;
+export function limits(): Promise<LimitsOutcome>;
 export function ensureTopic(input: TopicRequest): Promise<TopicOutcome>;
 export function ensureSubscription(input: SubscriptionRequest): Promise<SubscriptionOutcome>;
 export function publish(input: PublishRequest): Promise<PublishOutcome>;
@@ -24,6 +24,14 @@ export interface MessagingLimits {
   topics: number,
   subscriptions: number,
   eventPageSize: number,
+}
+export type LimitsOutcome = LimitsOutcomeAvailable | LimitsOutcomeUnavailable;
+export interface LimitsOutcomeAvailable {
+  tag: 'available',
+  val: MessagingLimits,
+}
+export interface LimitsOutcomeUnavailable {
+  tag: 'unavailable',
 }
 export interface Operation {
   id: string,
@@ -175,7 +183,7 @@ export interface DeadLetterReceipt {
   deadLetterMessageId: string,
   deadLetterSequence: bigint,
 }
-export type TopicOutcome = TopicOutcomeCommitted | TopicOutcomeRejected | TopicOutcomeUnknown | TopicOutcomeExpired;
+export type TopicOutcome = TopicOutcomeCommitted | TopicOutcomeRejected | TopicOutcomeInvalidRequest | TopicOutcomeUnknown | TopicOutcomeExpired;
 export interface TopicOutcomeCommitted {
   tag: 'committed',
   val: TopicReceipt,
@@ -183,6 +191,9 @@ export interface TopicOutcomeCommitted {
 export interface TopicOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface TopicOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface TopicOutcomeUnknown {
   tag: 'unknown',
@@ -192,7 +203,7 @@ export interface TopicOutcomeExpired {
   tag: 'expired',
   val: Operation,
 }
-export type SubscriptionOutcome = SubscriptionOutcomeCommitted | SubscriptionOutcomeRejected | SubscriptionOutcomeUnknown | SubscriptionOutcomeExpired;
+export type SubscriptionOutcome = SubscriptionOutcomeCommitted | SubscriptionOutcomeRejected | SubscriptionOutcomeInvalidRequest | SubscriptionOutcomeUnknown | SubscriptionOutcomeExpired;
 export interface SubscriptionOutcomeCommitted {
   tag: 'committed',
   val: SubscriptionReceipt,
@@ -200,6 +211,9 @@ export interface SubscriptionOutcomeCommitted {
 export interface SubscriptionOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface SubscriptionOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface SubscriptionOutcomeUnknown {
   tag: 'unknown',
@@ -209,7 +223,7 @@ export interface SubscriptionOutcomeExpired {
   tag: 'expired',
   val: Operation,
 }
-export type MessageOutcome = MessageOutcomeCommitted | MessageOutcomeRejected | MessageOutcomeUnknown | MessageOutcomeExpired;
+export type MessageOutcome = MessageOutcomeCommitted | MessageOutcomeRejected | MessageOutcomeInvalidRequest | MessageOutcomeUnknown | MessageOutcomeExpired;
 export interface MessageOutcomeCommitted {
   tag: 'committed',
   val: MessageReceipt,
@@ -217,6 +231,9 @@ export interface MessageOutcomeCommitted {
 export interface MessageOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface MessageOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface MessageOutcomeUnknown {
   tag: 'unknown',
@@ -226,7 +243,7 @@ export interface MessageOutcomeExpired {
   tag: 'expired',
   val: Operation,
 }
-export type PublishOutcome = PublishOutcomeCommitted | PublishOutcomeRejected | PublishOutcomeUnknown | PublishOutcomeExpired;
+export type PublishOutcome = PublishOutcomeCommitted | PublishOutcomeRejected | PublishOutcomeInvalidRequest | PublishOutcomeUnknown | PublishOutcomeExpired;
 export interface PublishOutcomeCommitted {
   tag: 'committed',
   val: PublishReceipt,
@@ -234,6 +251,9 @@ export interface PublishOutcomeCommitted {
 export interface PublishOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface PublishOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface PublishOutcomeUnknown {
   tag: 'unknown',
@@ -243,7 +263,7 @@ export interface PublishOutcomeExpired {
   tag: 'expired',
   val: Operation,
 }
-export type ConsumeOutcome = ConsumeOutcomeCommitted | ConsumeOutcomeRejected | ConsumeOutcomeUnknown | ConsumeOutcomeExpired;
+export type ConsumeOutcome = ConsumeOutcomeCommitted | ConsumeOutcomeRejected | ConsumeOutcomeInvalidRequest | ConsumeOutcomeUnknown | ConsumeOutcomeExpired;
 export interface ConsumeOutcomeCommitted {
   tag: 'committed',
   val: Array<Delivery>,
@@ -251,6 +271,9 @@ export interface ConsumeOutcomeCommitted {
 export interface ConsumeOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface ConsumeOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface ConsumeOutcomeUnknown {
   tag: 'unknown',
@@ -269,7 +292,7 @@ export interface NackReceiptDeadLettered {
   tag: 'dead-lettered',
   val: DeadLetterReceipt,
 }
-export type NackOutcome = NackOutcomeCommitted | NackOutcomeRejected | NackOutcomeUnknown | NackOutcomeExpired;
+export type NackOutcome = NackOutcomeCommitted | NackOutcomeRejected | NackOutcomeInvalidRequest | NackOutcomeUnknown | NackOutcomeExpired;
 export interface NackOutcomeCommitted {
   tag: 'committed',
   val: NackReceipt,
@@ -277,6 +300,9 @@ export interface NackOutcomeCommitted {
 export interface NackOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface NackOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface NackOutcomeUnknown {
   tag: 'unknown',
@@ -286,7 +312,7 @@ export interface NackOutcomeExpired {
   tag: 'expired',
   val: Operation,
 }
-export type CompactionOutcome = CompactionOutcomeCommitted | CompactionOutcomeRejected | CompactionOutcomeUnknown | CompactionOutcomeExpired;
+export type CompactionOutcome = CompactionOutcomeCommitted | CompactionOutcomeRejected | CompactionOutcomeInvalidRequest | CompactionOutcomeUnknown | CompactionOutcomeExpired;
 export interface CompactionOutcomeCommitted {
   tag: 'committed',
   val: CompactionReceipt,
@@ -294,6 +320,9 @@ export interface CompactionOutcomeCommitted {
 export interface CompactionOutcomeRejected {
   tag: 'rejected',
   val: RejectionCode,
+}
+export interface CompactionOutcomeInvalidRequest {
+  tag: 'invalid-request',
 }
 export interface CompactionOutcomeUnknown {
   tag: 'unknown',

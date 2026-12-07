@@ -33,7 +33,8 @@ export function awsDynamoKvBindleMappers<Entrypoint, Requirements>() {
 		operations: ["get", "set", "delete"],
 		annotations: ["aws:dynamodb-kv"],
 		limitations: [
-			"Node.js bounded KV only; no application or WASI binding. The host must authorize the table and grant, enforce IAM, and reconcile uncertain mutations.",
+			"Bounded Node.js KV and async HoBo key-value hosts require a verified AWS HTTP application.",
+			"Synchronous WASI KV and transactions are unsupported. The host must authorize the table, enforce IAM and reconcile uncertain mutations.",
 		],
 		validate(input) {
 			base.kv.validate?.(input);

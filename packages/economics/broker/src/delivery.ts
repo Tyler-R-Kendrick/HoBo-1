@@ -1,4 +1,4 @@
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 import type { DeliveryTicket } from "./planes.js";
 
 export const DELIVERY_SUBMITTED_SCHEMA =

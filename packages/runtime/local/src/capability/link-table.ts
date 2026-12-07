@@ -7,7 +7,7 @@ import {
 	type LinkCalledEvent,
 	type LinkEstablishedEvent,
 } from "@hobo/core";
-import { isJsonString, type JsonValue } from "../json.js";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 
 export interface CapabilityHandle {
 	componentId: string;

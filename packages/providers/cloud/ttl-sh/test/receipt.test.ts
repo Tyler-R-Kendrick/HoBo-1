@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { assertNoSecrets, type ClaimEvent } from "@hobo/claims";
+import { parseJsonValue } from "@hobo/core/json";
 import { describe, it } from "vitest";
-
 import { TtlShProviderError } from "../src/errors.js";
-import { parseJsonValue } from "../src/json.js";
 import {
 	createInMemoryPushLedger,
 	type OciPushExecutor,

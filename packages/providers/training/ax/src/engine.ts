@@ -18,13 +18,9 @@ import {
 	type TrainingEngineId,
 	type TrainingEnginePort,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { AxEnginePayloadSchema } from "./_generated/ax_engine_payload_pb.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 
 // The built-in training engine (ADR-0025 "built-in-opto"), implemented on ax
 // (ADR-0125). Engine-internal: selected behind the hobo:training-engine

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import type { JsonObject } from "@hobo/core/json";
 import { createRuntimeLocalComponentHost } from "../../src/index.js";
-import type { JsonObject } from "../../src/json.js";
 import {
 	helloBindleComponent,
 	helloBindleProvider,

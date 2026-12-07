@@ -60,10 +60,10 @@ message subjects, bodies or attributes and cannot enforce content-level policy.
 The adapter bounds and
 detaches each request and response, converts WIT `u64`
 values only when they fit a JavaScript safe integer, and checks receipt and
-lease scope. An invalid operation envelope traps before dispatch. Once a valid
-envelope is captured, malformed mutation data returns `unknown` for that exact
-operation because an earlier attempt may have committed. Invalid audit reads
-return `invalid-argument`. A lost reply, timeout, thrown provider call or
+lease scope. An invalid operation envelope or malformed mutation input returns
+`invalid-request` before dispatch for the current attempt. That result does not
+resolve an earlier uncertain attempt using the same operation identity. Invalid
+audit reads return `invalid-argument`. A lost reply, timeout, thrown provider call or
 contradictory mutation response likewise returns `unknown`; none is treated as a
 definite rejection.
 
@@ -741,9 +741,18 @@ The durable messaging boundary captures its array mapping intrinsic before
 processing Bindle graphs and provider results. Later changes to
 `Array.prototype.map` cannot change the grants or mapped message data.
 
+The async topic WIT interface returns `available` or `unavailable` for limits.
+Malformed requests return `invalid-request` before provider dispatch. This
+outcome describes the current attempt only; it does not settle an earlier
+uncertain attempt with the same operation identity. An uncertain dispatched
+mutation retains its operation identity. The finite `TopicInterfaceOutcome` model checks those distinctions
+under abstract validation, authorization and provider assumptions; it does not
+prove the implementation or provider.
+
 `createDurableQueueWitHost` in `@hobo/runtime-core/durable-queue-host` exposes the
 asynchronous queue component interface around a `DurableQueue` provider. It
-checks and copies component requests and provider responses, authorizes dispatch
+checks and copies component requests and provider responses, returns an explicit
+`invalid-request` for invalid input before dispatch, authorizes dispatch
 and disclosure, and reports an uncertain outcome when a call times out, access
 is denied, or a response cannot be trusted. Work that outlives a timeout keeps
 its per-host capacity slot until it settles; a repeated in-flight operation is
@@ -756,7 +765,11 @@ the limits, supply a trusted clock and authorization callback, and bound the
 number of host instances. A synchronous blocked callback cannot be interrupted
 by the deadline. The bounded queue model describes a single-dispatch abstraction;
 it does not prove this host or the provider's replay and durability assumptions.
-The host does not itself implement or map a cloud queue.
+An `invalid-request` outcome describes only the current attempt and cannot
+settle an earlier uncertain attempt with the same operation identity. The finite
+`QueueInputOutcome` model checks that distinction and unknown outcomes after an
+uncertain dispatch; it abstracts validation and provider
+behavior. The host does not itself implement or map a cloud queue.
 
 `createBindleQueueWitHost` in `@hobo/runtime-core/bindle-queue-host` binds the
 named queues used by one application in a captured Bindle graph. Each queue
@@ -770,6 +783,87 @@ denies later dispatch and disclosure, but cannot undo a dispatched operation.
 An unknown outcome must be reconciled using its original operation ID.
 Queue grant capture and lookup use bounded indexed traversal and captured
 intrinsics, so changes to array helpers cannot broaden a declared grant.
+`compileBindleKvGrants` in `@hobo/runtime-core/bindle-kv-grants` captures the
+named key-value dependencies and their declared get, set and delete operations
+using the same graph validation. It rejects missing or duplicate edges, empty
+or unsupported grants, and resource dependencies on a key-value declaration.
+It does not provide a key-value transport, enforce the grants at runtime, or
+implement the synchronous WASI key-value store.
+The bounded `BindleKvGrants` model checks two stores and all combinations of
+the three operations, with counterexamples for missing, broadened and extra
+grants. It models graph capture and does not prove the TypeScript implementation.
+`compileBindleBucketGrants` uses the same bounded graph capture for named bucket
+dependencies and their read, write and delete grants. It does not itself provide
+object storage, blob events, presigned URLs, or an application binding. The
+`BindleKvGrants` model has the same three-operation capture structure; it does
+not prove bucket storage behavior.
+`createBindleBucketScope` in `@hobo/runtime-core/bindle-bucket-host` builds an
+asynchronous object store on a host-supplied byte store. It scopes named read,
+write and delete operations, checks content digests and metadata, and preserves
+unknown mutation outcomes. Bodies are limited to 20,480 bytes, names to 512
+UTF-8 bytes, and content types to 512 ASCII bytes. Object keys include the
+bindle and bucket identity. The host must attest that this byte-store namespace
+is isolated from raw key-value clients and other tenants; prefixes alone do not
+provide authority or tenant isolation. The underlying store must atomically
+replace a single value and support at least 32,768 bytes per value. Blob events,
+presigned URLs, streaming and the synchronous WASI blobstore interface are not
+implemented. The bounded `BindleBucketObjects` model checks abstract two-bucket
+key separation; it does not prove the hash, byte encoding, implementation or
+provider behavior.
+The bounded `ObjectWitOutcome` model checks pre-dispatch denial and uncertain
+mutation results. It assumes each provider correctly distinguishes pre-dispatch
+errors from a lost response; it does not prove the adapter or provider behavior.
+It replaces the AWS-specific `AwsS3WitOutcome` model, and HoBo Pricing CI
+checks it once for every object host.
+The scope also exposes a `hobo:blobstore/store@0.1.0` async WIT host. The host
+preserves unknown mutation identities, validates object size and digest, and
+returns an unavailable denial for an unreadable object.
+`instantiateBindleBucketAsync` applies the same verified startup, timeout and
+scope fencing as the key-value starter, using the bucket's exact async import.
+The `BindleKvStartup` model covers the shared abstract lifecycle; it does not
+prove the implementation, object encoding, verifier or provider behavior.
+`instantiateBindleStorageAsync` can instead start one verified component with
+both scoped key-value and bucket imports. If either scope is unavailable,
+busy, or still has work in flight, startup does not publish an instance. A
+failed or timed-out startup revokes both scopes. The finite
+`BindleStorageStartup` model checks the four-scope lifecycle under abstract
+authority and provider assumptions; it does not prove the implementation.
+`createBindleKvScope` in `@hobo/runtime-core/bindle-kv-host` wraps one
+host-attested asynchronous byte store with the named grant. It checks authority
+at dispatch and disclosure, copies byte values, limits outstanding calls, and
+returns an unknown outcome for a mutation that may have been dispatched when a
+reply is lost, malformed, delayed or no longer authorized. A timeout retains
+capacity until the underlying call settles. A synchronous exception, invalid
+promise or nonsynchronous authority quarantines that slot for the life of the
+scope because the host cannot observe whether associated work has stopped.
+Provider calls must return same-realm native promises without an own
+constructor override; other promise implementations are refused and quarantine
+the slot.
+The host must verify the port's identity and storage isolation and reconcile
+unknown mutations before retrying. A provider's bounded reconciliation identity
+is preserved when supplied; a host timeout may have no identity. The scope
+does not interrupt synchronous callbacks or implement a WASI component host.
+The finite `BindleKvScope` model checks one call with all three operations,
+revocation, timeout, late settlement and quarantined capacity. It does not prove
+the implementation, provider, callback authority or storage isolation. The scope also exposes a
+`wit` host for `hobo:keyvalue/store@0.1.0`; its async operations preserve denied
+outcomes and explicit unknown mutation outcomes. `instantiateBindleKvAsync`
+connects this host to a factory after the caller independently verifies the
+captured component digest, import list and factory. It requires JavaScript
+Promise Integration, serializes startup with the scope's outstanding calls, and
+returns `unknown` and revokes the scope if startup times out, fails, or returns
+with operations still outstanding. The host must reconcile uncertain mutations
+and create a new scope before retrying. A caller must not use the scope from
+another component during startup. The bounded `BindleKvStartup` model describes
+startup fencing, not component identity, provider behavior or a proof of the
+implementation. For a component with both key-value and bucket imports, use
+`instantiateBindleStorageAsync` with both independently verified scopes.
+`instantiateBindleStorageQueueAsync` adds a scoped queue to the same verified
+startup and fences all three scopes if startup fails or times out.
+`instantiateBindleMessagingStorageAsync` additionally binds the async topic
+host and fences all four scopes together. `instantiateBindleQueueAsync` starts
+a queue-only component under the same
+identity, import, deadline and outstanding-operation checks.
 `createBindleRemoteQueueWitHost` accepts asynchronous WIT transports instead of
 local queue ports. It checks the remote limits and verifies the actual transport
 as well as the named grant before dispatch, and validates remote responses.

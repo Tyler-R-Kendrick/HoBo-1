@@ -46,7 +46,10 @@ const must = (outcome, label) => { if (outcome.tag !== 'committed') throw new Er
 const settle = (delivery) => ({ topic: delivery.topic, consumerGroup: delivery.consumerGroup, messageId: delivery.message.id, sequence: delivery.sequence, leaseId: delivery.leaseId });
 let stale;
 export async function run() {
-  if ((await limits()).nameBytes !== 128) throw new Error('unexpected messaging limits');
+  const invalid = await ensureTopic({ operation:{id:'',expiresAtMs:2000000000000n}, topic:'orders' });
+  if (invalid.tag !== 'invalid-request') throw new Error('invalid operation accepted');
+  const bound = await limits();
+  if (bound.tag !== 'available' || bound.val.nameBytes !== 128) throw new Error('unexpected messaging limits');
   const denied = await ensureTopic({ operation: op(1), topic: 'forbidden' });
   if (denied.tag !== 'unknown') throw new Error('component scope denial');
   for (const [n, topic] of [[2,'orders'],[3,'dlq'],[4,'archive']]) must(await ensureTopic({ operation: op(n), topic }), 'topic');

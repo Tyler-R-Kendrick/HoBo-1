@@ -5,7 +5,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 // public-contract: stable exported contract literal
 export const IAC_PROGRAM_API_VERSION = "hobo.iac-program/v1";

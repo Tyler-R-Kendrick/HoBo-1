@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import type { JsonObject } from "../src/json.js";
 
 const cue =
 	process.env.HOBO_CUE_BIN ||

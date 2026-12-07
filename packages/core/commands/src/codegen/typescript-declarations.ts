@@ -8,7 +8,8 @@ import {
 } from "node:path";
 import { create } from "@bufbuild/protobuf";
 import { textDigest } from "ts-autocode-grounding";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 import { type CodegenArtifact, CodegenArtifactSchema } from "./types.js";
 
 type HostFactory = (
@@ -54,22 +55,29 @@ function rewriteImports(
 	host: ts.CompilerHost,
 	ambientTargets: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(),
 ): string {
-	const parsed = ts.createSourceFile(
+	const parsed = typescript.createSourceFile(
 		output,
 		text,
-		ts.ScriptTarget.Latest,
+		typescript.ScriptTarget.Latest,
 		true,
 	);
 	const edits: { start: number; end: number; value: string }[] = [];
 	const visit = (node: ts.Node): void => {
 		let literal: ts.Node | undefined;
-		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+		if (
+			typescript.isImportDeclaration(node) ||
+			typescript.isExportDeclaration(node)
+		)
 			literal = node.moduleSpecifier;
-		else if (ts.isExternalModuleReference(node)) literal = node.expression;
-		else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+		else if (typescript.isExternalModuleReference(node))
+			literal = node.expression;
+		else if (
+			typescript.isImportTypeNode(node) &&
+			typescript.isLiteralTypeNode(node.argument)
+		)
 			literal = node.argument.literal;
-		if (literal && ts.isStringLiteralLike(literal)) {
-			const resolved = ts.resolveModuleName(
+		if (literal && typescript.isStringLiteralLike(literal)) {
+			const resolved = typescript.resolveModuleName(
 				literal.text,
 				source.fileName,
 				options,
@@ -85,7 +93,7 @@ function rewriteImports(
 					value: JSON.stringify(specifier(output, target)),
 				});
 		}
-		ts.forEachChild(node, visit);
+		typescript.forEachChild(node, visit);
 	};
 	visit(parsed);
 	for (const reference of parsed.referencedFiles) {
@@ -150,8 +158,8 @@ export function emitSourceDeclarationGraph(
 		program.getCompilerOptions().emitDecoratorMetadata === true;
 	if (compilerJavascript) {
 		options.emitDeclarationOnly = false;
-		options.module = ts.ModuleKind.Preserve;
-		options.moduleResolution = ts.ModuleResolutionKind.Bundler;
+		options.module = typescript.ModuleKind.Preserve;
+		options.moduleResolution = typescript.ModuleResolutionKind.Bundler;
 		options.preserveConstEnums = true;
 		options.sourceMap = false;
 		options.inlineSourceMap = false;
@@ -159,7 +167,7 @@ export function emitSourceDeclarationGraph(
 	const host = hostFactory(options, files);
 	const emitted = new Map<string, { source: ts.SourceFile; text: string }>();
 	const javascript = new Map<string, { content: string; jsx: boolean }>();
-	const declarations = ts.createProgram(
+	const declarations = typescript.createProgram(
 		program.getRootFileNames(),
 		options,
 		host,
@@ -180,25 +188,32 @@ export function emitSourceDeclarationGraph(
 		undefined,
 		!compilerJavascript,
 	);
-	const printer = ts.createPrinter();
+	const printer = typescript.createPrinter();
 	const ambientTargets = new Map<string, Map<string, string>>();
 	const checker = program.getTypeChecker();
 	for (const source of sources) {
 		const visit = (node: ts.Node): void => {
 			let literal: ts.Node | undefined;
-			if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+			if (
+				typescript.isImportDeclaration(node) ||
+				typescript.isExportDeclaration(node)
+			)
 				literal = node.moduleSpecifier;
-			else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+			else if (
+				typescript.isImportTypeNode(node) &&
+				typescript.isLiteralTypeNode(node.argument)
+			)
 				literal = node.argument.literal;
-			if (literal && ts.isStringLiteralLike(literal)) {
+			if (literal && typescript.isStringLiteralLike(literal)) {
 				const symbol = checker.getSymbolAtLocation(literal);
 				const declaration = symbol?.declarations?.find(
 					(node) =>
-						ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name),
+						typescript.isModuleDeclaration(node) &&
+						typescript.isStringLiteral(node.name),
 				);
 				if (
 					declaration &&
-					ts.isModuleDeclaration(declaration) &&
+					typescript.isModuleDeclaration(declaration) &&
 					!program.isSourceFileFromExternalLibrary(declaration.getSourceFile())
 				) {
 					const path = `${generatedRoot}/runtime/types/ambient/${textDigest(symbol?.name ?? literal.text).slice(7, 23)}.d.ts`;
@@ -209,24 +224,24 @@ export function emitSourceDeclarationGraph(
 					ambientTargets.set(resolve(source.fileName), targets);
 					if (!emitted.has(path)) {
 						const statements =
-							declaration.body && ts.isModuleBlock(declaration.body)
+							declaration.body && typescript.isModuleBlock(declaration.body)
 								? declaration.body.statements
 								: [];
 						const text = statements
 							.map((statement) => {
-								const modifiers = ts.canHaveModifiers(statement)
-									? ts.getModifiers(statement)
+								const modifiers = typescript.canHaveModifiers(statement)
+									? typescript.getModifiers(statement)
 									: undefined;
 								const needsDeclare =
-									(ts.isVariableStatement(statement) ||
-										ts.isFunctionDeclaration(statement) ||
-										ts.isClassDeclaration(statement) ||
-										ts.isEnumDeclaration(statement) ||
-										ts.isModuleDeclaration(statement)) &&
+									(typescript.isVariableStatement(statement) ||
+										typescript.isFunctionDeclaration(statement) ||
+										typescript.isClassDeclaration(statement) ||
+										typescript.isEnumDeclaration(statement) ||
+										typescript.isModuleDeclaration(statement)) &&
 									!modifiers?.some(
 										(modifier) =>
-											modifier.kind === ts.SyntaxKind.DeclareKeyword ||
-											modifier.kind === ts.SyntaxKind.ExportKeyword,
+											modifier.kind === typescript.SyntaxKind.DeclareKeyword ||
+											modifier.kind === typescript.SyntaxKind.ExportKeyword,
 									);
 								return `${needsDeclare ? "declare " : ""}${statement.getText(declaration.getSourceFile())}`;
 							})
@@ -238,7 +253,7 @@ export function emitSourceDeclarationGraph(
 					}
 				}
 			}
-			ts.forEachChild(node, visit);
+			typescript.forEachChild(node, visit);
 		};
 		visit(source);
 	}
@@ -250,11 +265,11 @@ export function emitSourceDeclarationGraph(
 			const statements = source.statements.filter(
 				(statement) =>
 					!(
-						ts.isModuleDeclaration(statement) &&
-						ts.isStringLiteral(statement.name)
+						typescript.isModuleDeclaration(statement) &&
+						typescript.isStringLiteral(statement.name)
 					),
 			);
-			if (ts.isExternalModule(source) || statements.length)
+			if (typescript.isExternalModule(source) || statements.length)
 				emitted.set(path, {
 					source,
 					text: statements
@@ -263,18 +278,18 @@ export function emitSourceDeclarationGraph(
 				});
 		} else if (source.fileName.endsWith(".json")) {
 			const statement = source.statements[0];
-			if (statement && ts.isExpressionStatement(statement)) {
+			if (statement && typescript.isExpressionStatement(statement)) {
 				const type = program
 					.getTypeChecker()
 					.typeToTypeNode(
 						program.getTypeChecker().getTypeAtLocation(statement.expression),
 						undefined,
-						ts.NodeBuilderFlags.NoTruncation,
+						typescript.NodeBuilderFlags.NoTruncation,
 					);
 				if (type)
 					emitted.set(path, {
 						source,
-						text: `declare const value: ${printer.printNode(ts.EmitHint.Unspecified, type, source)};\nexport default value;\n`,
+						text: `declare const value: ${printer.printNode(typescript.EmitHint.Unspecified, type, source)};\nexport default value;\n`,
 					});
 			}
 		}
@@ -349,7 +364,7 @@ export function emitGeneratedDeclarations(
 			resolve(root, artifact.path),
 			artifact.path.replace(/\.([cm]?)ts$/u, ".d.$1ts"),
 		);
-	const declarations = ts.createProgram(
+	const declarations = typescript.createProgram(
 		[
 			...program.getRootFileNames(),
 			...roots.map((artifact) => resolve(root, artifact.path)),

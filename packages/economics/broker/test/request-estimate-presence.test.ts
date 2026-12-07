@@ -1,8 +1,8 @@
 import { create, fromBinary, toBinary, toJson } from "@bufbuild/protobuf";
+import type { JsonValue } from "@hobo/core/json";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BrokerRequestSchema } from "../src/_generated/broker_pb.js";
-import type { JsonValue } from "../src/json.js";
 import { parseBrokerRequest } from "../src/policies.js";
 
 const request = {

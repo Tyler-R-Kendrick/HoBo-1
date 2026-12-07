@@ -18,7 +18,7 @@ describe("inferCapabilityUsage", () => {
 			expect.objectContaining({
 				resource: "todos",
 				factory: "kv",
-				port: "wasi:keyvalue",
+				port: "hobo:keyvalue",
 				operations: ["get"],
 			}),
 		);
@@ -38,6 +38,23 @@ describe("inferCapabilityUsage", () => {
 				factory: "topic",
 				port: "hobo:durable-messaging",
 				operations: ["publish"],
+			}),
+		);
+	});
+	it("infers the asynchronous object port for a bucket", () => {
+		const usage = inferCapabilityUsage({
+			sourceText: `
+        import { bucket } from "@hobo/bindles";
+        const assets = bucket("assets");
+        assets.read("logo");
+      `,
+		});
+		expect(usage.resources).toContainEqual(
+			expect.objectContaining({
+				resource: "assets",
+				factory: "bucket",
+				port: "hobo:blobstore",
+				operations: ["read"],
 			}),
 		);
 	});

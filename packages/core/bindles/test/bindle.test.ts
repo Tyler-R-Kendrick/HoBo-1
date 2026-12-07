@@ -1,7 +1,7 @@
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { bindle } from "../src/bindle.js";
 import { env } from "../src/env.js";
-import type { JsonObject } from "../src/json.js";
 import { CATALOG_ROWS } from "../src/types.js";
 
 describe("bindle()", () => {

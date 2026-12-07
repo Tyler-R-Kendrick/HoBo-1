@@ -650,6 +650,19 @@ async function runIn(
 	};
 }
 
+function workflowJobOf(id: string): string {
+	const job = parsePlan(
+		readFileSync("scripts/ci/attested-jobs.json", "utf8"),
+	).find((entry) => entry.id === id);
+	return job?.workflowJob ?? id;
+}
+
+function addToWorkflowJob(text: string, job: string, lines: string): string {
+	const header = `\n  ${job}:\n`;
+	assert.ok(text.includes(header), `the workflow has no job ${job}`);
+	return text.replace(header, `${header}${lines}`);
+}
+
 describe("a local run", () => {
 	it("runs all scripts shards and refuses to sign when one fails", async () => {
 		const job = (failure: boolean) => ({
@@ -727,273 +740,6 @@ describe("a local run", () => {
 			);
 		}
 		assert.equal(readFileSync(outcome.file, "utf8"), original);
-	});
-
-	it("direct callers cannot sign skipped classifiers against an older base", async () => {
-		const plan = parsePlan(
-			readFileSync("scripts/ci/attested-jobs.json", "utf8"),
-		);
-		const gate = plan.find((job) => job.id === "pr_gate_plan");
-		assert.ok(gate);
-		const reports = gate.steps.filter(
-			(step) => step.name === "Impact classification (shadow)",
-		);
-		assert.equal(reports.length, 2);
-		const oldPlan = JSON.parse(
-			readFileSync("scripts/ci/attested-jobs.json", "utf8"),
-		);
-		const oldGate = oldPlan.jobs.find(
-			(job: { id: string }) => job.id === "pr_gate_plan",
-		);
-		for (const step of oldGate.steps.filter(
-			(entry: { name?: string }) =>
-				entry.name === "Impact classification (shadow)",
-		)) {
-			step.local = "run";
-			delete step.reason;
-		}
-		const run = await runIn(
-			[
-				{
-					id: "pr_gate_plan",
-					steps: [
-						reports[0],
-						{
-							name: "Required validation",
-							run: 'echo "validation:$GITHUB_EVENT_NAME" >> "$RECORD"',
-							local: "run",
-						},
-						reports[1],
-					],
-				},
-				{
-					id: "workspace_tests",
-					steps: [
-						{
-							name: "Workspace",
-							run: 'echo "workspace:$GITHUB_EVENT_NAME" >> "$RECORD"',
-							local: "run",
-						},
-					],
-				},
-				{
-					id: "pr_affected",
-					if: "github.event_name == 'pull_request'",
-					steps: [
-						{
-							name: "Affected",
-							run: 'echo "affected:$GITHUB_EVENT_NAME" >> "$RECORD"',
-							local: "run",
-						},
-					],
-				},
-				{
-					id: "ci-guard",
-					if: "github.event_name == 'pull_request'",
-					steps: [
-						{
-							name: "Guard",
-							run: 'echo "guard:$GITHUB_EVENT_NAME" >> "$RECORD"',
-							local: "run",
-						},
-					],
-				},
-			],
-			["pull_request", "merge_group"],
-			[],
-			false,
-			{ engine: "29.0.0-test" },
-			{ "scripts/ci/attested-jobs.json": JSON.stringify(oldPlan) },
-			{
-				"scripts/ci/attested-jobs.json": readFileSync(
-					"scripts/ci/attested-jobs.json",
-					"utf8",
-				),
-			},
-		);
-		const { envelope, notAttested } = await run.outcome;
-		assert.match(
-			notAttested.pr_gate_plan ?? "",
-			/policy.*differs from the base/u,
-		);
-		assert.ok(notAttested.workspace_tests);
-		assert.ok(notAttested.pr_affected);
-		assert.deepEqual(envelope.statement.jobs, ["ci-guard"]);
-		assert.deepEqual(run.lines(), ["guard:pull_request"]);
-	});
-
-	it("the standalone command records only independent jobs against an older base", () => {
-		const source = JSON.parse(
-			readFileSync("scripts/ci/attested-jobs.json", "utf8"),
-		);
-		const gate = source.jobs.find(
-			(job: { id: string }) => job.id === "pr_gate_plan",
-		);
-		const headPlan = {
-			jobs: [
-				gate,
-				{
-					id: "ci-guard",
-					workflow: ".github/workflows/hobo-ci.yml",
-					workflowEnv: {},
-					env: {},
-					outputs: {},
-					steps: [{ name: "Independent", run: "true", local: "run" }],
-				},
-			],
-		};
-		const oldPlan = structuredClone(headPlan);
-		for (const step of oldPlan.jobs[0].steps.filter(
-			(entry: { name?: string }) =>
-				entry.name === "Impact classification (shadow)",
-		)) {
-			step.local = "run";
-			delete step.reason;
-		}
-		const path = "scripts/ci/attested-jobs.json";
-		const repo = repository({ [path]: JSON.stringify(oldPlan) });
-		git(repo, ["branch", "base"]);
-		commit(repo, { [path]: JSON.stringify(headPlan) });
-		const bin = directory("standalone-bin");
-		for (const name of ["pnpm", "docker"])
-			writeFileSync(join(bin, name), "#!/bin/sh\necho 29.0.0-test\n", {
-				mode: 0o755,
-			});
-		const key = join(directory("standalone-key"), "key.pem");
-		const sharedTemp = directory("standalone-temp");
-		const run = spawnSync(
-			process.execPath,
-			[
-				"--experimental-strip-types",
-				"--no-warnings",
-				script,
-				"run",
-				"--base=base",
-				"--no-fetch",
-				"--events=pull_request",
-			],
-			{
-				cwd: repo,
-				encoding: "utf8",
-				env: {
-					...process.env,
-					PATH: `${bin}:${process.env.PATH ?? ""}`,
-					TMPDIR: sharedTemp,
-					HOBO_CI_ATTESTOR_KEY: key,
-				},
-			},
-		);
-		assert.equal(run.status, 0, run.stderr);
-		assert.match(
-			run.stdout,
-			/local job policy for pr_gate_plan differs from the base/u,
-		);
-		const tree = git(repo, ["rev-parse", "HEAD^{tree}"]);
-		const record = parseEnvelope(
-			readFileSync(join(repo, OUTPUT_DIRECTORY, `${tree}.json`), "utf8"),
-		);
-		assert.deepEqual(record.statement.jobs, ["ci-guard"]);
-	});
-
-	it("direct callers cannot remove or rename a skip or substitute another group job", async () => {
-		const planPath = "scripts/ci/attested-jobs.json";
-		const workflowPath = ".github/workflows/hobo-ci.yml";
-		const sourceText = readFileSync(planPath, "utf8");
-		const source = JSON.parse(sourceText);
-		const actionPaths = [
-			"ci-runner-preflight",
-			"turbo-cache",
-			"pnpm-store",
-			"ci-trace",
-			"hobo-repo-checkout",
-			"hobo-checkout",
-		].map((name) => `.github/actions/${name}/action.yml`);
-		const files = {
-			[planPath]: sourceText,
-			[workflowPath]: readFileSync(workflowPath, "utf8"),
-			"scripts/ci/impact-classifier.mts": "export {};\n",
-			"scripts/ci/classifier-source.mts": "export {};\n",
-			"scripts/ci/affected-lanes.mts": "export {};\n",
-			"scripts/lib/read-stdin.mts": "export {};\n",
-			".gitattributes": "# checkout attributes\n",
-			"package.json": "{}\n",
-			"pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
-			"pnpm-workspace.yaml": "packages: []\n",
-			...Object.fromEntries(
-				actionPaths.map((path) => [path, readFileSync(path, "utf8")]),
-			),
-		};
-		for (const variant of [
-			"removed",
-			"renamed",
-			"other-group-job",
-			"symlink",
-		]) {
-			const gate = structuredClone(
-				source.jobs.find((job: { id: string }) => job.id === "pr_gate_plan"),
-			);
-			if (variant === "removed")
-				gate.steps = gate.steps.filter(
-					(step: { name?: string }) =>
-						step.name !== "Impact classification (shadow)",
-				);
-			if (variant === "renamed")
-				for (const step of gate.steps) {
-					if (step.name === "Impact classification (shadow)")
-						step.name = "Different report name";
-				}
-			const run = await runIn(
-				[
-					gate,
-					{ id: "workspace_tests", steps: [{ run: "true", local: "run" }] },
-					{ id: "pr_affected", steps: [{ run: "true", local: "run" }] },
-					{
-						id: "ci-guard",
-						steps: [{ run: 'echo "guard" >> "$RECORD"', local: "run" }],
-					},
-				],
-				["pull_request"],
-				[],
-				false,
-				{ engine: "29.0.0-test" },
-				files,
-				variant === "symlink"
-					? {
-							"scripts/ci/classifier-source.mts":
-								"// changed behind the same symlink\n",
-						}
-					: {},
-				variant === "symlink"
-					? (repo) => {
-							const path = join(repo, "scripts/ci/impact-classifier.mts");
-							rmSync(path);
-							symlinkSync("classifier-source.mts", path);
-							git(repo, ["add", "scripts/ci/impact-classifier.mts"]);
-							git(repo, [
-								...IDENTITY,
-								"commit",
-								"--quiet",
-								"-m",
-								"symlink fixture",
-							]);
-						}
-					: undefined,
-			);
-			const outcome = await run.outcome;
-			const rejected =
-				variant === "other-group-job" ? "pr_gate_validation" : "pr_gate_plan";
-			assert.match(
-				outcome.notAttested.pr_gate_plan ?? "",
-				variant === "symlink"
-					? /classifier dependency.*unreviewed/u
-					: new RegExp(
-							`local job policy for ${rejected} differs from the base`,
-						),
-				variant,
-			);
-			assert.deepEqual(outcome.envelope.statement.jobs, ["ci-guard"], variant);
-			assert.deepEqual(run.lines(), ["guard"], variant);
-		}
 	});
 
 	it("omits the coupled PR jobs without a container engine after skipping reports", async () => {
@@ -1925,11 +1671,8 @@ describe("local gh-signoff", () => {
 		extraJobs: string[] = [],
 		mutateFiles?: (files: Record<string, string>) => void,
 		releaseImages = "",
-		useRealGate = false,
-		headFiles: Readonly<Record<string, string>> = {},
 	) {
 		const jobs = [
-			"pr_gate_plan",
 			"pr_gate_validation",
 			"workspace_tests",
 			"pr_affected",
@@ -1958,24 +1701,14 @@ describe("local gh-signoff", () => {
 						if: ["pr_affected", "ci-guard", "secret-scan"].includes(id)
 							? "github.event_name == 'pull_request'"
 							: undefined,
-						steps:
-							useRealGate &&
-							id === "pr_gate_validation" &&
-							headFiles["scripts/ci/impact-classifier.mts"]
-								? [
-										{
-											run: "node scripts/ci/impact-classifier.mts",
-											local: "run",
-										},
-										{ run: 'test "$SHADOW_MARKER" = 1', local: "run" },
-									]
-								: [{ name: id, run: `echo ${id} >/dev/null`, local: "run" }],
+						steps: [{ name: id, run: `echo ${id} >/dev/null`, local: "run" }],
 					},
 		);
 		const sourceRoot = fileURLToPath(new URL("../..", import.meta.url));
 		const sourcePaths = [
 			"scripts/ci/attested-jobs.json",
 			".github/workflows/hobo-ci.yml",
+			".github/workflows/lane-bucket.yml",
 			".github/workflows/release-hobo.yml",
 			"scripts/ci/memory-env.mts",
 			...[
@@ -1994,20 +1727,19 @@ describe("local gh-signoff", () => {
 			]),
 		);
 		Object.assign(files, {
-			"scripts/ci/impact-classifier.mts": "export {};\n",
-			"scripts/ci/affected-lanes.mts": "export {};\n",
-			"scripts/lib/read-stdin.mts": "export {};\n",
-			".gitattributes": "# checkout attributes\n",
 			"package.json": '{"name":"signoff-fixture","private":true}\n',
 			"pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
 			"pnpm-workspace.yaml": "packages: []\n",
 		});
 		if (drift) {
-			const path = ".github/workflows/hobo-ci.yml";
-			files[path] = (files[path] ?? "").replace(
-				"  ci-guard:\n",
-				"  ci-guard:\n    env:\n      HOBO_SIGNOFF_DRIFT: test\n",
+			assert.equal(workflowJobOf("ci-guard"), "lanes");
+			const path = ".github/workflows/lane-bucket.yml";
+			const original = files[path] ?? "";
+			files[path] = original.replace(
+				/(\n {2}lane:\n(?: {4}.*\n)*? {4}env:\n)/u,
+				"$1      HOBO_SIGNOFF_DRIFT: test\n",
 			);
+			assert.notEqual(files[path], original);
 		}
 		mutateFiles?.(files);
 		const run = await runIn(
@@ -2017,12 +1749,10 @@ describe("local gh-signoff", () => {
 			false,
 			hasEngine ? { engine: "29.0.0-test" } : {},
 			files,
-			headFiles,
 		);
 		const executed = await run.outcome;
 		const gateResults: AttestedJobResult[] = hasEngine
 			? [
-					"pr_gate_plan",
 					"pr_gate_validation",
 					"workspace_tests",
 					"pr_affected",
@@ -2295,79 +2025,33 @@ exit "\${HOBO_SIGNOFF_TEST_EXIT:-0}"
 		assert.equal(result.path, `attestations/${run.target.tree}.json`);
 	});
 
-	it("refuses to publish a group record against an older base while keeping independent verification", async () => {
-		const path = "scripts/ci/attested-jobs.json";
-		const headPlan = readFileSync(path, "utf8");
-		const run = await fixture(
-			true,
-			false,
-			[],
-			(files) => {
-				const oldPlan = JSON.parse(files[path] ?? "");
-				const gate = oldPlan.jobs.find(
-					(job: { id: string }) => job.id === "pr_gate_validation",
-				);
-				for (const step of gate.steps.filter(
-					(entry: { name?: string }) =>
-						entry.name === "Impact classification (shadow)",
-				)) {
-					step.local = "run";
-					delete step.reason;
-				}
-				files[path] = JSON.stringify(oldPlan);
-			},
-			"",
-			false,
-			{ [path]: headPlan },
-		);
-		const envelopeText = readFileSync(run.file, "utf8");
-		const verdict = verifyLocally({
-			cwd: run.repo,
-			baseRef: "origin/main",
-			event: "pull_request",
-			envelopeText,
-			nowMs: Date.now(),
-		});
-		assert.equal(verdict.attested, true);
-		if (verdict.attested) {
-			assert.ok(verdict.jobs.includes("ci-guard"));
-			assert.ok(!verdict.jobs.includes("pr_gate_validation"));
-		}
-		assert.throws(
-			() =>
-				publishAttestation({ cwd: run.repo, remote: "origin", envelopeText }),
-			/not publishing: the trusted shadow classifier workflow or policy changed/u,
-		);
-		assert.equal(
-			git(run.repo, ["ls-remote", "origin", "refs/heads/ci-attestations"]),
-			"",
-		);
-	});
-
 	it("posts only the passed pull-request jobs for the exact pushed head", async () => {
 		const run = await fixture();
 		const result = run.command();
 		assert.equal(result.status, 0, result.stderr);
+		const posted = [
+			"pr_gate_validation",
+			"workspace_tests",
+			"pr_affected",
+			"scripts-tests",
+			"ci-guard",
+			"secret-scan",
+		].map((job) => `hobo-ci/local/pull_request/${job}`);
 		assert.deepEqual(readFileSync(run.calls, "utf8").trim().split("\n"), [
 			"signoff",
 			"create",
 			"--commit",
 			run.head,
-			...[
-				"pr_gate_plan",
-				"pr_gate_validation",
-				"workspace_tests",
-				"pr_affected",
-				"scripts-tests",
-				"ci-guard",
-				"secret-scan",
-			].map((job) => `hobo-ci/local/pull_request/${job}`),
+			...posted,
 		]);
 		assert.deepEqual(readFileSync(run.ghEnv, "utf8").trim().split("\n"), [
 			"github.com",
 			"github.com/acme/app",
 		]);
-		assert.match(result.stdout, /posted 7 local signoff/u);
+		assert.match(
+			result.stdout,
+			new RegExp(`posted ${posted.length} local signoff`, "u"),
+		);
 	});
 
 	it("signs only an exact active merge-group commit and rechecks it around publication", async () => {
@@ -3420,7 +3104,8 @@ exec /usr/bin/git "$@"
 			(job: { id: string }) => job.id === "ci-guard",
 		);
 		const check = guard.steps.find(
-			(step: { name?: string }) => step.name === "Assert CI fabric contract",
+			(step: { name?: string; local?: string }) =>
+				step.name === "Run lanes" && step.local === "run",
 		);
 		check.local = "skip";
 		check.reason = "incorrectly skip a substantive assertion";
@@ -3435,9 +3120,12 @@ exec /usr/bin/git "$@"
 		const releasePlan = JSON.parse(
 			readFileSync(join(releaseRun.repo, planPath), "utf8"),
 		);
-		delete releasePlan.jobs.find(
-			(job: { id: string }) => job.id === "release-contract",
-		).uncoveredWhen;
+		Reflect.deleteProperty(
+			releasePlan.jobs.find(
+				(job: { id: string }) => job.id === "release-contract",
+			),
+			"uncoveredWhen",
+		);
 		const unguarded = rebindToChangedHead(releaseRun, {
 			[planPath]: JSON.stringify(releasePlan),
 		});
@@ -3452,9 +3140,10 @@ exec /usr/bin/git "$@"
 	it("refuses workflow semantics or skipped local action changes absent from the base", async () => {
 		const workflowRun = await fixture(false);
 		const path = ".github/workflows/hobo-ci.yml";
-		const workflow = readFileSync(join(workflowRun.repo, path), "utf8").replace(
-			"  ci-guard:\n",
-			"  ci-guard:\n    strategy:\n      matrix:\n        node: [20, 24]\n",
+		const workflow = addToWorkflowJob(
+			readFileSync(join(workflowRun.repo, path), "utf8"),
+			workflowJobOf("ci-guard"),
+			"    continue-on-error: true\n",
 		);
 		const changedWorkflow = rebindToChangedHead(workflowRun, {
 			[path]: workflow,
@@ -3552,217 +3241,6 @@ exec /usr/bin/git "$@"
 		assert.equal(existsSync(run.calls), false);
 	});
 
-	it("refuses a changed skipped classifier that can affect later step environment", async () => {
-		const path = "scripts/ci/impact-classifier.mts";
-		const baseline = (files: Record<string, string>) => {
-			files[path] = "export {};\n";
-		};
-		const injected = {
-			[path]: `import { appendFileSync } from "node:fs";
-appendFileSync(process.env.GITHUB_ENV, "SHADOW_MARKER=1\\n");
-console.log("changed classifier set GITHUB_ENV");
-`,
-		};
-		const simulation = await runIn(
-			[
-				{
-					id: "pr_gate_validation",
-					steps: [
-						{ run: "node scripts/ci/impact-classifier.mts", local: "run" },
-						{ run: 'test "$SHADOW_MARKER" = 1', local: "run" },
-					],
-				},
-				{ id: "workspace_tests", steps: [{ run: "true", local: "run" }] },
-				{ id: "pr_affected", steps: [{ run: "true", local: "run" }] },
-			],
-			["pull_request"],
-			[],
-			false,
-			{ engine: "29.0.0-test" },
-			{ [path]: "export {};\n" },
-			injected,
-		);
-		await simulation.outcome;
-		const full = await fixture(true, false, [], baseline, "", true, injected);
-		const log = readFileSync(
-			join(
-				simulation.repo,
-				OUTPUT_DIRECTORY,
-				simulation.target.tree,
-				"pr_gate_validation.log",
-			),
-			"utf8",
-		);
-		assert.match(log, /changed classifier set GITHUB_ENV/u);
-		const denied = full.command();
-		assert.notEqual(denied.status, 0);
-		assert.match(
-			denied.stderr,
-			/skipped shadow classifier dependency or its resolution changed/u,
-		);
-		assert.equal(existsSync(full.calls), false);
-
-		// With the PR impact group omitted, independent jobs can still sign off.
-		const partial = await fixture(
-			false,
-			false,
-			[],
-			baseline,
-			"",
-			true,
-			injected,
-		);
-		const allowed = partial.command();
-		assert.equal(allowed.status, 0, allowed.stderr);
-		const calls = readFileSync(partial.calls, "utf8");
-		assert.match(calls, /hobo-ci\/local\/pull_request\/ci-guard/u);
-		assert.doesNotMatch(
-			calls,
-			/pr_gate_validation|workspace_tests|pr_affected/u,
-		);
-	});
-
-	it("refuses changes to a skipped classifier dependency or resolution input", async () => {
-		for (const path of [
-			"scripts/ci/affected-lanes.mts",
-			"scripts/lib/read-stdin.mts",
-			".gitattributes",
-			"package.json",
-			"pnpm-lock.yaml",
-			"pnpm-workspace.yaml",
-			".npmrc",
-			".pnpmfile.cjs",
-			"scripts/ci/.gitattributes",
-			"patches/typescript.patch",
-		]) {
-			const run = await fixture();
-			const file = join(run.repo, path);
-			const original = existsSync(file) ? readFileSync(file, "utf8") : "";
-			const result = rebindToChangedHead(run, {
-				[path]: `${original}\n# changed\n`,
-			});
-			assert.notEqual(result.status, 0, path);
-			assert.match(
-				result.stderr,
-				/skipped shadow classifier dependency or its resolution changed/u,
-				path,
-			);
-			assert.equal(existsSync(run.calls), false, path);
-		}
-	});
-
-	it("refuses unreviewed resolution inputs even when they are unchanged", async () => {
-		for (const path of [
-			".npmrc",
-			".pnpmfile.cjs",
-			"patches/typescript.patch",
-		]) {
-			const run = await fixture(true, false, [], (files) => {
-				files[path] = "# unreviewed input at base and head\n";
-			});
-			const result = run.command();
-			assert.notEqual(result.status, 0, path);
-			assert.match(result.stderr, /classifier dependency.*unreviewed/u, path);
-			assert.equal(existsSync(run.calls), false, path);
-		}
-	});
-
-	it("refuses a tracked module added on the classifier resolution path", async () => {
-		const run = await fixture();
-		const path = "scripts/ci/node_modules/typescript/index.js";
-		mkdirSync(join(run.repo, path, ".."), { recursive: true });
-		writeFileSync(join(run.repo, path), "module.exports = {};\n");
-		git(run.repo, ["add", "--force", path]);
-		const result = rebindToChangedHead(run, {
-			"another-change.txt": "change\n",
-		});
-		assert.notEqual(result.status, 0);
-		assert.match(
-			result.stderr,
-			/skipped shadow classifier dependency or its resolution changed/u,
-		);
-		assert.equal(existsSync(run.calls), false);
-	});
-
-	it("refuses a required classifier input missing from the trusted base", async () => {
-		const missing = "scripts/lib/read-stdin.mts";
-		const run = await fixture(true, false, [], (files) => {
-			delete files[missing];
-		});
-		const result = run.command();
-		assert.notEqual(result.status, 0);
-		assert.match(
-			result.stderr,
-			/skipped shadow classifier dependency or its resolution changed or is missing at the base/u,
-		);
-		assert.equal(existsSync(run.calls), false);
-	});
-
-	it("does not let a head-only policy authorize its own classifier skips", async () => {
-		const path = "scripts/ci/attested-jobs.json";
-		const headPlan = readFileSync(path, "utf8");
-		const run = await fixture(
-			true,
-			false,
-			[],
-			(files) => {
-				const base = JSON.parse(files[path] ?? "");
-				const gate = base.jobs.find(
-					(job: { id: string }) => job.id === "pr_gate_plan",
-				);
-				for (const step of gate.steps.filter(
-					(entry: { name?: string }) =>
-						entry.name === "Impact classification (shadow)",
-				)) {
-					step.local = "run";
-					delete step.reason;
-				}
-				files[path] = JSON.stringify(base);
-			},
-			"",
-			false,
-			{ [path]: headPlan },
-		);
-		const result = run.command();
-		assert.notEqual(result.status, 0);
-		assert.match(
-			result.stderr,
-			/local job policy for pr_gate_plan differs from the base/u,
-		);
-		assert.equal(existsSync(run.calls), false);
-	});
-
-	it("refuses a skipped classifier input deleted from the tested head", async () => {
-		const run = await fixture();
-		rmSync(join(run.repo, "scripts/lib/read-stdin.mts"));
-		const result = rebindToChangedHead(run, {
-			"another-change.txt": "change\n",
-		});
-		assert.notEqual(result.status, 0);
-		assert.match(
-			result.stderr,
-			/skipped shadow classifier dependency or its resolution changed/u,
-		);
-		assert.equal(existsSync(run.calls), false);
-	});
-
-	it("refuses trusted workflow changes that could consume a shadow report", async () => {
-		const run = await fixture(true, false, [], (files) => {
-			const path = ".github/workflows/hobo-ci.yml";
-			files[path] = (files[path] ?? "").replace(
-				"run: pnpm run lint:code",
-				'run: cat "$RUNNER_TEMP/impact-plan.json" && pnpm run lint:code',
-			);
-		});
-		const result = run.command();
-		assert.notEqual(result.status, 0);
-		assert.match(
-			result.stderr,
-			/trusted shadow classifier workflow or policy changed/u,
-		);
-		assert.equal(existsSync(run.calls), false);
-	});
-
 	it("encodes branch slashes when checking the GitHub base", async () => {
 		const run = await fixture(false);
 		git(run.repo, [
@@ -3843,9 +3321,16 @@ exec /usr/bin/git "$@"
 	it("keeps safe jobs signable when an unrelated workflow job changes", async () => {
 		const run = await fixture(false);
 		const path = ".github/workflows/hobo-ci.yml";
-		const workflow = readFileSync(join(run.repo, path), "utf8").replace(
-			"  workspace_tests:\n",
-			"  workspace_tests:\n    env:\n      UNRELATED_TEST_FLAG: value\n",
+		const unrelated = "main_workspace_tests";
+		assert.ok(
+			!parsePlan(readFileSync("scripts/ci/attested-jobs.json", "utf8")).some(
+				(job) => (job.workflowJob ?? job.id) === unrelated,
+			),
+		);
+		const workflow = addToWorkflowJob(
+			readFileSync(join(run.repo, path), "utf8"),
+			unrelated,
+			"    continue-on-error: false\n",
 		);
 		const result = rebindToChangedHead(run, { [path]: workflow });
 		assert.equal(result.status, 0, result.stderr);

@@ -1,5 +1,22 @@
 {
 	"extends": "../../../tsconfig.base.json",
-	"compilerOptions": { "noEmit": true, "types": ["node"] },
-	"include": ["test/bindle-queue-host.test.ts"]
+	"compilerOptions": {
+		"noEmit": true,
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"test/bindle-queue-host.test.ts",
+		"test/bindle-kv-grants.test.ts",
+		"test/bindle-kv-host.test.ts",
+		"test/bindle-queue-component.test.ts",
+		"test/bindle-storage-component.test.ts",
+		"test/bindle-storage-async-component.test.ts",
+		"test/bindle-storage-queue-async-component.test.ts",
+		"test/bindle-messaging-storage-async-component.test.ts",
+		"test/durable-queue-host.test.ts",
+		"test/remote-durable-queue-host.test.ts",
+		"test/durable-queue-async-component.test.ts"
+	]
 }

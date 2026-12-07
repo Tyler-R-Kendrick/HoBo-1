@@ -1,4 +1,4 @@
-import { isJsonString } from "./json.js";
+import { isJsonString } from "@hobo/core/json";
 import type { DaprDoctorReport, DaprRuntimeConfig } from "./types.js";
 
 export interface DaprDoctorInput {

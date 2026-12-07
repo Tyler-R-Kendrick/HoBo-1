@@ -2,9 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createPulumiAutomationAdapter,
 	createPulumiAutomationApiEngine,
@@ -14,7 +13,6 @@ import {
 	PulumiEngineUnavailableError,
 	runIacBackendConformance,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 // HOBO-715: the REAL Pulumi Automation API engine (@pulumi/pulumi
 // LocalWorkspace over the same rendered YAML programs and file:// state

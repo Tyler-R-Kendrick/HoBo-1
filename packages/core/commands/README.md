@@ -146,6 +146,8 @@ install story yet. Prefer the monorepo workspace until publish hygiene lands.
 The composed product provides persistent self-hosted local deployments and
 explicitly selected live provider paths; see [`apps/cli/README.md`](../../../apps/cli/README.md).
 
+JSON helpers come from `@hobo/core/json`; the `JsonObject` and `JsonValue` types are imported from the `@hobo/core` root so the bundled CLI SDK declarations name each type once.
+
 ## Contracts
 
 - `contracts/cli-command-path.pact.json` — shell ↔ command registry boundary
@@ -163,6 +165,7 @@ module graph. Canonical `hobo new` projects combine catalog seed regeneration
 with the compiler-backed app imprint. Customized starter metadata follows the
 actual TypeScript app rather than requiring a fixture-shaped JSON migration.
 `hobo stub` and the build freshness gate select the same engine.
+The compiler itself loads on first use: modules import TypeScript's types only and reach the API through `typescript` from `src/lazy-typescript.ts`, the shared declaration cache is created on first compile, and esbuild is imported only when a build or bundle runs, so commands that never compile anything (including `--help`) do not pay for loading either. The SDK bundle points `ts-autocode-grounding`'s own TypeScript import at the same lazy module.
 
 ### TypeScript app imprints and native builds
 

@@ -10,6 +10,7 @@ import {
 	parseTrafficRoutingProviderProfile,
 	resolveTrafficRouting,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	compareIntegrity,
@@ -19,7 +20,6 @@ import {
 	npmResolverRegistry,
 	parseNpmTarball,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	digestOf,
 	memoryStore,

@@ -5,14 +5,16 @@ import type {
 } from "@hobo/core";
 
 import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonValue,
+} from "@hobo/core/json";
+import {
 	isJsonArray,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
 import { redactHostingerText } from "./resolvers.js";
 import {
 	guardedHostingerTransport,

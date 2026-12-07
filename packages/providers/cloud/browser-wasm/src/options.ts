@@ -1,4 +1,4 @@
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 import { type GuestPlacement, parseGuestPlacement } from "./placement.js";
 
 // public-contract: provider target accepted by authoring options.

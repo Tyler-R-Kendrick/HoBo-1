@@ -18,12 +18,8 @@
 // recorded or logged. Signing reaches Fulcio and Rekor through `sigstore`'s
 // own client: it runs in the build job, never in a resolver or a decision.
 import { createHash } from "node:crypto";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 
 // public-contract: the DSSE payload type of an in-toto statement.
 export const INTOTO_PAYLOAD_TYPE = "application/vnd.in-toto+json";

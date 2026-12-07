@@ -3,7 +3,7 @@ import {
 	isJsonString,
 	type JsonBag,
 	type JsonObject,
-} from "./json.js";
+} from "@hobo/core/json";
 
 interface DiscoveryEnv {
 	[key: string]: string;

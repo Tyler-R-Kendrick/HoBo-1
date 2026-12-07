@@ -6,11 +6,11 @@
  * that reliably reaches a log, a receipt, and a support ticket.
  */
 
+import { isJsonString } from "@hobo/core/json-value";
 import {
 	createProviderRedactor,
 	type ProviderRedactionProfile,
 } from "@hobo/redaction";
-import { isJsonString } from "./json.js";
 
 export const PROVIDER_ERROR_CODES = [
 	"PROVIDER_RATE_LIMITED",

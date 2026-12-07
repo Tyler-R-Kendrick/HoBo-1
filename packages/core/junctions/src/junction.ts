@@ -1,7 +1,6 @@
+import { isJsonString } from "@hobo/core/json";
 import { isYard, type Yard } from "@hobo/yards";
-
 import { deepFreeze } from "./freeze.js";
-import { isJsonString } from "./json.js";
 import {
 	CONNECTIVITY_TIER_LEVELS,
 	type ConnectivityTierName,

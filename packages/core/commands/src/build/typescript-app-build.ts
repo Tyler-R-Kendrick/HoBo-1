@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { build } from "esbuild";
-import ts from "typescript";
-import { isJsonObject } from "../json.js";
+import { isJsonObject } from "@hobo/core/json";
+import type ts from "typescript";
+import { typescript } from "../lazy-typescript.js";
 import { BuildError } from "./errors.js";
 import { sha256Bytes } from "./events.js";
 import type { BuildArtifact } from "./parse.js";
@@ -24,23 +24,30 @@ function packageDeclaration(
 	generatedRoot: string,
 	entryNames: readonly string[],
 ): string {
-	const parsed = ts.createSourceFile(
+	const parsed = typescript.createSourceFile(
 		source,
 		content,
-		ts.ScriptTarget.Latest,
+		typescript.ScriptTarget.Latest,
 		true,
 	);
 	const edits: { start: number; end: number; value: string }[] = [];
 	const visit = (node: ts.Node): void => {
 		let literal: ts.Node | undefined;
-		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+		if (
+			typescript.isImportDeclaration(node) ||
+			typescript.isExportDeclaration(node)
+		)
 			literal = node.moduleSpecifier;
-		else if (ts.isExternalModuleReference(node)) literal = node.expression;
-		else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+		else if (typescript.isExternalModuleReference(node))
+			literal = node.expression;
+		else if (
+			typescript.isImportTypeNode(node) &&
+			typescript.isLiteralTypeNode(node.argument)
+		)
 			literal = node.argument.literal;
 		if (
 			literal &&
-			ts.isStringLiteralLike(literal) &&
+			typescript.isStringLiteralLike(literal) &&
 			literal.text.startsWith(".")
 		) {
 			const target = resolve(dirname(source), literal.text);
@@ -63,7 +70,7 @@ function packageDeclaration(
 				});
 			}
 		}
-		ts.forEachChild(node, visit);
+		typescript.forEachChild(node, visit);
 	};
 	visit(parsed);
 	let output = content;
@@ -120,6 +127,7 @@ export async function buildTypeScriptApp(
 		existsSync(join(generatedRoot, `${name}.ts`)),
 	);
 	try {
+		const { build } = await import("esbuild");
 		const result = await build({
 			absWorkingDir: root,
 			entryPoints: Object.fromEntries(

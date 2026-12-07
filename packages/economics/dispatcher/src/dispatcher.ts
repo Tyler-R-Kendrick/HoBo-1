@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isJsonObject, isJsonString } from "./json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	addAvailable,
 	addUpper,

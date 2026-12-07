@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { isJsonBigInt, isJsonNumber, isJsonString } from "@hobo/core/json";
 import type {
 	SqliteDriver,
 	SqliteRow,
@@ -18,7 +19,6 @@ import type {
 	SqliteStatement,
 	SqliteValue,
 } from "./driver.js";
-import { isJsonBigInt, isJsonNumber, isJsonString } from "./json.js";
 import { inspectJournalSchema, JournalFormatError } from "./open.js";
 import { NATIVE_PRAGMAS } from "./schema.js";
 

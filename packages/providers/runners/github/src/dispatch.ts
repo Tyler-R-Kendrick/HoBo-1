@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
 import { parseExecutionHostManifest } from "./manifest.js";
 import {
 	CATEGORY_SKUS,

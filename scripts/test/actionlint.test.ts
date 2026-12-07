@@ -176,7 +176,6 @@ describe("ensureActionlint", () => {
 });
 
 describe("the actionlint configuration and gate", () => {
-	const workflowsDir = join(ROOT, ".github", "workflows");
 	const config = readFileSync(join(ROOT, ".github", "actionlint.yaml"), "utf8");
 
 	it("declares the fleet's self-hosted runner labels", () => {
@@ -200,32 +199,29 @@ describe("the actionlint configuration and gate", () => {
 		assert.equal((config.match(/^ {6}- '/gmu) ?? []).length, 2);
 	});
 
-	it("runs in the CI fabric contract guard, mirrored step for step in the attested plan", () => {
-		const workflow = readFileSync(join(workflowsDir, "hobo-ci.yml"), "utf8");
-		const guard = workflow.slice(
-			workflow.indexOf("\n  ci-guard:\n"),
-			workflow.indexOf("\n  secret-scan:\n"),
+	it("runs in the CI fabric contract guard lane, which the attested plan runs", () => {
+		const lane = readFileSync(
+			join(ROOT, "scripts", "ci", "lanes", "ci-guard.sh"),
+			"utf8",
 		);
 		assert.match(
-			guard,
-			/- name: Lint workflows \(actionlint\)\n {8}run: node --experimental-strip-types --no-warnings scripts\/ci\/actionlint\.mts$/mu,
+			lane,
+			/^node --experimental-strip-types --no-warnings scripts\/ci\/actionlint\.mts$/mu,
 		);
 		const plan: {
 			jobs: {
 				id: string;
+				lanes?: string[];
 				steps: { name?: string; run?: string; local: string }[];
 			}[];
 		} = JSON.parse(
 			readFileSync(join(ROOT, "scripts", "ci", "attested-jobs.json"), "utf8"),
 		);
-		const steps = plan.jobs.find((job) => job.id === "ci-guard")?.steps ?? [];
-		assert.deepEqual(
-			steps.find((step) => step.name === "Lint workflows (actionlint)"),
-			{
-				name: "Lint workflows (actionlint)",
-				run: "node --experimental-strip-types --no-warnings scripts/ci/actionlint.mts",
-				local: "run",
-			},
+		const guard = plan.jobs.find((job) => job.id === "ci-guard");
+		assert.deepEqual(guard?.lanes, ["ci-guard"]);
+		assert.equal(
+			guard?.steps.find((step) => step.name === "Run lanes")?.local,
+			"run",
 		);
 	});
 });

@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import type { HoboManifest } from "@hobo/bindles";
 import { canonicalJson } from "@hobo/contracts";
+import type { JsonObject, JsonValue } from "@hobo/core";
 import {
 	type BudgetPolicy,
 	evaluateBudgetPolicy,
 	parseBudgetPolicy,
 } from "@hobo/core";
+import { cloneAsJson, isJsonNumber, isJsonObject } from "@hobo/core/json";
 import type {
 	HostingResourceCommitment as AllocationWire,
 	HostingBudgetSnapshot as BudgetWire,
@@ -18,13 +20,6 @@ import type {
 	HostingPriceQuote as QuoteWire,
 	HostingUsageBound as UsageWire,
 } from "../_generated/hosting_planning_pb.js";
-import {
-	cloneAsJson,
-	isJsonNumber,
-	isJsonObject,
-	type JsonObject,
-	type JsonValue,
-} from "../json.js";
 import type { ResourceDefinition } from "../registry/catalog.js";
 import {
 	hostingChargeProblem,

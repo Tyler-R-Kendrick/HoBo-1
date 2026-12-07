@@ -30,6 +30,7 @@ export {
 	bitwardenApiKeyPage,
 	OWNER_BITWARDEN_APPROVE_LINE_PREFIX,
 	parseBitwardenApiKey,
+	parseBitwardenServer,
 	provisionBitwardenAccessToken,
 } from "./bitwarden-provision.js";
 export {

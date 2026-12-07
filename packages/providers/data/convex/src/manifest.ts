@@ -7,12 +7,12 @@ import {
 	MANIFEST_SCHEMA,
 	stableDigest,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import {
 	EQUIVALENCE_CLASSES,
 	INITIAL_CAPABILITY_PORTS,
 	type InitialCapabilityPort,
 } from "./equivalence.js";
-import { type JsonObject, parseJsonObject } from "./json.js";
 
 // The schema ids are platform contract, so they live in @hobo/core and are
 // re-exported here to keep this package's public surface unchanged.

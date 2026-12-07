@@ -10,14 +10,14 @@ import {
 	PROBE_REFRESH_SECONDS,
 	probeIsStale,
 	STRANDED_AFTER_SECONDS,
+	SWEEP_WINDOW_SECONDS,
 	type SweptRun,
 	strandedRuns,
+	sweepsThisWindow,
 	sweptLabels,
 	sweptRuns,
-	SWEEP_WINDOW_SECONDS,
-	sweepsThisWindow,
 } from "../ci/reroute-stranded.mts";
-import type { SeenJob } from "../ci/route-runner.mts";
+import { type SeenJob, seenJobs } from "../ci/route-runner.mts";
 
 const NOW = Date.parse("2026-12-01T21:00:00Z");
 const COMMITTED = readFileSync(
@@ -135,6 +135,47 @@ describe("finding runs stranded on a pool with no capacity", () => {
 			nowMs: NOW,
 		});
 		assert.deepEqual(stranded, []);
+	});
+
+	it("reroutes a run whose GitHub-hosted job a self-hosted runner took, at once", () => {
+		const taken = (runnerGroup: string, labelsAsked: string[]): SeenJob => ({
+			runId: 1,
+			labels: labelsAsked,
+			createdAtMs: NOW - 70_000,
+			startedAtMs: NOW - 60_000,
+			runnerGroup,
+		});
+		const sweep = (jobs: SeenJob[]) =>
+			strandedRuns({
+				runs: [run(1)],
+				jobsByRun: new Map([[1, jobs]]),
+				probeJobs: [],
+				labels,
+				nowMs: NOW,
+			}).map(({ label, waitedSeconds, why }) => [label, waitedSeconds, why]);
+		assert.deepEqual(sweep([taken("Default", ["ubuntu-24.04"])]), [
+			["ubuntu-24.04", 60, "misbound"],
+		]);
+		assert.deepEqual(sweep([taken("GitHub Actions", ["ubuntu-24.04"])]), []);
+		assert.deepEqual(sweep([taken("Default", ["hobo"])]), []);
+		assert.deepEqual(sweep([taken("Default", ["depot-ubuntu-24.04"])]), []);
+	});
+
+	it("reads the runner group a job ran in from the jobs page", () => {
+		const [job] = seenJobs({
+			jobs: [
+				{
+					run_id: 1,
+					status: "in_progress",
+					labels: ["ubuntu-24.04"],
+					created_at: "2026-12-01T20:59:00Z",
+					started_at: "2026-12-01T20:59:05Z",
+					runner_name: "hobo-local-1796598464",
+					runner_group_name: "Default",
+				},
+			],
+		});
+		assert.equal(job?.runnerGroup, "Default");
 	});
 });
 

@@ -9,7 +9,7 @@ import {
 	sensitivityForField,
 	validateConfigFields,
 } from "@hobo/core/config-sensitivity";
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 
 export type { ConfigSensitivity } from "@hobo/core/config-sensitivity";
 

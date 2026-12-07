@@ -61,7 +61,7 @@ function fixture() {
 }
 
 describe("Alchemy Rivet async KV mapping", () => {
-	it("reports the synchronous HoBo KV Bindle as unsupported", () => {
+	it("reports a Bindle KV dependency as unsupported without a mapper", () => {
 		const [row] = describeRivetPrimitiveSupport(
 			[{ factory: "kv", allowVerbs: ["get", "set", "delete"] }],
 			{},
@@ -71,9 +71,7 @@ describe("Alchemy Rivet async KV mapping", () => {
 			supportedOperations: [],
 			unsupportedOperations: ["get", "set", "delete"],
 		});
-		expect(row?.reason).toContain(
-			"does not bind the synchronous HoBo WASI store",
-		);
+		expect(row?.reason).toContain("does not bind a scoped Bindle dependency");
 	});
 
 	it("requires the branded exact actor, registry, semantic digest and independent host attestation", () => {

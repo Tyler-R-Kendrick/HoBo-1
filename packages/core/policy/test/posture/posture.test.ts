@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
+import { isJsonObject, type JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, type JsonValue } from "../../src/json.js";
 import { POLICY_IR_SCHEMA_VERSION } from "../../src/policy-ir.js";
 import {
 	compareSemver,

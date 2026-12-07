@@ -17,13 +17,9 @@
  * (doc "Last updated Jul 14, 2026"; re-read 2026-08-08).
  */
 import { randomUUID } from "node:crypto";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import type { SecretRef } from "@hobo/manifest-bindings";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 
 import {
 	type ConsentEvidenceInput,

@@ -34,14 +34,11 @@
  * - https://upstash.com/docs/redis/sdks/ts/getstarted
  * - https://upstash.com/start-redis
  */
+
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonNumber, isJsonObject } from "@hobo/core/json-value";
 import type { StartRedisDatabase as StartRedisDatabaseWire } from "./_generated/temporary_redis_pb.js";
 import { redactProviderText, UpstashProviderError } from "./errors.js";
-import {
-	isJsonNumber,
-	isJsonObject,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import type { DomainView } from "./wire.js";
 
 /**

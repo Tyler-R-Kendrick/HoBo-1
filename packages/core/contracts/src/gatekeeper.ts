@@ -1,3 +1,4 @@
+import { asJsonObject, type JsonObject } from "@hobo/core/json";
 import {
 	type CanDeployResult,
 	type CandidateDeployment,
@@ -12,7 +13,6 @@ import {
 	requiresNetwork,
 	toEffectManifest,
 } from "./effects.js";
-import { asJsonObject, type JsonObject } from "./json.js";
 import {
 	createPermissiveDefaultPack,
 	EFFECT_RANK,

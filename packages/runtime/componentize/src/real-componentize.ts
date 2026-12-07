@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-
+import type { JsonValue } from "@hobo/core";
 import {
 	buildOciDescriptor,
 	COMPONENT_MEDIA_TYPE,
@@ -10,7 +10,6 @@ import {
 	type WasmComponentArtifact,
 	type WasmOciDescriptor,
 } from "./componentize.js";
-import type { JsonValue } from "./json.js";
 
 const COMPONENTIZE_JS_SPECIFIER = "@bytecodealliance/componentize-js";
 const REAL_CONTRACT_SCHEMA = "hobo.componentize.real/v1";

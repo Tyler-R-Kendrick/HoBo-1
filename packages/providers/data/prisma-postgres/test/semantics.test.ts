@@ -1,10 +1,6 @@
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-import {
-	isJsonArray,
-	isJsonObject,
-	type JsonValue,
-	parseJsonValue,
-} from "../src/json.js";
 import {
 	createPrismaClaimablePostgresSemantics,
 	createPrismaResourceDefinition,

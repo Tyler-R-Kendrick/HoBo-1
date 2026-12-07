@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 import { must, mustGet } from "@hobo/core/total-access";
 import type { RuntimeDurabilityBackend } from "@hobo/testing-conformance/runtime-port";
 import { createInMemoryActorHost } from "../../src/actor-host/in-memory.js";
@@ -8,7 +9,6 @@ import {
 	createManualClock,
 	createRuntimeLocalEventStore,
 } from "../../src/index.js";
-import { isJsonString, type JsonValue } from "../../src/json.js";
 import { createRuntimeLocalQueueClock } from "../../src/replay.js";
 
 export function createRuntimeLocalDurabilityBackend(

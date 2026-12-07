@@ -2,8 +2,9 @@
  * The parse boundary: what an authored option bag has to survive before
  * anything is fetched, and what the same-origin guard refuses.
  */
-import { describe, expect, it } from "vitest";
 
+import type { JsonValue } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	assertSameOriginAsset,
 	BrowserWasmProviderError,
@@ -14,7 +15,6 @@ import {
 	parseGuestPlacement,
 	WASM_PAGE_BYTES,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 const HOST_ORIGIN = "https://try-site.browser-wasm.hobo.localhost";
 

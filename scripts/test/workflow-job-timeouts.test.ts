@@ -1,24 +1,19 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { relayIf, relayRunsOn } from "../checks/lint-actions.ts";
 import { testRunner } from "./support/test-runner.ts";
 
 const { describe, it } = await testRunner();
 
 const root = join(import.meta.dirname, "..", "..");
 const workflowDir = join(root, ".github", "workflows");
+const laneDir = join(root, "scripts", "ci", "lanes");
 
 const SCHEDULE_JOB_TIMEOUT = /^hobo-ci\.yml:main-gate$/;
 
 type LongJob = Readonly<{ minutes: number; why: string }>;
 const LONG_JOB_TIMEOUTS = new Map<string, LongJob>([
-	[
-		"hobo-ci.yml:scripts-tests",
-		{
-			minutes: 40,
-			why: "Cold merge-group script shards exhausted the 15-minute package build window while still making progress; the 25-minute build and 40-minute job allow setup, tests and cleanup while remaining under the merge queue's 45-minute check timeout",
-		},
-	],
 	[
 		"pricing-ci.yml:pricing-gate",
 		{
@@ -27,31 +22,17 @@ const LONG_JOB_TIMEOUTS = new Map<string, LongJob>([
 		},
 	],
 	[
-		"hobo-ci.yml:workspace_tests",
+		"hobo-ci.yml:main_workspace_tests",
+		{
+			minutes: 90,
+			why: "RelayRunner runs the main workspace tests as one unsharded job, so every former shard's suites share one runner; the 80-minute test step and 90-minute job cover a cold install and Turbo cache restore before the whole workspace suite",
+		},
+	],
+	[
+		"release-hobo.yml:release-hobo-integration",
 		{
 			minutes: 40,
-			why: "When a merge group cannot reuse its PR run it runs every shard, and on hobo-trunk pods without a warm Turbo cache the Workspace tests step ran past its 19 minutes on shards that a37 runners finish in 5 to 15; the step now has 30 minutes, and 40 for the job stays under the merge queue's 45-minute check timeout",
-		},
-	],
-	[
-		"hobo-ci.yml:pr_gate_validation",
-		{
-			minutes: 35,
-			why: "Setup and plugin validation take about six minutes before the S0 gate set, whose own step window is 30 minutes; at 20 minutes a hobo-trunk pod cut the gate off mid-run in a fork pull request's merge group, and 35 minutes stays under the merge queue's 45-minute check timeout",
-		},
-	],
-	[
-		"hobo-ci.yml:state-machine-verification",
-		{
-			minutes: 35,
-			why: "When a merge group cannot reuse its PR run, this job runs on a hobo-trunk pod where pnpm install alone took 13 minutes, and a 20-minute limit cancelled it in three merge groups in a row; 35 minutes stays under the merge queue's 45-minute check timeout",
-		},
-	],
-	[
-		"hobo-ci.yml:dev-cold-loop-gate",
-		{
-			minutes: 35,
-			why: "Without src/draft the cold loop runs the CLI's dev-verb test, so the isolated run installs the workspace and builds @hobo/cli's dependencies offline before the 60-second boot it times; 20 minutes left no room for that build on a cold hobo-trunk pod",
+			why: "RelayRunner runs the release integration suites as one unsharded job instead of four shards; the 24-minute suite step and 40-minute job cover setup, the prerequisite build and all four former shards' suites",
 		},
 	],
 	[
@@ -63,13 +44,6 @@ const LONG_JOB_TIMEOUTS = new Map<string, LongJob>([
 	],
 	[
 		"release-hobo.yml:release-contract",
-		{
-			minutes: 40,
-			why: "Fleet runners without a shared pnpm store download every package from the registry; merge-group runs of this job hit 20 minutes three times in a row, and 40 minutes stays under the merge queue's 45-minute check timeout",
-		},
-	],
-	[
-		"release-hobo.yml:release-realize",
 		{
 			minutes: 40,
 			why: "Fleet runners without a shared pnpm store download every package from the registry; merge-group runs of this job hit 20 minutes three times in a row, and 40 minutes stays under the merge queue's 45-minute check timeout",
@@ -101,13 +75,6 @@ const LONG_JOB_TIMEOUTS = new Map<string, LongJob>([
 		{
 			minutes: 30,
 			why: "Pages setup precedes a separately bounded 19-minute promotion step, so the whole job needs setup and cleanup time outside that budget",
-		},
-	],
-	[
-		"release-hobo.yml:release-pages-browser-wit-smoke",
-		{
-			minutes: 45,
-			why: "The Pages release proof requires a frozen cold install and forced browser-WIT componentization; measured cache restoration and installation can exhaust the standard budget before the proof begins",
 		},
 	],
 	[
@@ -146,6 +113,137 @@ const LONG_JOB_TIMEOUTS = new Map<string, LongJob>([
 		},
 	],
 ]);
+
+const MERGE_QUEUE_CHECK_MINUTES = 45;
+const LONG_LANE_TIMEOUTS = new Map<string, LongJob>([
+	[
+		"scripts-tests",
+		{
+			minutes: 40,
+			why: "Cold merge-group script shards exhausted the 15-minute package build window while still making progress; the 25-minute build and 40-minute job allow setup, tests and cleanup while remaining under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"workspace-tests",
+		{
+			minutes: 40,
+			why: "When a merge group cannot reuse its PR run it runs every shard, and on hobo-trunk pods without a warm Turbo cache the Workspace tests step ran past its 19 minutes on shards that a37 runners finish in 5 to 15; the step now has 30 minutes, and 40 for the job stays under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"pr-gate-validation",
+		{
+			minutes: 35,
+			why: "Setup and plugin validation take about six minutes before the S0 gate set, whose own step window is 30 minutes; at 20 minutes a hobo-trunk pod cut the gate off mid-run in a fork pull request's merge group, and 35 minutes stays under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"state-machine-verification",
+		{
+			minutes: 35,
+			why: "When a merge group cannot reuse its PR run, this job runs on a hobo-trunk pod where pnpm install alone took 13 minutes, and a 20-minute limit cancelled it in three merge groups in a row; 35 minutes stays under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"dev-cold-loop-gate",
+		{
+			minutes: 35,
+			why: "Without src/draft the cold loop runs the CLI's dev-verb test, so the isolated run installs the workspace and builds @hobo/cli's dependencies offline before the 60-second boot it times; 20 minutes left no room for that build on a cold hobo-trunk pod",
+		},
+	],
+	[
+		"release-realize",
+		{
+			minutes: 40,
+			why: "Fleet runners without a shared pnpm store download every package from the registry; merge-group runs of this job hit 20 minutes three times in a row, and 40 minutes stays under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"release-pages-browser-wit-smoke",
+		{
+			minutes: 45,
+			why: "The Pages release proof requires a frozen cold install and forced browser-WIT componentization; measured cache restoration and installation can exhaust the standard budget before the proof begins",
+		},
+	],
+	[
+		"release-contract",
+		{
+			minutes: 40,
+			why: "Fleet runners without a shared pnpm store download every package from the registry; merge-group runs of this job hit 20 minutes three times in a row, and 40 minutes stays under the merge queue's 45-minute check timeout",
+		},
+	],
+	[
+		"fleet-enrollment-strict-store",
+		{
+			minutes: 60,
+			why: "A cold PR runner exhausted 40 minutes while installing dependencies and building the start-fence test closure; the lane does not run on merge groups, so 60 minutes allows the conformance tests to complete without extending merge-queue checks",
+		},
+	],
+	[
+		"aws-emulator",
+		{
+			minutes: 40,
+			why: "Alchemy AWS simulator: a cold bucket spends most of a 20-minute cap on the workspace before the simulator build; warm runners still finish in a few minutes, and 40 covers one cold install plus that build and the emulator lane",
+		},
+	],
+	[
+		"pricing-models",
+		{
+			minutes: 60,
+			why: "The bounded IaC model suite runs many individually bounded model and mutation checks; two runs exhausted 20 minutes while still progressing on busy runners",
+		},
+	],
+	[
+		"pricing-gate",
+		{
+			minutes: 60,
+			why: "A cold self-hosted runner spent sixteen minutes installing and exhausted forty minutes while building the pricing integration cone on 2026-12-04; the lane does not run on merge groups, so sixty minutes covers cold setup and the bounded tests",
+		},
+	],
+	[
+		"pricing-release",
+		{
+			minutes: 40,
+			why: "The lane runs the former contract, build and pack jobs one after another, whose limits were 10, 20 and 10 minutes",
+		},
+	],
+]);
+
+type LaneTimeout = Readonly<{
+	id: string;
+	events: readonly string[];
+	timeout_minutes: number | undefined;
+}>;
+
+function laneTimeouts(): LaneTimeout[] {
+	return readdirSync(laneDir)
+		.filter((name) => name.endsWith(".json"))
+		.map((name) => JSON.parse(readFileSync(join(laneDir, name), "utf8")));
+}
+
+function assertLaneTimeout(lane: LaneTimeout): void {
+	const label = `lane ${lane.id}`;
+	const minutes = lane.timeout_minutes;
+	assert.ok(
+		minutes !== undefined && Number.isInteger(minutes) && minutes > 0,
+		`${label} needs an explicit whole timeout_minutes`,
+	);
+	const long = LONG_LANE_TIMEOUTS.get(lane.id);
+	if (long === undefined) {
+		assert.ok(minutes <= 20, `${label} timeout_minutes=${minutes} exceeds 20`);
+		return;
+	}
+	assert.ok(long.why.length > 0, `${label} long timeout has no reason`);
+	assert.ok(
+		minutes <= long.minutes,
+		`${label} timeout_minutes=${minutes} exceeds its documented ${long.minutes}`,
+	);
+	if (lane.events.some((event) => event.startsWith("merge_group")))
+		assert.ok(
+			minutes <= MERGE_QUEUE_CHECK_MINUTES,
+			`${label} runs in merge groups, so it must stay within the queue's ${MERGE_QUEUE_CHECK_MINUTES}-minute check timeout`,
+		);
+}
 
 function jobBlocks(text: string): { id: string; block: string }[] {
 	const lines = text.replaceAll("\r\n", "\n").split("\n");
@@ -236,8 +334,10 @@ describe("GitHub Actions job timeouts", () => {
 		);
 		const job = jobBlocks(workflow).find(({ id }) => id === "strict-store");
 		assert.ok(job);
-		assert.match(job.block, /^    needs: route$/mu);
-		assert.match(job.block, /^    runs-on: .*needs\.route\.outputs\.runner/mu);
+		assert.match(job.block, /^    needs: \[relay-strict-store\]$/mu);
+		assert.ok(
+			job.block.includes(`    runs-on: ${relayRunsOn("relay-strict-store")}\n`),
+		);
 		assert.equal(jobTimeoutLine(job.block), "60");
 		assert.doesNotMatch(workflow, /^  merge_group:/mu);
 		assert.match(job.block, /uses: \$\/\.github\/actions\/pnpm-store/u);
@@ -251,8 +351,10 @@ describe("GitHub Actions job timeouts", () => {
 		);
 		const job = jobBlocks(workflow).find(({ id }) => id === "scorecard");
 		assert.ok(job);
-		assert.match(job.block, /^    needs: route$/mu);
-		assert.match(job.block, /^    runs-on: .*needs\.route\.outputs\.runner/mu);
+		assert.match(job.block, /^    needs: \[relay-scorecard\]$/mu);
+		assert.ok(
+			job.block.includes(`    runs-on: ${relayRunsOn("relay-scorecard")}\n`),
+		);
 		assert.doesNotMatch(job.block, /pnpm install/u);
 		assert.match(
 			job.block,
@@ -260,28 +362,28 @@ describe("GitHub Actions job timeouts", () => {
 		);
 	});
 
-	it("routes fleet enrollment jobs through the trusted runner decision", () => {
+	it("runs fleet enrollment jobs on the runner their relay job chose", () => {
 		const workflow = readFileSync(
 			join(workflowDir, "fleet-enrollment.yml"),
 			"utf8",
 		);
 		const jobs = jobBlocks(workflow);
-		const route = jobs.find(({ id }) => id === "route");
-		assert.ok(route);
-		assert.match(route.block, /runs-on: ubuntu-24\.04/u);
-		assert.match(
-			route.block,
-			/ref: \$\{\{ steps\.routing-base\.outputs\.sha \}\}/u,
+		assert.equal(
+			jobs.find(({ id }) => id === "route"),
+			undefined,
 		);
-		assert.match(route.block, /uses: \.\/\.github\/actions\/route-runner/u);
 		for (const id of ["scorecard", "strict-store"]) {
+			const relay = `relay-${id}`;
 			const job = jobs.find((candidate) => candidate.id === id);
-			assert.ok(job);
-			assert.match(job.block, /needs: route/u);
+			const relayJob = jobs.find((candidate) => candidate.id === relay);
+			assert.ok(job, id);
+			assert.ok(relayJob, relay);
 			assert.match(
-				job.block,
-				/runs-on: \$\{\{ needs\.route\.outputs\.runner \}\}/u,
+				relayJob.block,
+				/^    uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@[0-9a-f]{40}$/mu,
 			);
+			assert.ok(job.block.includes(`    if: ${relayIf(relay)}\n`), id);
+			assert.ok(job.block.includes(`    runs-on: ${relayRunsOn(relay)}\n`), id);
 		}
 	});
 
@@ -335,23 +437,66 @@ describe("GitHub Actions job timeouts", () => {
 		assert.throws(() => assertJobTimeout("release-hobo.yml", job.id, "31"));
 	});
 
-	it("keeps the Pages release proof bounded to its documented budget", () => {
-		assert.doesNotThrow(() =>
-			assertJobTimeout(
-				"release-hobo.yml",
-				"release-pages-browser-wit-smoke",
-				"45",
-			),
+	it("keeps the Pages release proof lane bounded to its documented budget", () => {
+		const lane = laneTimeouts().find(
+			({ id }) => id === "release-pages-browser-wit-smoke",
+		);
+		assert.ok(lane, "missing Pages release proof lane");
+		assert.doesNotThrow(() => assertLaneTimeout(lane));
+		assert.throws(
+			() => assertLaneTimeout({ ...lane, timeout_minutes: 46 }),
+			/exceeds its documented 45/,
+		);
+	});
+
+	it("gives every lane an explicit bounded timeout and keeps merge-group lanes within the queue's check timeout", () => {
+		const lanes = laneTimeouts();
+		assert.ok(lanes.length > 0, "expected lanes");
+		for (const lane of lanes) assertLaneTimeout(lane);
+		assert.throws(
+			() =>
+				assertLaneTimeout({
+					id: "unlisted",
+					events: ["pull_request"],
+					timeout_minutes: 21,
+				}),
+			/exceeds 20/,
 		);
 		assert.throws(
 			() =>
-				assertJobTimeout(
-					"release-hobo.yml",
-					"release-pages-browser-wit-smoke",
-					"46",
-				),
-			/exceeds its documented 45/,
+				assertLaneTimeout({
+					id: "workspace-tests",
+					events: ["merge_group"],
+					timeout_minutes: undefined,
+				}),
+			/explicit whole timeout_minutes/,
 		);
+	});
+
+	it("bounds the lane bucket jobs by the planned lanes' timeouts", () => {
+		const jobs = jobBlocks(
+			readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8"),
+		);
+		const timeout = (id: string) =>
+			jobs
+				.find((job) => job.id === id)
+				?.block.match(/^      timeout:\s*(.*)$/mu)?.[1]
+				?.trim();
+		assert.equal(timeout("lanes"), "${{ matrix.bucket.timeout }}");
+		assert.equal(
+			timeout("lanes-privileged"),
+			"${{ fromJSON(needs.route.outputs.lanes-privileged)[0].timeout }}",
+		);
+		const lane = jobBlocks(
+			readFileSync(join(workflowDir, "lane-bucket.yml"), "utf8"),
+		).find((job) => job.id === "lane");
+		assert.equal(jobTimeoutLine(lane?.block ?? ""), "${{ inputs.timeout }}");
+	});
+
+	it("lists only long lanes that still exist", () => {
+		const ids = new Set(laneTimeouts().map(({ id }) => id));
+		for (const id of LONG_LANE_TIMEOUTS.keys())
+			assert.ok(ids.has(id), `lane ${id} is not a lane any more`);
 	});
 
 	it("bounds the pricing model suite and preserves the default limit", () => {

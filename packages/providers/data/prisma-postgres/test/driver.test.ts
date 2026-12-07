@@ -1,5 +1,5 @@
+import { parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryIdempotencyStore,
 	createPrismaClient,
@@ -9,7 +9,6 @@ import {
 	type PrismaClaimableDatabase,
 } from "../src/driver.js";
 import type { PrismaProviderError } from "../src/errors.js";
-import { parseJsonObject } from "../src/json.js";
 import {
 	createStubCustody,
 	createStubRunner,

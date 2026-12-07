@@ -100,6 +100,7 @@ those mutations. Read and write grants cannot be combined on one resource:
 Cloudflare KV cannot guarantee HoBo's read-your-writes semantics. Missing grants
 are refused rather than interpreted as deny-all because HoBo treats an empty
 allow list as inferred permissions. The adapter never retries mutations; a
+`KV_MUTATION_UNAVAILABLE` means the mutation was not dispatched.
 `KV_MUTATION_OUTCOME_UNKNOWN` requires reconciliation before retry. A failed
 read yields `KV_READ_UNAVAILABLE`, not a missing value. Keys are limited to 512
 UTF-8 bytes and values to 1 MiB. Both are validated before a mutation. Reads
@@ -159,6 +160,15 @@ for proxy invocations and the underlying KV operations as well as worker and
 storage costs; otherwise the normal unknown-pricing policy applies. The host
 is responsible for enforcing any usage bounds assumed by a quote. This adapter
 view does not change the application's normal routing or budget policy.
+
+The Worker can obtain the asynchronous HoBo key-value host with
+`cloudflareBindings(context).kvWit("cache")`. Its `get`, `set`, and `delete`
+operations preserve the selected read-only or write-only grant. Invalid input
+and forbidden operations are denied before dispatch; a failed read is
+unavailable and a mutation with an uncertain provider outcome is `unknown`.
+This host is an interface for a separately supplied component runtime; it does
+not run components itself or provide synchronous WASI key-value. Workers KV
+remains eventually consistent, including after a successful write.
 
 The workerd integration test runs the Alchemy-bundled application with its
 mapped service binding and grant, reading an emulated KV namespace through the

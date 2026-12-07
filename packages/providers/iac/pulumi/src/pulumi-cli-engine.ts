@@ -1,12 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-import {
-	createPerResourceStackKey,
-	outputsToBindings,
-	PINNED_PULUMI_AUTOMATION_VERSION,
-} from "./iac-pulumi-automation-adapter.js";
 import {
 	isJsonArray,
 	isJsonNumber,
@@ -15,7 +9,12 @@ import {
 	type JsonBag,
 	type JsonObject,
 	parseJsonObject,
-} from "./json.js";
+} from "@hobo/core/json";
+import {
+	createPerResourceStackKey,
+	outputsToBindings,
+	PINNED_PULUMI_AUTOMATION_VERSION,
+} from "./iac-pulumi-automation-adapter.js";
 import { PulumiEngineUnavailableError } from "./pulumi-engine-errors.js";
 import { requireStatePassphrase, statePassphrase } from "./state-passphrase.js";
 

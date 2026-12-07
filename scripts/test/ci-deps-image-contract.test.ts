@@ -13,6 +13,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
+import { relayRunsOn } from "../checks/lint-actions.ts";
+import {
+	BUCKET_PERMISSIONS,
+	elevated,
+	matchesAny,
+	parseLane,
+	relayRequest,
+} from "../ci/ci-lanes.mts";
 import { depsContextPaths } from "../lib/deps-key.mts";
 
 const WORKER_STORAGE_FS =
@@ -466,32 +474,21 @@ describe("CI deps image build contract", () => {
 
 describe("CI deps workflow contract", () => {
 	const workflow = read(".github/workflows/hobo-ci.yml");
-	const start = workflow.indexOf("  ci-deps-image:");
-	const end = workflow.indexOf("  pr_gate_plan:", start);
-	const job = workflow.slice(start, end);
-
-	// A cluster runner has no worker image. build-deps.sh then asks
-	// ensure-ci-worker-image for it, which pulls the published image only when
-	// it is handed a token; without one it rebuilds the base image from Debian
-	// and ran out its 600 s budget on a pull request.
-	it("hands the build step the token it needs to pull the published worker image", () => {
-		const step = job.slice(
-			job.indexOf("      - name: Build deps image and verify offline install"),
-		);
-		const body = step.slice(0, step.indexOf("\n      - name:", 1));
-		includes(
-			body,
-			"        env:\n          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
-		);
-		includes(body, "build-deps.sh --no-promote");
-		includes(job, "      packages: read\n");
-		includes(build, 'export GITHUB_TOKEN="${GITHUB_TOKEN:-${GHCR_TOKEN:-}}"');
-	});
-	const buildCondition =
-		"if: steps.scope.outputs.run == 'true' && steps.current.outputs.current != 'true' && steps.source.outputs.source == 'build'";
-	const verifyCondition =
-		"if: steps.scope.outputs.run == 'true' && steps.current.outputs.current != 'true'";
-	// On main the same check is steps of Main workspace plan (finding 154).
+	const lane = read("scripts/ci/lanes/ci-deps-image.sh");
+	const scopeScript = read("scripts/ci/lanes/ci-deps-image.scope.sh");
+	const laneJson = read("scripts/ci/lanes/ci-deps-image.json");
+	const laneDefinition = parseLane(laneJson, "ci-deps-image.json");
+	const jobBlock = (id: string) => {
+		const start = workflow.indexOf(`\n  ${id}:\n`);
+		assert.ok(start > -1, `missing job ${id}`);
+		const next = workflow.slice(start + 1).search(/\n {2}[A-Za-z0-9_-]+:\n/u);
+		return workflow.slice(start + 1, next < 0 ? undefined : start + 1 + next);
+	};
+	const bucketJob = jobBlock(
+		elevated(laneDefinition) ? "lanes-privileged" : "lanes",
+	);
+	const laneBucket = read(".github/workflows/lane-bucket.yml");
+	const laneJob = laneBucket.slice(laneBucket.indexOf("\n  lane:\n") + 1);
 	const planStart = workflow.indexOf("  main-gate-plan:");
 	const plan = workflow.slice(
 		planStart,
@@ -499,58 +496,107 @@ describe("CI deps workflow contract", () => {
 	);
 	const planVerifyCondition =
 		"if: steps.deps-current.outputs.current != 'true' && steps.deps-source.outputs.source != 'defer'";
+	const scopeRun = (env: Record<string, string>) =>
+		spawnSync("bash", [join(root, "scripts/ci/lanes/ci-deps-image.scope.sh")], {
+			cwd: root,
+			env: { ...process.env, CI_BASE: "", ...env },
+			encoding: "utf8",
+		});
 
-	it("logs in before resolving and builds PR misses without writing GHCR", () => {
-		assert.ok(start > -1);
-		assert.ok(end > start);
-		includes(job, "name: CI deps layer (pnpm)");
-		includes(job, "needs: [route]");
-		includes(job, "needs.route.outputs.runner");
-		includes(job, "packages/providers/ci/gh-actions/deploy/ci-runner/deps");
-		includes(job, "scripts/ci/deps-layer-buckets.mts");
+	// A cluster runner has no worker image. build-deps.sh then asks
+	// ensure-ci-worker-image for it, which pulls the published image only when
+	// it is handed a token; without one it rebuilds the base image from Debian
+	// and ran out its 600 s budget on a pull request.
+	it("hands the build step the token it needs to pull the published worker image", () => {
+		includes(lane, "set -euo pipefail");
 		includes(
-			job,
-			"run: bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
+			lane,
+			"HOBO_CI_DEPS_VALIDATE_ONLY=1 \\\n    bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
 		);
-		includes(job, buildCondition);
-		includes(job, "Remove PR candidate tag");
-		assert.ok(!job.includes("docker push"));
-		assert.ok(!job.includes("--cache-to"));
-		assert.ok(!job.includes("packages: write"));
-		includes(job, "packages: read");
-		includes(job, "Login to GHCR for read-only cache");
-		assert.ok(!job.includes("env.GHCR_TOKEN != ''"));
-		includes(job, "GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}");
-		const login = job.indexOf("- name: Login to GHCR for read-only cache");
-		const resolve = job.indexOf("- name: Resolve local or GHCR deps image");
-		const buildStep = job.indexOf(
-			"- name: Build deps image and verify offline install",
-		);
-		assert.ok(login > -1);
-		assert.ok(resolve > login);
-		assert.ok(buildStep > resolve);
+		assert.deepEqual(laneDefinition.privileged?.permissions, {
+			contents: "read",
+			packages: "read",
+		});
+		includes(bucketJob, "      packages: read\n");
+		includes(laneJob, "      GHCR_TOKEN: ${{ github.token }}\n");
+		includes(build, 'export GITHUB_TOKEN="${GITHUB_TOKEN:-${GHCR_TOKEN:-}}"');
 	});
 
-	it("runs as its own job on pull requests only, and never promotes there", () => {
+	it("logs in before resolving and builds PR misses without writing GHCR", () => {
+		assert.equal(laneDefinition.name, "CI deps layer (pnpm)");
+		assert.equal(laneDefinition.needs.install, false);
+		assert.equal(laneDefinition.needs.docker, true);
+		includes(lane, "bash scripts/ci/lanes/ci-deps-image.scope.sh || exit $?");
+		includes(lane, 'key="$(node --no-warnings scripts/ci/deps-key.mts)"');
 		includes(
-			job,
-			"if: ${{ !cancelled() && needs.route.result == 'success' && github.event_name == 'pull_request' }}",
+			lane,
+			"bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
 		);
-		includes(job, "    runs-on: ${{ needs.route.outputs.runner }}");
-		includes(workflow, "box_runner: ${{ steps.route.outputs.box_runner }}");
 		includes(
-			job,
-			"if: steps.scope.outputs.run == 'true' && needs.route.outputs.tier != 'fleet'",
+			lane,
+			`trap 'docker image rm "$candidate" >/dev/null 2>&1 || true' EXIT`,
 		);
-		includes(job, 'node-version: "24"');
-		assert.ok(!job.includes("vars."));
-		assert.ok(!job.includes('docker tag "$candidate" hobo-ci-deps:local'));
-		assert.ok(!job.includes("Promote verified deps image"));
+		for (const text of [lane, scopeScript, laneJson]) {
+			assert.ok(!text.includes("docker push"));
+			assert.ok(!text.includes("--cache-to"));
+			assert.ok(!text.includes('"write"'));
+		}
+		assert.ok(!elevated(laneDefinition));
+		assert.deepEqual(Object.fromEntries(BUCKET_PERMISSIONS), {
+			contents: "read",
+			packages: "read",
+		});
+		const permissions = bucketJob.match(/^ {4}permissions:\n((?: {6}.+\n)+)/mu);
+		assert.equal(
+			permissions?.[1],
+			"      contents: read\n      packages: read\n",
+		);
+		const current = lane.indexOf("docker image inspect hobo-ci-deps:local");
+		const resolveImage = lane.indexOf('if docker image inspect "$candidate"');
+		const buildStep = lane.indexOf("build-deps.sh --no-promote");
+		assert.ok(current > -1);
+		assert.ok(resolveImage > current);
+		assert.ok(buildStep > resolveImage);
+		assert.ok(!lane.includes("docker login"));
+		assert.equal(laneDefinition.needs.docker, true);
+		const login = laneJob.indexOf(
+			'      - name: Log in to GHCR for image lanes\n        if: inputs.docker\n        run: printf \'%s\' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin\n',
+		);
+		const runLanes = laneJob.indexOf("      - name: Run lanes\n");
+		assert.ok(login > -1);
+		assert.ok(runLanes > login);
+	});
+
+	it("runs as its own lane on pull requests only, and never promotes there", () => {
+		assert.deepEqual(laneDefinition.events, ["pull_request"]);
+		for (const event of ["merge_group", "push", "workflow_dispatch"])
+			assert.equal(scopeRun({ EVENT_NAME: event }).status, 78, event);
+		assert.equal(scopeRun({ EVENT_NAME: "pull_request" }).status, 0);
+		assert.equal(laneDefinition.turbo, false);
+		assert.equal(laneDefinition.needs.docker, true);
+		assert.deepEqual(relayRequest(laneDefinition.needs.docker), {
+			github: "ubuntu-latest",
+		});
+		includes(
+			bucketJob,
+			"      relay-github: ${{ matrix.bucket.relay.github || '' }}\n",
+		);
+		includes(laneJob, `    runs-on: ${relayRunsOn("relay-lane")}\n`);
+		assert.ok(!workflow.includes("box_runner"));
+		assert.ok(!workflow.includes("ROUTE_DOCKER_RUNNER"));
+		for (const block of [bucketJob, laneJob])
+			assert.ok(!block.includes("needs.route.outputs.tier"));
+		assert.ok(!lane.includes("ROUTE_TIER"));
+		assert.ok(!lane.includes("vars."));
+		assert.ok(!lane.includes('docker tag "$candidate" hobo-ci-deps:local'));
+		assert.ok(!lane.toLowerCase().includes("promote verified"));
+		assert.ok(!lane.includes("$GITHUB_OUTPUT"));
+		assert.ok(!lane.includes("$GITHUB_ENV"));
 	});
 
 	it("reuses local or GHCR hits without building, on pull requests and on main", () => {
 		for (const [name, block] of [
-			["ci-deps-image", job],
+			["ci-deps-image lane", lane],
 			["main-gate-plan", plan],
 		] as const) {
 			const local = block.indexOf('if docker image inspect "$candidate"');
@@ -565,8 +611,16 @@ describe("CI deps workflow contract", () => {
 			);
 		}
 		assert.ok(
-			job.indexOf("- name: Build deps image and verify offline install") >
-				job.indexOf('docker pull "$remote"'),
+			lane.indexOf('if [ "$source" = "build" ]; then') >
+				lane.indexOf('docker pull "$remote"'),
+		);
+		assert.ok(
+			lane.indexOf("build-deps.sh --no-promote") >
+				lane.indexOf('if [ "$source" = "build" ]; then'),
+		);
+		includes(
+			lane,
+			'if [ "$actual" = "$key" ]; then\n  echo "hobo-ci-deps:local already carries deps key ${key}"\n  exit 0\nfi',
 		);
 		includes(plan, planVerifyCondition);
 		includes(
@@ -586,7 +640,6 @@ describe("CI deps workflow contract", () => {
 		const promote = plan.indexOf("- name: Promote verified deps image");
 		assert.ok(verify > -1);
 		assert.ok(promote > verify);
-		// Both steps are skipped on a deferred miss.
 		assert.equal(plan.split(planVerifyCondition).length, 3);
 	});
 
@@ -606,31 +659,29 @@ describe("CI deps workflow contract", () => {
 	});
 
 	it("proves every candidate under a job mount before promotion", () => {
-		const buildStep = job.indexOf(
-			"- name: Build deps image and verify offline install",
-		);
-		const mount = job.indexOf("- name: Verify deps image under job mount");
+		const mountCommand =
+			"node --experimental-strip-types --no-warnings --import ./scripts/lib/ts-source-resolve.mts --test scripts/test/ci-deps-image-mount.test.ts";
+		const buildStep = lane.indexOf("build-deps.sh --no-promote");
+		const mount = lane.indexOf(mountCommand);
 		assert.ok(buildStep > -1);
 		assert.ok(mount > buildStep);
-		includes(job, verifyCondition);
+		includes(
+			lane,
+			'if [ "$source" != "build" ]; then\n  HOBO_CI_DEPS_MOUNT_CONTRACT=1 HOBO_CI_DEPS_IMAGE="$candidate" HOBO_CI_DEPS_LAYER="$key" \\\n',
+		);
 		const planMount = plan.indexOf("- name: Verify deps image under job mount");
 		const planPromote = plan.indexOf("- name: Promote verified deps image");
 		assert.ok(planMount > -1);
 		assert.ok(planPromote > planMount);
-		for (const block of [job, plan]) {
-			includes(block, "HOBO_CI_DEPS_MOUNT_CONTRACT: '1'");
-			includes(
-				block,
-				"node --experimental-strip-types --no-warnings --import ./scripts/lib/ts-source-resolve.mts --test scripts/test/ci-deps-image-mount.test.ts",
-			);
+		includes(plan, "HOBO_CI_DEPS_MOUNT_CONTRACT: '1'");
+		for (const block of [lane, plan]) {
+			includes(block, mountCommand);
 			assert.doesNotMatch(block, /--import tsx/);
 		}
 	});
 
 	it("loads the mount contract without an install and scopes every file it loads", () => {
-		// The job has no `pnpm install`: the mount contract is loaded by
-		// `node --experimental-strip-types` through ts-source-resolve.mts, so one
-		// package import anywhere in its graph fails the step before Docker runs.
+		assert.equal(laneDefinition.needs.install, false);
 		const entry = "scripts/test/ci-deps-image-mount.test.ts";
 		const hook = "scripts/lib/ts-source-resolve.mts";
 		const graph = new Set<string>();
@@ -659,26 +710,24 @@ describe("CI deps workflow contract", () => {
 				pending.push(relative(root, source));
 			}
 		}
-		assert.deepEqual(packages, [], "package imports in a no-install job");
+		assert.deepEqual(packages, [], "package imports in a no-install lane");
 		assert.ok(graph.has(WORKER_STORAGE_FS));
 
-		const scopeStart = job.indexOf(
-			"- name: Limit PR builds to deps image inputs",
-		);
-		const scope = job.slice(scopeStart, job.indexOf("- name:", scopeStart + 1));
-		const scoped = [...scope.matchAll(/^\s+([\w./-]+)(?: \\|\)")$/gmu)].map(
-			(match) => match[1] ?? "",
-		);
+		const scoped = [
+			...scopeScript.matchAll(/^\s+([\w./-]+)(?: \\|\)")$/gmu),
+		].map((match) => match[1] ?? "");
 		assert.ok(scoped.length > 0);
-		for (const path of graph)
+		for (const path of graph) {
 			assert.ok(
 				scoped.some((entry) => path === entry || path.startsWith(`${entry}/`)),
-				`${path} is loaded by the mount contract but a PR that changes it skips the job`,
+				`${path} is loaded by the mount contract but a PR that changes it skips the lane`,
 			);
+			assert.ok(
+				matchesAny(path, laneDefinition.paths ?? []),
+				`${path} is loaded by the mount contract but the lane plan skips a PR that changes it`,
+			);
+		}
 
-		// Run it the way the job does, in a tree that holds only those files and
-		// no node_modules. Without HOBO_CI_DEPS_MOUNT_CONTRACT the Docker case is
-		// skipped, so what this proves is that every import resolves.
 		const bare = mkdtempSync(join(tmpdir(), "hobo-deps-mount-imports-"));
 		try {
 			for (const path of graph) {
@@ -704,7 +753,7 @@ describe("CI deps workflow contract", () => {
 		}
 	});
 
-	it("keeps the deps image off the required PR gate and Main's S0 job, and names the jobs that do wait for it", () => {
+	it("keeps the deps image off Main's S0 job and the lanes that run beside it, and names the jobs that do wait for it", () => {
 		const jobs = new Map<string, { needs: string[]; block: string }>();
 		const lines = workflow.slice(workflow.indexOf("\njobs:\n")).split("\n");
 		const starts = lines.flatMap((line, index) =>
@@ -727,7 +776,6 @@ describe("CI deps workflow contract", () => {
 			assert.ok(found, `missing job ${id}`);
 			return found;
 		};
-		/** Every job `id` waits for, directly or through another job. */
 		const waitsFor = (id: string): Set<string> => {
 			const seen = new Set<string>();
 			const pending = [...job(id).needs];
@@ -739,39 +787,59 @@ describe("CI deps workflow contract", () => {
 			return seen;
 		};
 
-		// The required PR check and Main full gate's S0 job never wait for the
-		// deps image, not even through another job: a PR that changes the image's
-		// inputs builds it for minutes, and S0 installs for itself on a layer miss.
-		for (const id of [
-			"pr_gate_validation",
-			"workspace_tests",
-			"pr_affected",
-			"pr-gate",
-			"main-gate",
-		])
-			assert.ok(
-				!waitsFor(id).has("ci-deps-image"),
-				`${id} waits for the deps image`,
-			);
-		assert.deepEqual(job("main-gate").needs, [
-			"route",
-			"ci-runner-image",
-			"agent-plugin-provenance",
-		]);
-		assert.ok(!job("main-gate").block.includes("ci-deps-image"));
-		includes(job("main-gate").block, "Check deps layer match");
-
-		// Nothing waits for the PR-only deps job. On main its check is steps of
-		// Main workspace plan (finding 154), so the shards still start after the
-		// layer was looked at, without a fourth trunk pickup for it.
+		assert.ok(!jobs.has("ci-deps-image"));
 		assert.deepEqual(
 			[...jobs]
 				.filter(([, { needs }]) => needs.includes("ci-deps-image"))
 				.map(([id]) => id),
 			[],
 		);
-		assert.deepEqual(job("main-gate-plan").needs, ["route", "ci-runner-image"]);
+		assert.deepEqual(job("lanes").needs, ["route"]);
+		assert.deepEqual(job("lanes-privileged").needs, ["route"]);
+		for (const id of ["workspace-tests", "pr-gate-validation", "pr-affected"]) {
+			const other = parseLane(
+				read(`scripts/ci/lanes/${id}.json`),
+				`${id}.json`,
+			);
+			assert.equal(elevated(other), elevated(laneDefinition), id);
+		}
+		assert.deepEqual(job("pr-gate").needs, [
+			"relay-pr-gate",
+			"route",
+			"lanes",
+			"lanes-privileged",
+		]);
+
+		for (const id of ["main-gate", "main_workspace_tests", "main_gate_finish"])
+			for (const waited of waitsFor(id))
+				assert.ok(
+					!["lanes", "lanes-privileged"].includes(waited),
+					`${id} waits for ${waited}`,
+				);
+		assert.deepEqual(job("main-gate").needs, [
+			"relay-main-gate",
+			"route",
+			"ci-runner-image",
+			"agent-plugin-provenance",
+		]);
+		assert.ok(!job("main-gate").block.includes("ci-deps-image"));
+		includes(job("main-gate").block, "uses: $/.github/actions/deps-layer");
+		includes(
+			job("main-gate").block,
+			"expected-key: ${{ steps.deps-expected-key.outputs.key }}",
+		);
+		includes(
+			job("main-gate").block,
+			"force-install: ${{ github.event_name == 'schedule' }}",
+		);
+
+		assert.deepEqual(job("main-gate-plan").needs, [
+			"relay-main-gate-plan",
+			"route",
+			"ci-runner-image",
+		]);
 		assert.deepEqual(job("main_workspace_tests").needs, [
+			"relay-main_workspace_tests",
 			"route",
 			"ci-runner-image",
 			"main-gate-plan",
@@ -779,7 +847,7 @@ describe("CI deps workflow contract", () => {
 		includes(job("main-gate-plan").block, "Promote verified deps image");
 		// A shard installs on a layer miss, so a deferred promotion costs time,
 		// never correctness.
-		for (const id of ["main_workspace_tests"]) {
+		for (const id of ["relay-main_workspace_tests"]) {
 			assert.match(job(id).block, /^ {4}if: >-\n {6}!cancelled\(\) && /mu, id);
 		}
 		includes(job("main_workspace_tests").block, "Check deps layer match");
@@ -787,7 +855,6 @@ describe("CI deps workflow contract", () => {
 			job("main_workspace_tests").block,
 			"steps.deps-layer.outputs.match != 'true'",
 		);
-		assert.ok(!waitsFor("main_gate_finish").has("ci-deps-image"));
 	});
 });
 
@@ -940,15 +1007,12 @@ describe("CI deps publisher contract", () => {
 		const login = publish.indexOf("docker login ghcr.io");
 		const manifest = publish.indexOf('docker manifest inspect "$image"');
 		const local = publish.indexOf("docker image inspect hobo-ci-deps:local");
-		const hoboCi = read(".github/workflows/hobo-ci.yml");
-		includes(hoboCi, "scripts/ci/wait-deps-build-window.mts");
-		includes(publish, "scripts/ci/wait-deps-build-window.mts");
-		// The wait leaves most of a 20-minute job for the build that follows it.
-		const waitStep = hoboCi.slice(
-			hoboCi.indexOf("- name: Wait for other isolated jobs"),
-			hoboCi.indexOf("scripts/ci/wait-deps-build-window.mts"),
+		const depsLane = read("scripts/ci/lanes/ci-deps-image.sh");
+		includes(
+			depsLane,
+			"HOBO_CI_DEPS_BUILD_WAIT_MS=300000 node --experimental-strip-types --no-warnings --import ./scripts/lib/ts-source-resolve.mts scripts/ci/wait-deps-build-window.mts",
 		);
-		includes(waitStep, 'HOBO_CI_DEPS_BUILD_WAIT_MS: "300000"');
+		includes(publish, "scripts/ci/wait-deps-build-window.mts");
 		includes(
 			publish,
 			'HOBO_CI_DEPS_BUILD_WAIT_MS="${HOBO_CI_DEPS_BUILD_WAIT_MS:-300000}"',

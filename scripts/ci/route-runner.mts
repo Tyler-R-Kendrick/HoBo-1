@@ -8,6 +8,7 @@ import { authorizeObservedPools } from "../../packages/ci/core/src/pool-authoriz
 import {
 	choosePool,
 	classifyPoolHealth,
+	dockerRunner,
 	drawFor,
 	FAILED_AT_START_LIMIT,
 	HEALTHY_POOL_PICKUP_RATIO,
@@ -154,6 +155,7 @@ export type SeenJob = Readonly<{
 	finished?: true;
 	abandonedAtMs?: number;
 	failedAtStartMs?: number;
+	runnerGroup?: string;
 }>;
 
 export type RouteLimits = Readonly<{
@@ -679,22 +681,18 @@ export function seenJobs(jobsPage: JsonValue): SeenJob[] {
 		)
 			return [{ runId, labels, createdAtMs, abandonedAtMs: completedAtMs }];
 		if (!asText(job.runner_name) || Number.isNaN(startedAtMs)) return [];
-		if (asText(job.status) !== "completed")
-			return [{ runId, labels, createdAtMs, startedAtMs }];
+		const runnerGroup = asText(job.runner_group_name);
+		const started: SeenJob = runnerGroup
+			? { runId, labels, createdAtMs, startedAtMs, runnerGroup }
+			: { runId, labels, createdAtMs, startedAtMs };
+		if (asText(job.status) !== "completed") return [started];
 		return [
 			asText(job.conclusion) === "failure" &&
 			!Number.isNaN(completedAtMs) &&
 			completedAtMs >= startedAtMs &&
 			seconds(startedAtMs, completedAtMs) <= FAILED_AT_START_SECONDS
-				? {
-						runId,
-						labels,
-						createdAtMs,
-						startedAtMs,
-						finished: true,
-						failedAtStartMs: completedAtMs,
-					}
-				: { runId, labels, createdAtMs, startedAtMs, finished: true },
+				? { ...started, finished: true, failedAtStartMs: completedAtMs }
+				: { ...started, finished: true },
 		];
 	});
 }
@@ -1983,7 +1981,24 @@ export async function divertSaturatedPrBatch(input: {
 	authorizePrepaid?: ((runner: string) => Promise<boolean>) | undefined;
 	publicRepository?: boolean | undefined;
 	runId?: string | undefined;
+	batchJobs?: number | undefined;
 }): Promise<RouteDecision | undefined> {
+	const absorbing = (
+		observed: readonly PoolObservation<RouteTier>[],
+	): PoolObservation<RouteTier>[] =>
+		observed.map((pool) => {
+			const batchJobs = input.batchJobs;
+			if (
+				batchJobs === undefined ||
+				pool.freeSlots === 0 ||
+				pool.freeSlots * BATCH_WAVE_LIMIT >= batchJobs
+			)
+				return pool;
+			console.log(
+				`${pool.label} cannot absorb the PR batch: ${pool.freeSlots} free slot(s) would take more than ${BATCH_WAVE_LIMIT} waves for ${batchJobs} job(s)`,
+			);
+			return { ...pool, freeSlots: 0 };
+		});
 	const mergeGroupLimits = {
 		...input.limits,
 		maxQueued: Number.MAX_SAFE_INTEGER,
@@ -2135,9 +2150,10 @@ export async function divertSaturatedPrBatch(input: {
 		}
 	};
 	const trunk = input.trunkLend ? await trunkPool() : undefined;
-	const pools: PoolObservation<RouteTier>[] = [];
-	if (trunk !== undefined) pools.push(trunk);
-	pools.push(...(await fleetPools()), ...(await externalPools()));
+	const observedPools: PoolObservation<RouteTier>[] = [];
+	if (trunk !== undefined) observedPools.push(trunk);
+	observedPools.push(...(await fleetPools()), ...(await externalPools()));
+	const pools = absorbing(observedPools);
 	const runKey = input.runId ?? String(input.ownRunId);
 	if (choosePool(pools, drawFor(runKey)).kind === "hosted") return undefined;
 	const nowMs = input.now();
@@ -2154,23 +2170,25 @@ export async function divertSaturatedPrBatch(input: {
 	const unclaimed =
 		queue?.jobs === undefined
 			? []
-			: pools.map((pool) => {
-					const claimsAlreadyDeducted = (input.candidates ?? []).some(
-						(candidate) =>
-							candidate.id === pool.id && candidate.concurrency !== undefined,
-					);
-					const claimed = claimsAlreadyDeducted
-						? 0
-						: labelLoad(queue.jobs, pool.label, nowMs).queued;
-					return {
-						...pool,
-						freeSlots: Math.max(0, pool.freeSlots - claimed),
-						reason:
-							claimed > 0
-								? `${pool.reason}, ${claimed} claimed by waiting jobs`
-								: pool.reason,
-					};
-				});
+			: absorbing(
+					observedPools.map((pool) => {
+						const claimsAlreadyDeducted = (input.candidates ?? []).some(
+							(candidate) =>
+								candidate.id === pool.id && candidate.concurrency !== undefined,
+						);
+						const claimed = claimsAlreadyDeducted
+							? 0
+							: labelLoad(queue.jobs, pool.label, nowMs).queued;
+						return {
+							...pool,
+							freeSlots: Math.max(0, pool.freeSlots - claimed),
+							reason:
+								claimed > 0
+									? `${pool.reason}, ${claimed} claimed by waiting jobs`
+									: pool.reason,
+						};
+					}),
+				);
 	const useUnclaimed = choosePool(unclaimed, drawFor(runKey)).kind === "pool";
 	const decision = decideAmongPools(
 		await authorizeObservedPools(
@@ -2923,6 +2941,13 @@ export async function main(
 				const hostedSummary = describeLoad("GitHub-hosted", hostedLoad);
 				if (!hostedIdle) {
 					const hostedSaturation = `GitHub-hosted runners have no idle capacity${hostedSummary ? ` (${hostedSummary})` : ""}`;
+					const batchJobs = await readBatchDemand({
+						read: probeRead,
+						repository,
+						workflow: workflowFile(env),
+						event: "pull_request",
+						ownRunId,
+					}).catch(() => undefined);
 					const diversion = await divertSaturatedPrBatch({
 						read: probeRead,
 						repository,
@@ -2939,6 +2964,7 @@ export async function main(
 						authorizePrepaid,
 						publicRepository: true,
 						runId: env.GITHUB_RUN_ID,
+						batchJobs,
 					});
 					if (diversion)
 						return publish(
@@ -3305,6 +3331,17 @@ export function routeAnnotation(
 	return `::notice title=hobo-ci-route::${escapeCommand(JSON.stringify(record))}`;
 }
 
+export const MERGE_GROUP_HOSTED_RUNNER = "ubuntu-26.04";
+
+export function mergeGroupRunsOn(
+	runner: string,
+	event: string | undefined,
+): string {
+	return event === "merge_group" && runner === DEFAULT_GITHUB_MACHINE_TYPE
+		? MERGE_GROUP_HOSTED_RUNNER
+		: runner;
+}
+
 function report(
 	decision: RouteDecision,
 	env: NodeJS.ProcessEnv,
@@ -3313,11 +3350,17 @@ function report(
 	const line = `runner: ${decision.runner} (${decision.tier}): ${decision.reason}`;
 	console.log(line);
 	console.log(routeAnnotation(decision, workflowFile(env)));
+	const runsOn = mergeGroupRunsOn(decision.runner, env.GITHUB_EVENT_NAME);
 	// The shards follow the run's class: trunk on trunk events, else the run's own.
 	if (env.GITHUB_OUTPUT)
 		appendFileSync(
 			env.GITHUB_OUTPUT,
-			`box_runner=${boxLabel}\nrunner=${decision.runner}\ntier=${decision.tier}\nshard_runner=${decision.runner}\n`,
+			`box_runner=${boxLabel}
+runner=${runsOn}
+tier=${decision.tier}
+shard_runner=${runsOn}
+docker_runner=${dockerRunner(runsOn)}
+`,
 		);
 	if (env.GITHUB_STEP_SUMMARY)
 		appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`);

@@ -1,3 +1,4 @@
+import { isJsonString, type JsonObject, type JsonValue } from "@hobo/core/json";
 import { isAppKitKind } from "./app-kits.js";
 import {
 	connectorRecordsForBuilder,
@@ -9,7 +10,6 @@ import {
 	requiredRuntimesForResources,
 	wasmComponentDependencyAnnotation,
 } from "./dependencies.js";
-import { isJsonString, type JsonObject, type JsonValue } from "./json.js";
 import {
 	assertNoBindleProviderSelection,
 	parseBindleRequirements,

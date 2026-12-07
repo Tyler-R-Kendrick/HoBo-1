@@ -2,13 +2,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TemporaryEnvironmentStationResult } from "@hobo/core";
+import { isJsonString, type JsonObject, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import type { VercelAnonymousDeploymentEvidenceRecord } from "./_generated/anonymous_deployment_pb.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonValue,
-} from "./json.js";
 import { PROVIDER_TARGET } from "./options.js";
 export const VERCEL_TEMPORARY_PROVIDER_ID = PROVIDER_TARGET;
 export { supportsAnonymousTemporaryDeploy } from "./temporary-capability.js";

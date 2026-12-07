@@ -39,7 +39,7 @@ try {
 		stdio: "pipe",
 	});
 	if (drivers.status === 0)
-		console.log("install-hooks: merge drivers for generated pins and catalog");
+		console.log("install-hooks: merge driver for the generated error catalog");
 } catch (error) {
 	const message = error instanceof Error ? error.message : "git unavailable";
 	console.log(`install-hooks: skipped (${message}).`);

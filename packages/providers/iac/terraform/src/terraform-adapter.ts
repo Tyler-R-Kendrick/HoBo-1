@@ -3,7 +3,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 export const PINNED_TOFU_VERSION = "1.8.3";
 export const PINNED_TERRAFORM_VERSION = "1.9.8";
 export const IAC_PROGRAM_API_VERSION = "hobo.iac-program/v1";

@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
 	prepareSourceWorkspace,
 	SOURCE_WORKSPACE_BUILD_ARGS,
+	SOURCE_WORKSPACE_INSTALL_ARGS,
 	sourceWorkspaceRoot,
 	type WorkspaceBuild,
 } from "../src/mcp-source-workspace.js";
@@ -16,9 +17,12 @@ const SOURCE_ENTRY = new URL("../src/bin/hobo-mcp.ts", import.meta.url).href;
 const BUILT_ENTRY = new URL("../dist/bin/hobo-mcp.js", import.meta.url).href;
 
 function recordingBuild(code: number) {
-	const calls: { root: string; args: readonly string[] }[] = [];
-	const build: WorkspaceBuild = async (root, args) => {
-		calls.push({ root, args });
+	const calls: { root: string; args: readonly string[]; command?: string }[] =
+		[];
+	const build: WorkspaceBuild = async (root, args, _signal, command) => {
+		calls.push(
+			command === undefined ? { root, args } : { root, args, command },
+		);
 		return code;
 	};
 	return { build, calls };
@@ -46,6 +50,7 @@ describe("hobo-mcp from a source checkout builds what @hobo/cli imports first", 
 			SOURCE_ENTRY,
 			new AbortController().signal,
 			build,
+			() => true,
 		);
 		expect(calls).toEqual([
 			{ root: REPO.replace(/\/$/u, ""), args: SOURCE_WORKSPACE_BUILD_ARGS },
@@ -53,10 +58,43 @@ describe("hobo-mcp from a source checkout builds what @hobo/cli imports first", 
 		expect(SOURCE_WORKSPACE_BUILD_ARGS).toContain("--filter=@hobo/cli^...");
 	});
 
+	it("installs the locked dependencies first when the checkout's lockfile moved past node_modules", async () => {
+		const { build, calls } = recordingBuild(0);
+		await prepareSourceWorkspace(
+			SOURCE_ENTRY,
+			new AbortController().signal,
+			build,
+			() => false,
+		);
+		const root = REPO.replace(/\/$/u, "");
+		expect(calls).toEqual([
+			{ root, args: SOURCE_WORKSPACE_INSTALL_ARGS, command: "pnpm" },
+			{ root, args: SOURCE_WORKSPACE_BUILD_ARGS },
+		]);
+	});
+
+	it("says which install failed and builds nothing after it", async () => {
+		const { build, calls } = recordingBuild(1);
+		await expect(
+			prepareSourceWorkspace(
+				SOURCE_ENTRY,
+				new AbortController().signal,
+				build,
+				() => false,
+			),
+		).rejects.toThrow(/pnpm exit 1.*pnpm install --frozen-lockfile/u);
+		expect(calls).toHaveLength(1);
+	});
+
 	it("says which build failed and how to run it, instead of a missing dist module", async () => {
 		const { build } = recordingBuild(2);
 		await expect(
-			prepareSourceWorkspace(SOURCE_ENTRY, new AbortController().signal, build),
+			prepareSourceWorkspace(
+				SOURCE_ENTRY,
+				new AbortController().signal,
+				build,
+				() => true,
+			),
 		).rejects.toThrow(
 			/turbo exit 2.*pnpm exec turbo run build --filter=@hobo\/cli\^\.\.\./u,
 		);
@@ -69,7 +107,7 @@ describe("hobo-mcp from a source checkout builds what @hobo/cli imports first", 
 			return signal.aborted ? 143 : 0;
 		};
 		await expect(
-			prepareSourceWorkspace(SOURCE_ENTRY, host.signal, build),
+			prepareSourceWorkspace(SOURCE_ENTRY, host.signal, build, () => true),
 		).rejects.toThrow(/host closed the connection/u);
 	});
 

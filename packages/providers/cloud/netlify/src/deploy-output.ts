@@ -12,12 +12,8 @@
  * structurally against {@link NETLIFY_CLAIM_URL_PREFIX}; the README records that
  * as verified-by-shape rather than documented.
  */
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonValue,
-} from "./json.js";
+import { type JsonObject, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { NetlifyProviderError, redactProviderText } from "./provider-errors.js";
 
 /**

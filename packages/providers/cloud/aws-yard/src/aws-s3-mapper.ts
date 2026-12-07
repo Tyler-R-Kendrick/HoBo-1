@@ -38,7 +38,8 @@ export function awsS3BindleMappers<Entrypoint, Requirements>(
 		operations: ["read", "write", "delete"],
 		annotations: ["aws:bounded-s3"],
 		limitations: [
-			"Node.js bounded objects only; no application, WASI, blob events or version binding. The host must enforce IAM and reconcile uncertain mutations.",
+			"Bounded Node.js objects and async HoBo blobstore bindings require a verified AWS HTTP application.",
+			"Synchronous WASI blobstore, blob events, presigned URLs and versioning are unsupported. The host must enforce IAM and reconcile uncertain mutations.",
 		],
 		validate(input) {
 			base.bucket.validate?.(input);

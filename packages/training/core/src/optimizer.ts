@@ -20,7 +20,7 @@ import {
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import { createSeededPrng, type SeededPrng } from "./prng.js";
 import {
 	createTraceSink,

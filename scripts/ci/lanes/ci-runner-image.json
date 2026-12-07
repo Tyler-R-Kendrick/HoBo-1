@@ -1,0 +1,40 @@
+{
+  "id": "ci-runner-image",
+  "name": "CI runner image (mise oci)",
+  "from": ".github/workflows/hobo-ci.yml#ci-runner-image",
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "mise.toml",
+    "mise.lock",
+    "packages/providers/ci/gh-actions/deploy/ci-runner/**",
+    "scripts/lib/ci-runner-contract.mts",
+    "scripts/ci/runner-preflight.mts",
+    "scripts/test/ci-runner-image-contract.test.ts"
+  ],
+  "turbo": true,
+  "seconds": 60,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": true,
+    "github_token": true
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "write"
+    },
+    "secrets": [
+      "GITHUB_TOKEN"
+    ],
+    "environment": null,
+    "reason": "pushes this pull request's runner image to GHCR (push-ci-runner-image-ghcr.mts --pull-request)"
+  },
+  "timeout_minutes": 20,
+  "notes": "Required check. Skipped on merge_group (the old skip satisfied the required check; the gate must publish it as success). Builds and retags hobo-ci-worker:local on the box, which pr_gate_validation and dev-cold-loop-gate used to wait for via needs; lanes cannot depend on each other. Needs PR_HEAD_REPO_FULL_NAME = github.event.pull_request.head.repo.full_name (falls back to PR_HEAD_REPO_FORK). The old install used --ignore-scripts; the bucket install is a superset. Build log is written to the fixed path /tmp/hobo-ci-job-logs and copied to LANE_ARTIFACTS on failure. turbo:true also orders it before dev-cold-loop-gate in the serial queue (lanes are queued in file order), so the cold loop starts from the image this lane built."
+}

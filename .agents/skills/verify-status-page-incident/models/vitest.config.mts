@@ -1,1 +1,1 @@
-export default { test: { include: ['test/incident-backfill.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/incident-backfill.test.ts'] } };

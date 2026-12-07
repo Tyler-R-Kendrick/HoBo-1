@@ -18,9 +18,22 @@ env:
   IROH_RELAY_VERSION: "1.4.1"
 
 jobs:
+  relay-fleet-verify:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   fleet-verify:
     name: Fleet outcomes (fleet:verify)
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-fleet-verify]
+    if: ${{ !cancelled() && needs.relay-fleet-verify.result == 'success' }}
+    runs-on: ${{ needs.relay-fleet-verify.outputs.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,9 +58,22 @@ jobs:
           path: fleet-verification.json
           if-no-files-found: warn
 
+  relay-fleet-integration-tests:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   fleet-integration-tests:
     name: Fleet integration tests
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-fleet-integration-tests]
+    if: ${{ !cancelled() && needs.relay-fleet-integration-tests.result == 'success' }}
+    runs-on: ${{ needs.relay-fleet-integration-tests.outputs.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -1,4 +1,4 @@
-import { cloneAsJson, isJsonObject, isJsonString } from "./json.js";
+import { cloneAsJson, isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	RivetJournalError,
 	type RivetRuntimeConfig,

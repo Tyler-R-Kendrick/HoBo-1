@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { cloneAsJson, isJsonObject, type JsonValue } from "../json.js";
+import type { JsonValue } from "@hobo/core";
+import { cloneAsJson, isJsonObject } from "@hobo/core/json";
 import {
 	DEPLOYMENT_PLAN_SCHEMA,
 	type DeploymentPlan,

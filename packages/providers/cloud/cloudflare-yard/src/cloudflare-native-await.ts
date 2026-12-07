@@ -167,8 +167,13 @@ export function createCloudflareDeadline(onTimeout?: () => void) {
 				expired = true;
 				deadline.reject(new CloudflareNativeTimeout());
 			}
-			if (timer !== undefined) clearTimer(timer);
-			timer = undefined;
+			if (timer !== undefined) {
+				const handle = timer;
+				timer = undefined;
+				try {
+					clearTimer(handle);
+				} catch {}
+			}
 		},
 	};
 }

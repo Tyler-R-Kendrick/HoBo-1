@@ -19,7 +19,9 @@ import {
 import {
 	CHOOSE_SECRET_STORE_TOOL,
 	createStoreChoiceApp,
+	parseStoreChoice,
 	STORE_CHOICE_RESOURCE_URI,
+	StoreChoiceInvalid,
 	SUBMIT_STORE_CHOICE_TOOL,
 } from "../../src/mcp-store-choice.js";
 import type {
@@ -320,7 +322,7 @@ describe("EVAL choose_secret_store: a private owner ceremony", () => {
 				"/synthetic/project",
 				"cd",
 			);
-			expect(establish).toHaveBeenCalledWith("/synthetic/project");
+			expect(establish).toHaveBeenCalledWith("/synthetic/project", "cd");
 
 			const reused = toolResult.parse(
 				(await client.answer(client.choose({ cwd: "/synthetic/project" })))
@@ -907,6 +909,7 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		});
 		expect(Object.fromEntries(client.saved)).toEqual({
 			HOBO_SECRET_STORE: "bitwarden",
+			BWS_SERVER: "us",
 		});
 		await client.close();
 	});
@@ -944,7 +947,7 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		await client.close();
 	});
 
-	it("asks Bitwarden only its optional server, and nothing about the other stores", async () => {
+	it("asks Bitwarden only its cloud and optional server, and nothing about the other stores", async () => {
 		const client = connectRelay({ elicitation: {} });
 		await client.init();
 		const pending = client.call("tools/call", {
@@ -960,19 +963,30 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		const follow = await client.next((m) => m.method === "elicitation/create");
 		const fields = relayElicitSchema.parse(follow.params);
 		expect(Object.keys(fields.requestedSchema.properties)).toEqual([
+			"BWS_SERVER",
 			"BITWARDEN_SERVER_URL",
 		]);
 		expect(JSON.stringify(fields)).not.toMatch(/Infisical|1Password/u);
 		client.send({
 			jsonrpc: "2.0",
 			id: follow.id ?? null,
-			result: { action: "accept", content: {} },
+			result: { action: "accept", content: { BWS_SERVER: "eu" } },
 		});
 		await client.answer(pending);
 		expect(Object.fromEntries(client.saved)).toEqual({
 			HOBO_SECRET_STORE: "bitwarden",
+			BWS_SERVER: "eu",
 		});
 		await client.close();
+	});
+
+	it("refuses a Bitwarden cloud other than the US or the EU", () => {
+		expect(() =>
+			parseStoreChoice({ store: "bitwarden", BWS_SERVER: "apac" }),
+		).toThrow(StoreChoiceInvalid);
+		expect(parseStoreChoice({ store: "bitwarden" })).toMatchObject({
+			region: "us",
+		});
 	});
 });
 

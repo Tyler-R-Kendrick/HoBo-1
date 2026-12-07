@@ -59,6 +59,19 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+	parseJsonValue,
+} from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonBoolean,
+	isJsonNumber,
+	isJsonObject,
+} from "@hobo/core/json-value";
 import { SecretValue } from "@hobo/manifest-bindings";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import {
@@ -80,17 +93,6 @@ import {
 	createVercelGitFunctionResolver,
 	VERCEL_GIT_FUNCTION_PRODUCT_ID,
 } from "./git-function-resolver.js";
-import {
-	isJsonArray,
-	isJsonBoolean,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-	parseJsonValue,
-} from "./json.js";
 import { type ApiCallOptions, VERCEL_API_BASE } from "./management-api.js";
 import { PROVIDER_TARGET } from "./options.js";
 import { redactProviderText } from "./provider-errors.js";

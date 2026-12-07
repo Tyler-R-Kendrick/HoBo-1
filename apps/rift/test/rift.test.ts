@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { type JsonBag, type JsonValue, parseJsonObject } from "@hobo/core/json";
 import { must } from "@hobo/core/total-access";
 import { afterAll, describe, expect, it } from "vitest";
-import { type JsonBag, type JsonValue, parseJsonObject } from "../src/json.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

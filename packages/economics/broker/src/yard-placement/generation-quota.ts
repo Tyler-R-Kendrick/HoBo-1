@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { isJsonNumber, isJsonString } from "../json.js";
+import { isJsonNumber, isJsonString } from "@hobo/core/json";
 import { type ContentHash, contentHashOf } from "./types.js";
 
 export interface YardQuotaBaselineEntry {

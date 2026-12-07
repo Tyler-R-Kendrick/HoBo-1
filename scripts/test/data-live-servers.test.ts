@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdtempSync,
@@ -9,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { relayRequest } from "../ci/ci-lanes.mts";
 import {
 	bridgeAddress,
 	cachedImageArchive,
@@ -577,20 +579,46 @@ describe("the proof that the live lanes ran", () => {
 	});
 });
 
-describe("the workflow job and the script agree", () => {
+describe("the workflow lane and the script agree", () => {
 	const workflow = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
-	const job = workflow.slice(
-		workflow.indexOf("\n  data-live:\n"),
-		workflow.indexOf("\n  ci-guard:\n"),
+	const lane = readFileSync("scripts/ci/lanes/data-live.sh", "utf8");
+	const scope = readFileSync("scripts/ci/lanes/data-live.scope.sh", "utf8");
+	const definition = JSON.parse(
+		readFileSync("scripts/ci/lanes/data-live.json", "utf8"),
+	) as {
+		name: string;
+		events: string[];
+		timeout_minutes: number;
+		turbo: boolean;
+		privileged: unknown;
+		needs: { install: boolean; docker: boolean };
+	};
+	const jobBlock = (id: string) => {
+		const start = workflow.indexOf(`\n  ${id}:\n`);
+		assert.ok(start > -1, `missing job ${id}`);
+		const rest = workflow.slice(start + 1);
+		const next = rest.slice(1).search(/\n {2}[A-Za-z0-9_-]+:\n/u);
+		return next < 0 ? rest : rest.slice(0, next + 1);
+	};
+	const bucketJob = jobBlock(
+		definition.privileged ? "lanes-privileged" : "lanes",
 	);
-	const minutes = [...job.matchAll(/^( +)timeout-minutes: (\d+)$/gmu)].map(
-		(match) => ({ indent: (match[1] ?? "").length, value: Number(match[2]) }),
-	);
-	const jobMinutes = minutes.find((entry) => entry.indent === 4)?.value ?? 0;
+	const jobMinutes = definition.timeout_minutes;
+	const scopeStatus = (event: string) =>
+		spawnSync("bash", ["scripts/ci/lanes/data-live.scope.sh"], {
+			env: { ...process.env, EVENT_NAME: event, CI_BASE: "" },
+			encoding: "utf8",
+		}).status;
 
-	it("finds the job", () => {
-		assert.match(job, /name: Live data engines \(PostgreSQL 16, MongoDB 8\)/u);
+	it("finds the lane", () => {
+		assert.equal(
+			definition.name,
+			"Live data engines (PostgreSQL 16, MongoDB 8)",
+		);
 		assert.equal(jobMinutes, 20);
+		assert.equal(definition.needs.install, true);
+		assert.equal(definition.needs.docker, true);
+		assert.equal(definition.turbo, true);
 	});
 
 	it("keeps a server alive for a whole job and the sweep away until it has stopped", () => {
@@ -599,37 +627,78 @@ describe("the workflow job and the script agree", () => {
 		assert.ok(STALE_AFTER_MS > SERVER_LIFETIME_SECONDS * 1000);
 	});
 
-	it("uses a hosted runner when the cold single-slot fleet runner is selected", () => {
+	it("runs on its bucket's relay runner, which a Docker lane asks to be GitHub-hosted", () => {
+		assert.match(
+			bucketJob,
+			/^ {4}uses: \.\/\.github\/workflows\/lane-bucket\.yml$/mu,
+		);
 		assert.ok(
-			job.includes(
-				"runs-on: ${{ needs.route.outputs.runner == 'hobo' && 'ubuntu-24.04' || needs.route.outputs.runner }}",
+			readFileSync(".github/workflows/lane-bucket.yml", "utf8").includes(
+				"runs-on: ${{ needs.relay-lane.outputs.runner }}",
 			),
 		);
+		assert.equal(definition.needs.docker, true);
+		assert.deepEqual(relayRequest(definition.needs.docker), {
+			github: "ubuntu-latest",
+		});
 	});
 
 	it("bounds every slow step, with room left for checkout and install", () => {
-		const steps = minutes.filter((entry) => entry.indent > 4);
-		assert.equal(steps.length, 3, "build, start and suites");
-		const bounded = steps.reduce((sum, entry) => sum + entry.value, 0);
-		assert.ok(bounded <= jobMinutes - 3, `${bounded} of ${jobMinutes} minutes`);
+		const seconds = [...lane.matchAll(/\btimeout (\d+) /gu)].map((match) =>
+			Number(match[1]),
+		);
+		assert.equal(seconds.length, 3, "build, start and suites");
+		const bounded = seconds.reduce((sum, value) => sum + value, 0);
+		assert.ok(
+			bounded <= (jobMinutes - 3) * 60,
+			`${bounded} s of ${jobMinutes} minutes`,
+		);
+		assert.match(lane, /^timeout \d+ pnpm exec turbo run build \\$/mu);
+		assert.match(
+			lane,
+			/^urls="\$\(timeout \d+ node .*data-live-servers\.mts up\)"$/mu,
+		);
+		assert.match(lane, /^timeout \d+ pnpm run test:data-live 2>&1 \| tee /mu);
 	});
 
-	it("feeds the URLs to later steps, proves the run, and always tears down", () => {
-		assert.match(job, /data-live-servers\.mts up >> "\$GITHUB_ENV"/u);
-		assert.match(job, /data-live-servers\.mts verify /u);
+	it("feeds the URLs to the suites, proves the run, and always tears down", () => {
+		assert.match(lane, /^set -euo pipefail$/mu);
 		assert.match(
-			job,
-			/if: always\(\) && steps\.scope\.outputs\.run == 'true'\n +run: .*data-live-servers\.mts down/u,
+			lane,
+			/HOBO_TEST_POSTGRES_URL=\*\|HOBO_TEST_MONGODB_URL=\*\) export "\$\{line\?\}" ;;/u,
 		);
-		assert.match(job, /"\$GITHUB_EVENT_NAME" != "pull_request"/u);
+		assert.match(lane, /data-live-servers\.mts verify "\$log"/u);
+		assert.ok(
+			lane.indexOf("data-live-servers.mts verify") >
+				lane.indexOf("pnpm run test:data-live"),
+		);
+		assert.match(lane, /^trap finish EXIT$/mu);
+		assert.ok(
+			lane.indexOf("trap finish EXIT") < lane.indexOf("servers_started=true"),
+		);
+		assert.ok(lane.indexOf("servers_started=true") < lane.indexOf("mts up)"));
+		const finish = lane.slice(
+			lane.indexOf("finish() {"),
+			lane.indexOf("trap finish EXIT"),
+		);
+		assert.match(finish, /data-live-servers\.mts logs \|\| true/u);
+		assert.match(finish, /data-live-servers\.mts down \|\| true/u);
+		assert.match(finish, /exit "\$status"/u);
+		assert.ok(!lane.includes("$GITHUB_ENV"));
+		assert.ok(!lane.includes("$GITHUB_OUTPUT"));
 	});
 
 	it("runs on pull requests and full manual dispatches", () => {
-		const condition = /^    if: >-\n((?: {6}[^\n]+\n)+)/mu.exec(job)?.[1];
-		assert.equal(
-			condition?.trim().replace(/\s+/gu, " "),
-			"(github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')",
-		);
+		assert.deepEqual(definition.events, ["pull_request", "workflow_dispatch"]);
+		assert.equal(scopeStatus("workflow_dispatch"), 0);
+		assert.equal(scopeStatus("pull_request"), 0);
+		for (const event of ["merge_group", "schedule", "push"])
+			assert.equal(scopeStatus(event), 78, event);
+		assert.ok(scope.indexOf("workflow_dispatch)") < scope.indexOf("git diff"));
+		const plan = jobBlock("route").match(
+			/- name: Plan the lanes\n {8}id: plan\n {8}if: (.+)\n/u,
+		)?.[1];
+		assert.match(plan ?? "", /github\.event_name == 'workflow_dispatch'/u);
 	});
 
 	it("runs exactly the packages the proof expects", () => {
@@ -648,10 +717,10 @@ describe("the workflow job and the script agree", () => {
 			/--filter @hobo\/economics-broker test test\/budget-fleet-postgres\.test\.ts/u,
 		);
 		assert.match(
-			job,
+			scope,
 			/packages\/economics\/broker\/test\/budget-fleet-postgres\.test\.ts/u,
 		);
-		assert.match(job, /--filter=@hobo\/economics-broker\.\.\./u);
+		assert.match(lane, /--filter=@hobo\/economics-broker\.\.\./u);
 	});
 });
 

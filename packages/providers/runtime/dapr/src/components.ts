@@ -4,7 +4,7 @@
  */
 
 import { MessagingParseError } from "@hobo/core";
-import { cloneAsJson, isJsonObject } from "./json.js";
+import { cloneAsJson, isJsonObject } from "@hobo/core/json";
 
 import type { DaprComponentSpec, DaprComponentYaml } from "./types.js";
 

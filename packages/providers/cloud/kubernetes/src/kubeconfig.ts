@@ -1,6 +1,3 @@
-import { parse } from "yaml";
-
-import { KubernetesProviderError } from "./errors.js";
 import {
 	cloneAsJson,
 	isJsonArray,
@@ -9,7 +6,9 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { parse } from "yaml";
+import { KubernetesProviderError } from "./errors.js";
 
 export type KubernetesTlsMaterial = Readonly<{
 	ca?: string;

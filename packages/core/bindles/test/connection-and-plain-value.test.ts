@@ -24,9 +24,9 @@
  * misses is a secret that does not get redacted.
  */
 
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import { connectionRef, requireConnection } from "../src/connection.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import { isRecord, visitStrings } from "../src/plain-value.js";
 
 describe("requireConnection", () => {

@@ -1,5 +1,5 @@
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	assertLocalIacProgram,
 	HOSTINGER_IAC_PROVIDER,
@@ -8,7 +8,6 @@ import {
 	IAC_PROVIDER,
 	type IacProgram,
 } from "../src/iac-program.js";
-import type { JsonValue } from "../src/json.js";
 
 type ProgramFields = {
 	readonly [field in keyof IacProgram]?:

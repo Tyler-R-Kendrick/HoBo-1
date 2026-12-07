@@ -1,4 +1,4 @@
-import type { JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core/json";
 import type { YardGenerationConnector } from "./generation.js";
 import type {
 	YardGenerationPlan,

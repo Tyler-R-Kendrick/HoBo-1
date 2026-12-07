@@ -1,4 +1,4 @@
-import { isJsonObject } from "./json.js";
+import { isJsonObject } from "@hobo/core/json";
 
 export interface HonoFetchApp {
 	readonly fetch: (request: Request) => Response | Promise<Response>;

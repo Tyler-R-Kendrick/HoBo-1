@@ -1,18 +1,17 @@
 import { createClaimableOperationKeyDeriver } from "@hobo/core";
+import { parseJsonValue } from "@hobo/core/json";
 /**
  * The one test that would catch every other mistake in this package: take the
  * artifacts that actually leave — record, claim plan, associated-resource ref,
  * receipt, facts, binding, errors — and scan the serialized bytes.
  */
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryIdempotencyStore,
 	createPrismaClient,
 } from "../src/client.js";
 import { createPrismaClaimableDatabaseDriver } from "../src/driver.js";
 import { PrismaProviderError } from "../src/errors.js";
-import { parseJsonValue } from "../src/json.js";
 import {
 	scanForCredentialMaterial,
 	toProviderFacts,

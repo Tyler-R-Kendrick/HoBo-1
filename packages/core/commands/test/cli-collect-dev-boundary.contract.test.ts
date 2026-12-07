@@ -15,6 +15,7 @@ import type {
 	ParsedComponentDescriptor,
 	ProviderDescriptor,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { at, first } from "@hobo/core/total-access";
 import {
 	createLocalStreamer,
@@ -27,7 +28,6 @@ import {
 	createHoboCli,
 	type DevRuntime,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 const pactPath = join(
 	dirname(fileURLToPath(import.meta.url)),

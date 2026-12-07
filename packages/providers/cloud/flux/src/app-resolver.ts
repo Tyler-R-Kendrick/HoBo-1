@@ -33,18 +33,17 @@ import {
 	type ResourceResolver,
 	type TransportResponse,
 } from "@hobo/core";
-import {
-	instrumentResolvers,
-	type ResolverTelemetryOptions,
-} from "./delivery-coverage.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import {
+	instrumentResolvers,
+	type ResolverTelemetryOptions,
+} from "./delivery-coverage.js";
 
 export const FLUX_APP_PRODUCT_ID = "flux.app/v1";
 export const FLUX_API_ORIGIN = "https://api.runonflux.io";

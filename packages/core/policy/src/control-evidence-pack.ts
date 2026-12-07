@@ -15,7 +15,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 
 export const CONTROL_EVIDENCE_PACK_SCHEMA = "hobo.control-evidence-pack/v1";
 

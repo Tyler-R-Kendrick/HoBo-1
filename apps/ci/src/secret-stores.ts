@@ -54,6 +54,7 @@ import {
 	parseOnePasswordVaultId,
 	SettingParseError,
 } from "./parsed-values.js";
+import { loadBitwardenSdk, loadOnePasswordSdk } from "./store-sdk-plugins.js";
 
 // The third-party secret stores a provider connection deposits into.
 // Where a store is (its coordinates: ids, a region) is non-secret and comes
@@ -320,7 +321,7 @@ async function onePasswordSdkClient(
 	authMode: "service-account" | "desktop-app",
 	loadSdk?: () => Promise<Sdk>,
 ): Promise<OnePasswordSdkClient> {
-	const sdk = await (loadSdk ?? (() => import("@1password/sdk")))();
+	const sdk = await (loadSdk ?? loadOnePasswordSdk)();
 	const auth =
 		authMode === "desktop-app"
 			? new sdk.DesktopAuth(coordinates.OP_ACCOUNT ?? "")
@@ -369,7 +370,7 @@ async function bitwardenSdkClient(
 	const token = signIn.reveal("BWS_ACCESS_TOKEN");
 	if (token === undefined || token === "")
 		throw new Error("no Bitwarden access token in this run's vault");
-	const sdk = await import("@bitwarden/sdk-napi");
+	const sdk = await loadBitwardenSdk();
 	const client = new sdk.BitwardenClient({
 		...bitwardenServer(coordinates),
 		userAgent: "HoBo",

@@ -18,6 +18,7 @@ import {
 	type IacProgram,
 	type IacProvider,
 } from "@hobo/control-plane";
+import type { JsonValue } from "@hobo/core/json";
 import { createInMemoryActorHost } from "@hobo/data-cqrs";
 import {
 	createManualClock,
@@ -25,7 +26,6 @@ import {
 	type RuntimeLocalEventStore,
 } from "@hobo/runtime-local";
 import type { AuthContext } from "../src/auth.js";
-import type { JsonValue } from "../src/json.js";
 import { MCP_TOOL_CALL_VERB, MCP_TOOL_PORT } from "../src/tool-surface.js";
 
 export const HELLO_BINDLE = {

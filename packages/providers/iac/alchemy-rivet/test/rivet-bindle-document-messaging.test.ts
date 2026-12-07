@@ -61,12 +61,15 @@ import {
 	inspectRivetBindleMessagingApplication,
 } from "../src/rivet-bindle-messaging.js";
 import { createRivetBindleMessagingMappers } from "../src/rivet-bindle-messaging-mapper.js";
+import { createRivetBucketRecordBinding } from "../src/rivet-bucket-record.js";
 import { inspectRivetRegistry } from "../src/rivet-composition-support.js";
 import {
 	createRivetDocumentRecordBinding,
 	isRivetDocumentRecordBinding,
 } from "../src/rivet-http-document.js";
 import { bindRivetBindleTopicEntrypoint } from "../src/rivet-http-topic-bus.js";
+import { createRivetAsyncKvActor } from "../src/rivet-kv.js";
+import { createRivetKvRecordBinding } from "../src/rivet-kv-record.js";
 import { testStateOwnership } from "./route-fixture.js";
 
 it("binds a queue, topic and scoped documents to the same Rivet application", async () => {
@@ -299,6 +302,120 @@ it("binds a queue, topic and scoped documents to the same Rivet application", as
 			authorizeRecord: ({ request }) =>
 				request.keys.every((item) => item.tenant === "tenant-a"),
 		});
+		const duplicateDefinition = bindle("shop", (b) => {
+			const events = b.topic().allow("publish");
+			const jobs = b.queue().allow("enqueue");
+			const documents = b.data().allow("read", "write");
+			const settings = b.kv().allow("get");
+			const other = b.kv().allow("get");
+			return {
+				events,
+				jobs,
+				documents,
+				settings,
+				other,
+				web: b
+					.web()
+					.with(sessionReplay({ enabled: false }))
+					.dependsOn(events, jobs, documents, settings, other),
+			};
+		});
+		const duplicateGraph = {
+			...options.bindle,
+			resources: duplicateDefinition.resources,
+			edges: duplicateDefinition.edges,
+		};
+		const makeKv = (actorName: string) => {
+			const storage = createRivetAsyncKvActor({
+				actorName,
+				semanticDigest: bus.semanticDigest,
+				verifyIngress: () => true,
+				authorize: () => true,
+			});
+			return createRivetKvRecordBinding({
+				actorName: "web",
+				resourceName: "settings",
+				graph: duplicateGraph,
+				storage,
+				transport: {
+					actorName,
+					actorId: `${actorName}-id`,
+					actorKey: ["tenant-a"],
+					semanticDigest: storage.semanticDigest,
+					fetch: async () => new Response(null, { status: 503 }),
+					verifyTransport: () => true,
+				},
+				maxInFlight: 2,
+				timeoutMs: 1000,
+				verifyScope: () => true,
+				verifyKv: () => true,
+			});
+		};
+		expect(() =>
+			createRivetBindleMessagingApplication({
+				...options,
+				bindle: duplicateGraph,
+				documents: [doc],
+				kv: [makeKv("kv-one"), makeKv("kv-two")],
+			}),
+		).toThrow("RIVET_SOURCE_INVALID");
+		const duplicateBuckets = bindle("shop", (b) => {
+			const events = b.topic().allow("publish");
+			const jobs = b.queue().allow("enqueue");
+			const documents = b.data().allow("read", "write");
+			const assets = b.bucket().allow("read");
+			const backup = b.bucket().allow("read");
+			return {
+				events,
+				jobs,
+				documents,
+				assets,
+				backup,
+				web: b
+					.web()
+					.with(sessionReplay({ enabled: false }))
+					.dependsOn(events, jobs, documents, assets, backup),
+			};
+		});
+		const bucketGraph = {
+			...options.bindle,
+			resources: duplicateBuckets.resources,
+			edges: duplicateBuckets.edges,
+		};
+		const makeBucket = (actorName: string) => {
+			const storage = createRivetAsyncKvActor({
+				actorName,
+				semanticDigest: bus.semanticDigest,
+				verifyIngress: () => true,
+				authorize: () => true,
+			});
+			return createRivetBucketRecordBinding({
+				actorName: "web",
+				resourceName: "assets",
+				graph: bucketGraph,
+				storage,
+				transport: {
+					actorName,
+					actorId: `${actorName}-id`,
+					actorKey: ["tenant-a"],
+					semanticDigest: storage.semanticDigest,
+					fetch: async () => new Response(null, { status: 503 }),
+					verifyTransport: () => true,
+				},
+				maxInFlight: 2,
+				timeoutMs: 1000,
+				verifyScope: () => true,
+				verifyBucket: () => true,
+			});
+		};
+		expect(() =>
+			createRivetBindleMessagingApplication({
+				...options,
+				bindle: bucketGraph,
+				documents: [doc],
+				buckets: [makeBucket("bucket-one"), makeBucket("bucket-two")],
+			}),
+		).toThrow("RIVET_SOURCE_INVALID");
 		expect(() =>
 			createRivetBindleMessagingApplication({ ...options, documents: [] }),
 		).toThrow();

@@ -18,13 +18,26 @@ permissions:
   contents: read
 
 jobs:
+  relay-reaper:
+    if: github.event_name != 'workflow_run' || (github.event.action == 'completed' && github.event.workflow_run.event == 'merge_group')
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
+
   reaper:
     name: Cancel orphaned merge-queue runs
-    if: github.event_name != 'workflow_run' || (github.event.action == 'completed' && github.event.workflow_run.event == 'merge_group')
+    needs: [relay-reaper]
+    if: ${{ !cancelled() && needs.relay-reaper.result == 'success' }}
     concurrency:
       group: merge-queue-reaper
       cancel-in-progress: false
-    runs-on: ubuntu-24.04
+    runs-on: ${{ needs.relay-reaper.outputs.runner }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -47,16 +60,21 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
     with:
-      github: ubuntu-24.04
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
 
   reroute:
-    needs: relay-reroute
-    if: ${{ !cancelled() && needs.relay-reroute.result != 'skipped' }}
+    needs: [relay-reroute]
+    if: ${{ !cancelled() && needs.relay-reroute.result == 'success' }}
     name: Reroute runs stranded on a runner pool with no capacity
     concurrency:
       group: reroute-stranded
       cancel-in-progress: false
-    runs-on: ${{ needs.relay-reroute.result == 'success' && needs.relay-reroute.outputs.runner || 'ubuntu-24.04' }}
+    runs-on: ${{ needs.relay-reroute.outputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -66,6 +84,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             .hobo/ci.json
+            .github/actions/ci-runner-preflight/merge-group-live.mts
+            .github/actions/ci-runner-preflight/runner-binding.mts
             scripts/ci/ledger-refresh.mts
             scripts/ci/reroute-stranded.mts
             scripts/ci/route-runner.mts

@@ -1,4 +1,4 @@
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 
 export const DRIVER_PROGRAM_API_VERSION = "hobo.driver-program/v1";
 export const DRIVER_PROGRAM_KIND = "driver-program";

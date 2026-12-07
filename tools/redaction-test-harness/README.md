@@ -14,7 +14,7 @@ redactor keeps on purpose, are passed in.
 
 | Export | What |
 |---|---|
-| `@hobo/redaction-test-harness/linear-time` | `measureGrowth`, `assertGrowsLinearly`, `repeatedTo` |
+| `@hobo/redaction-test-harness/linear-time` | `measureGrowth`, `assertGrowsLinearly`, `assertScreensLinearAsync`, `repeatedTo` |
 | `@hobo/redaction-test-harness/linear-sweep` | the growth sweep, `assertPatternSweepLinear`, `assertInputLinear` |
 | `@hobo/redaction-test-harness/redaction-differential` | `assertRevealsNoMore`, `assertFindsNoLess` |
 
@@ -32,6 +32,15 @@ step, or the overall ratio crosses `LINEAR_LOG_SLOPE_LIMIT`,
 once. `NEGATIVE_CONTROL` holds an expected-to-fail operation to small sizes and
 short ladders. The only absolute bound
 is `HANG_BACKSTOP_MS` (20 s) on a single call, an `OperationHangError`.
+
+The full ladder calls an operation about 25 times at sizes up to 1 MB.
+`assertScreensLinearAsync(run, input)` screens first: it times 64 Ki
+(`SCREEN_LENGTH`) and 256 Ki characters three times each (`SCREEN_RUNS`) and
+compares the minimum CPU times. Linear work grows about 4×; quadratic work,
+even one 64 times cheaper per step than a plain double loop, grows past 7×. A
+ratio under `SCREEN_ESCALATE_RATIO` (6) passes; anything else runs
+`assertGrowsLinearlyAsync`, which gives the verdict. Both sizes stay under
+`HANG_BACKSTOP_MS`.
 
 ## The sweep
 

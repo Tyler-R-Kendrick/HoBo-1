@@ -41,6 +41,8 @@ export interface RivetBindleMessagingMapperOptions
 		claim: RivetPoolSource<RivetHttpEntrypoint> & {
 			readonly application: RivetBindleMessagingApplication;
 			readonly documentBindings: readonly import("./rivet-http-document.js").RivetDocumentRecordBinding[];
+			readonly kvBindings: readonly import("./rivet-kv-record.js").RivetKvRecordBinding[];
+			readonly bucketBindings: readonly import("./rivet-bucket-record.js").RivetBucketRecordBinding[];
 		},
 	) => boolean;
 }
@@ -93,7 +95,7 @@ export function createRivetBindleMessagingMappers<Requirements>(
 	> &
 		Partial<
 			Record<
-				"data" | "queue" | "topic",
+				"data" | "queue" | "topic" | "kv" | "bucket",
 				AlchemyPrimitiveMapper<RivetHttpEntrypoint, Requirements, Providers>
 			>
 		>
@@ -150,6 +152,16 @@ export function createRivetBindleMessagingMappers<Requirements>(
 		if (!entry) return invalid();
 		appendBounded(unsortedNames, entry.grant.resourceName);
 	}
+	for (let i = 0; i < captured.kv.length; i++) {
+		const entry = captured.kv[i];
+		if (!entry) return invalid();
+		appendBounded(unsortedNames, entry.grant.resourceName);
+	}
+	for (let i = 0; i < captured.buckets.length; i++) {
+		const entry = captured.buckets[i];
+		if (!entry) return invalid();
+		appendBounded(unsortedNames, entry.grant.resourceName);
+	}
 	const names = Object.freeze(sortedBounded(unsortedNames));
 	const owner = names[0];
 	if (
@@ -171,7 +183,11 @@ export function createRivetBindleMessagingMappers<Requirements>(
 				source.actorName === app.http.actorName &&
 				source.sourceFence.environmentDigest === app.bus.semanticDigest &&
 				registry?.names.length ===
-					2 + captured.queues.length + captured.documents.length &&
+					2 +
+						captured.queues.length +
+						captured.documents.length +
+						captured.kv.length +
+						captured.buckets.length &&
 				registry.actor(app.http.actorName) === app.http.actor &&
 				registry.actor(app.bus.actorName) === app.bus.actor &&
 				everyBounded(
@@ -183,6 +199,16 @@ export function createRivetBindleMessagingMappers<Requirements>(
 				everyBounded(
 					captured.queues,
 					({ queue }) => registry.actor(queue.actorName) === queue.actor,
+				) &&
+				everyBounded(
+					captured.kv,
+					(binding) =>
+						registry.actor(binding.storage.actorName) === binding.storage.actor,
+				) &&
+				everyBounded(
+					captured.buckets,
+					(binding) =>
+						registry.actor(binding.storage.actorName) === binding.storage.actor,
 				)
 			);
 		} catch {
@@ -207,6 +233,8 @@ export function createRivetBindleMessagingMappers<Requirements>(
 							...entry,
 							application,
 							documentBindings: captured.documents,
+							kvBindings: captured.kv,
+							bucketBindings: captured.buckets,
 						}),
 					),
 				) && matches()
@@ -235,7 +263,17 @@ export function createRivetBindleMessagingMappers<Requirements>(
 			captured.documents,
 			(entry) => entry.grant.resourceName === name,
 		);
-		return document ? { kind: "data", allow: document.grant.allow } : undefined;
+		if (document) return { kind: "data", allow: document.grant.allow };
+		const kv = findBounded(
+			captured.kv,
+			(entry) => entry.grant.resourceName === name,
+		);
+		if (kv) return { kind: "kv", allow: kv.grant.allow };
+		const bucket = findBounded(
+			captured.buckets,
+			(entry) => entry.grant.resourceName === name,
+		);
+		return bucket ? { kind: "bucket", allow: bucket.grant.allow } : undefined;
 	};
 	const validDependency = (declaration: PrimitiveDeclaration) => {
 		const expected = expectedGrant(declaration.name);
@@ -278,7 +316,9 @@ export function createRivetBindleMessagingMappers<Requirements>(
 			if (
 				((row.declaration.kind === "topic" ||
 					row.declaration.kind === "queue" ||
-					row.declaration.kind === "data") &&
+					row.declaration.kind === "data" ||
+					row.declaration.kind === "kv" ||
+					row.declaration.kind === "bucket") &&
 					!includesBounded(names, name)) ||
 				(name !== captured.applicationName &&
 					someBounded(row.dependencies, (dependency) =>
@@ -326,7 +366,7 @@ export function createRivetBindleMessagingMappers<Requirements>(
 			bindsEntrypoint: true,
 			validateGraph,
 			limitations: Object.freeze([
-				"Only the captured application and its named topic, queue and document dependencies share this verified pool.",
+				"Only the captured application and its named topic, queue, document, key-value and bucket dependencies share this verified pool.",
 			]),
 			validate: (
 				input: AlchemyPrimitiveInput<RivetHttpEntrypoint, Requirements>,
@@ -348,7 +388,7 @@ export function createRivetBindleMessagingMappers<Requirements>(
 			},
 		});
 	const dependencyMapper = (
-		kind: "topic" | "queue" | "data",
+		kind: "topic" | "queue" | "data" | "kv" | "bucket",
 	): AlchemyPrimitiveMapper<RivetHttpEntrypoint, Requirements, Providers> =>
 		Object.freeze({
 			resourceTypes: Object.freeze(["Rivet.DurableObject"]),
@@ -367,19 +407,43 @@ export function createRivetBindleMessagingMappers<Requirements>(
 									includesBounded(queue.allow, op),
 								),
 							)
-						: filterBounded(["read", "write"] as const, (op) =>
-								someBounded(captured.documents, ({ grant }) =>
-									includesBounded(grant.allow, op),
-								),
-							),
+						: kind === "data"
+							? filterBounded(["read", "write"] as const, (op) =>
+									someBounded(captured.documents, ({ grant }) =>
+										includesBounded(grant.allow, op),
+									),
+								)
+							: kind === "kv"
+								? filterBounded(["get", "set", "delete"] as const, (op) =>
+										someBounded(captured.kv, ({ grant }) =>
+											includesBounded(grant.allow, op),
+										),
+									)
+								: filterBounded(["read", "write", "delete"] as const, (op) =>
+										someBounded(captured.buckets, ({ grant }) =>
+											includesBounded(grant.allow, op),
+										),
+									),
 			),
 			annotations: Object.freeze([]),
 			bindsEntrypoint: false,
 			validateGraph,
-			limitations: Object.freeze([
-				"The resource shares the verified application pool and its bounded application runtime.",
-				"Reported operations are the union of the captured resources; each resource is limited to its declared grants.",
-			]),
+			limitations:
+				kind === "kv"
+					? Object.freeze([
+							"The resource shares the verified application pool and its bounded application runtime.",
+							"Reported operations are the union of the captured resources; each resource is limited to its declared grants.",
+							"The synchronous WASI key-value store is not implemented.",
+						])
+					: kind === "bucket"
+						? Object.freeze([
+								"Bucket bodies are limited to 20,480 bytes; events, presigned URLs, streaming and synchronous WASI blobstore access are unsupported.",
+								"Each resource is limited to its declared grants and requires host-attested namespace isolation.",
+							])
+						: Object.freeze([
+								"The resource shares the verified application pool and its bounded application runtime.",
+								"Reported operations are the union of the captured resources; each resource is limited to its declared grants.",
+							]),
 			validate: (
 				input: AlchemyPrimitiveInput<RivetHttpEntrypoint, Requirements>,
 			) => {
@@ -446,7 +510,7 @@ export function createRivetBindleMessagingMappers<Requirements>(
 	> &
 		Partial<
 			Record<
-				"topic" | "queue" | "data",
+				"topic" | "queue" | "data" | "kv" | "bucket",
 				AlchemyPrimitiveMapper<RivetHttpEntrypoint, Requirements, Providers>
 			>
 		> = {
@@ -458,6 +522,8 @@ export function createRivetBindleMessagingMappers<Requirements>(
 	if (captured.topics.length > 0) mappers.topic = dependencyMapper("topic");
 	if (captured.queues.length > 0) mappers.queue = dependencyMapper("queue");
 	if (captured.documents.length > 0) mappers.data = dependencyMapper("data");
+	if (captured.kv.length > 0) mappers.kv = dependencyMapper("kv");
+	if (captured.buckets.length > 0) mappers.bucket = dependencyMapper("bucket");
 	return Object.freeze(mappers);
 }
 /* oxlint-enable anti-slop/no-runtime-typeof */

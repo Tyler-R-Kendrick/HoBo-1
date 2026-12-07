@@ -161,7 +161,7 @@ describe("the reaper workflow", () => {
 		join(import.meta.dirname, "../../.github/workflows/merge-queue-reaper.yml"),
 		"utf8",
 	);
-	it("runs every five minutes and after each merge-group CI Fabric run, on GitHub-hosted with only actions: write", () => {
+	it("runs every five minutes and after each merge-group CI Fabric run, on its relay runner with only actions: write", () => {
 		assert.match(workflow, /cron: "\*\/5 \* \* \* \*"/);
 		assert.match(
 			workflow,
@@ -169,10 +169,13 @@ describe("the reaper workflow", () => {
 		);
 		assert.match(
 			workflow,
-			/ {4}if: github\.event_name != 'workflow_run' \|\| \(github\.event\.action == 'completed' && github\.event\.workflow_run\.event == 'merge_group'\)\n {4}concurrency:\n {6}group: merge-queue-reaper\n/,
+			/ {2}relay-reaper:\n {4}if: github\.event_name != 'workflow_run' \|\| \(github\.event\.action == 'completed' && github\.event\.workflow_run\.event == 'merge_group'\)\n {4}permissions: \{\}\n {4}uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@[0-9a-f]{40}\n/,
+		);
+		assert.match(
+			workflow,
+			/ {4}needs: \[relay-reaper\]\n {4}if: \$\{\{ !cancelled\(\) && needs\.relay-reaper\.result == 'success' \}\}\n {4}concurrency:\n {6}group: merge-queue-reaper\n {6}cancel-in-progress: false\n {4}runs-on: \$\{\{ needs\.relay-reaper\.outputs\.runner \}\}\n/,
 		);
 		assert.doesNotMatch(workflow, /^concurrency:/mu);
-		assert.match(workflow, /runs-on: ubuntu-24.04/);
 		assert.match(
 			workflow,
 			/permissions:\n {2}actions: write\n {2}contents: read\n/,

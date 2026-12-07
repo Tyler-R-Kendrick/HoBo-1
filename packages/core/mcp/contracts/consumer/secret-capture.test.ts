@@ -1,15 +1,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonObject } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	type CapturePublicKey,
 	createSecretCaptureApp,
 	type SecretCaptureApp,
 	type SecretCaptureOutcome,
 } from "../../src/index.js";
-import type { JsonObject } from "../../src/json.js";
 import {
 	memoryConnector,
 	SPECS,

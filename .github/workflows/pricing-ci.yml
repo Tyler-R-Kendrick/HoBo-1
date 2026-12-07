@@ -1,54 +1,6 @@
 name: HoBo Pricing CI
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - "packages/economics/pricing/**"
-      - "packages/economics/broker/**"
-      - "packages/economics/backend-routing/**"
-      - "packages/core/control-plane/**"
-      - "packages/*/core/**"
-      - "packages/core/**"
-      - "packages/**/package.json"
-      - "apps/*/package.json"
-      - "tools/*/package.json"
-      - "examples/*/package.json"
-      - "media/package.json"
-      - "external/ts-autocode"
-      - "pnpm-workspace.yaml"
-      - "packages/core/kernel/**"
-      - "packages/data/core/**"
-      - "packages/data/sqlite/**"
-      - "packages/runtime/core/**"
-      - "packages/providers/runtime/rivet/**"
-      - "packages/testing/conformance/**"
-      - "packages/runtime/wit/**"
-      - "packages/providers/iac/alchemy/**"
-      - "packages/providers/cloud/aws-yard/**"
-      - "packages/providers/cloud/cloudflare-yard/**"
-      - "test/iac-alchemy-core-boundary.test.ts"
-      - "test/iac-alchemy-integration.test.ts"
-      - "test/iac-alchemy-cloudflare-catalog.test.ts"
-      - "packages/providers/iac/alchemy-rivet/**"
-      - "packages/manifest/provider/**"
-      - "packages/economics/broker/test/pricing-authorization.test.ts"
-      - "packages/data/events/src/pricing-event-contracts.ts"
-      - "packages/data/events/test/pricing-upcaster-gate.test.ts"
-      - "packages/data/events/corpus/golden-replay-baseline.json"
-      - "packages/economics/dispatcher/**"
-      - "specs/**"
-      - "scripts/checks/iac-models.ts"
-      - "scripts/checks/durable-topic-model.ts"
-      - "scripts/checks/run-tla-suite.mts"
-      - "scripts/checks/specs-drift.mts"
-      - "scripts/lib/bounded-tlc.ts"
-      - "scripts/lib/tla-model-runner.mts"
-      - "scripts/test/bounded-tlc.test.ts"
-      - "scripts/test/tla-model-runner.test.ts"
-      - "scripts/test/pricing-workflow-model-trigger.test.ts"
-      - "docs/reference/provider-pricing-scorecard.md"
-      - ".github/workflows/pricing-ci.yml"
   push:
     branches: [main]
     paths:
@@ -85,7 +37,6 @@ on:
       - "packages/data/events/test/pricing-upcaster-gate.test.ts"
       - "packages/data/events/corpus/golden-replay-baseline.json"
       - "packages/economics/dispatcher/**"
-      - "specs/**"
       - "scripts/checks/iac-models.ts"
       - "scripts/checks/durable-topic-model.ts"
       - "scripts/checks/run-tla-suite.mts"
@@ -94,6 +45,7 @@ on:
       - "scripts/lib/tla-model-runner.mts"
       - "scripts/test/bounded-tlc.test.ts"
       - "scripts/test/tla-model-runner.test.ts"
+      - "specs/specs.json"
       - "scripts/test/pricing-workflow-model-trigger.test.ts"
       - "docs/reference/provider-pricing-scorecard.md"
       - ".github/workflows/pricing-ci.yml"
@@ -107,61 +59,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # ci-runner-preflight replaces these from the job memory limit.
   HOBO_TURBO_CONCURRENCY: "1"
   HOBO_TEST_MAX_WORKERS: "1"
 
 jobs:
-  route:
-    name: Route runners
+  relay-pricing-gate:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      runner: ${{ steps.route.outputs.runner }}
-      tier: ${{ steps.route.outputs.tier }}
-    steps:
-      - id: routing-base
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) base="$PR_BASE_SHA" ;;
-            merge_group) base="$MERGE_BASE_SHA" ;;
-            *) base="$GITHUB_SHA" ;;
-          esac
-          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The trusted routing base is unavailable"
-            exit 1
-          fi
-          echo "sha=$base" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ steps.routing-base.outputs.sha }}
-          persist-credentials: false
-          fetch-depth: 1
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            .github/actions/route-runner
-            scripts/ci/route-runner.mts
-            scripts/ci/pool-routing.mts
-            packages/ci/core/src/pool-authorization.ts
-            scripts/ci/runner-routing.mts
-            .hobo/ci.json
-      - id: route
-        uses: ./.github/actions/route-runner
-        with:
-          token: ${{ github.token }}
-          route: github
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    with:
+      github: ubuntu-latest
 
   pricing-gate:
     name: "@hobo/economics-pricing affected gate"
-    needs: route
-    runs-on: ${{ needs.route.outputs.runner }}
+    needs: [relay-pricing-gate]
+    if: ${{ !cancelled() && needs.relay-pricing-gate.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-gate.outputs.runner }}
     timeout-minutes: 60
     steps:
       - name: Bootstrap repo-local composite actions
@@ -235,17 +149,22 @@ jobs:
           mode: save
 
   relay-aws-emulator:
-    needs: route
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
     with:
-      github: ubuntu-24.04
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
 
   aws-emulator:
     name: Alchemy AWS simulator and budget routing
-    needs: [relay-aws-emulator, route]
-    if: ${{ !cancelled() && needs.relay-aws-emulator.result != 'skipped' }}
-    runs-on: ${{ needs.relay-aws-emulator.result == 'success' && needs.relay-aws-emulator.outputs.runner || 'ubuntu-24.04' }}
+    needs: [relay-aws-emulator]
+    if: ${{ !cancelled() && needs.relay-aws-emulator.result == 'success' }}
+    runs-on: ${{ needs.relay-aws-emulator.outputs.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -262,6 +181,7 @@ jobs:
         run: |
           pnpm exec turbo run build \
             --filter=@hobo/yard-aws \
+            --filter=@hobo/yard-cloudflare \
             --filter=@hobo/economics-pricing \
             --filter=@hobo/economics-broker \
             --filter=@hobo/economics-dispatcher \
@@ -269,19 +189,30 @@ jobs:
             --concurrency=1
       - name: Exercise mapped resources and budget routing in AWS emulators
         run: pnpm --filter @hobo/yard-aws run test:aws-emulator
+      - name: Exercise Cloudflare R2 component bindings in workerd
+        run: |
+          pnpm exec tsc --noEmit -p packages/providers/cloud/cloudflare-yard/tsconfig.cloudflare-storage-tests.json
+          pnpm exec vitest run packages/providers/cloud/cloudflare-yard/test/cloudflare-r2-wit.test.ts packages/providers/cloud/cloudflare-yard/test/cloudflare-r2-workerd.test.ts
+      - name: Exercise Cloudflare KV component bindings in workerd
+        run: pnpm exec vitest run packages/providers/cloud/cloudflare-yard/test/cloudflare-kv-wit.test.ts packages/providers/cloud/cloudflare-yard/test/cloudflare-kv-workerd.test.ts packages/providers/cloud/cloudflare-yard/test/cloudflare-native-kv.test.ts
 
   relay-pricing-models:
-    needs: route
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
     with:
-      github: ubuntu-24.04
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
 
   pricing-models:
     name: Check bounded IaC budget, routing, grant and pricing models
-    needs: [relay-pricing-models, route]
-    if: ${{ !cancelled() && needs.relay-pricing-models.result != 'skipped' }}
-    runs-on: ${{ needs.relay-pricing-models.result == 'success' && needs.relay-pricing-models.outputs.runner || 'ubuntu-24.04' }}
+    needs: [relay-pricing-models]
+    if: ${{ !cancelled() && needs.relay-pricing-models.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-models.outputs.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -311,4 +242,4 @@ jobs:
         run: |
           node --experimental-strip-types scripts/checks/iac-models.ts
           node --experimental-strip-types scripts/checks/durable-topic-model.ts
-          node --experimental-strip-types scripts/checks/run-tla-suite.mts --concurrency "$(nproc)"
+          node --experimental-strip-types scripts/checks/run-tla-suite.mts --concurrency=2

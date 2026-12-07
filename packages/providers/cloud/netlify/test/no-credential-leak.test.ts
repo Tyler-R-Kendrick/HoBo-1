@@ -13,9 +13,8 @@ const WORK_DIR = prebuiltFixture();
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	assertNoCredentialMaterial,
 	compileAnonymousClaimPlan,
@@ -33,7 +32,6 @@ import {
 	scanForCredentialMaterial,
 	toAnonymousSiteReceipt,
 } from "../src/index.js";
-import { type JsonValue, parseJsonValue } from "../src/json.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
 const NOW = Date.UTC(2026, 7, 8, 12, 0, 0);

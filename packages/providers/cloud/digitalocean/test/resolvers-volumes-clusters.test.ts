@@ -35,6 +35,11 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, ResolverError } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	DIGITALOCEAN_BLOCK_STORAGE_PRODUCT_ID,
@@ -42,11 +47,6 @@ import {
 	type DigitalOceanResolverOptions,
 	digitaloceanResolverRegistry,
 } from "../src/index.js";
-import {
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 type Rec = JsonObject;
 

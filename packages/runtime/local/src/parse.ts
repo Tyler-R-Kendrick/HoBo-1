@@ -6,8 +6,8 @@ import {
 	type ProviderDescriptor,
 	parseInterfaceId,
 } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json";
 import { ComponentHostError } from "./errors.js";
-import { isJsonString } from "./json.js";
 
 export type ParsedProviderDescriptor = ProviderDescriptor & {
 	readonly parsed: true;

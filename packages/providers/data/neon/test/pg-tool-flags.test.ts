@@ -24,9 +24,9 @@
  * emitting only one produces a restore that fails partway on permissions it
  * was told not to care about.
  */
-import { describe, expect, it } from "vitest";
 
-import type { JsonValue } from "../src/json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	buildPgDumpArgv,
 	buildPgRestoreArgv,

@@ -1,6 +1,6 @@
 import { evaluateResidency } from "@hobo/core";
+import { isJsonObject, type JsonObject, type JsonValue } from "@hobo/core/json";
 import { first } from "@hobo/core/total-access";
-import { isJsonObject, type JsonObject, type JsonValue } from "../json.js";
 import { hasUnverifiedYardCamps } from "./camp-constraints.js";
 import { parseYardResidencyTag } from "./residency.js";
 import {

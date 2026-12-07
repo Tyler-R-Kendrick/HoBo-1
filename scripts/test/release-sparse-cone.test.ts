@@ -105,6 +105,7 @@ function parseReleaseJobBlock(workflowText: string, jobId: string): string {
 
 const ROOT_PNPM_INSTALL =
 	"pnpm install --frozen-lockfile --config.confirmModulesPurge=false";
+const DEPS_LAYER_ACTION = "uses: $/.github/actions/deps-layer";
 const MATERIALIZE_RELEASE_VERSION =
 	"node --no-warnings scripts/release/materialize-release-version.mts";
 
@@ -237,7 +238,7 @@ describe("release-hobo publish jobs install order", () => {
 	for (const jobId of ["release-publish", "release-npm"] as const) {
 		it(`${jobId} runs materialize-release-version after pnpm install`, () => {
 			const block = parseReleaseJobBlock(hoboWorkflow, jobId);
-			const installIdx = block.indexOf(ROOT_PNPM_INSTALL);
+			const installIdx = block.indexOf(DEPS_LAYER_ACTION);
 			const materializeIdx = block.indexOf(MATERIALIZE_RELEASE_VERSION);
 			expect(installIdx).toBeGreaterThan(0);
 			expect(materializeIdx).toBeGreaterThan(installIdx);
@@ -250,7 +251,7 @@ describe("release-hobo publish jobs install order", () => {
 			"release-hobo-integration",
 		);
 		const fetchIdx = block.indexOf("pnpm run pins:fetch ts-autocode");
-		const installIdx = block.indexOf(ROOT_PNPM_INSTALL);
+		const installIdx = block.indexOf(DEPS_LAYER_ACTION);
 		expect(fetchIdx).toBeGreaterThan(0);
 		expect(installIdx).toBeGreaterThan(fetchIdx);
 	});
@@ -266,7 +267,7 @@ describe("release-hobo publish jobs install order", () => {
 		expect(
 			block.indexOf("scripts/release/build-release-oci-image.mts"),
 		).toBeGreaterThan(recoveryIdx);
-		expect(block).not.toContain("Link deps layer or install");
+		expect(block).not.toContain("$/.github/actions/deps-layer");
 		expect(block).not.toContain(ROOT_PNPM_INSTALL);
 	});
 
@@ -291,7 +292,7 @@ describe("release-hobo publish jobs install order", () => {
 			const block = parseReleaseJobBlock(hoboWorkflow, jobId);
 			expect(block).toMatch(/HOBO_RELEASE_VERSION_MODE:.*nbgv/u);
 			expect(block.indexOf(MATERIALIZE_RELEASE_VERSION)).toBeGreaterThan(
-				block.indexOf(ROOT_PNPM_INSTALL),
+				block.indexOf(DEPS_LAYER_ACTION),
 			);
 		}
 		const materialize = readFileSync(
@@ -315,7 +316,7 @@ describe("release-hobo publish jobs install order", () => {
 		for (const jobId of ["release-publish", "release-npm"] as const) {
 			const block = parseReleaseJobBlock(hoboWorkflow, jobId);
 			expect(block.indexOf(MATERIALIZE_RELEASE_VERSION)).toBeGreaterThan(
-				block.indexOf(ROOT_PNPM_INSTALL),
+				block.indexOf(DEPS_LAYER_ACTION),
 			);
 		}
 	});
@@ -360,6 +361,9 @@ describe("release-hobo affected image job", () => {
 	});
 
 	it("reuses the Fabric deps layer instead of always installing", () => {
+		expect(hoboWorkflow).toMatch(
+			/- uses: \$\/\.github\/actions\/deps-layer\n(?: {8}if: [^\n]+\n)? {8}with:\n {10}mode: release\n/u,
+		);
 		expect(hoboWorkflow).toContain("Link deps layer or install");
 		expect(hoboWorkflow).toContain("deps-layer.mts check --require");
 		expect(hoboWorkflow).not.toContain('if [ -n "${HOBO_CI_DEPS_LAYER:-}" ]');

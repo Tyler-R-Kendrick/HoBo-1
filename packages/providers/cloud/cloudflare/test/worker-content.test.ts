@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { parseJsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-import { isJsonObject, isJsonString, parseJsonValue } from "../src/json.js";
 import { parseCloudflareWorkerSource } from "../src/worker-content.js";
 
 const raw = parseJsonValue(

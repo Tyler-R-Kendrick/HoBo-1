@@ -56,21 +56,35 @@ export type FakeVercelCli = Readonly<{ cli: string; staged: string }>;
 export function fakeVercelCli(dir: string, bundleFile: string): FakeVercelCli {
 	const staged = path.join(dir, "staged.jsonl");
 	const cli = path.join(dir, "vercel");
+	const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 	writeFileSync(
 		cli,
 		[
-			"#!/usr/bin/env node",
-			'const { appendFileSync, existsSync, writeFileSync } = require("node:fs");',
-			"const args = process.argv.slice(2);",
-			`const staged = ${JSON.stringify(staged)};`,
-			`const bundle = ${JSON.stringify(bundleFile)};`,
-			'if (args[0] === "build") writeFileSync(staged + ".bundled", String(existsSync(bundle)));',
-			'if (args[0] === "deploy") {',
-			"\tconst meta = {};",
-			'\targs.forEach((arg, i) => { if (arg === "--meta") { const [k, ...v] = args[i + 1].split("="); meta[k] = v.join("="); } });',
-			'\tconst bundled = existsSync(staged + ".bundled") && require("node:fs").readFileSync(staged + ".bundled", "utf8") === "true";',
-			'\tappendFileSync(staged, JSON.stringify({ meta, bundled }) + "\\n");',
-			"}",
+			"#!/bin/sh",
+			`staged=${quoted(staged)}`,
+			`bundle=${quoted(bundleFile)}`,
+			'case "$1" in',
+			"build)",
+			'\tif [ -e "$bundle" ]; then printf true; else printf false; fi >"$staged.bundled"',
+			"\t;;",
+			"deploy)",
+			"\tbundled=false",
+			'\t[ "$(cat "$staged.bundled" 2>/dev/null)" = true ] && bundled=true',
+			'\tmeta=""',
+			"\tshift",
+			'\twhile [ "$#" -gt 0 ]; do',
+			'\t\tif [ "$1" = --meta ] && [ "$#" -gt 1 ]; then',
+			'\t\t\tkey=$(printf %s "${2%%=*}" | sed \'s/[\\\\"]/\\\\&/g\')',
+			'\t\t\tcase "$2" in *=*) value=${2#*=} ;; *) value="" ;; esac',
+			'\t\t\tvalue=$(printf %s "$value" | sed \'s/[\\\\"]/\\\\&/g\')',
+			'\t\t\tmeta="${meta:+$meta,}\\"$key\\":\\"$value\\""',
+			"\t\t\tshift",
+			"\t\tfi",
+			"\t\tshift",
+			"\tdone",
+			'\tprintf \'{"meta":{%s},"bundled":%s}\\n\' "$meta" "$bundled" >>"$staged"',
+			"\t;;",
+			"esac",
 			"",
 		].join("\n"),
 	);
@@ -134,7 +148,7 @@ export function fakeVercel(stagedFile?: string) {
 			if (grant.denied) return json(response, 400, { error: "access_denied" });
 			if (!grant.approved)
 				return json(response, 400, { error: "authorization_pending" });
-			const token = `vercel-${randomUUID()}`;
+			const token = "vercel-explorer-token";
 			tokens.add(token);
 			return json(response, 200, { access_token: token, token_type: "Bearer" });
 		}

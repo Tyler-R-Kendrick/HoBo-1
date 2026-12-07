@@ -1,33 +1,24 @@
 import { types } from "node:util";
 import type { DurableQueue } from "@hobo/core";
 import {
+	type BindleQueueGrant,
+	type BindleQueueGraph,
+	compileBindleQueueGrants,
+} from "./bindle-resource-grants.js";
+import {
 	createDurableQueueWitHost,
 	type DurableQueueHostOptions,
 	type DurableQueueWitHost,
 } from "./durable-queue-host.js";
 import { createRemoteDurableQueueWitHost } from "./remote-durable-queue-host.js";
 
-export type BindleQueueOperation = "enqueue" | "dequeue";
-export interface BindleQueueGrant {
-	readonly resourceName: string;
-	readonly allow: readonly BindleQueueOperation[];
-}
-export interface BindleQueueGraph {
-	readonly bindleName: string;
-	readonly applicationName: string;
-	readonly resources: Readonly<
-		Record<
-			string,
-			{
-				readonly kind: string;
-				readonly name: string;
-				readonly declaredAllow: readonly string[];
-				readonly dependsOn: readonly string[];
-			}
-		>
-	>;
-	readonly edges: readonly { readonly from: string; readonly to: string }[];
-}
+export {
+	type BindleQueueGrant,
+	type BindleQueueGraph,
+	type BindleQueueOperation,
+	compileBindleQueueGrants,
+} from "./bindle-resource-grants.js";
+
 export interface BindleQueueBinding {
 	readonly resourceName: string;
 	readonly port: DurableQueue;
@@ -53,8 +44,6 @@ export interface BindleRemoteQueueClaim extends Omit<BindleQueueClaim, "port"> {
 const apply = Reflect.apply;
 const define = Object.defineProperty;
 const freeze = Object.freeze;
-const sort = Array.prototype.sort;
-const startsWith = String.prototype.startsWith;
 const regexTest = RegExp.prototype.test;
 const byteLength = Buffer.byteLength;
 const isArray = Array.isArray;
@@ -127,87 +116,6 @@ function list(value: unknown, maximum: number): readonly unknown[] {
 		append(result, field(value, NativeString(i)));
 	return result;
 }
-function names(value: unknown): readonly string[] {
-	const source = list(value, 256);
-	const result: string[] = [];
-	for (let i = 0; i < source.length; i++) append(result, name(source[i]));
-	return result;
-}
-
-export function compileBindleQueueGrants(
-	graph: BindleQueueGraph,
-): readonly BindleQueueGrant[] {
-	const root = record(graph);
-	name(field(root, "bindleName"));
-	const applicationName = name(field(root, "applicationName"));
-	const resources = record(field(root, "resources"));
-	const keys = ownKeys(resources);
-	if (keys.length > 256) return invalid();
-	const captured: {
-		name: string;
-		kind: string;
-		allow: readonly string[];
-		dependsOn: readonly string[];
-	}[] = [];
-	for (let i = 0; i < keys.length; i++) {
-		const key = keys[i];
-		if (typeof key !== "string") return invalid();
-		name(key);
-		const resource = record(field(resources, key));
-		if (field(resource, "name") !== key) return invalid();
-		const kind = name(field(resource, "kind"));
-		const allow = names(field(resource, "declaredAllow"));
-		const dependsOn = names(field(resource, "dependsOn"));
-		for (let j = 0; j < allow.length; j++)
-			for (let k = 0; k < j; k++) if (allow[j] === allow[k]) return invalid();
-		append(captured, { name: key, kind, allow, dependsOn });
-	}
-	const get = (key: string) => {
-		for (let i = 0; i < captured.length; i++)
-			if (captured[i]?.name === key) return captured[i];
-		return undefined;
-	};
-	const application = get(applicationName);
-	if (!application || application.kind === "queue") return invalid();
-	const selected: string[] = [];
-	const edges = list(field(root, "edges"), 1024);
-	for (let i = 0; i < edges.length; i++) {
-		const edge = record(edges[i]);
-		const from = name(field(edge, "from"));
-		const to = name(field(edge, "to"));
-		if (from !== applicationName) continue;
-		const target = get(to);
-		if (!target && apply(startsWith, to, ["connector:"])) continue;
-		if (!target) return invalid();
-		if (target.kind === "queue") {
-			if (contains(selected, to)) return invalid();
-			append(selected, to);
-		}
-	}
-	let declaredQueues = 0;
-	for (let i = 0; i < application.dependsOn.length; i++)
-		if (application.dependsOn[i] === "queue") declaredQueues++;
-	if (declaredQueues !== selected.length) return invalid();
-	apply(sort, selected, []);
-	const grants: BindleQueueGrant[] = [];
-	for (let i = 0; i < selected.length; i++) {
-		const resourceName = selected[i];
-		if (resourceName === undefined) return invalid();
-		const resource = get(resourceName);
-		if (!resource) return invalid();
-		if (resource.dependsOn.length !== 0 || resource.allow.length === 0)
-			return invalid();
-		const allow: BindleQueueOperation[] = [];
-		for (let j = 0; j < resource.allow.length; j++) {
-			const op = resource.allow[j];
-			if (op !== "enqueue" && op !== "dequeue") return invalid();
-			append(allow, op);
-		}
-		append(grants, freeze({ resourceName, allow: freeze(allow) }));
-	}
-	return freeze(grants);
-}
-
 export function createBindleQueueWitHost(
 	graph: BindleQueueGraph,
 	bindings: readonly BindleQueueBinding[],

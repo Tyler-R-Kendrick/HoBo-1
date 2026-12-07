@@ -674,6 +674,173 @@ ${extra}`,
 		expect(codes.filter((code) => code.includes("attestation"))).toEqual([]);
 	});
 
+	it("checks the pull request lanes, not jobs, for the guard, the secret scan and the gate's checks", () => {
+		const hoboCi: WorkflowFile = {
+			name: "hobo-ci.yml",
+			path: ".github/workflows/hobo-ci.yml",
+			content:
+				"jobs:\n  lanes:\n    steps:\n      - run: node scripts/ci/ci-lanes.mts run\n  pr-gate:\n  main-gate:\n",
+		};
+		const lane = (file: string, content: string): WorkflowFile => ({
+			name: `lanes/${file}`,
+			path: `scripts/ci/lanes/${file}`,
+			content,
+		});
+		const lanes = (events: string[]): WorkflowFile[] => [
+			lane("ci-guard.json", JSON.stringify({ events })),
+			lane("ci-guard.sh", "node tools/ci-guard/bin/assert-ci-contract.ts\n"),
+			lane("secret-scan.json", JSON.stringify({ events })),
+			lane("secret-scan.sh", "node scripts/ci/betterleaks-main-scan.mts\n"),
+			lane("gate.json", JSON.stringify({ events })),
+			lane(
+				"gate.sh",
+				"pnpm agent:check\nturbo run build typecheck lint test:unit test:contract:consumer --affected\n",
+			),
+		];
+		const pullRequest = codesFor(contract(), [
+			hoboCi,
+			...lanes(["pull_request"]),
+		]).filter(
+			(code) =>
+				code.startsWith("workflow.") &&
+				code !== "workflow.examples-e2e.missing",
+		);
+		expect(pullRequest).toEqual([]);
+		const mergeGroupOnly = codesFor(contract(), [
+			hoboCi,
+			...lanes(["merge_group"]),
+		]);
+		expect(mergeGroupOnly).toEqual(
+			expect.arrayContaining([
+				"workflow.ci-guard.missing",
+				"workflow.secret-scan.missing",
+				"workflow.pr-gate.agent-check",
+				"workflow.pr-gate.affected",
+				"workflow.pr-gate.missing-check",
+			]),
+		);
+		const noLaneRun = codesFor(contract(), [
+			{ ...hoboCi, content: "jobs:\n  pr-gate:\n  main-gate:\n" },
+			...lanes(["pull_request"]),
+		]);
+		expect(noLaneRun).toContain("workflow.lanes.missing");
+		const laneRunInCalledWorkflow = codesFor(contract(), [
+			{
+				...hoboCi,
+				content:
+					"jobs:\n  pr-gate:\n  main-gate:\n  lanes:\n    uses: ./.github/workflows/lane-bucket.yml\n",
+			},
+			{
+				name: "lane-bucket.yml",
+				path: ".github/workflows/lane-bucket.yml",
+				content:
+					"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: node scripts/ci/ci-lanes.mts run --lanes=all\n",
+			},
+			...lanes(["pull_request"]),
+		]);
+		expect(laneRunInCalledWorkflow).not.toContain("workflow.lanes.missing");
+		const guardWithoutContract = codesFor(contract(), [
+			hoboCi,
+			...lanes(["pull_request"]).map((file) =>
+				file.name === "lanes/ci-guard.sh"
+					? { ...file, content: "true\n" }
+					: file,
+			),
+		]);
+		expect(guardWithoutContract).toContain("workflow.ci-guard.missing");
+	});
+
+	it("checks the lane job and its reusable workflow before accepting the lane runner", () => {
+		const workflow = (content: string): WorkflowFile => ({
+			name: "hobo-ci.yml",
+			path: ".github/workflows/hobo-ci.yml",
+			content,
+		});
+		const bucket = (content: string): WorkflowFile => ({
+			name: "lane-bucket.yml",
+			path: ".github/workflows/lane-bucket.yml",
+			content,
+		});
+		const caller = workflow(
+			"jobs:\n  lanes:\n    uses: ./.github/workflows/lane-bucket.yml\n  pr-gate:\n  main-gate:\n",
+		);
+		const runner = bucket(
+			"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: node scripts/ci/ci-lanes.mts run --lanes=example\n",
+		);
+		expect(codesFor(contract(), [caller, runner])).not.toContain(
+			"workflow.lanes.missing",
+		);
+		expect(
+			codesFor(contract(), [
+				workflow(
+					"jobs:\n  lanes:\n    uses: ./.github/workflows/alternate.yaml\n  pr-gate:\n  main-gate:\n",
+				),
+				{
+					...runner,
+					name: "alternate.yaml",
+					path: ".github/workflows/alternate.yaml",
+				},
+			]),
+		).not.toContain("workflow.lanes.missing");
+		expect(codesFor(contract(), [caller])).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"env:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: node scripts/ci/ci-lanes.mts run\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: echo nothing\nenv:\n  run: node scripts/ci/ci-lanes.mts run\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"jobs:\n  lane:\n    steps:\n      - run: node scripts/ci/ci-lanes.mts run\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: echo nothing\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				workflow(
+					"jobs:\n  other:\n    uses: ./.github/workflows/lane-bucket.yml\n  lanes:\n  pr-gate:\n  main-gate:\n",
+				),
+				runner,
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      # run: node scripts/ci/ci-lanes.mts run\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+		expect(
+			codesFor(contract(), [
+				caller,
+				bucket(
+					"on:\n  workflow_call:\njobs:\n  lane:\n    steps:\n      - run: echo scripts/ci/ci-lanes.mts run\n",
+				),
+			]),
+		).toContain("workflow.lanes.missing");
+	});
+
 	it("an examples-e2e.yml with no jobs reports both as missing", () => {
 		const codes = codesFor(contract(), [
 			{

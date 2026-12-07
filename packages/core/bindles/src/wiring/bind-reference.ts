@@ -1,5 +1,5 @@
 import { parseResourceId } from "@hobo/core";
-import { isJsonObject, isJsonString, type JsonObject } from "../json.js";
+import { isJsonObject, isJsonString, type JsonObject } from "@hobo/core/json";
 
 import {
 	BindReferenceError,

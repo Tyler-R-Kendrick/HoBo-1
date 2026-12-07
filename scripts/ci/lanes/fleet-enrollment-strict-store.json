@@ -1,0 +1,32 @@
+{
+  "id": "fleet-enrollment-strict-store",
+  "name": "Strict v2 store + start fence",
+  "from": [
+    ".github/workflows/fleet-enrollment.yml#strict-store",
+    ".github/workflows/fleet-enrollment.yml#route"
+  ],
+  "events": [
+    "pull_request"
+  ],
+  "paths": [
+    "packages/ci/core/**",
+    "packages/providers/ci/gh-actions/**",
+    "docs/ci/fleet-enrollment*",
+    "test/fleet-enrollment-scorecard.eval.test.ts",
+    "scripts/ci/fleet-enrollment-scorecard.mts",
+    ".github/workflows/fleet-enrollment.yml"
+  ],
+  "turbo": true,
+  "seconds": 45,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 60,
+  "notes": "Needs the Docker socket at /var/run/docker.sock (Postgres Testcontainers). HOBO_FLEET_ENROLLMENT_CI=1. Old checkout fetch-depth 2 (bucket has full history). Old turbo-cache used main-build: true like the bucket. seconds is the old job's time less setup at p75 over 40 successful runs (median 41 s, p90 145 s; p75 run 47729048377, job 146334810298)."
+}

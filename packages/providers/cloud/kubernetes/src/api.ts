@@ -1,10 +1,10 @@
-import { contractChanged, redactClusterText } from "./errors.js";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
-} from "./json.js";
+} from "@hobo/core/json";
+import { contractChanged, redactClusterText } from "./errors.js";
 
 const DNS_1123_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/u;
 const UID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

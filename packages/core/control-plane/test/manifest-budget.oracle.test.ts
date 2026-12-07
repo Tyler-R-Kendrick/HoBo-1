@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { fromJsonString } from "@bufbuild/protobuf";
 import { ManifestParseError, parseManifest } from "@hobo/bindles";
 import { BudgetPolicyError } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { HostingPlanningInputSchema } from "../src/_generated/hosting_planning_pb.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	createHostingPlanningPass,
 	HostingPlanningError,

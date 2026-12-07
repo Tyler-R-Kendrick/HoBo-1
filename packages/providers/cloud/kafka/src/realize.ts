@@ -1,6 +1,7 @@
 import { MessagingCapabilityError } from "@hobo/core";
 
-import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { parseKafkaClusterSpec, parseKafkaTopicResource } from "./parse.js";
 import type {
 	KafkaClusterSpec,

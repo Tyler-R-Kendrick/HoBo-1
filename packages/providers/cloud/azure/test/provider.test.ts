@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, it } from "vitest";
-
 import {
 	AZURE_PROVIDER_ID,
 	AZURE_TRAFFIC_ROUTING_OFFERING_IDS,
@@ -8,12 +9,6 @@ import {
 	createAzureProvider,
 	parsePublishedManifest,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	parseJsonValue,
-} from "../src/json.js";
 
 function capabilityFor(port: string) {
 	const provider = createAzureProvider();

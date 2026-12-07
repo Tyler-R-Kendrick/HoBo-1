@@ -20,8 +20,8 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	AWS_DYNAMODB_PRODUCT_ID,
 	AWS_S3_PRODUCT_ID,
@@ -33,7 +33,6 @@ import {
 	awsResolverRegistry,
 	guardedAwsTransport,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 const REGION = "us-east-1";
 const NAME = "hobo-typed";

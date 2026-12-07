@@ -1,4 +1,4 @@
-import { type JsonObject, parseJsonObject } from "./json.js";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import {
 	COST_FACTS,
 	DEFAULT_REGIONS,

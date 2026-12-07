@@ -16,7 +16,7 @@
 	},
 	"description": "Convex webApp primitive for HoBo Bindles — maps JamesCowling/swaghaus (and other Convex+Vite apps) onto b.web() with discovered env/WorkOS deps.",
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
@@ -24,10 +24,10 @@
 	},
 	"dependencies": {
 		"@hobo/bindles": "workspace:*",
+		"@hobo/core": "workspace:*",
 		"@hobo/runtime-core": "workspace:*"
 	},
 	"devDependencies": {
-		"@hobo/core": "workspace:*",
 		"@types/node": "^22.15.3"
 	}
 }

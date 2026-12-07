@@ -13,6 +13,7 @@ import {
 	NonNegativeCount,
 	PositiveSlots,
 } from "./ids.js";
+import { isGhGithubHostedLabel } from "./runs-on.js";
 
 export class GhMachineNotFound extends Domain.Rejection("GhMachineNotFound", {
 	machineId: GhMachineId,
@@ -23,6 +24,14 @@ export class GhStaleAdvertKey extends Domain.Rejection("GhStaleAdvertKey", {
 	rejectedKeyId: GhAdvertKeyId,
 	activeKeyId: GhAdvertKeyId,
 }) {}
+
+export class GhHostedLabelAdvertised extends Domain.Rejection(
+	"GhHostedLabelAdvertised",
+	{
+		machineId: GhMachineId,
+		label: GhRunnerLabel,
+	},
+) {}
 
 export class GhMachineSlotUnavailable extends Domain.Rejection(
 	"GhMachineSlotUnavailable",
@@ -115,7 +124,7 @@ export class ConnectGhMachine extends Domain.Command(
 			nowMs: EpochMs,
 		},
 		events: [GhMachineConnected, GhMachineTakenOver],
-		rejects: [],
+		rejects: [GhHostedLabelAdvertised],
 	},
 	{
 		description:
@@ -287,6 +296,15 @@ export class GhMachinePool extends Domain.Aggregate("GhMachinePool", {
 	],
 	decide: {
 		ConnectGhMachine: (state, cmd) => {
+			const hosted = [cmd.runsOnLabel, ...cmd.labels].find(
+				isGhGithubHostedLabel,
+			);
+			if (hosted !== undefined) {
+				return new GhHostedLabelAdvertised({
+					machineId: cmd.machineId,
+					label: hosted,
+				});
+			}
 			const existing = state.machines.find(
 				(entry) => entry.machineId === cmd.machineId,
 			);

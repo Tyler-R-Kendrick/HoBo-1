@@ -61,16 +61,14 @@
 // A single file in the deployment payload. `data` is the file content; when
 // `encoding` is "base64" the content is base64-encoded (Vercel's inline-files
 // contract). `file` is the POSIX path within the deployment.
-import { at } from "@hobo/core/total-access";
 import {
-	isJsonArray,
-	isJsonNumber,
-	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
+import { at } from "@hobo/core/total-access";
 import { redactProviderText } from "./provider-errors.js";
 import {
 	refusedEnvKeyReason,

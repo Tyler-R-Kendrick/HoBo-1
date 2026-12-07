@@ -259,6 +259,7 @@ export interface OwnerStoreDeps extends SecretStoreDeps {
 	) => Promise<SecretStoreOpening>;
 	/** Provision Infisical access (tests inject a fake; the API and CLI otherwise). */
 	readonly infisicalAccess?: typeof provisionInfisicalAccess;
+	readonly retrySleep?: (ms: number) => Promise<void>;
 	/** Provision 1Password access (tests inject a fake; the CLI otherwise). */
 	readonly onePasswordAccess?: typeof provisionOnePasswordAccess;
 	/** How to reach an owner who is not at this machine (a remote dev box). */

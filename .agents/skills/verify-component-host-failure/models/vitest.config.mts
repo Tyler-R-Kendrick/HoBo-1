@@ -1,1 +1,1 @@
-export default { test: { include: ['test/component-host-failure.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/component-host-failure.test.ts'] } };

@@ -13,10 +13,13 @@ export const grant = {
 };
 export const entrypoint = (context?: BindleRuntimeContext) => async () => {
 	const value = await cloudflareBindings(context)
-		.bucket("assets")
+		.bucketWit("assets")
 		.read("hello");
+	if (value.tag !== "ok") return new Response(value.val, { status: 503 });
 	return new Response(
-		value === undefined ? "missing" : new TextDecoder().decode(value.body),
+		value.val === undefined
+			? "missing"
+			: new TextDecoder().decode(value.val.body),
 	);
 };
 export const neutralApplication = bindle(

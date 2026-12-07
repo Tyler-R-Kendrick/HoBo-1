@@ -1,12 +1,11 @@
+import { isJsonArray, isJsonNumber, isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	applyFluxDeploy,
 	FLUX_RIVET_RUNNER_RECIPE,
 	type JsonValue,
 	parseFluxDeploySpec,
 } from "../src/index.js";
-import { isJsonArray, isJsonNumber, isJsonObject } from "../src/json.js";
 
 describe("flux public live probes", () => {
 	it("reaches the public Flux apps API without credentials", async () => {

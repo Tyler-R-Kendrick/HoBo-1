@@ -1,4 +1,4 @@
-import { isJsonString, type JsonObject } from "./json.js";
+import { isJsonString, type JsonObject } from "@hobo/core/json";
 import type { ProviderAnnotation } from "./types.js";
 
 export const STATUS_PAGE_OPTION = "status-page" as const;

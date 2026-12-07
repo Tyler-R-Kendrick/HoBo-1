@@ -169,7 +169,7 @@
       "version": "0.1.0",
       "stability": "experimental",
       "path": "wit/hobo-sdk.wit",
-      "sha256": "sha256:cca81df86de465835ede86b603ce562e478c9f8128a776199b82818709956ac7"
+      "sha256": "sha256:d0d4115e31c797a3d3161f9551bcfedfe994815e0fad514b37ec96e7619065cc"
     },
     {
       "id": "hobo:runtime/workflow@0.1.0@experimental",
@@ -239,7 +239,27 @@
       "version": "0.1.0",
       "stability": "experimental",
       "path": "wit/deps/hobo-queue/hobo-queue.wit",
-      "sha256": "sha256:550b8a82e96d866c4e00d00c785f68f9a04b722650ba9d26f0cf40c367f3f795"
+      "sha256": "sha256:804905cd1c56ae96f00618a5b6b05c70489d942f954d5851374e3098a1311e3d"
+    },
+    {
+      "id": "hobo:keyvalue/store@0.1.0@experimental",
+      "namespace": "hobo",
+      "package_name": "keyvalue",
+      "interface_name": "store",
+      "version": "0.1.0",
+      "stability": "experimental",
+      "path": "wit/deps/hobo-keyvalue/hobo-keyvalue.wit",
+      "sha256": "sha256:f7548d6d09f410978e343021b053703eebc34d5d1524d3da71ba7885c8190699"
+    },
+    {
+      "id": "hobo:blobstore/store@0.1.0@experimental",
+      "namespace": "hobo",
+      "package_name": "blobstore",
+      "interface_name": "store",
+      "version": "0.1.0",
+      "stability": "experimental",
+      "path": "wit/deps/hobo-blobstore/hobo-blobstore.wit",
+      "sha256": "sha256:5e2b051043606c6c0cb9a27bb9696fae041e731a9ec6cf794a7134216bba5108"
     },
     {
       "id": "hobo:durable-messaging/messaging@0.1.0@experimental",
@@ -249,7 +269,7 @@
       "version": "0.1.0",
       "stability": "experimental",
       "path": "wit/deps/hobo-durable-messaging/hobo-durable-messaging.wit",
-      "sha256": "sha256:478beec23241a967f4b1518b16f5fd4c4ed5ae9fdc3aebcd36f18bd9d6d87ad0"
+      "sha256": "sha256:22e251a1834a64cd466f8d6b3841c35913255b119d0189296c2d2d4d47346001"
     },
     {
       "id": "hobo:scheduler/scheduler@0.1.0@experimental",

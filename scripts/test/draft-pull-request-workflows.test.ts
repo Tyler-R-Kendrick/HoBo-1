@@ -10,18 +10,22 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateExpression } from "../ci/attested-jobs.mts";
 import {
-	ALLOWLISTED_EXTRA_PULL_REQUEST_TYPES,
 	CANONICAL_ENTRY_JOB_DRAFT_IF,
 	draftGateEntryJobs,
+	gateRelayIf,
+	gateRelayRunsOn,
+	HOSTED_RELAY_LABELS,
 	jobLevelIfHasRequiredDraftGate,
 	type LintActionsResult,
 	lintActionsRepository,
 	normalizeDraftIfExpression,
 	REQUIRED_JOB_DRAFT_IF_MESSAGE,
 	REQUIRED_PULL_REQUEST_TYPES,
+	relayIf,
+	relayRunsOn,
 } from "../checks/lint-actions.ts";
+import { evaluateExpression } from "../ci/attested-jobs.mts";
 import { testRunner } from "./support/test-runner.ts";
 
 const { describe, it } = await testRunner();
@@ -31,27 +35,77 @@ const workflowDir = join(repoRoot, ".github", "workflows");
 
 const pullRequestOn =
 	"on:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]\n  push:\n    branches: [main]\n";
-const routeJobGood =
-	"  route:\n    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n";
-const trunkJob =
-	'  trunk:\n    if: github.event_name != \'pull_request\'\n    runs-on: ${{ contains(fromJSON(\'["push","workflow_dispatch","merge_group","workflow_run"]\'), github.event_name) && \'hobo-trunk\' || \'hobo\' }}\n    steps:\n      - run: "true"\n';
+
+const relayUses =
+	"relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52";
+
+function relayedJob({
+	id,
+	condition,
+	needs = [],
+	steps,
+}: {
+	id: string;
+	condition?: string | undefined;
+	needs?: readonly string[];
+	steps: string;
+}): string {
+	const relay = `relay-${id}`;
+	const relayNeeds =
+		needs.length > 0 ? `    needs: [${needs.join(", ")}]\n` : "";
+	const relayCondition =
+		condition === undefined ? "" : `    if: ${condition}\n`;
+	const gate = /\balways\(\)/.test(condition ?? "");
+	const jobIf = gate ? gateRelayIf(relay) : relayIf(relay);
+	const runsOn = gate ? gateRelayRunsOn(relay) : relayRunsOn(relay);
+	return `  ${relay}:\n${relayNeeds}${relayCondition}    permissions: {}\n    uses: ${relayUses}\n    with:\n${HOSTED_RELAY_LABELS.map(([provider, label]) => `      ${provider}: ${label}\n`).join("")}  ${id}:\n    needs: [${[relay, ...needs].join(", ")}]\n    if: ${jobIf}\n    runs-on: ${runsOn}\n    steps:\n${steps}`;
+}
+
+const routeSteps =
+	"      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n";
+const routeJob = (condition?: string | undefined, extraSteps = ""): string =>
+	relayedJob({ id: "route", condition, steps: `${routeSteps}${extraSteps}` });
+const routeJobGood = routeJob(
+	"${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}",
+);
 
 const actionsLockOn = `on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
 `;
-const actionsLockJob = (jobIf: string) => `  actions-lock:
-    if: \${{ ${jobIf} }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-      - run: echo ok
-`;
+const actionsLockJob = (jobIf: string) =>
+	relayedJob({
+		id: "actions-lock",
+		condition: `\${{ ${jobIf} }}`,
+		steps:
+			"      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n          fetch-depth: 1\n      - run: echo ok\n",
+	});
+
+function jobIdsFromText(text: string): string[] {
+	const lines = text.split(/\r?\n/);
+	const jobsIndex = lines.findIndex((line) => line === "jobs:");
+	assert.notEqual(jobsIndex, -1);
+	return lines
+		.slice(jobsIndex + 1)
+		.filter((line) => /^  [A-Za-z0-9_-]+:$/.test(line))
+		.map((line) => line.slice(2, -1));
+}
+
+function draftGatedBlocks(
+	file: string,
+	text: string,
+): ReadonlyArray<readonly [string, readonly string[]]> {
+	const jobIds = jobIdsFromText(text);
+	const entryJobIds = jobIds.filter(
+		(id) =>
+			!jobBlockFromText(text, id).some((line) => line.startsWith("    needs:")),
+	);
+	return draftGateEntryJobs(file, jobIds, entryJobIds).map((id) => {
+		const checked = entryJobIds.includes(id) ? id : `relay-${id}`;
+		return [checked, jobBlockFromText(text, checked)] as const;
+	});
+}
 
 function workflowsWithPullRequest(): string[] {
 	return readdirSync(workflowDir)
@@ -139,38 +193,18 @@ function assertDraftPolicyOnlyFailure(
 }
 
 describe("draft pull request CI policy", () => {
-	it("runs fleet probes on a schedule instead of per-PR or per-CI-run triggers", () => {
-		const text = readFileSync(join(workflowDir, "fleet-probe.yml"), "utf8");
-		assert.match(text, /^\s+schedule:/mu);
-		assert.match(text, /^\s+workflow_dispatch:/mu);
-		assert.doesNotMatch(
-			text,
-			/^\s+(?:pull_request|pull_request_target|workflow_run):/mu,
-		);
-		assert.match(text, /ref: \$\{\{ github\.sha \}\}/u);
-		const arc = jobBlockFromText(text, "arc-fleet").join("\n");
-		assert.match(arc, /runs-on: hobo-arc/u);
-		const local = jobBlockFromText(text, "local-box").join("\n");
-		assert.match(local, /needs: local-box-enrolled/u);
-	});
-
 	it("schedules zero HoBo CI Fabric jobs for draft pull_request events", () => {
 		const text = readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8");
-		const lines = text.split(/\r?\n/);
-		const jobsIndex = lines.findIndex((line) => line === "jobs:");
-		assert.notEqual(jobsIndex, -1);
-		const jobIds = lines
-			.slice(jobsIndex + 1)
-			.filter((line) => /^  [A-Za-z0-9_-]+:$/.test(line))
-			.map((line) => line.slice(2, -1));
 		const values = new Map<string, string | boolean>([
 			["github.event_name", "pull_request"],
 			["github.event.pull_request.draft", true],
 			["github.event.action", "synchronize"],
 			["needs.route.result", "skipped"],
 		]);
-		for (const jobId of draftGateEntryJobs("hobo-ci.yml", jobIds)) {
-			const block = jobBlockFromText(text, jobId);
+		const gated = draftGatedBlocks("hobo-ci.yml", text);
+		assert.ok(gated.length > 0);
+		for (const [jobId, block] of gated) {
+			assert.match(jobId, /^relay-/u);
 			assert.equal(
 				jobLevelIfHasRequiredDraftGate("hobo-ci.yml", jobId, block),
 				true,
@@ -244,48 +278,55 @@ describe("draft pull request CI policy", () => {
 	});
 
 	it("skips the required PR impact gate on drafts but keeps it fail-closed for ready PRs and the queue", () => {
-		const block = jobBlockFromText(
-			readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8"),
-			"pr-gate",
-		).join("\n");
+		const text = readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8");
+		const relay = jobBlockFromText(text, "relay-pr-gate").join("\n");
+		const block = jobBlockFromText(text, "pr-gate").join("\n");
 		assert.match(
-			block,
+			relay,
 			/always\(\).*github\.event\.pull_request\.draft == false/u,
 		);
 		assert.match(
 			block,
-			/\[ "\$\{ROUTE_RESULT:-\}" = "success" \] \|\| return 1/u,
+			/if: \$\{\{ always\(\) && needs\.relay-pr-gate\.result != 'skipped' \}\}/u,
 		);
+		assert.match(
+			block,
+			/runs-on: \$\{\{ needs\.relay-pr-gate\.outputs\.runner \|\| 'ubuntu-latest' \}\}/u,
+		);
+		assert.match(
+			block,
+			/^ {4}needs: \[relay-pr-gate, route, lanes, lanes-privileged\]$/mu,
+		);
+		assert.match(
+			block,
+			/\[ "\$ROUTE_RESULT" = "success" \] \|\| \{[^}]*exit 1; \}/u,
+		);
+		for (const [planned, result] of [
+			["LANES_ANY", "LANES_RESULT"],
+			["PRIVILEGED_ANY", "PRIVILEGED_RESULT"],
+		])
+			assert.ok(
+				block.includes(
+					`case "$${planned}:$${result}" in\n            true:success|false:skipped) ;;\n            *) echo`,
+				),
+				`${planned} must be planned-and-green or unplanned-and-skipped`,
+			);
 	});
 
-	it("allows labeled only on the examples E2E workflow for ready label-gated lanes", () => {
-		assert.deepEqual(
-			ALLOWLISTED_EXTRA_PULL_REQUEST_TYPES.get("examples-e2e.yml"),
-			["labeled"],
-		);
+	it("keeps the label-gated examples E2E fixture out of pull request and merge queue CI", () => {
 		const text = readFileSync(join(workflowDir, "examples-e2e.yml"), "utf8");
-		assert.match(text, /ready_for_review, labeled/);
-		assert.equal(
-			jobLevelIfHasRequiredDraftGate(
-				"examples-e2e.yml",
-				"hello-bindle-fixture",
-				jobBlockFromText(text, "hello-bindle-fixture"),
+		assert.doesNotMatch(text, /^\s*(?:pull_request|merge_group):/mu);
+		assert.doesNotMatch(
+			readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8"),
+			/^\s+types: \[[^\]]*\blabeled\b/mu,
+		);
+		const lane = JSON.parse(
+			readFileSync(
+				join(repoRoot, "scripts", "ci", "lanes", "examples-hello-bindle.json"),
+				"utf8",
 			),
-			true,
 		);
-		const quarantine = jobBlockFromText(
-			text,
-			"hello-bindle-fixture-quarantine",
-		);
-		assert.equal(
-			jobLevelIfHasRequiredDraftGate(
-				"examples-e2e.yml",
-				"hello-bindle-fixture-quarantine",
-				quarantine,
-			),
-			true,
-		);
-		assert.match(quarantine.join("\n"), /hobo\/e2e-quarantine/);
+		assert.deepEqual(lane.events, []);
 	});
 
 	it("rejects a pull_request.types list that still listens on labeled", async () => {
@@ -295,7 +336,7 @@ describe("draft pull request CI policy", () => {
 		);
 		const result = await lintFixtureWorkflow(
 			"hobo-ci.yml",
-			`${withLabel}jobs:\n${routeJobGood}${trunkJob}`,
+			`${withLabel}jobs:\n${routeJobGood}`,
 		);
 		assert.equal(result.exitCode, 1);
 		assert.match(result.stderr, /pull_request\.types must match/u);
@@ -304,14 +345,11 @@ describe("draft pull request CI policy", () => {
 	it("does not start always-running aggregate jobs on drafts", () => {
 		for (const [file, id, queue] of [
 			["hobo-ci.yml", "pr-gate", true],
-			["release-hobo-pr.yml", "release-integration-gate", true],
-			["release-hobo.yml", "release-pr-gate", true],
-			["release-hobo.yml", "release-integration-measure-gate", false],
 		] as const) {
 			const text = readFileSync(join(workflowDir, file), "utf8");
-			const block = jobBlockFromText(text, id);
+			const block = jobBlockFromText(text, `relay-${id}`);
 			const line = block.find((entry) => entry.startsWith("    if:"));
-			assert.ok(line, `${file}:${id} must have a job condition`);
+			assert.ok(line, `${file}:relay-${id} must have a job condition`);
 			const expression = line
 				.replace(/^\s*if:\s*/, "")
 				.replace(/^\$\{\{\s*/, "")
@@ -335,67 +373,68 @@ describe("draft pull request CI policy", () => {
 	});
 
 	it("rejects the old label-based draft override", async () => {
-		const oldRoute = routeJobGood.replace(
-			"github.event.pull_request.draft == false }}",
-			"github.event.pull_request.draft == false || (github.event.action == 'labeled' && github.event.label.name == 'ci:run-draft-checks') }}",
+		const oldRoute = routeJob(
+			"${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.action == 'labeled' && github.event.label.name == 'ci:run-draft-checks') }}",
 		);
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow(
 				"hobo-ci.yml",
-				`${pullRequestOn}jobs:\n${oldRoute}${trunkJob}`,
+				`${pullRequestOn}jobs:\n${oldRoute}`,
 			),
-			"hobo-ci.yml:.*: job route",
+			"hobo-ci.yml:.*: job relay-route",
 		);
 	});
 
 	it("rejects an aggregate gate that starts after a skipped draft route", async () => {
-		const gate = `  pr-gate:
-    if: \${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
-    needs: [route]
-    runs-on: ubuntu-24.04
-    steps:
-      - run: echo ok
-`;
+		const gate = relayedJob({
+			id: "pr-gate",
+			condition:
+				"${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}",
+			needs: ["route"],
+			steps: "      - run: echo ok\n",
+		});
 		const result = await lintFixtureWorkflow(
 			"hobo-ci.yml",
-			`${pullRequestOn}jobs:\n${routeJobGood}${gate}${trunkJob}`,
+			`${pullRequestOn}jobs:\n${routeJobGood}${gate}`,
 		);
 		assert.equal(result.exitCode, 1, result.stderr);
 		assert.match(
 			result.stderr,
-			/job pr-gate must skip draft pull_request runs/u,
+			/job relay-pr-gate must skip draft pull_request runs/u,
 		);
 	});
 
 	it("rejects a new job that overrides the skipped route with a status function", async () => {
-		const gate = `  extra:
-    if: \${{ !cancelled() }}
-    needs: [route]
-    runs-on: hobo
-    steps:
-      - run: echo ok
-`;
+		const gate = relayedJob({
+			id: "extra",
+			condition: "${{ !cancelled() }}",
+			needs: ["route"],
+			steps: "      - run: echo ok\n",
+		});
 		const result = await lintFixtureWorkflow(
 			"hobo-ci.yml",
-			`${pullRequestOn}jobs:\n${routeJobGood}${gate}${trunkJob}`,
+			`${pullRequestOn}jobs:\n${routeJobGood}${gate}`,
 		);
 		assert.equal(result.exitCode, 1, result.stderr);
-		assert.match(result.stderr, /job extra must skip draft pull_request runs/u);
+		assert.deepEqual(nonDraftGateErrors(result.stderr), [], result.stderr);
+		assert.match(
+			result.stderr,
+			/job relay-extra must skip draft pull_request runs/u,
+		);
 	});
 
 	it("lists every workflow that listens on pull_request", () => {
-		assert.deepEqual(workflowsWithPullRequest(), [
-			"actions-lock.yml",
-			"dev-env-smoke.yml",
-			"examples-e2e.yml",
-			"fleet-enrollment.yml",
-			"hobo-ci.yml",
-			"pricing-ci.yml",
-			"release-hobo-pr.yml",
-			"release-hobo.yml",
-			"release-pricing.yml",
-			"release-ts-autocode.yml",
-		]);
+		assert.deepEqual(workflowsWithPullRequest(), ["hobo-ci.yml"]);
+		assert.deepEqual(
+			readdirSync(workflowDir)
+				.filter((name) => /\.ya?ml$/i.test(name))
+				.filter((name) =>
+					/^\s*merge_group:/m.test(
+						readFileSync(join(workflowDir, name), "utf8"),
+					),
+				),
+			["hobo-ci.yml"],
+		);
 	});
 
 	it("requires ready_for_review and the job-level draft gate on each entry job", () => {
@@ -408,15 +447,7 @@ describe("draft pull request CI policy", () => {
 					`${file} must declare pull_request.types ${type}`,
 				);
 			}
-			const lines = text.split(/\r?\n/);
-			const jobsIndex = lines.findIndex((line) => line === "jobs:");
-			assert.notEqual(jobsIndex, -1, `${file} must declare jobs`);
-			const jobIds = lines
-				.slice(jobsIndex + 1)
-				.filter((line) => /^  [A-Za-z0-9_-]+:$/.test(line))
-				.map((line) => line.slice(2, -1));
-			for (const jobId of draftGateEntryJobs(file, jobIds)) {
-				const block = jobBlockFromText(text, jobId);
+			for (const [jobId, block] of draftGatedBlocks(file, text)) {
 				assert.equal(
 					jobLevelIfHasRequiredDraftGate(file, jobId, block),
 					true,
@@ -427,34 +458,34 @@ describe("draft pull request CI policy", () => {
 	});
 
 	it("rejects a route job if of only draft == false", async () => {
-		const body = `${pullRequestOn}jobs:\n  route:\n    if: \${{ github.event.pull_request.draft == false }}\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n${trunkJob}`;
+		const body = `${pullRequestOn}jobs:\n${routeJob("${{ github.event.pull_request.draft == false }}")}`;
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow("hobo-ci.yml", body),
-			"hobo-ci.yml:.*: job route",
+			"hobo-ci.yml:.*: job relay-route",
 		);
 	});
 
 	it("rejects a draft check on a step if instead of the job if", async () => {
-		const body = `${pullRequestOn}jobs:\n  route:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n      - if: \${{ github.event.pull_request.draft == false }}\n        run: echo ok\n${trunkJob}`;
+		const body = `${pullRequestOn}jobs:\n${routeJob(undefined, "      - if: ${{ github.event.pull_request.draft == false }}\n        run: echo ok\n")}`;
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow("hobo-ci.yml", body),
-			"hobo-ci.yml:.*: job route",
+			"hobo-ci.yml:.*: job relay-route",
 		);
 	});
 
 	it("rejects a route if missing the event_name guard", async () => {
-		const body = `${pullRequestOn}jobs:\n  route:\n    if: \${{ github.event.pull_request.draft == false && github.event_name == 'pull_request' }}\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n${trunkJob}`;
+		const body = `${pullRequestOn}jobs:\n${routeJob("${{ github.event.pull_request.draft == false && github.event_name == 'pull_request' }}")}`;
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow("hobo-ci.yml", body),
-			"hobo-ci.yml:.*: job route",
+			"hobo-ci.yml:.*: job relay-route",
 		);
 	});
 
 	it("rejects a route conjunct that adds event_name == pull_request after the OR gate", async () => {
-		const body = `${pullRequestOn}jobs:\n  route:\n    if: \${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.action == 'labeled' && github.event.label.name == 'ci:run-draft-checks')) && github.event_name == 'pull_request' }}\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n${trunkJob}`;
+		const body = `${pullRequestOn}jobs:\n${routeJob("${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.action == 'labeled' && github.event.label.name == 'ci:run-draft-checks')) && github.event_name == 'pull_request' }}")}`;
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow("hobo-ci.yml", body),
-			"hobo-ci.yml:.*: job route",
+			"hobo-ci.yml:.*: job relay-route",
 		);
 	});
 
@@ -462,19 +493,24 @@ describe("draft pull request CI policy", () => {
 		const body = `${actionsLockOn}jobs:\n${actionsLockJob("github.event_name == 'pull_request' && github.event.pull_request.draft == false")}`;
 		assertDraftPolicyOnlyFailure(
 			await lintFixtureWorkflow("actions-lock.yml", body),
-			"actions-lock.yml:.*: job actions-lock",
+			"actions-lock.yml:.*: job relay-actions-lock",
 		);
 	});
 
-	it("accepts the canonical job-level draft gate on route", () => {
+	it("accepts the canonical job-level draft gate on the route's relay", async () => {
 		const block = jobBlockFromText(
 			`name: x\n${pullRequestOn}jobs:\n${routeJobGood}`,
-			"route",
+			"relay-route",
 		);
 		assert.equal(
-			jobLevelIfHasRequiredDraftGate("hobo-ci.yml", "route", block),
+			jobLevelIfHasRequiredDraftGate("hobo-ci.yml", "relay-route", block),
 			true,
 		);
+		const result = await lintFixtureWorkflow(
+			"hobo-ci.yml",
+			`${pullRequestOn}jobs:\n${routeJobGood}`,
+		);
+		assert.equal(result.exitCode, 0, result.stderr);
 		assert.equal(
 			normalizeDraftIfExpression(CANONICAL_ENTRY_JOB_DRAFT_IF),
 			CANONICAL_ENTRY_JOB_DRAFT_IF,

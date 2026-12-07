@@ -1,0 +1,27 @@
+{
+  "id": "actions-lock",
+  "name": "actions lock",
+  "from": [
+    ".github/workflows/actions-lock.yml#actions-lock",
+    ".github/workflows/actions-lock.yml#relay-actions-lock"
+  ],
+  "events": [
+    "pull_request",
+    "merge_group",
+    "merge_group_reused"
+  ],
+  "turbo": false,
+  "seconds": 10,
+  "needs": {
+    "install": false,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false,
+    "github_token": true
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "Required check; runs on every PR and merge group with no path filter (it also catches upstream pins that stopped verifying). Uses GH_TOKEN (job token, contents:read) for gh extension install and verify. The relock regeneration runs in a throwaway git copy of .github under LANE_TMP instead of the shared checkout, with origin copied so the $/ self-repo form resolves; the patch lands in LANE_ARTIFACTS instead of the actions-lock-patch artifact. Relay job dropped. The dispatch-only relock input stays in the workflow (not a lane). seconds is the old job's time less setup at p75 over 40 successful runs (median 7 s, p90 8 s; p75 run 47751393333, job 146404823822)."
+}

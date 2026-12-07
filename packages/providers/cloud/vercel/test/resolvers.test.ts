@@ -5,6 +5,13 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { ResolverError } from "@hobo/core";
+import {
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import {
 	VERCEL_BLOB_PRODUCT_ID,
@@ -19,13 +26,6 @@ import {
 	vercelResolverRegistry,
 	vercelResolvers,
 } from "../src/index.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const CREDENTIAL_REF = "hobo-token://vercel/deploy";
 

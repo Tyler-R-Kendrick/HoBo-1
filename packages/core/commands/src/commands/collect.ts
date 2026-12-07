@@ -9,9 +9,8 @@ import {
 	parseManifest,
 	serializeManifest,
 } from "@hobo/bindles";
-
+import type { JsonObject } from "@hobo/core";
 import { stubResult } from "../cloud/stub.js";
-import type { JsonObject } from "../json.js";
 import type { CommandModule } from "../shell/registry.js";
 
 export const COLLECT_GOLDEN_FILE = "hobo.manifest.json";

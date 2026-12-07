@@ -17,7 +17,7 @@ import {
 	type QueueName,
 } from "@hobo/core";
 
-import { cloneAsJson } from "./json.js";
+import { cloneAsJson } from "@hobo/core/json";
 import {
 	appendTrace,
 	cloneStore,

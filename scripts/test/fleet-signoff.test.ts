@@ -2062,7 +2062,7 @@ exec /usr/bin/git "$@"
 				{ ...jobBase, started_at: "bad-time" },
 				{ ...jobBase, created_at: "0" },
 				{ ...jobBase, started_at: "2026-02-29T12:00:00Z" },
-				{ ...jobBase, created_at: at(-120), started_at: at(-115) },
+				{ ...jobBase, created_at: at(-86_400), started_at: at(-86_395) },
 				{ ...jobBase, created_at: at(1), started_at: at(2) },
 				{
 					...jobBase,
@@ -2078,7 +2078,7 @@ exec /usr/bin/git "$@"
 					status: "queued",
 					runner_name: null,
 					started_at: null,
-					created_at: at(-120),
+					created_at: at(-86_400),
 				},
 			]) {
 				writeFileSync(jobs, JSON.stringify({ jobs: [invalid] }));
@@ -2094,7 +2094,7 @@ exec /usr/bin/git "$@"
 						labels: [label],
 						runner_name: null,
 						started_at: null,
-						created_at: at(-120),
+						created_at: at(-86_400),
 					})),
 			);
 			writeFileSync(jobs, JSON.stringify({ jobs: futureQueue }));
@@ -2208,7 +2208,7 @@ exec /usr/bin/git "$@"
 				{ ...validRun, created_at: "0" },
 				{ ...validRun, updated_at: "2026-02-29T12:00:00Z" },
 				{ ...validRun, updated_at: null },
-				{ ...validRun, created_at: at(-120), updated_at: at(-115) },
+				{ ...validRun, created_at: at(-86_400), updated_at: at(-86_395) },
 				{ ...validRun, created_at: at(2), updated_at: at(3) },
 				{
 					...validRun,

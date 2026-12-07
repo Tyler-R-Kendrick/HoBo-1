@@ -14,6 +14,8 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
 import { HostingCoverageSchema } from "../src/_generated/hosting_coverage_pb.js";
 import {
@@ -27,7 +29,6 @@ import {
 	railwayProductRefusal,
 	railwayResolverRegistry,
 } from "../src/index.js";
-import { isJsonString, type JsonObject, parseJsonObject } from "../src/json.js";
 import { cueVet } from "./support/cue-vet.js";
 import { describeResolverConformance } from "./support/resolver-conformance.js";
 

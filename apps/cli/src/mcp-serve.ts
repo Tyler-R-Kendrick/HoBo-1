@@ -35,7 +35,6 @@ import {
 	createMcpOwnerChannel,
 	createOwnerCaptureApp,
 } from "./mcp-owner-channel.js";
-import { createOwnerPages } from "./mcp-owner-page.js";
 import { createRelayLoginTool } from "./mcp-relay-login.js";
 import {
 	createInfisicalCaptureConnector,
@@ -139,6 +138,7 @@ export function composeHoboMcp(options: {
 	readonly remote: boolean;
 
 	readonly clock?: DeviceClock;
+	readonly retrySleep?: (ms: number) => Promise<void>;
 	readonly ownerWriteGuardFor?: typeof ownerWriteGuard;
 	readonly ownerSignIn?: OwnerSignIn;
 	readonly agentVault?: AgentVaultProxyDeps;
@@ -755,6 +755,9 @@ export function composeHoboMcp(options: {
 					deps: {
 						runCommand: machineRunner(),
 						which: (bin) => whichOnPath(bin),
+						...(options.retrySleep !== undefined
+							? { retrySleep: options.retrySleep }
+							: undefined),
 					},
 				})(input)),
 		relayFolder: (input) =>
@@ -779,8 +782,8 @@ export function composeHoboMcp(options: {
 		},
 	});
 	const establishSession = sessions.establish.bind(sessions);
-	sessions.establish = async (cwd, signIn, family) => {
-		const state = await establishSession(cwd, signIn, family);
+	sessions.establish = async (cwd, family) => {
+		const state = await establishSession(cwd, family);
 		if (state.status === "established") {
 			const scopeFamily = family ?? "cd";
 			const project = canonical(cwd);
@@ -814,12 +817,14 @@ export function composeHoboMcp(options: {
 		held: () => relay.held(),
 		now,
 	});
-	const pages = createOwnerPages();
 	const server = createHoboMcpServer({
 		cli: createComposedHoboCli({
 			ownerChannel: owner,
 			ownerSession,
 			...(options.clock !== undefined ? { clock: options.clock } : undefined),
+			...(options.retrySleep !== undefined
+				? { retrySleep: options.retrySleep }
+				: undefined),
 		}),
 	});
 
@@ -847,11 +852,9 @@ export function composeHoboMcp(options: {
 		capture,
 		createStoreChoiceApp({
 			sessions,
-			pages,
 			locatorFor: (cwd, family) => storeSettingsFor(family, cwd),
 			relayLogin: createRelayLoginTool({
 				relay,
-				pages,
 				sleep,
 				...(options.relayLogin?.waitMs !== undefined
 					? { waitMs: options.relayLogin.waitMs }

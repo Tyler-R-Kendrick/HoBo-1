@@ -8,9 +8,9 @@
  * static credential has already leaked it to everyone who can fetch the
  * well-known path.
  */
-import { describe, expect, it } from "vitest";
 
-import { type JsonObject, parseJsonObject } from "../src/json.js";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
+import { describe, expect, it } from "vitest";
 import {
 	AUTH_SCHEMA,
 	MANIFEST_SCHEMA,

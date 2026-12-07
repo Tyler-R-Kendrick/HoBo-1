@@ -83,15 +83,14 @@ export type GrowthOptions = {
 
 export class OperationHangError extends Error {
 	readonly code = "OPERATION_HANG" as const;
-	/** How long the run took before the backstop stopped it, in wall time. */
-	readonly wallMs: number;
+	readonly cpuMs: number;
 
 	constructor(length: number, ms: number) {
 		super(
-			`one run on ${length} characters took ${Math.round(ms)} ms, past the ${HANG_BACKSTOP_MS} ms backstop`,
+			`one run on ${length} characters took ${Math.round(ms)} ms of CPU, past the ${HANG_BACKSTOP_MS} ms backstop`,
 		);
 		this.name = "OperationHangError";
-		this.wallMs = ms;
+		this.cpuMs = ms;
 	}
 }
 
@@ -104,7 +103,7 @@ export class OperationHangError extends Error {
  * engines range allows older 22.x) is refused rather than measured by wall
  * time, which would bring the flakes back without saying so.
  */
-function cpuMs(): number {
+export function cpuMs(): number {
 	const used = globalThis.process?.threadCpuUsage?.();
 	if (used === undefined) throw new MissingCpuClockError();
 	return (used.user + used.system) / 1000;
@@ -161,10 +160,11 @@ export function logLogSlope(points: readonly GrowthPoint[]): number {
 	return denominator === 0 ? Number.NaN : numerator / denominator;
 }
 
-/**
- * One timed run, `repeat` calls of the operation: its CPU time. Each call's
- * wall time is held to the hang backstop.
- */
+export function holdToBackstop(length: number, callCpuMs: number): void {
+	if (callCpuMs > HANG_BACKSTOP_MS)
+		throw new OperationHangError(length, callCpuMs);
+}
+
 function once(
 	run: (input: string) => void,
 	input: string,
@@ -172,11 +172,9 @@ function once(
 ): number {
 	const startedCpu = cpuMs();
 	for (let call = 0; call < repeat; call++) {
-		const startedWall = performance.now();
+		const startedCall = cpuMs();
 		run(input);
-		const wall = performance.now() - startedWall;
-		if (wall > HANG_BACKSTOP_MS)
-			throw new OperationHangError(input.length, wall);
+		holdToBackstop(input.length, cpuMs() - startedCall);
 	}
 	return cpuMs() - startedCpu;
 }
@@ -189,11 +187,9 @@ async function onceAsync(
 ): Promise<number> {
 	const startedCpu = cpuMs();
 	for (let call = 0; call < repeat; call++) {
-		const startedWall = performance.now();
+		const startedCall = cpuMs();
 		await run(input);
-		const wall = performance.now() - startedWall;
-		if (wall > HANG_BACKSTOP_MS)
-			throw new OperationHangError(input.length, wall);
+		holdToBackstop(input.length, cpuMs() - startedCall);
 	}
 	return cpuMs() - startedCpu;
 }
@@ -434,4 +430,43 @@ export async function assertGrowsLinearlyAsync(
 		throw new NonLinearGrowthError(growth);
 	await onceAsync(run, input(options.finalLength ?? 1_000_000), 1);
 	return growth;
+}
+
+export const SCREEN_LENGTH = 65_536;
+
+export const SCREEN_RUNS = 3;
+
+export const SCREEN_ESCALATE_RATIO = 6;
+
+export type ScreenOptions = GrowthOptions & {
+	readonly screenLength?: number;
+	readonly screenRuns?: number;
+};
+
+export async function screenGrowthAsync(
+	run: (input: string) => Promise<void>,
+	input: (length: number) => string,
+	options: ScreenOptions = {},
+): Promise<number> {
+	const length = options.screenLength ?? SCREEN_LENGTH;
+	const small = input(length);
+	const large = input(length * 4);
+	const smallMs: number[] = [];
+	const largeMs: number[] = [];
+	for (let round = 0; round < (options.screenRuns ?? SCREEN_RUNS); round++) {
+		smallMs.push(await onceAsync(run, small, 1));
+		largeMs.push(await onceAsync(run, large, 1));
+	}
+	return minCpuMs(largeMs) / Math.max(minCpuMs(smallMs), 0.001);
+}
+
+export async function assertScreensLinearAsync(
+	run: (input: string) => Promise<void>,
+	input: (length: number) => string,
+	options: ScreenOptions = {},
+): Promise<number> {
+	const ratio = await screenGrowthAsync(run, input, options);
+	if (ratio < SCREEN_ESCALATE_RATIO) return ratio;
+	await assertGrowsLinearlyAsync(run, input, options);
+	return ratio;
 }

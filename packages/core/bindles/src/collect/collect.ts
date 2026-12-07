@@ -1,4 +1,4 @@
-import { isJsonObject, type JsonObject } from "../json.js";
+import { isJsonObject, type JsonObject } from "@hobo/core/json";
 import {
 	canonicalManifestHash,
 	type HoboManifest,

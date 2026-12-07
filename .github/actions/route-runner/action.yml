@@ -1,40 +1,17 @@
 name: Route runners
 description: >-
-  Selects the committed runner label for an explicit pin or a valid relay slip.
-  In auto mode with no usable slip for this repository, the run stays on the
-  committed GitHub-hosted label and a hobo-ci-route-fallback warning says why.
-  Signed local test results can skip the jobs they cover.
+  Reports what this run may reuse: a verified signed local run, a green
+  merge-queue run of the same tree, or a green pull-request Fabric run.
+  RelayRunner relays choose every job's runner.
 inputs:
   token:
-    description: A token that can read the repository's routing slip.
+    description: A token that can read this repository's workflow runs.
     required: true
-  route:
-    description: auto (default) follows runnerRouting.pin; fleet, local or github pins this run.
-    required: false
-    default: "auto"
   attest:
     description: "`false` skips the check for a signed local run (a second ask within a run)."
     required: false
     default: "true"
-  include-own-run:
-    description: "Recheck the current run's jobs on a later routing decision."
-    required: false
-    default: "false"
 outputs:
-  runner:
-    description: The runs-on label for this run's jobs.
-    value: ${{ steps.route.outputs.runner }}
-  tier:
-    description: fleet, local, github, agent37, boat or external.
-    value: ${{ steps.route.outputs.tier }}
-  shard_runner:
-    description: The runs-on label for the main gate's shards (the run's class).
-    value: ${{ steps.route.outputs.shard_runner }}
-  box_runner:
-    description: >-
-      runnerRouting.labels.box when committed runnerRouting.boxRunner is true,
-      else empty: the label a pull request's deps-image job asks for.
-    value: ${{ steps.route.outputs.box_runner }}
   attested:
     description: "`true` when a signed local run was verified for the checked-out tree, else `false`."
     value: ${{ steps.attest.outputs.attested || 'false' }}
@@ -131,8 +108,6 @@ runs:
           not_attested "the verification script failed"
         fi
     - id: pr-fabric
-      # A second ask later in a run only re-reads the fleet; the reuse answer is the first one.
-      if: inputs.include-own-run != 'true'
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
@@ -177,41 +152,6 @@ runs:
           || [ "$(wc -c < "$GITHUB_OUTPUT")" = "${outputs_before}" ]; then
           no_reuse "the reuse check failed"
         fi
-    - id: route
-      shell: bash
-      env:
-        GITHUB_TOKEN: ${{ inputs.token }}
-      run: |
-        set -uo pipefail
-        # What this run chose, as arguments. Each expression can only yield one of a fixed set
-        # of literals, so nothing a caller passes reaches the shell as code.
-        route='${{ contains(fromJSON('["auto","fleet","local","github"]'), inputs.route) && inputs.route || 'INVALID' }}'
-        include_own_run='${{ inputs.include-own-run == 'true' && 'true' || 'false' }}'
-        attested='${{ steps.attest.outputs.attested == 'true' && 'true' || 'false' }}'
-        without_a_decision() {
-          echo "::error title=hobo-ci-route-fallback::runner routing did not run ($1); refusing dispatch"
-          exit 1
-        }
-        # The script is TypeScript run as written, which needs Node 22.18 or later.
-        cache="${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}"
-        node_bin=""
-        for candidate in "$(command -v node || true)" \
-          "${cache}"/node/24.*/*/bin/node "${cache}"/node/22.*/*/bin/node; do
-          [ -x "${candidate}" ] || continue
-          if "${candidate}" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)'; then
-            node_bin="${candidate}"
-            break
-          fi
-        done
-        if [ -z "${node_bin}" ]; then
-          without_a_decision "no Node 22.18 or later on this machine"
-        fi
-        if [ -z "${GITHUB_ACTION_PATH:-}" ] || ! action_root="$(cd "${GITHUB_ACTION_PATH}/../../.." && pwd -P)"; then
-          without_a_decision "the route action directory cannot be resolved"
-        fi
-        "${node_bin}" --no-warnings "${action_root}/scripts/ci/route-runner.mts" \
-          --route "${route}" --include-own-run "${include_own_run}" --attested "${attested}" \
-          || without_a_decision "the routing script failed"
     # Never fails and never blocks: anything short of a verified green
     # merge-queue run of this tree is reuse=false, and main runs its full gate.
     - id: reuse

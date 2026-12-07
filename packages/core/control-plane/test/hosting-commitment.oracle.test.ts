@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { create } from "@bufbuild/protobuf";
+import type { JsonObject } from "@hobo/core/json";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import {
 	HostingBudgetSnapshotSchema,
 	HostingEntitlementSchema,
 	HostingPriceQuoteSchema,
 } from "../src/_generated/hosting_planning_pb.js";
-import type { JsonObject } from "../src/json.js";
 import {
 	canonicalHostingEvidence,
 	createHostingPlanningPass,

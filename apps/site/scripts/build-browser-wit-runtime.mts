@@ -244,19 +244,9 @@ export async function buildBrowserWitRuntime(
 			}
 			await writeFile(path.join(staging, name), bytes);
 		}
-		await writeFile(
-			path.join(staging, "station.component.wasm"),
-			built.component,
-		);
-		const assets = [
-			...browserAssets.map(([name]) => name),
-			"station.component.wasm",
-		].sort();
+		const assets = browserAssets.map(([name]) => name).sort();
 		const assetDigests = Object.fromEntries(
-			[
-				...browserAssets,
-				["station.component.wasm", built.component] as const,
-			].map(([name, bytes]) => [name, sha256(bytes)]),
+			browserAssets.map(([name, bytes]) => [name, sha256(bytes)]),
 		);
 		await writeFile(
 			path.join(staging, "manifest.json"),
@@ -322,10 +312,6 @@ export async function reuseVerifiedRuntime(
 				await readFile(path.join(outputRoot, name)),
 			] as const),
 		);
-		const component = assets.find(
-			([name]) => name === "station.component.wasm",
-		)?.[1];
-		if (!component || sha256(component) !== manifest.componentDigest) return null;
 		for (const [name, bytes] of assets) {
 			if (manifest.assetDigests[name] !== sha256(bytes)) return null;
 		}

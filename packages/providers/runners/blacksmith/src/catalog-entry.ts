@@ -1,11 +1,10 @@
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import {
 	BUILD_MACHINE_CATEGORY,
 	CATEGORY_PORTS,
 	type ExecutionHostCategory,
 	RUNNER_CATEGORY,
 } from "@hobo/runners-github";
-
-import { type JsonObject, parseJsonObject } from "./json.js";
 import {
 	BLACKSMITH_PROVIDER_ID,
 	COST_FACTS,

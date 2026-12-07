@@ -1,4 +1,4 @@
-import { isJsonObject, isJsonString } from "../json.js";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import type { ComponentHandle } from "./errors.js";
 
 export function bindingTypesFor(

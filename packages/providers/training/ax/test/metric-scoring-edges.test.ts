@@ -30,10 +30,9 @@
  * a test that reached past the port would not prove the engine wires it up.
  */
 import { parseTrainingArtifactProgram } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import { createAxTrainingEngine } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 import { mockModel, optimizeRequest, trajectory } from "./helpers.js";
 
 const engine = () =>

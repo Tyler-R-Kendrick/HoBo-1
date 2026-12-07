@@ -16,6 +16,8 @@ import {
 	claimableResourceRef,
 	type ResolveRequest,
 } from "@hobo/core";
+import { type JsonValue, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
 import type {
 	UpstashClaimSummary as UpstashClaimSummaryWire,
@@ -27,12 +29,6 @@ import { depositSecret, type SecretCustodyPort } from "./custody.js";
 import { UPSTASH_BINDING_PROFILE_REFS } from "./definition.js";
 import type { UpstashClaimState, UpstashTemporaryRedis } from "./driver.js";
 import { UpstashProviderError } from "./errors.js";
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-	parseJsonValue,
-} from "./json.js";
 import type { DomainView } from "./wire.js";
 
 // domain-view: this surface has exactly one transport, so it is a literal here

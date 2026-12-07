@@ -1,6 +1,6 @@
 import type { CapabilitySlot, SlotBinding } from "@hobo/core";
 
-import { type JsonObject, parseJsonObject } from "./json.js";
+import { type JsonObject, parseJsonObject } from "@hobo/core/json";
 import { PROVIDER_TARGET } from "./options.js";
 import {
 	blob,

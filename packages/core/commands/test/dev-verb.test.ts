@@ -7,18 +7,17 @@ import type {
 	ParsedComponentDescriptor,
 	ProviderDescriptor,
 } from "@hobo/core";
+import type { JsonValue } from "@hobo/core/json";
 import {
 	createLocalStreamer,
 	createRuntimeLocalComponentHost,
 } from "@hobo/runtime-local";
 import { describe, expect, it } from "vitest";
-
 import {
 	createDevCommand,
 	createHoboCli,
 	type DevRuntime,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 
 // SAFETY: `const KV_INTERFACE = "wasi:keyvalue/store@0.2.0" as InterfaceId;` is required at this I/O or test boundary.
 const KV_INTERFACE = "wasi:keyvalue/store@0.2.0" as InterfaceId;

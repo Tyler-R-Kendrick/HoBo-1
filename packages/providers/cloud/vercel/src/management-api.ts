@@ -12,15 +12,11 @@
  * version is a driver that fails in production and blames the provider. It is an
  * injected port instead ({@link SponsoredDeploymentPort}).
  */
+
+import { isJsonString, type JsonObject, parseJsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json-value";
 import { SecretValue } from "@hobo/manifest-bindings";
 import { parseSecretRef } from "@hobo/secrets-locators";
-
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	parseJsonValue,
-} from "./json.js";
 import {
 	providerErrorForStatus,
 	redactProviderText,

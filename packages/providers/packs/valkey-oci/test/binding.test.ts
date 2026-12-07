@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
+import type { JsonValue } from "@hobo/core/json";
 import { PackError } from "@hobo/packs-framework";
 import { describe, it } from "vitest";
-
 import {
 	buildValkeyBinding,
 	VALKEY_BINDING_PROFILE,
 	valkeyRetentionSemantics,
 } from "../src/index.js";
-import type { JsonValue } from "../src/json.js";
 import {
 	AUTH_REF,
 	CERTIFICATE_REF,

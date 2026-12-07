@@ -23,6 +23,12 @@ const MUTATIONS: Record<string, Record<string, readonly string[]>> = {
     'refusals-ignored': ['SlotsMatchSpec', 'UnhealthyZeroCapacity'],
     'no-evidence-admitted': ['NoAssignmentWithoutEvidence', 'SlotsMatchSpec'],
   },
+  LabelCapture: {
+    'merge-group-asks-capture-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'guard-in-base-route-only': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'pool-registers-box-free-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'preflight-checks-any-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+  },
   CompletionRouting: {
     'ignore-run': ['ChosenMinimal'],
     'ignore-wait': ['ChosenMinimal'],

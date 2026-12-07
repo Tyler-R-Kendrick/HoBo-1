@@ -11,15 +11,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import { asJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 import { afterEach, describe, expect, it } from "vitest";
-
 import {
 	STATION_EVENTS,
 	type StationEvent,
 	stationEvent,
 } from "../src/events.js";
-import { asJsonObject, isJsonString, type JsonValue } from "../src/json.js";
 import { createBootstrapRail, createRail } from "../src/rail.js";
 import {
 	assertConnectionStationAccess,

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { SHADOW_PLAN_PATH, SHADOW_WORKFLOW_PATH } from "./attestation.mts";
 import {
 	CATALOG_PATH,
 	collectCodes,
@@ -13,23 +12,7 @@ import {
 	renderCatalog,
 } from "./error-catalog.mts";
 
-export const PINS_PATH = "scripts/ci/attestation.mts";
 export const NESTED_MERGE = "HOBO_MERGE_DRIVER_NESTED";
-
-const PIN_LINES = {
-	[SHADOW_WORKFLOW_PATH]:
-		/^(export const SHADOW_WORKFLOW_BLOB = ")([0-9a-f]{40})(";)$/mu,
-	[SHADOW_PLAN_PATH]:
-		/^(export const SHADOW_PLAN_BLOB = ")([0-9a-f]{40})(";)$/mu,
-} as const;
-
-type PinnedPath = keyof typeof PIN_LINES;
-const PINNED_PATHS: readonly PinnedPath[] = [
-	SHADOW_WORKFLOW_PATH,
-	SHADOW_PLAN_PATH,
-];
-
-export type Pins = Readonly<Record<PinnedPath, string>>;
 
 type Git = Readonly<{ status: number; stdout: string; stderr: string }>;
 
@@ -49,25 +32,6 @@ function git(
 		stdout: result.stdout ?? "",
 		stderr: result.stderr ?? "",
 	};
-}
-
-export function readPins(text: string): Pins | undefined {
-	const workflow = PIN_LINES[SHADOW_WORKFLOW_PATH].exec(text)?.[2];
-	const plan = PIN_LINES[SHADOW_PLAN_PATH].exec(text)?.[2];
-	if (workflow === undefined || plan === undefined) return undefined;
-	return { [SHADOW_WORKFLOW_PATH]: workflow, [SHADOW_PLAN_PATH]: plan };
-}
-
-export function writePins(text: string, pins: Pins): string {
-	return PINNED_PATHS.reduce(
-		(current, path) =>
-			current.replace(
-				PIN_LINES[path],
-				(_line, head: string, _old: string, tail: string) =>
-					`${head}${pins[path]}${tail}`,
-			),
-		text,
-	);
 }
 
 function theirsFromEnvironment(env: NodeJS.ProcessEnv): string | undefined {
@@ -99,33 +63,6 @@ function mergedTree(cwd: string, theirs: string): MergedTree | undefined {
 		tree,
 		conflicted: new Set(conflicted.filter((line) => line !== "")),
 	};
-}
-
-function blobAt(cwd: string, tree: string, path: string): string | undefined {
-	const blob = git(cwd, [
-		"rev-parse",
-		"--verify",
-		"--quiet",
-		`${tree}:${path}`,
-	]);
-	return blob.status === 0 ? blob.stdout.trim() : undefined;
-}
-
-export function pinsOfTree(cwd: string, merged: MergedTree): Pins | undefined {
-	if (PINNED_PATHS.some((path) => merged.conflicted.has(path)))
-		return undefined;
-	const workflow = blobAt(cwd, merged.tree, SHADOW_WORKFLOW_PATH);
-	const plan = blobAt(cwd, merged.tree, SHADOW_PLAN_PATH);
-	if (workflow === undefined || plan === undefined) return undefined;
-	return { [SHADOW_WORKFLOW_PATH]: workflow, [SHADOW_PLAN_PATH]: plan };
-}
-
-export function pinsOfWorktree(cwd: string): Pins | undefined {
-	const hashed = git(cwd, ["hash-object", "--", ...PINNED_PATHS]);
-	const [workflow, plan] = hashed.stdout.trim().split("\n");
-	if (hashed.status !== 0 || workflow === undefined || plan === undefined)
-		return undefined;
-	return { [SHADOW_WORKFLOW_PATH]: workflow, [SHADOW_PLAN_PATH]: plan };
 }
 
 export function catalogOfTree(
@@ -174,56 +111,11 @@ export function catalogOfTree(
 	return renderCatalog(collectCodes(sources));
 }
 
-function mergeFile(
-	cwd: string,
-	ours: string,
-	base: string,
-	theirs: string,
-): number {
-	return git(cwd, [
-		"merge-file",
-		"-L",
-		"ours",
-		"-L",
-		"base",
-		"-L",
-		"theirs",
-		ours,
-		base,
-		theirs,
-	]).status;
-}
-
 function unresolved(path: string, why: string): number {
 	process.stderr.write(
 		`merge-driver: ${path} ${why}. Resolve the other conflicts, then run: node --experimental-strip-types --no-warnings scripts/ci/merge-driver.mts refresh\n`,
 	);
 	return 1;
-}
-
-export function mergePins(
-	cwd: string,
-	files: Readonly<{ base: string; ours: string; theirs: string }>,
-	env: NodeJS.ProcessEnv = process.env,
-): number {
-	const ours = readFileSync(files.ours, "utf8");
-	const pins = readPins(ours);
-	if (pins === undefined)
-		return mergeFile(cwd, files.ours, files.base, files.theirs);
-	for (const path of [files.base, files.theirs])
-		writeFileSync(path, writePins(readFileSync(path, "utf8"), pins));
-	if (mergeFile(cwd, files.ours, files.base, files.theirs) !== 0)
-		return unresolved(PINS_PATH, "has conflicting changes besides its pins");
-	if (env[NESTED_MERGE] !== undefined) return 0;
-	const theirs = theirsFromEnvironment(env);
-	if (theirs === undefined)
-		return unresolved(PINS_PATH, "was merged outside `git merge`");
-	const merged = mergedTree(cwd, theirs);
-	const next = merged === undefined ? undefined : pinsOfTree(cwd, merged);
-	if (next === undefined)
-		return unresolved(PINS_PATH, "pins a workflow or plan that conflicts");
-	writeFileSync(files.ours, writePins(readFileSync(files.ours, "utf8"), next));
-	return 0;
 }
 
 export function mergeCatalog(
@@ -244,10 +136,6 @@ export function mergeCatalog(
 }
 
 export function refresh(cwd: string): number {
-	const pins = pinsOfWorktree(cwd);
-	const target = join(cwd, PINS_PATH);
-	if (pins === undefined) return 1;
-	writeFileSync(target, writePins(readFileSync(target, "utf8"), pins));
 	writeFileSync(
 		join(cwd, CATALOG_PATH),
 		renderCatalog(collectCodes(readSources(cwd))),
@@ -260,11 +148,10 @@ function main(argv: readonly string[], cwd: string): number {
 	if (mode === "refresh") return refresh(cwd);
 	if (base === undefined || ours === undefined || theirs === undefined) {
 		process.stderr.write(
-			"usage: merge-driver.mts pins|catalog %O %A %B %P | refresh\n",
+			"usage: merge-driver.mts catalog %O %A %B %P | refresh\n",
 		);
 		return 2;
 	}
-	if (mode === "pins") return mergePins(cwd, { base, ours, theirs });
 	if (mode === "catalog") return mergeCatalog(cwd, { ours });
 	process.stderr.write(`merge-driver: unknown mode ${mode}\n`);
 	return 2;

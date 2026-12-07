@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, it } from "vitest";
 import {
 	createDigitalOceanProvider,
@@ -7,7 +8,6 @@ import {
 	DIGITALOCEAN_TRAFFIC_ROUTING_PROFILE,
 	parsePublishedManifest,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 function capabilityFor(port: string) {
 	const provider = createDigitalOceanProvider();

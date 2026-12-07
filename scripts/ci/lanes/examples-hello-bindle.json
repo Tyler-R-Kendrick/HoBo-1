@@ -1,0 +1,28 @@
+{
+  "id": "examples-hello-bindle",
+  "name": "hello-bindle sandbox fixture (simulate)",
+  "from": [
+    ".github/workflows/examples-e2e.yml#hello-bindle-fixture"
+  ],
+  "events": [],
+  "turbo": false,
+  "seconds": 10,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "id-token": "write"
+    },
+    "secrets": [],
+    "reason": "keyless sandbox cloud fixture uses the OIDC token (audience hobo:sandbox-cloud)"
+  },
+  "timeout_minutes": 20,
+  "notes": "Not a PR or merge-group lane (events []): examples-e2e.yml runs weekly on schedule and on workflow_dispatch, which also serves a PR branch on request. Teardown and orphan sweep run on exit. Run id is GITHUB_RUN_ID. seconds is the old job's time less setup at p75 over 3 successful runs (median 5 s, p90 10 s; p75 run 43858685342, job 133269496681)."
+}

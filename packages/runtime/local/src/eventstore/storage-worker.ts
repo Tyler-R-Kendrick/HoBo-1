@@ -6,15 +6,15 @@ import type {
 	ReadAllOptions,
 } from "@hobo/core";
 import {
-	createNodeSqliteDriver,
-	SqliteJournal,
-} from "@hobo/data-eventstore-sqlite";
-import {
 	isJsonBigInt,
 	isJsonString,
 	type JsonValue,
 	parseJsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
+import {
+	createNodeSqliteDriver,
+	SqliteJournal,
+} from "@hobo/data-eventstore-sqlite";
 
 export type StorageWorkerRequest =
 	| {

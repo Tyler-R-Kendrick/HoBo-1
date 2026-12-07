@@ -31,6 +31,8 @@ const JCO_PATH = join(
 const HOBO_DEP_DIRS = [
 	"hobo-runtime",
 	"hobo-queue",
+	"hobo-keyvalue",
+	"hobo-blobstore",
 	"hobo-durable-messaging",
 	"hobo-scheduler",
 	"hobo-blob-events",
@@ -59,6 +61,26 @@ export const GENERATION_TARGETS = [
 		witPath: "wit/deps/hobo-queue/hobo-queue.wit",
 		worldName: "queue-provider",
 		outSubdir: "queue-provider",
+	},
+	{
+		witPath: "wit/deps/hobo-keyvalue/hobo-keyvalue.wit",
+		worldName: "keyvalue-guest",
+		outSubdir: "keyvalue-guest",
+	},
+	{
+		witPath: "wit/deps/hobo-keyvalue/hobo-keyvalue.wit",
+		worldName: "keyvalue-provider",
+		outSubdir: "keyvalue-provider",
+	},
+	{
+		witPath: "wit/deps/hobo-blobstore/hobo-blobstore.wit",
+		worldName: "blobstore-guest",
+		outSubdir: "blobstore-guest",
+	},
+	{
+		witPath: "wit/deps/hobo-blobstore/hobo-blobstore.wit",
+		worldName: "blobstore-provider",
+		outSubdir: "blobstore-provider",
 	},
 	{
 		witPath: "wit/deps/hobo-durable-messaging/hobo-durable-messaging.wit",

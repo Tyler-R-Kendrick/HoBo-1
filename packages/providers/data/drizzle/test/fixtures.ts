@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from "../src/json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import type { DrizzleColumnLike, ExtraConfigBuilder } from "../src/shape.js";
 
 export interface FixtureHost {

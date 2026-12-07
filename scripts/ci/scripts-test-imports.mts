@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import {
 	gitLsFiles,
+	readFilesFrom,
 	readShard,
 	selectShard,
 	type TestShard,
@@ -16,8 +17,11 @@ const WORKSPACE_SOURCE_PATH =
 
 export function packagesScriptsTestsImport(
 	shard?: TestShard,
+	only?: ReadonlySet<string>,
 ): readonly string[] {
-	const files = gitLsFiles(["scripts/test/*.test.ts"]);
+	const files = gitLsFiles(["scripts/test/*.test.ts"]).filter(
+		(file) => only === undefined || only.has(file),
+	);
 	const queue = shard === undefined ? files : selectShard(files, shard);
 	const seen = new Set<string>();
 	const directories = new Set<string>();
@@ -59,8 +63,10 @@ export function packagesScriptsTestsImport(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+	const args = process.argv.slice(2);
 	const filters = packagesScriptsTestsImport(
-		readShard(process.argv.slice(2)),
+		readShard(args),
+		readFilesFrom(args),
 	).map((name) => `--filter=${name}...`);
 	if (filters.length > 0) process.stdout.write(`${filters.join("\n")}\n`);
 }

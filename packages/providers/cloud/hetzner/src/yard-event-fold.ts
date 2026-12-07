@@ -1,4 +1,5 @@
-import { isJsonArray, type JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
+import { isJsonArray } from "@hobo/core/json-value";
 
 export const HETZNER_EVENT_STORE_RESOLVER_ID =
 	"hetzner.yard.event-store/v1" as const;

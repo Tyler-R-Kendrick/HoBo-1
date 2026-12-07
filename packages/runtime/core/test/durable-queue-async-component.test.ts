@@ -32,11 +32,13 @@ export async function run() {
   const capabilities = await limits();
   const operation = { id: 'v1.2000000000000.abcdefghijklmnop', expiresAtMs: 2000000000000n };
   const input = { operation, message: { idempotencyKey: 'job-1', body: new Uint8Array([4, 5]), attributes: [{ key: 'kind', value: 'job' }] } };
+  const invalid = await enqueue({ ...input, message: { ...input.message, idempotencyKey: '' } });
   const unknown = await enqueue(input);
+  const invalidRetry = await enqueue({ ...input, message: { ...input.message, idempotencyKey: '' } });
   const replay = await enqueue(input);
   const expiredOperation = { id: 'v1.1000.abcdefghijklmnop', expiresAtMs: 1000n };
   const expired = await dequeue({ operation: expiredOperation, maxMessages: 1, visibilityTimeoutMs: 100n });
-  return capabilities.tag + ':' + capabilities.val.batchSize + ':' + unknown.tag + ':' + replay.tag + ':' + replay.val.messageId + ':' + expired.tag + ':' + expired.val.id;
+  return invalid.tag + ':' + capabilities.tag + ':' + capabilities.val.batchSize + ':' + unknown.tag + ':' + invalidRetry.tag + ':' + replay.tag + ':' + replay.val.messageId + ':' + expired.tag + ':' + expired.val.id;
 }`;
 		const binaryPath = join(dir, "probe.wasm");
 		const builder = join(dir, "build.mjs");
@@ -75,7 +77,7 @@ const provider = {
 const port = createDurableQueueWitHost(provider, { limits, maxInFlight: 4, timeoutMs: 1000, now: () => 1999999999500, authorize: () => true });
 const app = await instantiate(async (name) => WebAssembly.compile(await readFile(new URL('./compiled/' + name, import.meta.url))), { ${JSON.stringify(queueInterface)}: port, 'hobo:queue/queue': port });
 const result = await app.run();
-if (result !== 'available:100:unknown:committed:message-1:expired:v1.1000.abcdefghijklmnop' || attempts !== 2) throw new Error('unexpected queue response: ' + result);
+if (result !== 'invalid-request:available:100:unknown:invalid-request:committed:message-1:expired:v1.1000.abcdefghijklmnop' || attempts !== 2) throw new Error('unexpected queue response: ' + result);
 console.log('queue-component-ok');
 `,
 		);

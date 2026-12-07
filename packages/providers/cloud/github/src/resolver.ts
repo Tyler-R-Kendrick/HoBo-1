@@ -59,6 +59,14 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import {
+	isJsonArray,
+	isJsonBoolean,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+} from "@hobo/core/json-value";
 import {
 	GITHUB_API_VERSION,
 	GITHUB_MAX_RESPONSE_BYTES,
@@ -76,15 +84,6 @@ import {
 	unparseable,
 	unsupported,
 } from "./errors.js";
-import {
-	isJsonArray,
-	isJsonBoolean,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import {
 	loadSiteContent,
 	parseSha256Digest,

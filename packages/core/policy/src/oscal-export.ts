@@ -8,11 +8,11 @@
  */
 
 import { createHash } from "node:crypto";
+import { isJsonObject } from "@hobo/core/json";
 import type {
 	ControlCoverageReport,
 	ControlEvidencePack,
 } from "./control-evidence-pack.js";
-import { isJsonObject } from "./json.js";
 
 // public-contract: OSCAL model version the boundary emitter vocabulary targets.
 export const OSCAL_VERSION = "1.1.2";

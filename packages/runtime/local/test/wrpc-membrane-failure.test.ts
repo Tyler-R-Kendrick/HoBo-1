@@ -3,6 +3,7 @@ import {
 	parseInterfaceId,
 	parseWireVersion,
 } from "@hobo/core";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	AmbiguousCommitError,
@@ -14,7 +15,6 @@ import {
 	MembraneBackpressureError,
 	type RuntimeMembraneError,
 } from "../src/index.js";
-import { isJsonString, type JsonValue } from "../src/json.js";
 
 const KV = parseInterfaceId("wasi:keyvalue/store@0.2.0");
 const FUTURE_DEADLINE = "2999-01-01T00:00:00.000Z";

@@ -3,7 +3,7 @@
 The hermetic runner is built in two steps:
 
 1. **Base** — `base/Dockerfile` (Debian digest pin, `system-packages.txt`, Docker CLI, pinned GitHub Actions runner bundle, Playwright's pinned Chromium headless shell under `/opt/pw-browsers` with `PLAYWRIGHT_BROWSERS_PATH`, UID 1000). A Playwright bump that changes the `chromium-headless-shell` revision in `playwright-core/browsers.json` fails `scripts/test/ci-runner-image-contract.test.ts` until `CI_RUNNER_PLAYWRIGHT_CHROMIUM` and the Dockerfile ARGs move with it.
-2. **Toolchain** — locked `mise install` plus `mise --locked oci build` from repo-root `mise.toml` / `mise.lock` (one OCI layer per tool), so every configured tool is installed from a lockfile URL and verified against its checksum.
+2. **Toolchain** — locked `mise install` plus `mise --locked oci build --no-mise` (the pinned mise binary is already in the base image, staged from the host by `build.sh`) from repo-root `mise.toml` / `mise.lock` (one OCI layer per tool), so every configured tool is installed from a lockfile URL and verified against its checksum.
 
 Shellcheck is pinned at 0.10.0 in `mise.toml` and locked for every supported platform in `mise.lock`. The runner image contract requires every toolchain entry to have checksums and URLs for the same complete platform set.
 

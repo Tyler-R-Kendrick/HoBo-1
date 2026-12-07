@@ -1,3 +1,4 @@
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	api,
@@ -23,7 +24,6 @@ import {
 	web,
 	websocket,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import { secretRef } from "../src/secret-ref.js";
 
 interface CatalogHandleBag {
@@ -45,12 +45,12 @@ const expectedCatalog = [
 	{ factory: "api", portRef: ["wasi:http", "hobo:http"], verbs: [] },
 	{
 		factory: "kv",
-		portRef: ["wasi:keyvalue"],
+		portRef: ["hobo:keyvalue"],
 		verbs: ["get", "set", "delete"],
 	},
 	{
 		factory: "bucket",
-		portRef: ["wasi:blobstore", "hobo:blob-events"],
+		portRef: ["hobo:blobstore", "hobo:blob-events"],
 		verbs: ["read", "write", "delete"],
 	},
 	{ factory: "queue", portRef: ["hobo:queue"], verbs: ["enqueue", "dequeue"] },

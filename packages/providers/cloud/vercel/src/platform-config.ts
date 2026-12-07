@@ -1,9 +1,5 @@
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "./json.js";
+import { isJsonString, type JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 
 export type VercelPlannedResource = Readonly<{
 	name: string;

@@ -19,7 +19,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsrs -p tsconfig.json",
     "checks": "node dist/check-cli.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "biome check .",

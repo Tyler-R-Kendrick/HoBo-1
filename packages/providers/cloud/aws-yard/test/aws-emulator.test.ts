@@ -81,6 +81,7 @@ import {
 	awsDynamoKvBindleMappers,
 	withAwsDynamoKv,
 } from "../src/aws-kv-mapper.js";
+import { createAwsKvWitHost } from "../src/aws-kv-wit.js";
 import { createAwsNotificationPublisher } from "../src/aws-notification.js";
 import {
 	awsSnsNotificationMappers,
@@ -96,6 +97,7 @@ import {
 } from "../src/aws-queue-mapper.js";
 import { createAwsS3Store } from "../src/aws-s3.js";
 import { awsS3BindleMappers, withAwsS3 } from "../src/aws-s3-mapper.js";
+import { createAwsS3WitHost } from "../src/aws-s3-wit.js";
 import {
 	type AwsSecretStore,
 	createAwsSecretStore,
@@ -483,6 +485,22 @@ describe("mapped Alchemy AWS resources in emulators", () => {
 		expect(await objectStore.read(object.name)).toEqual(object);
 		await objectStore.delete(object.name);
 		expect(await objectStore.read(object.name)).toBeUndefined();
+		const wit = createAwsS3WitHost(objectStore);
+		expect(await wit.write({ ...object, size: BigInt(object.size) })).toEqual({
+			tag: "ok",
+		});
+		expect(await wit.read(object.name)).toEqual({
+			tag: "ok",
+			val: { ...object, size: BigInt(object.size) },
+		});
+		expect(
+			await wit.write({
+				...object,
+				size: BigInt(object.size),
+				digest: `sha256:${"0".repeat(64)}`,
+			}),
+		).toEqual({ tag: "denied", val: "invalid-argument" });
+		expect(await wit.delete(object.name)).toEqual({ tag: "ok" });
 	});
 
 	it("maps a web app and bucket and routes its bound operations through Vercel Labs AWS emulator", async () => {
@@ -1207,6 +1225,26 @@ describe("mapped Alchemy AWS resources in emulators", () => {
 				body,
 			};
 			expect(await store.read(object.name)).toBeUndefined();
+			const wit = createAwsS3WitHost(store);
+			expect(await wit.write({ ...object, size: BigInt(object.size) })).toEqual(
+				{ tag: "ok" },
+			);
+			expect(await wit.read(object.name)).toEqual({
+				tag: "ok",
+				val: { ...object, size: BigInt(object.size) },
+			});
+			expect(await wit.read("tenant-b/object")).toEqual({
+				tag: "denied",
+				val: "forbidden",
+			});
+			expect(
+				await wit.write({
+					...object,
+					size: BigInt(object.size),
+					digest: `sha256:${"0".repeat(64)}`,
+				}),
+			).toEqual({ tag: "denied", val: "invalid-argument" });
+			expect(await wit.delete(object.name)).toEqual({ tag: "ok" });
 			await store.write(object);
 			expect(await store.read(object.name)).toEqual(object);
 			const emptyBody = new Uint8Array();
@@ -1251,13 +1289,51 @@ describe("mapped Alchemy AWS resources in emulators", () => {
 					connect: { ca, servername: "localhost" },
 				}),
 			);
-			const { queue } = await mappedResources();
+			const { queue } = await mappedResources(
+				false,
+				false,
+				false,
+				false,
+				`jobs${randomUUID().replaceAll("-", "")}`,
+			);
 			const first = await precreateQueue(queue, layer);
 			const second = await precreateQueue(queue, layer);
 			expect(first.queueArn).toBe(
 				`arn:aws:sqs:us-east-1:000000000000:${first.queueName}`,
 			);
 			expect(second.queueName).toBe(first.queueName);
+			const other = await precreateQueue(
+				(
+					await mappedResources(
+						false,
+						false,
+						false,
+						false,
+						`other${randomUUID().replaceAll("-", "")}`,
+					)
+				).queue,
+				layer,
+			);
+			const body = `queue-route:${randomUUID()}`;
+			await Effect.runPromise(
+				SQS.sendMessage({ QueueUrl: first.queueUrl, MessageBody: body }).pipe(
+					Effect.provide(layer),
+				) as Effect.Effect<unknown, unknown, never>,
+			);
+			const receive = (queueUrl: string) =>
+				Effect.runPromise(
+					SQS.receiveMessage({ QueueUrl: queueUrl }).pipe(
+						Effect.provide(layer),
+					) as Effect.Effect<
+						{ Messages?: { Body?: string }[] },
+						unknown,
+						never
+					>,
+				);
+			expect((await receive(other.queueUrl)).Messages ?? []).toEqual([]);
+			expect((await receive(first.queueUrl)).Messages).toMatchObject([
+				{ Body: body },
+			]);
 		},
 	);
 	moto(
@@ -2146,6 +2222,15 @@ describe("mapped Alchemy AWS resources in emulators", () => {
 				layer,
 			});
 			expect(await store.get("user:1")).toBeUndefined();
+			const wit = createAwsKvWitHost(store);
+			expect(await wit.set("user:1", new Uint8Array([4, 5]))).toEqual({
+				tag: "ok",
+			});
+			expect(await wit.get("user:1")).toEqual({
+				tag: "ok",
+				val: new Uint8Array([4, 5]),
+			});
+			expect(await wit.delete("user:1")).toEqual({ tag: "ok" });
 			await store.set({ key: "user:1", value: new Uint8Array([0, 255, 7]) });
 			expect(await store.exists("user:1")).toBe(true);
 			expect(await store.get("user:1")).toEqual(new Uint8Array([0, 255, 7]));
@@ -2761,11 +2846,13 @@ describe("mapped Alchemy AWS resources in emulators", () => {
 			});
 			const handler = (context?: BindleRuntimeContext) => async () => {
 				const resources = awsHttpBindings(context);
-				const value = await resources.kv("sessions").get("app-key");
-				const object = await resources.bucket("objects").read("app-object");
+				const value = await resources.kvWit("sessions").get("app-key");
+				if (value.tag !== "ok") throw new Error("key-value read denied");
+				const object = await resources.bucketWit("objects").read("app-object");
+				if (object.tag !== "ok") throw new Error("bucket read denied");
 				return Response.json({
-					value: [...(value ?? [])],
-					body: [...(object?.body ?? [])],
+					value: [...(value.val ?? [])],
+					body: [...(object.val?.body ?? [])],
 				});
 			};
 			const neutral = bindle("shop", (b) => {

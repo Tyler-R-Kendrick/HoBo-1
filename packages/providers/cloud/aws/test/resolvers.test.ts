@@ -31,8 +31,13 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	AWS_DEFAULT_BINDINGS,
 	AWS_DYNAMODB_PRODUCT_ID,
@@ -47,14 +52,6 @@ import {
 	awsResolverRegistry,
 	guardedAwsTransport,
 } from "../src/index.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const REGION = "us-east-1";
 const ACCOUNT = "123456789012";

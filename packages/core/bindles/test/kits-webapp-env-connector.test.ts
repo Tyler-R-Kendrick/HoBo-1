@@ -17,6 +17,8 @@
  * or an empty one, has to be rejected rather than carried into an annotation
  * that would send a build looking for a directory nobody named.
  */
+
+import type { JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	APP_KIT_KINDS,
@@ -28,7 +30,6 @@ import {
 } from "../src/app-kits.js";
 import { connectorDefinition, defineConnector } from "../src/connector.js";
 import { env } from "../src/env.js";
-import type { JsonValue } from "../src/json.js";
 import { secretRef } from "../src/secret-ref.js";
 import {
 	isWebAppAnnotation,

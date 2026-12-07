@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1142,66 +1141,30 @@ describe("PR batch routing", () => {
 		}
 	});
 
-	it("stops the action rather than silently selecting Ubuntu if batch routing fails", () => {
-		const action = readFileSync(
-			join(root, ".github/actions/route-runner/action.yml"),
-			"utf8",
-		).split("\n");
-		const start = action.indexOf("    - id: route");
-		const run = action.indexOf("      run: |", start);
-		const body: string[] = [];
-		for (const line of action.slice(run + 1)) {
-			if (line.trim() && !line.startsWith("        ")) break;
-			body.push(line.slice(8));
-		}
-		const script = body
-			.join("\n")
-			.replace(/^route='\$\{\{.*\}\}'$/m, "route='auto'")
-			.replace(/^include_own_run='\$\{\{.*\}\}'$/m, "include_own_run='false'")
-			.replace(/^attested='\$\{\{.*\}\}'$/m, "attested='false'");
-		const dir = mkdtempSync(join(tmpdir(), "pr-batch-route-"));
-		try {
-			const output = join(dir, "output");
-			writeFileSync(output, "");
-			for (const event of ["pull_request", "merge_group"])
-				for (const workflow of ["hobo-ci.yml", "release-hobo.yml"]) {
-					const result = spawnSync("bash", ["-c", script], {
-						cwd: dir,
-						encoding: "utf8",
-						env: {
-							PATH: process.env.PATH ?? "",
-							GITHUB_OUTPUT: output,
-							GITHUB_EVENT_NAME: event,
-							GITHUB_WORKFLOW_REF: `Hobo-Labs/HoBo/.github/workflows/${workflow}@refs/pull/1/merge`,
-						},
-					});
-					assert.notEqual(result.status, 0);
-					assert.doesNotMatch(readFileSync(output, "utf8"), /runner=/u);
-					assert.match(result.stdout, /refusing dispatch/u);
-				}
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
 	it("prevents routed jobs with always-style conditions from starting after route failure", () => {
 		const workflow = readFileSync(
 			join(root, ".github/workflows/hobo-ci.yml"),
 			"utf8",
 		);
-		for (const job of [
-			"ci-deps-image",
-			"pr_gate_plan",
-			"pr_gate_validation",
-			"workspace_tests",
-			"pr_affected",
-			"scripts-tests",
-		]) {
+		for (const job of ["lanes", "lanes-privileged"]) {
 			const body =
-				workflow.split(`  ${job}:`)[1]?.split(/\n {2}[A-Za-z0-9_-]+:/u)[0] ??
-				"";
-			assert.match(body, /needs\.route\.result == 'success'/u, job);
+				workflow
+					.split(`\n  ${job}:\n`)[1]
+					?.split(/\n {2}[A-Za-z0-9_-]+:\n/u)[0] ?? "";
+			assert.match(
+				body,
+				/^ {4}if: \$\{\{ !cancelled\(\) && needs\.route\.result == 'success' && /mu,
+				job,
+			);
 		}
+		const gate =
+			workflow
+				.split("\n  pr-gate:\n")[1]
+				?.split(/\n {2}[A-Za-z0-9_-]+:\n/u)[0] ?? "";
+		assert.match(
+			gate,
+			/\[ "\$ROUTE_RESULT" = "success" \] \|\| \{[^}]*exit 1; \}/u,
+		);
 	});
 
 	it("checks out the exact workflow bytes for both batch scopes", () => {

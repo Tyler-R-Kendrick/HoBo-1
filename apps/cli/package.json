@@ -5,7 +5,7 @@
 	"description": "HoBo composition-root app: wires the default LOCAL/MOCKED runtimes so the composed `hobo` binary runs the cloud verbs (collect/plan/up/down/dev) end to end without shell stubs.",
 	"type": "module",
 	"bin": {
-		"hobo": "./dist/bin/hobo.js",
+		"hobo": "./dist/bin/hobo-launcher.js",
 		"hobo-mcp": "./dist/bin/hobo-mcp.js"
 	},
 	"files": [
@@ -134,12 +134,11 @@
 		"alchemy": "2.0.0-beta.87",
 		"better-auth": "^1.7.5",
 		"effect": "4.1.4",
-		"esbuild": "^0.25.0",
+		"esbuild": "0.28.1",
 		"kysely": "^0.29.4",
 		"tar-stream": "3.1.7",
-		"tsx": "4.22.4",
-		"typescript": "^5.9.3",
-		"typescript-patterns": "npm:typescript@6.0.3",
+		"tsx": "^4.23.15",
+		"typescript": "^6.0.3",
 		"zod": "^4.1.13",
 		"@hobo/secrets-locators": "workspace:*",
 		"@hobo/cloud-defaults": "workspace:*",
@@ -148,6 +147,7 @@
 		"@hobo/identity-better-auth": "workspace:*"
 	},
 	"devDependencies": {
+		"@anthropic-ai/claude-agent-sdk": "0.3.337",
 		"@antithesishq/bombadil": "0.7.10",
 		"@hobo/agent-skills": "workspace:*",
 		"@hobo/ci-agent": "workspace:*",
@@ -167,7 +167,7 @@
 		"undici": "7.29.0"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.types.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",

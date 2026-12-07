@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { isJsonObject, type JsonBag, type JsonValue } from "../json.js";
+import type { JsonValue } from "@hobo/core";
+import { isJsonObject, type JsonBag } from "@hobo/core/json";
 import type { BuildArtifact, BuildManifest, TargetRuntime } from "./parse.js";
 import { BUILD_MANIFEST_SCHEMA } from "./parse.js";
 

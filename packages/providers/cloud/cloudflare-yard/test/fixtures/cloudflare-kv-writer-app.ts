@@ -8,9 +8,10 @@ import {
 } from "../../src/cloudflare-runtime.js";
 
 export const entrypoint = (context?: BindleRuntimeContext) => async () => {
-	await cloudflareBindings(context)
-		.kv("cache")
-		.set({ key: "greeting", value: new TextEncoder().encode("written") });
+	const result = await cloudflareBindings(context)
+		.kvWit("cache")
+		.set("greeting", new TextEncoder().encode("written"));
+	if (result.tag !== "ok") return new Response(result.tag, { status: 503 });
 	return new Response("ok");
 };
 

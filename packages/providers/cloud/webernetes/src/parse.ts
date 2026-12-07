@@ -12,15 +12,13 @@
  * `data-models/provider_webernetes.cue` carries the invariants enforced below.
  */
 
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 
-export type { JsonObject, JsonValue } from "./json.js";
+export type {
+	JsonObject,
+	JsonValue,
+} from "@hobo/core/json";
 
 export type WebernetesPortKind = "compute" | "kv" | "queue";
 

@@ -1,9 +1,6 @@
 name: Actions lock
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-  merge_group:
   push:
     branches: [main]
     paths:
@@ -32,13 +29,18 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
     with:
-      github: ubuntu-24.04
+      blacksmith: blacksmith-2vcpu-ubuntu-2404
+      depot: depot-ubuntu-24.04
+      starsling: starsling-ubuntu-24.04-2
+      latchkey: latchkey-small
+      groundbox: groundbox-2vcpu
+      github: ubuntu-latest
 
   actions-lock:
-    needs: relay-actions-lock
     name: actions lock
-    if: ${{ !cancelled() && needs.relay-actions-lock.result != 'skipped' }}
-    runs-on: ${{ needs.relay-actions-lock.result == 'success' && needs.relay-actions-lock.outputs.runner || 'ubuntu-24.04' }}
+    needs: [relay-actions-lock]
+    if: ${{ !cancelled() && needs.relay-actions-lock.result == 'success' }}
+    runs-on: ${{ needs.relay-actions-lock.outputs.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

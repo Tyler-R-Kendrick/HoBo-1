@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { JsonObject } from "@hobo/core/json";
 import { test } from "vitest";
 import {
 	canonicalJson,
@@ -9,7 +10,6 @@ import {
 	decidePlacement,
 	replayDispatchDecision,
 } from "../src/dispatcher.js";
-import type { JsonObject } from "../src/json.js";
 
 const LEDGER_DIGEST =
 	"sha256:1111111111111111111111111111111111111111111111111111111111111111";

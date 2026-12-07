@@ -7,7 +7,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-
+import { cloneAsJson, type JsonBag, type JsonObject } from "@hobo/core/json";
 import type {
 	DestroyResult,
 	RefreshResult,
@@ -18,7 +18,6 @@ import {
 	outputsToBindings,
 	PINNED_PULUMI_AUTOMATION_VERSION,
 } from "./iac-pulumi-automation-adapter.js";
-import { cloneAsJson, type JsonBag, type JsonObject } from "./json.js";
 import {
 	PULUMI_CLI_MISSING,
 	PulumiEngineUnavailableError,

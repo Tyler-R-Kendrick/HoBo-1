@@ -1,11 +1,6 @@
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { reject } from "./errors.js";
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import type { NpmTarball } from "./tarball.js";
 
 const SIGSTORE_MEDIA_TYPE =

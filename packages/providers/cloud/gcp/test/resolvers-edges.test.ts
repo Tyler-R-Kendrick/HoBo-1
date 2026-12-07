@@ -37,6 +37,7 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, type ResolveOutcome } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	GCP_CLOUD_RUN_PRODUCT_ID,
@@ -47,7 +48,6 @@ import {
 	gcpResolverRegistry,
 	redactGcpText,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 type Rec = JsonObject;
 type ResolverProbe =

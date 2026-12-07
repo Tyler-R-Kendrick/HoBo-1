@@ -1,10 +1,10 @@
-import { must } from "@hobo/core/total-access";
 import {
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "../json.js";
+} from "@hobo/core/json";
+import { must } from "@hobo/core/total-access";
 import { YARD_EVENTS, type YardEvent } from "./events.js";
 import {
 	type ContentHash,

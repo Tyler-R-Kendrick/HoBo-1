@@ -10,13 +10,9 @@ import {
 	ResolverError,
 	type ResourceResolver,
 } from "@hobo/core";
+import { parseJsonObject, parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import { parseSecretRef } from "@hobo/secrets-locators";
-import {
-	isJsonArray,
-	isJsonObject,
-	parseJsonObject,
-	parseJsonValue,
-} from "./json.js";
 import type { VercelResolverOptions } from "./resolvers.js";
 
 // public-contract: versioned attach-only Vercel Sandbox host product identifier.

@@ -2,9 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createTerraformAdapter,
 	createTerraformCliEngine,
@@ -16,7 +15,6 @@ import {
 	TERRAFORM_UNSUPPORTED_RESOURCE,
 	TerraformEngineUnavailableError,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 // HOBO-717: the REAL binary lane. Pure renderers and the plan-JSON parser are
 // tested offline; binary-gated tests run the full real conformance smoke over

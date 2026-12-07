@@ -9,6 +9,7 @@ import {
 	toJson,
 	toJsonString,
 } from "@bufbuild/protobuf";
+import { isJsonString } from "@hobo/core/json";
 import { stableHash } from "@hobo/economics-pricing";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -27,7 +28,6 @@ import {
 	type IacPricedSettlementTrust,
 	ProviderAccountExposureSchema,
 } from "../src/index.js";
-import { isJsonString } from "../src/json.js";
 
 const now = "2026-01-02T00:00:00Z";
 const end = "2026-01-31T00:00:00Z";

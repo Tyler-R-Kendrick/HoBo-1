@@ -12,7 +12,7 @@ import {
 	isJsonObject,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import { createMeteredBillingPlane } from "./metering.js";
 
 import type {

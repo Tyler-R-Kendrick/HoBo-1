@@ -15,12 +15,12 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { create } from "@bufbuild/protobuf";
+import { isJsonString } from "@hobo/core/json";
 import {
 	normalizePath,
 	normalizeText,
 	textDigest,
 } from "ts-autocode-grounding";
-import { isJsonString } from "../json.js";
 import {
 	type CodegenArtifact,
 	CodegenError,

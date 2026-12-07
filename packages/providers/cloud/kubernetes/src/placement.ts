@@ -1,11 +1,11 @@
-import { KubernetesProviderError } from "./errors.js";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
 	type JsonObject,
 	type StringBag,
-} from "./json.js";
+} from "@hobo/core/json";
+import { KubernetesProviderError } from "./errors.js";
 
 const DNS_1123_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/u;
 

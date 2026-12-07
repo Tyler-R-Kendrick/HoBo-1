@@ -1,21 +1,22 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-
 import {
-	LOCAL_DEFINITIONS,
-	LOCAL_ENGINE_GAPS,
-	LOCAL_PROVIDER_ID,
-} from "../src/index.js";
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
+} from "@hobo/core/json-value";
+import { describe, expect, it } from "vitest";
+import {
+	LOCAL_DEFINITIONS,
+	LOCAL_ENGINE_GAPS,
+	LOCAL_PROVIDER_ID,
+} from "../src/index.js";
 
 type PactInteraction = {
 	readonly description: string;

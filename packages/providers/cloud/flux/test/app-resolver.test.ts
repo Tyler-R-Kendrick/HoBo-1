@@ -13,6 +13,7 @@ import {
 	ResolverError,
 	type TransportRequest,
 } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
 import {
 	FLUX_API_ORIGIN,
@@ -26,7 +27,6 @@ import {
 	fluxResolverRegistry,
 	type ResolverMetricPoint,
 } from "../src/index.js";
-import type { JsonObject, JsonValue } from "../src/json.js";
 import { cueVet } from "./support/cue-vet.js";
 import { describeResolverConformance } from "./support/resolver-conformance.js";
 

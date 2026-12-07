@@ -6,6 +6,7 @@ import type {
 	PrincipalRef,
 } from "@hobo/core";
 import { emit } from "@hobo/core";
+import { isJsonObject, isJsonString } from "@hobo/core/json";
 import {
 	CLOUD_EVENTS,
 	execDiff,
@@ -27,7 +28,6 @@ import {
 	type IacProgram,
 	iacExecutionId,
 } from "../executor/executor.js";
-import { isJsonObject, isJsonString } from "../json.js";
 import type { ResourcePlan } from "../plan-types.js";
 import { currentFenceToken } from "../store/index.js";
 import {

@@ -36,7 +36,8 @@ Use git as the source of truth for state, ownership, and history.
    squash merge does not preserve the original commits as ancestors. Keep uncertain work open.
 6. Open or update **one** PR per workstream (multi-layer work: one PR for the top of the stack
    against `main`, not a PR per layer). Review and validate locally while it is a draft; mark it
-   ready for GitHub Actions, and return it to draft to fix a failed gate on the same branch.
+   ready for GitHub Actions, and keep it ready: fix a failed gate by pushing to the same branch,
+   never by converting it back to draft (see the pull request rules at the start of `AGENTS.md`).
 7. Request squash merge (`gh pr merge <n> --squash --auto`, or the merge queue configured for
    squash) only when mergeability and required checks are clean. Never rebase-merge. Stacked work
    lands as one unit through the top PR — see the `sdlc` skill stack closeout.

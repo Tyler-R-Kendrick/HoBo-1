@@ -3239,7 +3239,11 @@
 				"WitnessData",
 				"WitnessWithoutData",
 				"WitnessWithoutQueue",
-				"WitnessWithoutTopic"
+				"WitnessWithoutTopic",
+				"WitnessKv",
+				"WitnessWithoutKv",
+				"WitnessBucket",
+				"WitnessWithoutBucket"
 			]
 		},
 		{
@@ -3389,6 +3393,395 @@
 				"WitnessDenied",
 				"WitnessLateCommit",
 				"WitnessLostResponse"
+			]
+		},
+		{
+			"id": "rivet-kv-binding",
+			"module": "RivetKvBinding",
+			"tla": "packages/providers/iac/alchemy-rivet/model/RivetKvBinding.tla",
+			"cfg": "packages/providers/iac/alchemy-rivet/model/RivetKvBinding.cfg",
+			"mutations": [
+				{
+					"label": "RivetKvMutation0",
+					"invariant": "MappingRequiresAttestation",
+					"edits": [
+						{
+							"find": "/\\ phase = \"new\" /\\ Valid",
+							"replace": "/\\ phase = \"new\""
+						}
+					]
+				},
+				{
+					"label": "RivetKvMutation1",
+					"invariant": "DispatchRequiresGrant",
+					"edits": [
+						{
+							"find": "/\\ ~dispatched /\\ grant /\\ authority",
+							"replace": "/\\ ~dispatched /\\ grant"
+						}
+					]
+				},
+				{
+					"label": "RivetKvMutation2",
+					"invariant": "DisclosureRequiresAuthority",
+					"edits": [
+						{
+							"find": "/\\ result = \"pending\" /\\ authority",
+							"replace": "/\\ result = \"pending\""
+						}
+					]
+				},
+				{
+					"label": "RivetKvMutation3",
+					"invariant": "TypeOK",
+					"edits": [
+						{
+							"find": "/\\ authoritySlots < 2",
+							"replace": "/\\ authoritySlots < 3"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessSuccess",
+				"WitnessRevokedCommit",
+				"WitnessQuarantine"
+			]
+		},
+		{
+			"id": "bindle-bucket-objects",
+			"module": "BindleBucketObjects",
+			"tla": "packages/runtime/core/model/BindleBucketObjects.tla",
+			"cfg": "packages/runtime/core/model/BindleBucketObjects.cfg",
+			"mutations": [
+				{
+					"label": "BindleBucketCollisionMutation",
+					"invariant": "BucketIsolation",
+					"edits": [
+						{
+							"find": "Slot(b, n) == <<b, n>>",
+							"replace": "Slot(b, n) == <<\"images\", n>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessRead"
+			]
+		},
+		{
+			"id": "bindle-kv-grants",
+			"module": "BindleKvGrants",
+			"tla": "packages/runtime/core/model/BindleKvGrants.tla",
+			"cfg": "packages/runtime/core/model/BindleKvGrants.cfg",
+			"mutations": [
+				{
+					"label": "BindleKvGrantsMutation0",
+					"invariant": "NoUndeclaredStore",
+					"edits": [
+						{
+							"find": "IF store \\in edges THEN declared[store] ELSE {}",
+							"replace": "declared[store]"
+						}
+					]
+				},
+				{
+					"label": "BindleKvGrantsMutation1",
+					"invariant": "NoBroadenedGrant",
+					"edits": [
+						{
+							"find": "IF store \\in edges THEN declared[store] ELSE {}",
+							"replace": "IF store \\in edges THEN Verbs ELSE {}"
+						}
+					]
+				},
+				{
+					"label": "BindleKvGrantsMutation2",
+					"invariant": "CompleteCapture",
+					"edits": [
+						{
+							"find": "IF store \\in edges THEN declared[store] ELSE {}",
+							"replace": "{}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessCapture"
+			]
+		},
+		{
+			"id": "bindle-kv-scope",
+			"module": "BindleKvScope",
+			"tla": "packages/runtime/core/model/BindleKvScope.tla",
+			"cfg": "packages/runtime/core/model/BindleKvScope.cfg",
+			"mutations": [
+				{
+					"label": "BindleKvScopeCapacityMutation",
+					"invariant": "RetainsCapacity",
+					"edits": [
+						{
+							"find": "/\\ timedOut' = TRUE",
+							"replace": "/\\ timedOut' = TRUE /\\ occupied' = FALSE"
+						},
+						{
+							"find": "<<grant, active, dispatched, occupied, settled, disclosed, quarantined>>",
+							"replace": "<<grant, active, dispatched, settled, disclosed, quarantined>>"
+						}
+					]
+				},
+				{
+					"label": "BindleKvScopeMutation0",
+					"invariant": "OnlyGranted",
+					"edits": [
+						{
+							"find": "/\\ active /\\ op \\in grant",
+							"replace": "/\\ active"
+						}
+					]
+				},
+				{
+					"label": "BindleKvScopeMutation1",
+					"invariant": "UncertainMutation",
+					"edits": [
+						{
+							"find": "/\\ outcome' = IF dispatched = \"get\" THEN \"unavailable\" ELSE \"unknown\"",
+							"replace": "/\\ outcome' = \"unavailable\""
+						}
+					]
+				},
+				{
+					"label": "BindleKvScopeMutation2",
+					"invariant": "DisclosureAfterDispatch",
+					"edits": [
+						{
+							"find": "disclosed' = active /\\ ~timedOut",
+							"replace": "disclosed' = active"
+						}
+					]
+				},
+				{
+					"label": "BindleKvScopeMutation3",
+					"invariant": "QuarantineRetainsCapacity",
+					"edits": [
+						{
+							"find": "Settle == /\\ occupied /\\ ~settled /\\ ~quarantined",
+							"replace": "Settle == /\\ occupied /\\ ~settled"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessTimeout",
+				"WitnessDisclosure",
+				"WitnessQuarantine"
+			]
+		},
+		{
+			"id": "bindle-kv-startup",
+			"module": "BindleKvStartup",
+			"tla": "packages/runtime/core/model/BindleKvStartup.tla",
+			"cfg": "packages/runtime/core/model/BindleKvStartup.cfg",
+			"mutations": [
+				{
+					"label": "BindleKvStartupFenceMutation",
+					"invariant": "FailureFences",
+					"edits": [
+						{
+							"find": "Fail == /\\ start = \"pending\" /\\ start' = \"unknown\" /\\ active' = FALSE",
+							"replace": "Fail == /\\ start = \"pending\" /\\ start' = \"unknown\" /\\ active' = TRUE"
+						}
+					]
+				},
+				{
+					"label": "BindleKvStartupUnarmedMutation",
+					"invariant": "NoUnarmedStart",
+					"edits": [
+						{
+							"find": "Invoke == /\\ start = \"pending\"",
+							"replace": "Invoke == /\\ start \\in {\"arming\", \"pending\"}"
+						}
+					]
+				},
+				{
+					"label": "BindleKvStartupLateTimerMutation",
+					"invariant": "LateTimerPreservesHost",
+					"edits": [
+						{
+							"find": "/\\ lateFired' = TRUE",
+							"replace": "/\\ lateFired' = TRUE /\\ active' = FALSE"
+						},
+						{
+							"find": "<<start, active, occupied, dispatchedAfterFailure, disclosedAfterFailure, value, armed, invoked, revoked>>",
+							"replace": "<<start, occupied, dispatchedAfterFailure, disclosedAfterFailure, value, armed, invoked, revoked>>"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessLateTimer",
+				"WitnessArmFailure",
+				"WitnessStarted",
+				"WitnessFailure"
+			]
+		},
+		{
+			"id": "bindle-kv-timer",
+			"module": "BindleKvTimer",
+			"tla": "packages/runtime/core/model/BindleKvTimer.tla",
+			"cfg": "packages/runtime/core/model/BindleKvTimer.cfg",
+			"mutations": [
+				{
+					"label": "BindleKvTimerDispatchMutation",
+					"invariant": "PreflightSafe",
+					"edits": [
+						{
+							"find": "\nDispatch == /\\ phase = \"armed\"",
+							"replace": "\nDispatch == /\\ phase \\in {\"armed\", \"done\"}"
+						}
+					]
+				},
+				{
+					"label": "BindleKvTimerExpiredDispatchMutation",
+					"invariant": "PreflightSafe",
+					"edits": [
+						{
+							"find": "/\\ ~expired /\\ phase' = \"inflight\"",
+							"replace": "/\\ phase' = \"inflight\""
+						}
+					]
+				},
+				{
+					"label": "BindleKvTimerCapacityMutation",
+					"invariant": "TimeoutRetainsCapacity",
+					"edits": [
+						{
+							"find": "/\\ timedOut' = TRUE",
+							"replace": "/\\ timedOut' = TRUE /\\ occupied' = FALSE"
+						},
+						{
+							"find": "<<operation, fault, dispatched, occupied, expired>>",
+							"replace": "<<operation, fault, dispatched, expired>>"
+						}
+					]
+				},
+				{
+					"label": "BindleKvTimerCancelMutation",
+					"invariant": "CancelSafe",
+					"edits": [
+						{
+							"find": "/\\ fault' = \"cancel\" /\\ occupied' = FALSE /\\ outcome' = \"ok\"",
+							"replace": "/\\ fault' = \"cancel\" /\\ occupied' = FALSE /\\ outcome' = \"unknown\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessSetupFailure",
+				"WitnessEarlyFire",
+				"WitnessArmExpired",
+				"WitnessCancelFailure",
+				"WitnessTimeout"
+			]
+		},
+		{
+			"id": "bindle-storage-startup",
+			"module": "BindleStorageStartup",
+			"tla": "packages/runtime/core/model/BindleStorageStartup.tla",
+			"cfg": "packages/runtime/core/model/BindleStorageStartup.cfg",
+			"mutations": [
+				{
+					"label": "BindleStorageStartupFenceMutation",
+					"invariant": "FailureFencesAll",
+					"edits": [
+						{
+							"find": "start' = \"unknown\" /\\ active' = {}",
+							"replace": "start' = \"unknown\" /\\ active' = selected"
+						}
+					]
+				},
+				{
+					"label": "BindleStorageStartupUnboundMutation",
+					"invariant": "PublishedOnlyBound",
+					"edits": [
+						{
+							"find": "/\\ occupied = {} /\\ requested = selected",
+							"replace": "/\\ occupied = {}"
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessStarted",
+				"WitnessFailure"
+			]
+		},
+		{
+			"id": "object-wit-outcome",
+			"module": "ObjectWitOutcome",
+			"tla": "packages/runtime/core/model/ObjectWitOutcome.tla",
+			"cfg": "packages/runtime/core/model/ObjectWitOutcome.cfg",
+			"mutations": [
+				{
+					"label": "ObjectWitFalseDenialMutation",
+					"invariant": "DenialBeforeDispatch",
+					"edits": [
+						{
+							"find": "IF op = \"read\" THEN \"unavailable\" ELSE \"unknown\"",
+							"replace": "IF op = \"read\" THEN \"unavailable\" ELSE \"denied\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessUnknownCommitted",
+				"WitnessReadUnavailable"
+			]
+		},
+		{
+			"id": "queue-input-outcome",
+			"module": "QueueInputOutcome",
+			"tla": "packages/runtime/core/model/QueueInputOutcome.tla",
+			"cfg": "packages/runtime/core/model/QueueInputOutcome.cfg",
+			"mutations": [
+				{
+					"label": "QueueInputFalseRejectionMutation",
+					"invariant": "NoFalseInvalid",
+					"edits": [
+						{
+							"find": "result' = \"unknown\"",
+							"replace": "result' = \"invalid-request\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessInvalid",
+				"WitnessUnknownCommitted",
+				"WitnessInvalidAfterPriorCommit"
+			]
+		},
+		{
+			"id": "topic-interface-outcome",
+			"module": "TopicInterfaceOutcome",
+			"tla": "packages/runtime/core/model/TopicInterfaceOutcome.tla",
+			"cfg": "packages/runtime/core/model/TopicInterfaceOutcome.cfg",
+			"mutations": [
+				{
+					"label": "TopicInterfaceFalseRejectionMutation",
+					"invariant": "NoFalseInvalid",
+					"edits": [
+						{
+							"find": "result' = \"unknown\"",
+							"replace": "result' = \"invalid-request\""
+						}
+					]
+				}
+			],
+			"witnesses": [
+				"WitnessUnavailable",
+				"WitnessUnknownCommitted",
+				"WitnessInvalidAfterPriorCommit"
 			]
 		}
 	]

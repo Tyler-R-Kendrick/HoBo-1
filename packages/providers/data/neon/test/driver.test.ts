@@ -1,5 +1,5 @@
+import { parseJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createInMemoryIdempotencyStore,
 	createNeonClient,
@@ -10,7 +10,6 @@ import {
 	type OwnershipProbePort,
 } from "../src/driver.js";
 import type { NeonProviderError } from "../src/errors.js";
-import { parseJsonObject } from "../src/json.js";
 import {
 	createStubCustody,
 	createStubTransport,

@@ -1,10 +1,10 @@
+import { isJsonString } from "@hobo/core/json";
 import {
 	CLI_STARTER_IDS,
 	type CliStarterId,
 	isCliStarterId,
 	resolveCliStarterId,
 } from "@hobo/patterns";
-import { isJsonString } from "../json.js";
 import { UsageError } from "../shell/errors.js";
 
 export { CLI_STARTER_IDS as VALID_TEMPLATES };

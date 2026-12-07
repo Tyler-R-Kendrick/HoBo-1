@@ -24,8 +24,8 @@ import {
 	tenantScopedConsumerGroup,
 	tenantScopedTopicName,
 } from "@hobo/core";
+import { cloneAsJson } from "@hobo/core/json";
 import type { DaprSidecarClient } from "./dapr-client.js";
-import { cloneAsJson } from "./json.js";
 import type { DaprRuntimeConfig } from "./types.js";
 
 export interface DaprMessagingOptions {

@@ -1,12 +1,11 @@
-import { githubAppInstallationRef } from "@hobo/secrets-locators/github-app";
-
+import type { JsonValue } from "@hobo/core/json";
 import {
 	isJsonArray,
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json-value";
+import { githubAppInstallationRef } from "@hobo/secrets-locators/github-app";
 
 // @hobo/runner-github — the REAL GitHub Actions REST client.
 //

@@ -1,8 +1,9 @@
 # Bounded R2 objects for JavaScript Workers
 
 This opt-in target view exposes bounded R2 object read, write and delete to a
-Bindle JavaScript Worker. It is not a WASI guest binding or a complete HoBo
-blobstore or blob-events implementation. It does not provide subscriptions,
+Bindle JavaScript Worker. It also exposes the async HoBo blobstore host for a
+component runtime supplied by the application; it does not itself instantiate
+components or implement the synchronous WASI blobstore or blob-events. It does not provide subscriptions,
 events, presigned URLs, object listing, ranges, multipart uploads, conditional
 writes, or atomic compare-and-set. The host must reject applications requiring
 those capabilities rather than accept them under this subset. In particular,
@@ -69,6 +70,11 @@ const proxySource = cloudflareR2ProxySource("image-catalog", "images", {
 A nonempty `.allow("read", "write", "delete")` subset grants exactly those
 verbs. A Worker uses `bucket(name).read(name)`, `.write(object)`, and
 `.delete(name)`; the latter two are unavailable without their explicit grants.
+`cloudflareBindings(context).bucketWit(name)` exposes the corresponding
+`hobo:blobstore/store@0.1.0` async host with explicit denied and unknown outcomes.
+The caller must verify the component and its imports and provide an execution
+runtime that supports async suspension; workerd support for this host alone
+does not establish that a component runtime is available.
 `read` returns `undefined` for a verified missing object or returns `{ name,
 contentType, digest, size, body }`. `body` is bytes, `size` is the byte length,
 and `digest` is the SHA-256 of the complete returned body, prefixed `sha256:`.

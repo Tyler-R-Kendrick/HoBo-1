@@ -15,6 +15,8 @@
  * for the other.
  */
 import assert from "node:assert/strict";
+import { parseJsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonString } from "@hobo/core/json-value";
 import {
 	createReferenceRedisStore,
 	type KvRedisExecutor,
@@ -26,13 +28,11 @@ import {
 	toStructuredCapabilities,
 } from "@hobo/data-kv";
 import { describe, it } from "vitest";
-
 import {
 	UPSTASH_CONFORMANCE_REF,
 	UPSTASH_STRUCTURED_CAPABILITIES,
 } from "../src/definition.js";
 import { isProviderError } from "../src/errors.js";
-import { isJsonArray, isJsonString, parseJsonValue } from "../src/json.js";
 import {
 	createUpstashRestExecutor,
 	parseRestReply,

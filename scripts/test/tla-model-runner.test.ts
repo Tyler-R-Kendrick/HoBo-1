@@ -129,7 +129,7 @@ describe("TLA+ model runner", () => {
 		);
 	});
 
-	it("lists every consolidated spec from specs/specs.json", () => {
+	it("lists every consolidated spec from specs/specs.json and partitions cleanly across shards", () => {
 		const result = spawnSync(
 			process.execPath,
 			[
@@ -141,12 +141,53 @@ describe("TLA+ model runner", () => {
 		);
 		assert.equal(result.status, 0, result.stderr);
 		const ids = result.stdout.trim().split("\n").filter(Boolean);
-		assert.equal(ids.length, 58);
+		assert.equal(ids.length, 68);
 		assert.ok(ids.includes("topic-policy"));
 		assert.ok(ids.includes("aws-static-schedule"));
 		assert.ok(ids.includes("catalog-pricing"));
 		assert.ok(ids.includes("bindle-composed-mapping"));
 		assert.ok(ids.includes("rivet-document-binding"));
+		assert.ok(ids.includes("rivet-kv-binding"));
+		assert.ok(ids.includes("bindle-kv-timer"));
+
+		const shard0 = spawnSync(
+			process.execPath,
+			[
+				"--experimental-strip-types",
+				"scripts/checks/run-tla-suite.mts",
+				"--list",
+				"--shard=0/2",
+			],
+			{ cwd: repoRoot, encoding: "utf8" },
+		);
+		const shard1 = spawnSync(
+			process.execPath,
+			[
+				"--experimental-strip-types",
+				"scripts/checks/run-tla-suite.mts",
+				"--list",
+				"--shard=1/2",
+			],
+			{ cwd: repoRoot, encoding: "utf8" },
+		);
+		assert.equal(shard0.status, 0, shard0.stderr);
+		assert.equal(shard1.status, 0, shard1.stderr);
+		const ids0 = shard0.stdout.trim().split("\n").filter(Boolean);
+		const ids1 = shard1.stdout.trim().split("\n").filter(Boolean);
+		assert.equal(ids0.length + ids1.length, 68);
+		assert.deepEqual(new Set([...ids0, ...ids1]), new Set(ids));
+
+		const outOfRange = spawnSync(
+			process.execPath,
+			[
+				"--experimental-strip-types",
+				"scripts/checks/run-tla-suite.mts",
+				"--list",
+				"--shard=2/2",
+			],
+			{ cwd: repoRoot, encoding: "utf8" },
+		);
+		assert.notEqual(outOfRange.status, 0);
 	});
 
 	it("validates manifest drift rules on repo and temp fixtures", () => {

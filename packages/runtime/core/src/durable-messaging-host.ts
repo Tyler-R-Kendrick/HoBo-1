@@ -13,6 +13,10 @@ import {
 	parseDurableMessagingOperation,
 } from "@hobo/core";
 import type * as Wit from "@hobo/runtime-wit/durable-messaging";
+import {
+	type AsyncComponentLifecycle,
+	registerAsyncComponentHost,
+} from "./bindle-async-component.js";
 import { synchronousResult } from "./synchronous-result.js";
 
 const intrinsicApply = Reflect.apply;
@@ -67,8 +71,9 @@ export type DurableMessagingWitHost = Pick<
 >;
 
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type -- SAFETY: this host boundary validates each untrusted value before it can enter a port or component. */
+class InvalidBoundaryValue extends TypeError {}
 const invalid = (): never => {
-	throw new TypeError("durable_messaging.invalid_boundary_value");
+	throw new InvalidBoundaryValue("durable_messaging.invalid_boundary_value");
 };
 
 function record(
@@ -232,12 +237,19 @@ async function mutation<T>(
 	run: (op: DurableMessagingOperation) => Promise<WitOutcome<T>>,
 	metadataCurrent: () => boolean,
 ): Promise<WitOutcome<T>> {
-	const op = requestOperation(value);
+	let op: DurableMessagingOperation;
+	try {
+		op = requestOperation(value);
+	} catch {
+		return { tag: "invalid-request" };
+	}
 	try {
 		const result = await run(op);
-		if (!metadataCurrent()) return invalid();
+		if (!metadataCurrent()) return { tag: "unknown", val: witOperation(op) };
 		return result;
-	} catch {
+	} catch (error) {
+		if (error instanceof InvalidBoundaryValue)
+			return { tag: "invalid-request" };
 		return { tag: "unknown", val: witOperation(op) };
 	}
 }
@@ -423,6 +435,7 @@ function rejection(value: unknown): DurableMessagingRejectionCode {
 }
 
 type WitOutcome<T> =
+	| { tag: "invalid-request" }
 	| { tag: "committed"; val: T }
 	| { tag: "rejected"; val: Wit.RejectionCode }
 	| { tag: "unknown"; val: Wit.Operation }
@@ -1376,18 +1389,32 @@ export function createDurableMessagingWitHost(
 			}),
 	};
 	const host: DurableMessagingWitHost = Object.freeze({
-		limits: () => {
-			if (lifecycle.unresolved)
-				return Promise.reject(new Error("durable_messaging.unauthorized"));
-			return bounded(async (alive) => {
-				if (!grant.active || !metadataCurrent() || !alive())
+		limits: async (): Promise<Wit.LimitsOutcome> => {
+			try {
+				if (lifecycle.unresolved)
 					throw new Error("durable_messaging.unauthorized");
-				return {
-					...bounds,
-					leaseMs: BigInt(bounds.leaseMs),
-					operationWindowMs: BigInt(bounds.operationWindowMs),
-				};
-			});
+				const value = await bounded(async (alive) => {
+					if (!grant.active || !metadataCurrent() || !alive())
+						throw new Error("durable_messaging.unauthorized");
+					return {
+						...bounds,
+						leaseMs: BigInt(bounds.leaseMs),
+						operationWindowMs: BigInt(bounds.operationWindowMs),
+					};
+				});
+				if (
+					!grant.active ||
+					!metadataCurrent() ||
+					!grant.active ||
+					lifecycle.unresolved ||
+					(lifecycle.startPending &&
+						performance.now() >= lifecycle.startDeadline)
+				)
+					return { tag: "unavailable" };
+				return { tag: "available", val: value };
+			} catch {
+				return { tag: "unavailable" };
+			}
 		},
 		ensureTopic: (input) =>
 			guardedMutation(input, async (op) => {
@@ -1660,6 +1687,32 @@ export function createDurableMessagingWitHost(
 		},
 	});
 	writePrivate(hostLifecycles, host, lifecycle);
+	const componentLifecycle: AsyncComponentLifecycle = {
+		available: () => !lifecycle.unresolved,
+		occupied: () => lifecycle.active !== 0,
+		fail: () => {
+			lifecycle.unresolved = true;
+		},
+		get starting() {
+			return lifecycle.startPending;
+		},
+		set starting(value) {
+			lifecycle.startPending = value;
+		},
+		get deadline() {
+			return lifecycle.startDeadline;
+		},
+		set deadline(value) {
+			lifecycle.startDeadline = value;
+		},
+		get unresolved() {
+			return lifecycle.unresolved;
+		},
+		set unresolved(value) {
+			lifecycle.unresolved = value;
+		},
+	};
+	registerAsyncComponentHost(host, componentLifecycle);
 	return host;
 }
 
@@ -2030,9 +2083,11 @@ async function provisionCompiledBindleTopics(
 		port,
 		hostConfig as DurableMessagingWitHostOptions,
 	);
-	let bounds: Awaited<ReturnType<DurableMessagingWitHost["limits"]>>;
+	let bounds: Wit.MessagingLimits;
 	try {
-		bounds = await host.limits();
+		const result = await host.limits();
+		if (result.tag !== "available") throw new Error("limits unavailable");
+		bounds = result.val;
 	} catch {
 		return Object.freeze({
 			status: "limits-unavailable",
@@ -2339,7 +2394,7 @@ export async function instantiateDurableMessagingAsync<T>(
 	});
 	let verified = false;
 	try {
-		verified = settings.verify(captured, host) === true;
+		verified = synchronousResult(settings.verify(captured, host)) === true;
 	} catch {}
 	if (!verified)
 		throw new Error("durable_messaging.async_component_unverified");

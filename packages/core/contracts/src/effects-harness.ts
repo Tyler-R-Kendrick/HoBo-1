@@ -1,3 +1,4 @@
+import type { JsonValue } from "@hobo/core/json";
 import { type BoundaryContract, effectiveEffects } from "./contract-ir.js";
 import {
 	createEffectTracer,
@@ -6,7 +7,6 @@ import {
 	type EffectSpec,
 	isPure,
 } from "./effects.js";
-import type { JsonValue } from "./json.js";
 import {
 	applyResilienceProfile,
 	type ResilienceFact,

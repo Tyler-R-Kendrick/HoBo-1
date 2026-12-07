@@ -676,6 +676,182 @@ describe("converge: copy from a source registry", () => {
 		).toBe(false);
 	});
 
+	it("restarts the upload when the registry does not serve upload status (GHCR 303)", async () => {
+		for (const unserved of [303, 307, 404, 405]) {
+			const fixture = image({ platform: "amd64", binary: true, size: 3500 });
+			const w = world();
+			seedImage(w, SOURCE, "ci/app", fixture);
+			let rejectedSession: string | undefined;
+			let statusReads = 0;
+			let restarts = 0;
+			const transport: HttpTransport = async (req) => {
+				if (
+					req.method === "PATCH" &&
+					rejectedSession === undefined &&
+					req.headers["content-range"] === "1000-1999"
+				) {
+					rejectedSession = req.url;
+					return { status: 416, headers: {}, body: "" };
+				}
+				if (req.method === "GET" && req.url === rejectedSession) {
+					statusReads++;
+					return {
+						status: unserved,
+						headers:
+							unserved === 303
+								? {
+										location:
+											"https://github.com/-/v2/packages/container/package/team%2Fapp",
+									}
+								: {},
+						body: "",
+					};
+				}
+				if (
+					rejectedSession !== undefined &&
+					req.method === "POST" &&
+					req.url.includes("/blobs/uploads/")
+				)
+					restarts++;
+				return w.transport(req);
+			};
+			const result = await resolverOf({ chunkBytes: 1000 }).reconcile(
+				request(fixture),
+				transport,
+			);
+			expect({ unserved, statusReads, restarts }).toEqual({
+				unserved,
+				statusReads: 1,
+				restarts: 1,
+			});
+			expect(result.outputs.ready).toBe(true);
+			expect(
+				w.repo(TARGET, "team/app").blobs.has(fixture.blobs[1]?.digest ?? ""),
+			).toBe(true);
+		}
+	});
+
+	it("refuses after the restarted upload also meets a range conflict on a registry without upload status", async () => {
+		const fixture = image({ platform: "amd64", binary: true, size: 3500 });
+		const w = world();
+		seedImage(w, SOURCE, "ci/app", fixture);
+		let statusReads = 0;
+		let restarts = 0;
+		let patches = 0;
+		const transport: HttpTransport = async (req) => {
+			if (req.method === "PATCH" && req.headers["content-range"] !== "0-999") {
+				patches++;
+				return { status: 416, headers: {}, body: "" };
+			}
+			if (req.method === "GET" && req.url.includes("/blobs/uploads/")) {
+				statusReads++;
+				return { status: 303, headers: {}, body: "" };
+			}
+			if (
+				patches > 0 &&
+				req.method === "POST" &&
+				req.url.includes("/blobs/uploads/")
+			)
+				restarts++;
+			return w.transport(req);
+		};
+		await expect(
+			resolverOf({ chunkBytes: 1000 }).reconcile(request(fixture), transport),
+		).rejects.toThrow(/upload chunk answered HTTP 416/u);
+		expect({ statusReads, restarts, patches }).toEqual({
+			statusReads: 2,
+			restarts: 1,
+			patches: 2,
+		});
+		expect(
+			w.repo(TARGET, "team/app").blobs.has(fixture.blobs[1]?.digest ?? ""),
+		).toBe(false);
+	});
+
+	it("puts a blob up to monolithicBytes in one request even when chunks are smaller", async () => {
+		const fixture = image({ platform: "amd64", binary: true, size: 3500 });
+		const w = world();
+		seedImage(w, SOURCE, "ci/app", fixture);
+		let patches = 0;
+		const transport: HttpTransport = async (req) => {
+			if (req.method === "PATCH") patches++;
+			return w.transport(req);
+		};
+		const result = await resolverOf({
+			chunkBytes: 1000,
+			monolithicBytes: 4000,
+		}).reconcile(request(fixture), transport);
+		expect(patches).toBe(0);
+		expect(result.outputs.ready).toBe(true);
+		expect(
+			w.repo(TARGET, "team/app").blobs.has(fixture.blobs[1]?.digest ?? ""),
+		).toBe(true);
+	});
+
+	it("falls back to one request for a blob up to two chunks when upload status is unserved", async () => {
+		const fixture = image({ platform: "amd64", binary: true, size: 1500 });
+		const w = world();
+		seedImage(w, SOURCE, "ci/app", fixture);
+		let rejected = false;
+		let monolithic = false;
+		const transport: HttpTransport = async (req) => {
+			if (
+				!rejected &&
+				req.method === "PATCH" &&
+				req.headers["content-range"] === "1000-1499"
+			) {
+				rejected = true;
+				return { status: 416, headers: {}, body: "" };
+			}
+			if (
+				rejected &&
+				req.method === "GET" &&
+				req.url.includes("/blobs/uploads/")
+			)
+				return { status: 303, headers: {}, body: "" };
+			if (
+				req.method === "PUT" &&
+				req.url.includes("/blobs/uploads/") &&
+				req.headers["content-length"] === "1500"
+			)
+				monolithic = true;
+			return w.transport(req);
+		};
+		const result = await resolverOf({ chunkBytes: 1000 }).reconcile(
+			request(fixture),
+			transport,
+		);
+		expect(monolithic).toBe(true);
+		expect(result.outputs.ready).toBe(true);
+	});
+
+	it("still refuses an upload status the registry answers with an error", async () => {
+		const fixture = image({ platform: "amd64", binary: true, size: 2500 });
+		const w = world();
+		seedImage(w, SOURCE, "ci/app", fixture);
+		let rejected = false;
+		const transport: HttpTransport = async (req) => {
+			if (
+				!rejected &&
+				req.method === "PATCH" &&
+				req.headers["content-range"] === "1000-1999"
+			) {
+				rejected = true;
+				return { status: 416, headers: {}, body: "" };
+			}
+			if (
+				rejected &&
+				req.method === "GET" &&
+				req.url.includes("/blobs/uploads/")
+			)
+				return { status: 500, headers: {}, body: "" };
+			return w.transport(req);
+		};
+		await expect(
+			resolverOf({ chunkBytes: 1000 }).reconcile(request(fixture), transport),
+		).rejects.toThrow(/read blob upload status answered HTTP 500/u);
+	});
+
 	it("copies an index: every child manifest and its blobs before the index itself", async () => {
 		const amd = image({ platform: "amd64", binary: true });
 		const arm = image({ platform: "arm64", binary: true });

@@ -11,8 +11,8 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { isJsonString, type JsonObject } from "@hobo/core/json";
 import { parseStationEvent, type StationEvent } from "./events.js";
-import { isJsonString, type JsonObject } from "./json.js";
 import { railFromBrokerConfig } from "./rail.js";
 import {
 	foldStationEvents,

@@ -1,7 +1,7 @@
 import type { TrainingEnginePort } from "@hobo/core";
 import { parseOptimizeRequest, parseTrainingArtifactProgram } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	BUILTIN_TRAINING_ENGINE_ID,
 	BUILTIN_TRAINING_ENGINE_VERSION,
@@ -11,7 +11,6 @@ import {
 	parseOptimizerConfig,
 	TrainingOptimizerParseError,
 } from "../src/index.js";
-import { isJsonString } from "../src/json.js";
 
 const REGION = {
 	regionId: "region-1",

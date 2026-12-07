@@ -1,1 +1,1 @@
-export default { test: { include: ['test/maintenance-lifecycle.test.ts'] } };
+export default { test: { experimental: { fsModuleCache: true }, include: ['test/maintenance-lifecycle.test.ts'] } };

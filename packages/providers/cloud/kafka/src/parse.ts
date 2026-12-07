@@ -1,12 +1,7 @@
 import { MessagingParseError, parseDeliveryGuarantee } from "@hobo/core";
 
-import {
-	isJsonArray,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import type {
 	KafkaClusterKind,
 	KafkaClusterSpec,

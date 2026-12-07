@@ -29,14 +29,14 @@
 		"@types/react-dom": "19.2.2",
 		"@ui-sdk/core": "0.1.0-beta.2",
 		"@ui-sdk/react": "0.1.0-beta.2",
-		"esbuild": "0.25.12",
+		"esbuild": "0.28.1",
 		"jsdom": "26.1.0",
 		"react": "19.2.3",
 		"react-dom": "19.2.3",
 		"vitest": "^4.1.9"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json && node scripts/build-client.mjs",
+		"build": "tsrs -p tsconfig.json && node scripts/build-client.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../scripts/dev/ensure-built.mts",

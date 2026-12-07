@@ -18,19 +18,19 @@ import type {
 	TrafficRoutingPort,
 } from "@hobo/core";
 import { parseMinAvailabilitySpec, parseRoutingPlan } from "@hobo/core";
-import type { CutoverHealthObservationRecord } from "../_generated/routing_control_pb.js";
-import type {
-	CutoverPreconditionRecord,
-	CutoverTtlPrecondition as CutoverTtlWire,
-	CutoverValidation,
-} from "../_generated/traffic_cutover_pb.js";
 import {
 	cloneAsJson,
 	isJsonBoolean,
 	isJsonObject,
 	isJsonString,
 	type JsonBag,
-} from "../json.js";
+} from "@hobo/core/json";
+import type { CutoverHealthObservationRecord } from "../_generated/routing_control_pb.js";
+import type {
+	CutoverPreconditionRecord,
+	CutoverTtlPrecondition as CutoverTtlWire,
+	CutoverValidation,
+} from "../_generated/traffic_cutover_pb.js";
 import type { RoutingFact } from "./dispatch.js";
 import {
 	type RoutingSynthesisDenial,

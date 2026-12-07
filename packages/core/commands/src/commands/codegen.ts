@@ -1,11 +1,11 @@
 import { toJson } from "@bufbuild/protobuf";
+import type { JsonObject } from "@hobo/core";
 import { runCodegen } from "../codegen/run-codegen.js";
 import {
 	type CodegenEngine,
 	CodegenError,
 	CodegenReportSchema,
 } from "../codegen/types.js";
-import type { JsonObject } from "../json.js";
 import type { CommandModule } from "../shell/registry.js";
 
 export interface CodegenCommandOptions {

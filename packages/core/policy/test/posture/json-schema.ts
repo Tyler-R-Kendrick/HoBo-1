@@ -5,7 +5,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
-} from "../../src/json.js";
+} from "@hobo/core/json";
 
 type Schema = { readonly [key: string]: JsonValue };
 

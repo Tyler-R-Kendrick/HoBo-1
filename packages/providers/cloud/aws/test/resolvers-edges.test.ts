@@ -39,8 +39,8 @@ import type {
 	TransportResponse,
 } from "@hobo/core";
 import { parseResolveRequest, ResolverError } from "@hobo/core";
+import type { JsonObject, JsonValue } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	AWS_DYNAMODB_PRODUCT_ID,
 	AWS_S3_PRODUCT_ID,
@@ -49,8 +49,6 @@ import {
 	awsResolverRegistry,
 	redactAwsText,
 } from "../src/index.js";
-
-import type { JsonObject, JsonValue } from "../src/json.js";
 
 const CREDENTIAL_REF = "secret://camp/aws-deploy";
 const NOW_MS = Date.parse("2026-08-19T12:00:00.000Z");

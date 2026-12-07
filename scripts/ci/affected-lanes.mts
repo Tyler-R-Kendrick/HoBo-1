@@ -230,6 +230,10 @@ const NON_PACKAGE_DIRS: ReadonlySet<string> = new Set([
 	"tools/pins",
 ]);
 
+const NON_PACKAGE_OWNERS: ReadonlyMap<string, string> = new Map([
+	["apps/agent-plugin", "apps/cli"],
+]);
+
 type PackageLane =
 	| { readonly kind: "package"; readonly dir: string }
 	| { readonly kind: "outside" }
@@ -251,6 +255,9 @@ function packageLaneOf(
 		if (!matchesWorkspaceGlob(dir, globs)) continue;
 		if (exists(`${dir}/package.json`)) return { kind: "package", dir };
 		if (NON_PACKAGE_DIRS.has(dir)) return { kind: "outside" };
+		const owner = NON_PACKAGE_OWNERS.get(dir);
+		if (owner !== undefined && exists(`${owner}/package.json`))
+			return { kind: "package", dir: owner };
 		return { kind: "widen", reason: `${dir} removed or not a package` };
 	}
 	return crossedContainer

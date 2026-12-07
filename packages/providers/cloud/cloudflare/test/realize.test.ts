@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { JsonObject } from "@hobo/core/json";
 import { describe, it } from "vitest";
 import {
 	assertLocalIacProgram,
@@ -10,7 +11,6 @@ import {
 	realizeResourcePlan,
 	realizeResourcePlans,
 } from "../src/index.js";
-import type { JsonObject } from "../src/json.js";
 
 const GOLDEN: Array<{ port: string; name: string; resourceClass: string }> = [
 	{ port: "compute", name: "web", resourceClass: "cloudflare:workers-script" },

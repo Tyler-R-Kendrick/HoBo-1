@@ -2,7 +2,7 @@ import type {
 	CapabilityPortKind,
 	CostSignal as CoreCostSignal,
 } from "@hobo/core";
-import type { JsonObject } from "./json.js";
+import type { JsonObject } from "@hobo/core/json";
 
 export type Outputs = Record<string, string>;
 export type PortRequest = { port: CapabilityPortKind; features?: string[] };

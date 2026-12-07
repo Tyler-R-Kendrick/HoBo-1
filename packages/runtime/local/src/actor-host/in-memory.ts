@@ -4,8 +4,8 @@ import type {
 	ActorStateHandle,
 	FoldEvent,
 } from "@hobo/core";
+import { isJsonObject, isJsonString, type JsonValue } from "@hobo/core/json";
 import { mustGet } from "@hobo/core/total-access";
-import { isJsonObject, isJsonString, type JsonValue } from "../json.js";
 
 export const ACTOR_HOST_RUNTIME_PORT_VERSION =
 	"hobo.actor-host-runtime-port/v1";

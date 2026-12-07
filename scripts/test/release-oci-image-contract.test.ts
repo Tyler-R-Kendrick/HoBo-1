@@ -1,13 +1,8 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { releaseImageCandidateRef } from "../release/build-release-oci-image.mts";
-import {
-	assertNpmScopeMapAllowlist,
-	loadNpmScopeMap,
-	mapPackageName,
-} from "../release/npm-publish-scope.mts";
 import {
 	type DockerInspectConfig,
 	evaluateImageConfig,
@@ -15,6 +10,12 @@ import {
 	loadReleaseOciManifest,
 	releaseOciLabelVersion,
 } from "../lib/release-oci-contract.mts";
+import { releaseImageCandidateRef } from "../release/build-release-oci-image.mts";
+import {
+	assertNpmScopeMapAllowlist,
+	loadNpmScopeMap,
+	mapPackageName,
+} from "../release/npm-publish-scope.mts";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -92,28 +93,56 @@ describe("release OCI image contract (manifest)", () => {
 	});
 });
 
+const DOCKER_COMMAND_TIMEOUT_MS = 90_000;
+const LIVE_DOCKER_TEST_TIMEOUT_MS = DOCKER_COMMAND_TIMEOUT_MS + 30_000;
+
 function dockerInspectConfig(tag: string): DockerInspectConfig {
 	const result = spawnSync(
 		"docker",
 		["inspect", "--format", "{{json .Config}}", tag],
-		{ encoding: "utf8" },
+		{ encoding: "utf8", timeout: DOCKER_COMMAND_TIMEOUT_MS },
 	);
-	if (result.status !== 0) {
-		throw new Error(result.stderr || "docker inspect failed");
+	if (result.status !== 0 || result.error) {
+		throw new Error(
+			[result.stderr, result.error?.message].filter(Boolean).join("\n") ||
+				"docker inspect failed",
+		);
 	}
 	const raw: unknown = JSON.parse(result.stdout);
 	return raw as DockerInspectConfig;
 }
 
 function dockerRunVersion(tag: string, probe: string[]) {
+	const name = `hobo-release-probe-${process.pid}-${randomUUID()}`;
 	const result = spawnSync(
 		"docker",
-		["run", "--rm", "--entrypoint", "", tag, ...probe],
-		{ encoding: "utf8" },
+		[
+			"run",
+			"--rm",
+			"--init",
+			"--sig-proxy=false",
+			"--name",
+			name,
+			"--entrypoint",
+			"",
+			tag,
+			...probe,
+		],
+		{
+			encoding: "utf8",
+			timeout: DOCKER_COMMAND_TIMEOUT_MS,
+			killSignal: "SIGKILL",
+		},
 	);
+	if (result.error)
+		spawnSync("docker", ["rm", "--force", name], {
+			encoding: "utf8",
+			timeout: DOCKER_COMMAND_TIMEOUT_MS,
+			killSignal: "SIGKILL",
+		});
 	return {
-		ok: result.status === 0,
-		out: `${result.stdout}${result.stderr}`,
+		ok: result.status === 0 && !result.error,
+		out: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error.message}` : ""}`,
 	} as const;
 }
 
@@ -137,29 +166,37 @@ describe("release OCI image contract (live docker)", () => {
 
 	for (const image of manifest.images) {
 		const selected = live && liveIds.includes(image.id);
-		it.runIf(selected)(`${image.id} evaluates built image config`, () => {
-			const expected = expectedConfig(
-				manifest,
-				image,
-				revision,
-				liveLabelVersion(),
-			);
-			const config = dockerInspectConfig(releaseImageCandidateRef(image.id));
-			const checks = evaluateImageConfig(expected, config);
-			const failed = checks.filter((check) => !check.ok);
-			expect(
-				failed,
-				failed.map((failure) => failure.detail).join("; "),
-			).toEqual([]);
-		});
+		it.runIf(selected)(
+			`${image.id} evaluates built image config`,
+			() => {
+				const expected = expectedConfig(
+					manifest,
+					image,
+					revision,
+					liveLabelVersion(),
+				);
+				const config = dockerInspectConfig(releaseImageCandidateRef(image.id));
+				const checks = evaluateImageConfig(expected, config);
+				const failed = checks.filter((check) => !check.ok);
+				expect(
+					failed,
+					failed.map((failure) => failure.detail).join("; "),
+				).toEqual([]);
+			},
+			LIVE_DOCKER_TEST_TIMEOUT_MS,
+		);
 
-		it.runIf(selected)(`${image.id} runs its version probe as non-root`, () => {
-			if (!image.versionProbe?.length) return;
-			const run = dockerRunVersion(
-				releaseImageCandidateRef(image.id),
-				image.versionProbe,
-			);
-			expect(run.ok, run.out).toBe(true);
-		});
+		it.runIf(selected)(
+			`${image.id} runs its version probe as non-root`,
+			() => {
+				if (!image.versionProbe?.length) return;
+				const run = dockerRunVersion(
+					releaseImageCandidateRef(image.id),
+					image.versionProbe,
+				);
+				expect(run.ok, run.out).toBe(true);
+			},
+			LIVE_DOCKER_TEST_TIMEOUT_MS,
+		);
 	}
 });

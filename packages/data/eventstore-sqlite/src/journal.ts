@@ -35,6 +35,14 @@ import {
 	UNCLAIMED_STREAM_EPOCH,
 } from "@hobo/core";
 import {
+	asJsonObject,
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "@hobo/core/json";
+import {
 	DEFAULT_METADATA_CODEC,
 	DEFAULT_PAYLOAD_CODEC,
 	DEFAULT_STATE_CODEC,
@@ -56,14 +64,6 @@ import {
 	type SqliteValue,
 } from "./driver.js";
 import { createDeterministicId, createUlidGenerator } from "./ids.js";
-import {
-	asJsonObject,
-	isJsonNumber,
-	isJsonObject,
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-} from "./json.js";
 import { openJournal } from "./open.js";
 
 export interface JournalOpenOptions {

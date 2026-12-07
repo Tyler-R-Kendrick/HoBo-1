@@ -1,11 +1,11 @@
 import { Buffer } from "node:buffer";
 import { fromBinary, fromJsonString, toBinary } from "@bufbuild/protobuf";
+import { cloneAsJson, isJsonObject, parseJsonValue } from "@hobo/core/json";
 import {
 	BindleDeploymentRequestSchema,
 	type CampPlacementLayout,
 	type PlacementLabelEntry,
 } from "../_generated/yard_placement_pb.js";
-import { cloneAsJson, isJsonObject, parseJsonValue } from "../json.js";
 import { parseBindleDeploymentRequest } from "./deploy.js";
 import {
 	type BindleDeploymentRequest,

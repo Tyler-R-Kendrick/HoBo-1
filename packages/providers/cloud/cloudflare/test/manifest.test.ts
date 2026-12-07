@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
+import { isJsonArray, isJsonObject, isJsonString } from "@hobo/core/json-value";
 import { describe, it } from "vitest";
-
 import {
 	createCloudflareProvider,
 	equivalenceForPort,
@@ -8,7 +8,6 @@ import {
 	parsePublishedManifest,
 	publishCapabilityManifest,
 } from "../src/index.js";
-import { isJsonArray, isJsonObject, isJsonString } from "../src/json.js";
 
 describe("Capability Manifest publication (FR-031)", () => {
 	it("publishes capabilities, auth, and cost.json under /.well-known/capability-manifest/", () => {

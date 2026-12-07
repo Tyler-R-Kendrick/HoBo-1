@@ -1,3 +1,4 @@
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 import {
 	createCapabilityProfileRegistry,
 	DEFAULT_TRUST_POLICY,
@@ -15,7 +16,6 @@ import {
 	vercelResolverRegistry,
 	vercelYardSpec,
 } from "../src/index.js";
-import { isJsonArray, isJsonObject } from "../src/json.js";
 
 describe("executable Vercel static hosting catalog", () => {
 	it("publishes the actual immutable deployment product and static capabilities", () => {

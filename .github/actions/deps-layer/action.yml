@@ -1,0 +1,62 @@
+name: HoBo deps layer
+description: >-
+  Reuse the runner's mounted deps layer when it matches the checkout, else
+  install. lane mode links and checks the layer, verifies the ts-autocode
+  sibling links on a match and installs through scripts/ci/pnpm-install.mts on
+  a miss. release mode links, requires a match and otherwise runs pnpm install.
+inputs:
+  mode:
+    description: lane or release
+    required: false
+    default: lane
+  pnpm-store:
+    description: Restore the shared pnpm store first
+    required: false
+    default: "true"
+  expected-key:
+    description: Deps key the layer must match; empty derives it from the checkout
+    required: false
+    default: ""
+  force-install:
+    description: In lane mode, install even when the layer matches
+    required: false
+    default: "false"
+outputs:
+  match:
+    description: Whether the linked layer matched the checkout, in lane mode
+    value: ${{ steps.deps-layer.outputs.match }}
+runs:
+  using: composite
+  steps:
+    - if: inputs.pnpm-store == 'true'
+      uses: $/.github/actions/pnpm-store
+    - name: Link deps layer or install
+      if: inputs.mode == 'release'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if node --experimental-strip-types scripts/ci/deps-layer.mts link \
+          && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
+          echo "reusing the runner's deps layer; skip pnpm install"
+        else
+          pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+        fi
+    - name: Link deps layer
+      if: inputs.mode == 'lane'
+      shell: bash
+      run: node --experimental-strip-types scripts/ci/deps-layer.mts link
+    - name: Check deps layer match
+      if: inputs.mode == 'lane'
+      id: deps-layer
+      shell: bash
+      env:
+        HOBO_CI_DEPS_EXPECTED_KEY: ${{ inputs.expected-key }}
+      run: node --experimental-strip-types scripts/ci/deps-layer.mts check
+    - name: Verify deps layer sibling links
+      if: inputs.mode == 'lane' && steps.deps-layer.outputs.match == 'true'
+      shell: bash
+      run: node --import tsx scripts/dev/ensure-ts-autocode-links.mts
+    - name: Install dependencies
+      if: inputs.mode == 'lane' && (steps.deps-layer.outputs.match != 'true' || inputs.force-install == 'true')
+      shell: bash
+      run: node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false

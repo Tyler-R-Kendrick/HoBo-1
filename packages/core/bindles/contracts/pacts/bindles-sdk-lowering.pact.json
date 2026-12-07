@@ -20,7 +20,7 @@
               "name": "todos",
               "handleStableId": "kv:todos",
               "portRef": [
-                "wasi:keyvalue"
+                "hobo:keyvalue"
               ],
               "verb": "get",
               "args": [
@@ -33,7 +33,7 @@
               "name": "todos",
               "handleStableId": "kv:todos",
               "portRef": [
-                "wasi:keyvalue"
+                "hobo:keyvalue"
               ],
               "verb": "set",
               "args": [
@@ -81,7 +81,7 @@
               "name": "todos",
               "stableId": "kv:todos",
               "portRef": [
-                "wasi:keyvalue"
+                "hobo:keyvalue"
               ],
               "allowVerbs": [
                 "get",

@@ -20,10 +20,7 @@ it("rejects changed CLI dependencies and training contracts", async () => {
 		);
 		const prepared = prepareCliSdkManifest(manifest, root);
 		assert.equal(prepared.dependencies?.["@hobo/core"], "workspace:*");
-		assert.equal(
-			prepared.dependencies?.["typescript-patterns"],
-			"npm:typescript@6.0.3",
-		);
+		assert.equal(prepared.dependencies?.["typescript"], "^6.0.3");
 		assert.equal(prepared.dependencies?.["@hobo/cd-core"], undefined);
 		assert.throws(
 			() =>

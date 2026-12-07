@@ -1,12 +1,11 @@
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonObject } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-
 import {
 	createReservationLedger,
 	DISPATCH_EVENTS,
 	parseCreditLedgerView,
 } from "../src/dispatcher.js";
-import type { JsonValue } from "../src/json.js";
-import { isJsonObject } from "../src/json.js";
 
 const DIGEST =
 	"sha256:1111111111111111111111111111111111111111111111111111111111111111";

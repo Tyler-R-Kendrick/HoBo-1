@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isJsonNumber } from "@hobo/core/json";
 import { describe, expect, it } from "vitest";
-import { isJsonNumber } from "../../src/json.js";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(testDir, "../..");

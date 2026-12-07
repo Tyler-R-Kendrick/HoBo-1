@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { isJsonString, type JsonObject } from "../json.js";
+import type { JsonObject } from "@hobo/core";
+import { isJsonString } from "@hobo/core/json";
 import type { ResourcePlan } from "../plan-types.js";
 
 // Parse, don't validate: the domain-view types below narrow the protobuf wire

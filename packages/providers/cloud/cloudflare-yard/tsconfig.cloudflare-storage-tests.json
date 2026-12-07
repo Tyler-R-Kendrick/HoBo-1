@@ -6,7 +6,13 @@
 	},
 	"include": [
 		"test/cloudflare-native-kv.test.ts",
+		"test/cloudflare-kv-wit.test.ts",
+		"test/cloudflare-kv-workerd.test.ts",
 		"test/cloudflare-native-r2.test.ts",
-		"test/cloudflare-secret.test.ts"
+		"test/cloudflare-r2-wit.test.ts",
+		"test/cloudflare-r2-workerd.test.ts",
+		"test/fixtures/cloudflare-r2-app.ts",
+		"test/cloudflare-secret.test.ts",
+		"test/cloudflare-native-cancel-timer.test.ts"
 	]
 }

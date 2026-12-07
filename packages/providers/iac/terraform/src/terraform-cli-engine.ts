@@ -16,7 +16,7 @@ import {
 	type JsonObject,
 	parseJsonObject,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import {
 	createWorkspaceKey,
 	outputsToBindings,

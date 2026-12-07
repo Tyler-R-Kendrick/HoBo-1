@@ -36,8 +36,13 @@ import {
 	type TransportRequest,
 	type TransportResponse,
 } from "@hobo/core";
+import {
+	type JsonObject,
+	type JsonValue,
+	parseJsonObject,
+} from "@hobo/core/json";
+import { isJsonString } from "@hobo/core/json-value";
 import { describe, expect, it } from "vitest";
-
 import {
 	AWS_SECRETS_MANAGER_PRODUCT_ID,
 	awsResolverRegistry,
@@ -45,12 +50,6 @@ import {
 	guardedAwsTransport,
 	secretsManager,
 } from "../src/index.js";
-import {
-	isJsonString,
-	type JsonObject,
-	type JsonValue,
-	parseJsonObject,
-} from "../src/json.js";
 
 const REGION = "us-east-1";
 const ACCOUNT = "123456789012";

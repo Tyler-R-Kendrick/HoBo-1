@@ -5,15 +5,14 @@ import {
 	type TransportMethod,
 	type TransportResponse,
 } from "@hobo/core";
-
-import { errorForApiResponse } from "./client.js";
-import { KubernetesProviderError } from "./errors.js";
 import {
 	isJsonObject,
 	type JsonObject,
 	type JsonValue,
 	parseJsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
+import { errorForApiResponse } from "./client.js";
+import { KubernetesProviderError } from "./errors.js";
 import { parseApiServerEndpoint } from "./resolver-transport.js";
 
 export const ARC_RUNNER_SETS_PATH =

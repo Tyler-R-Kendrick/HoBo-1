@@ -3,7 +3,7 @@ import {
 	isJsonObject,
 	isJsonString,
 	type JsonBag,
-} from "./json.js";
+} from "@hobo/core/json";
 import {
 	createDecision,
 	createDecisionRequest,

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	ensureWasmtimeBinary,
@@ -19,6 +19,7 @@ import {
 
 const dirs: string[] = [];
 afterEach(() => {
+	vi.unstubAllGlobals();
 	for (const dir of dirs.splice(0))
 		rmSync(dir, { recursive: true, force: true });
 });
@@ -38,14 +39,11 @@ function script(path: string, body: string): string {
 
 const WASMTIME_BODY = `process.stdout.write("wasmtime ${PINNED_WASMTIME_VERSION} (abc123)\\n");`;
 
-function fakeCurl(dir: string, options: { fails?: boolean } = {}): void {
-	script(
-		join(dir, "curl"),
-		options.fails
-			? `process.stderr.write("could not resolve host\\n");process.exit(7);`
-			: `const a=process.argv.slice(2);const o=a[a.indexOf("-o")+1];
-require("node:fs").writeFileSync(o,"archive-bytes");`,
-	);
+function fakeFetch(options: { fails?: boolean } = {}): void {
+	vi.stubGlobal("fetch", async () => {
+		if (options.fails) throw new Error("could not resolve host");
+		return new Response("archive-bytes");
+	});
 }
 
 function fakeTar(
@@ -134,9 +132,9 @@ describe("platforms the download does not cover", () => {
 });
 
 describe("when the fetch fails", () => {
-	it("reports the URL and curl's own output", async () => {
+	it("reports the URL and the fetch error", async () => {
 		const tools = scratch();
-		fakeCurl(tools, { fails: true });
+		fakeFetch({ fails: true });
 		fakeTar(tools);
 		await withTools(tools, async () => {
 			const promise = ensureWasmtimeBinary({ hoboHome: scratch(), env: {} });
@@ -151,7 +149,7 @@ describe("when the fetch fails", () => {
 	it("installs nothing", async () => {
 		const tools = scratch();
 		const home = scratch();
-		fakeCurl(tools, { fails: true });
+		fakeFetch({ fails: true });
 		fakeTar(tools);
 		await withTools(tools, async () => {
 			await expect(
@@ -165,7 +163,7 @@ describe("when the fetch fails", () => {
 describe("when the archive will not extract", () => {
 	it("reports tar's error", async () => {
 		const tools = scratch();
-		fakeCurl(tools);
+		fakeFetch();
 		fakeTar(tools, { fails: true });
 		await withTools(tools, async () => {
 			const promise = ensureWasmtimeBinary({ hoboHome: scratch(), env: {} });
@@ -178,7 +176,7 @@ describe("when the archive will not extract", () => {
 describe("when the archive extracts but holds no binary", () => {
 	it("refuses and names the path it looked at", async () => {
 		const tools = scratch();
-		fakeCurl(tools);
+		fakeFetch();
 		fakeTar(tools, { omitBinary: true });
 		await withTools(tools, async () => {
 			await expect(
@@ -191,7 +189,7 @@ describe("when the archive extracts but holds no binary", () => {
 describe("when the downloaded binary will not run", () => {
 	it("refuses rather than reporting a successful install", async () => {
 		const tools = scratch();
-		fakeCurl(tools);
+		fakeFetch();
 		fakeTar(tools, { brokenBinary: true });
 		await withTools(tools, async () => {
 			await expect(
@@ -206,7 +204,7 @@ describe("a successful download", () => {
 		const tools = scratch();
 		const home = scratch();
 		const progress: string[] = [];
-		fakeCurl(tools);
+		fakeFetch();
 		fakeTar(tools);
 		const resolved = await withTools(tools, () =>
 			ensureWasmtimeBinary({
@@ -253,7 +251,7 @@ describe("a successful download", () => {
 
 	it("does not require a progress callback", async () => {
 		const tools = scratch();
-		fakeCurl(tools);
+		fakeFetch();
 		fakeTar(tools);
 		const resolved = await withTools(tools, () =>
 			ensureWasmtimeBinary({ hoboHome: scratch(), env: {} }),

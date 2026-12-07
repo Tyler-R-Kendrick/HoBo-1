@@ -1,3 +1,4 @@
+import type { JsonValue } from "@hobo/core/json";
 import { resetTrainables } from "@hobo/runtime-core";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,7 +9,6 @@ import {
 	schemaRuntimeSource,
 	serializedSchema,
 } from "../src/codegen/schema.js";
-import type { JsonValue } from "../src/json.js";
 
 afterEach(() => {
 	resetTrainables();

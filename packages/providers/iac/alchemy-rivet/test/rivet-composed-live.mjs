@@ -48,6 +48,10 @@ const {
 	composition,
 	bus,
 	document,
+	kvActor,
+	kvBinding,
+	bucketActor,
+	bucketBinding,
 	schema,
 	deployed,
 	registry,
@@ -207,6 +211,18 @@ try {
 		"../../../runtime/rivet/dist/document-actor.js",
 		"../../../runtime/rivet/dist/document-client.js",
 		"../src/rivet-http-document.ts",
+		"../src/rivet-kv-record.ts",
+		"../src/rivet-bucket-record.ts",
+		"../../../../runtime/core/dist/bindle-bucket-grants.js",
+		"../../../../runtime/core/dist/bindle-bucket-host.js",
+		"../../../../runtime/core/dist/bindle-async-component.js",
+		"../../../../runtime/core/dist/bindle-kv-grants.js",
+		"../../../../runtime/core/dist/bindle-kv-host.js",
+		"../../../../runtime/core/dist/bindle-resource-grants.js",
+		"../src/rivet-kv.ts",
+		"../src/rivet-kv-runtime.ts",
+		"../src/rivet-kv-protocol.ts",
+		"../src/rivet-kv-boundary.ts",
 	].map((path) => fileURLToPath(new URL(path, import.meta.url)));
 	for (const path of [
 		"../../../../data/core/dist/",
@@ -277,14 +293,25 @@ try {
 		poolDigest: `sha256:${"b".repeat(64)}`,
 		isolationDigest: `sha256:${"c".repeat(64)}`,
 		poolHost,
-		verifyPool: ({ documentBindings }) =>
-			documentBindings.length === 1 &&
-			documentBindings[0]?.document === document,
+		verifyPool: ({ documentBindings, kvBindings, bucketBindings }) =>
+			documentBindings.length ===
+				(process.env.HOBO_TEST_DATA === "no" ? 0 : 1) &&
+			(process.env.HOBO_TEST_DATA === "no" ||
+				documentBindings[0]?.document === document) &&
+			kvBindings.length === (kvBinding ? 1 : 0) &&
+			(!kvBinding ||
+				(kvBindings[0] === kvBinding && kvBinding.storage === kvActor)) &&
+			bucketBindings.length === (bucketBinding ? 1 : 0) &&
+			(!bucketBinding ||
+				(bucketBindings[0] === bucketBinding &&
+					bucketBinding.storage === bucketActor)),
 	});
 	if (
 		(mappers.topic !== undefined) !== (process.env.HOBO_TEST_TOPIC === "yes") ||
-		!mappers.data ||
-		(mappers.queue !== undefined) !== (process.env.HOBO_TEST_QUEUE === "yes")
+		(mappers.queue !== undefined) !== (process.env.HOBO_TEST_QUEUE === "yes") ||
+		(mappers.data !== undefined) !== (process.env.HOBO_TEST_DATA !== "no") ||
+		(mappers.kv !== undefined) !== (process.env.HOBO_TEST_KV === "yes") ||
+		(mappers.bucket !== undefined) !== (process.env.HOBO_TEST_BUCKET === "yes")
 	)
 		throw new Error("reported mappers do not match the captured dependencies");
 	const providers = Layer.effect(
@@ -408,6 +435,9 @@ try {
 		HOBO_TEST_APP_KIND: process.env.HOBO_TEST_APP_KIND,
 		HOBO_TEST_QUEUE: process.env.HOBO_TEST_QUEUE,
 		HOBO_TEST_TOPIC: process.env.HOBO_TEST_TOPIC,
+		HOBO_TEST_KV: process.env.HOBO_TEST_KV,
+		HOBO_TEST_BUCKET: process.env.HOBO_TEST_BUCKET,
+		HOBO_TEST_DATA: process.env.HOBO_TEST_DATA,
 	};
 	await bundle(poolMain, "node.mjs");
 	runner = spawn(process.execPath, [join(bundleDirectory, "node.mjs")], {
@@ -446,23 +476,25 @@ try {
 		token,
 		disableMetadataLookup: true,
 	});
-	const docHandle = client.documents.getOrCreate(["tenant-a", "documents"]);
-	const docTransport = {
-		get: (key) => docHandle.get(key),
-		insert: (key, value) => docHandle.insert(key, value),
-		transact: (changes) => docHandle.transact(changes),
-	};
-	const docClient = createRivetDocumentClient({
-		actorName: "documents",
-		actorId: "doc-1",
-		actorKey: ["tenant-a", "documents"],
-		semanticDigest: document.semanticDigest,
-		transport: docTransport,
-		maxInFlight: 2,
-		timeoutMs: 5000,
-		verify: (claim) => claim.transport === docTransport,
-	});
-	await createAtomicDocumentEngine(docClient).datasets.ensureDataset(schema);
+	if (process.env.HOBO_TEST_DATA !== "no") {
+		const docHandle = client.documents.getOrCreate(["tenant-a", "documents"]);
+		const docTransport = {
+			get: (key) => docHandle.get(key),
+			insert: (key, value) => docHandle.insert(key, value),
+			transact: (changes) => docHandle.transact(changes),
+		};
+		const docClient = createRivetDocumentClient({
+			actorName: "documents",
+			actorId: "doc-1",
+			actorKey: ["tenant-a", "documents"],
+			semanticDigest: document.semanticDigest,
+			transport: docTransport,
+			maxInFlight: 2,
+			timeoutMs: 5000,
+			verify: (claim) => claim.transport === docTransport,
+		});
+		await createAtomicDocumentEngine(docClient).datasets.ensureDataset(schema);
+	}
 	const actor = client.web.getOrCreate(["tenant-a"]);
 	const call = () => actor.fetch("/", { method: "GET" });
 	const firstResponse = await call();
@@ -484,7 +516,12 @@ try {
 			(process.env.HOBO_TEST_QUEUE === "yes"
 				? "committed"
 				: "not-configured") ||
-		first.record !== "order-1" ||
+		first.record !==
+			(process.env.HOBO_TEST_DATA === "no" ? "not-configured" : "order-1") ||
+		first.kvValue !==
+			(process.env.HOBO_TEST_KV === "yes" ? "hello" : "not-configured") ||
+		first.bucketValue !==
+			(process.env.HOBO_TEST_BUCKET === "yes" ? "picture" : "not-configured") ||
 		first.messageId !==
 			(process.env.HOBO_TEST_TOPIC === "yes" ? "order-1" : null) ||
 		JSON.stringify(second) !== JSON.stringify(first)

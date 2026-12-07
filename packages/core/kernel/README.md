@@ -12,6 +12,15 @@ lock and capped-ring helpers; bindings in `@hobo/data-kv` and
 `TrafficRoutingPort` adds provider-neutral, tenant-scoped multi-backend routing
 intent with explicit `full | partial | none` realization and capability notes.
 
+The `@hobo/core/json` entrypoint holds the JSON boundary helpers that HoBo
+packages share instead of carrying their own copies: the `JsonValue`,
+`JsonObject`, `JsonBag` and `StringBag` types, tag-based guards
+(`isJsonString`, `isJsonNumber`, `isJsonBigInt`, `isJsonBoolean`,
+`isJsonObject`, `isJsonArray`) that accept any input, and the non-throwing
+`parseJsonValue`, `parseJsonObject`, `cloneAsJson` and `asJsonObject`.
+`@hobo/core/json-value` exports the same guards typed for an already-parsed
+`JsonValue | undefined`.
+
 The `@hobo/core/notification` entrypoint exports the asynchronous notification
 contract. The asynchronous `NotificationPort` accepts a bounded, well-formed message and
 caller-chosen attempt ID. `accepted` means the provider accepted a submission,

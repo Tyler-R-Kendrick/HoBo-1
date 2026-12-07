@@ -9,6 +9,14 @@ test("extracts the operation and status without emitting registry content", () =
 		"oci operation=upload blob http=403",
 	);
 	assert.equal(
+		ociRegistryFailure("read blob upload status answered HTTP 303"),
+		"oci operation=read blob upload status http=303",
+	);
+	assert.equal(
+		ociRegistryFailure("upload chunk answered HTTP 416 (RANGE_INVALID)"),
+		"oci operation=upload chunk http=416",
+	);
+	assert.equal(
 		ociRegistryFailure("token realm for registry ghcr.io answered HTTP 401"),
 		"oci operation=token exchange http=401",
 	);
@@ -32,6 +40,8 @@ test("rejects injected suffixes, newlines, invalid status and arbitrary realms",
 		`upload blob ${digest} answered HTTP 403 (DENIED) secret=ghp_secret`,
 		`upload blob ${digest} answered HTTP 403\n::error::injection`,
 		`upload blob ${digest} answered HTTP 999`,
+		"read blob upload status answered HTTP 303 https://github.com/-/x",
+		"upload chunk answered HTTP 416\n::error::injection",
 		"token realm for registry evil.example answered HTTP 403",
 	])
 		assert.equal(ociRegistryFailure(value), undefined);

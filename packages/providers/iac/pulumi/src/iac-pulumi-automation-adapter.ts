@@ -3,7 +3,7 @@ import {
 	isJsonString,
 	type JsonObject,
 	type JsonValue,
-} from "./json.js";
+} from "@hobo/core/json";
 import type { IacProgramLike } from "./pulumi-automation-api-engine.js";
 export const PINNED_PULUMI_AUTOMATION_VERSION = "3.130.0";
 export const IAC_PROGRAM_API_VERSION = "hobo.iac-program/v1";

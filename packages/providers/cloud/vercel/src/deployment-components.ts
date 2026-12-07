@@ -1,6 +1,7 @@
 /* oxlint-disable anti-slop/no-runtime-typeof -- SAFETY: this module verifies untrusted deployment configuration JSON at the provider boundary. */
 import { ResolverError } from "@hobo/core";
-import { isJsonArray, isJsonObject, type JsonValue } from "./json.js";
+import type { JsonValue } from "@hobo/core/json";
+import { isJsonArray, isJsonObject } from "@hobo/core/json-value";
 
 export type VercelDeploymentComponent =
 	| { readonly kind: "queue"; readonly topic: string; readonly entry: string }

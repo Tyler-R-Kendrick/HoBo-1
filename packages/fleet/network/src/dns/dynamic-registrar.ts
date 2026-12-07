@@ -8,7 +8,7 @@ import {
 	parseTenantId,
 	type TenantId,
 } from "@hobo/core";
-import { isJsonString } from "../json.js";
+import { isJsonString } from "@hobo/core/json";
 
 export interface DynamicDnsTarget {
 	readonly resource: string;

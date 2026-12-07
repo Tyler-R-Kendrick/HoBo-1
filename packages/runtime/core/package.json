@@ -55,6 +55,30 @@
 		"./bindle-queue-host": {
 			"types": "./dist/bindle-queue-host.d.ts",
 			"default": "./dist/bindle-queue-host.js"
+		},
+		"./bindle-kv-grants": {
+			"types": "./dist/bindle-kv-grants.d.ts",
+			"default": "./dist/bindle-kv-grants.js"
+		},
+		"./bindle-kv-host": {
+			"types": "./dist/bindle-kv-host.d.ts",
+			"default": "./dist/bindle-kv-host.js"
+		},
+		"./bindle-bucket-grants": {
+			"types": "./dist/bindle-bucket-grants.d.ts",
+			"default": "./dist/bindle-bucket-grants.js"
+		},
+		"./bindle-queue-component": {
+			"types": "./dist/bindle-queue-component.d.ts",
+			"default": "./dist/bindle-queue-component.js"
+		},
+		"./bindle-storage-component": {
+			"types": "./dist/bindle-storage-component.d.ts",
+			"default": "./dist/bindle-storage-component.js"
+		},
+		"./bindle-bucket-host": {
+			"types": "./dist/bindle-bucket-host.d.ts",
+			"default": "./dist/bindle-bucket-host.js"
 		}
 	},
 	"publishConfig": {
@@ -69,10 +93,10 @@
 	"devDependencies": {
 		"@types/node": "^22.15.3",
 		"fast-check": "^4.3.0",
-		"tsx": "^4.20.3"
+		"tsx": "^4.23.15"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.bindle-queue-tests.json",
 		"lint": "biome check .",
 		"pretest": "node --experimental-strip-types ../../../scripts/dev/ensure-built.mts",

@@ -1,4 +1,5 @@
 import type { ResourcePlan } from "@hobo/core";
+import type { JsonObject } from "@hobo/core/json";
 import {
 	EQUIVALENCE_CLASSES,
 	type InitialCapabilityPort,
@@ -11,7 +12,6 @@ import {
 	type IacResource,
 	KUBERNETES_IAC_PROVIDER,
 } from "./iac-program.js";
-import type { JsonObject } from "./json.js";
 import { PROVIDER_TARGET, type TypedOptionBlock } from "./options.js";
 
 export interface BuildSpec {

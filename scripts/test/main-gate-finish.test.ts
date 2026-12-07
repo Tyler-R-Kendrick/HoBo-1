@@ -32,17 +32,28 @@ describe("main_gate_finish workspace prerequisites", () => {
 	const finish = job("main_gate_finish");
 	const script = shellForStep(finish, "Require main gate and workspace shards");
 
-	it("waits on main-gate-plan so a failed plan cannot hide behind skipped shards", () => {
+	it("waits on main-gate-plan so a failed plan cannot hide behind skipped workspace tests", () => {
 		assert.match(
 			finish,
+			/needs: \[relay-main_gate_finish, route, main-gate, main-gate-plan, main_workspace_tests\]/u,
+		);
+		assert.match(
+			job("relay-main_gate_finish"),
 			/needs: \[route, main-gate, main-gate-plan, main_workspace_tests\]/u,
 		);
 	});
 
-	it("adds up results on a GitHub-hosted machine and runs no repository code", () => {
-		// A fleet runner took 30 s to 2 min to arrive for this arithmetic.
-		assert.match(finish, /^ {4}runs-on: ubuntu-24\.04$/mu);
+	it("adds up results on its relay runner and runs no repository code", () => {
+		assert.match(
+			finish,
+			/^ {4}if: \$\{\{ always\(\) && needs\.relay-main_gate_finish\.result != 'skipped' \}\}$/mu,
+		);
+		assert.match(
+			finish,
+			/^ {4}runs-on: \$\{\{ needs\.relay-main_gate_finish\.outputs\.runner \|\| 'ubuntu-latest' \}\}$/mu,
+		);
 		assert.match(finish, /^ {4}permissions: \{\}$/mu);
+		assert.doesNotMatch(finish, /checkout/u);
 		assert.doesNotMatch(finish, /^\s*-?\s*uses:/mu);
 		assert.doesNotMatch(finish, /betterleaks/u);
 	});

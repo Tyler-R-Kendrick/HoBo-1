@@ -28,7 +28,7 @@ function isAllPackageTurbo(check: Check) {
 	return (
 		check.command === "pnpm" &&
 		check.args.join(" ") ===
-			"exec turbo run build typecheck lint test --filter=[HEAD^...HEAD] --concurrency=100%"
+			"exec turbo run build typecheck test --filter=[HEAD^...HEAD] --concurrency=100%"
 	);
 }
 
@@ -1313,40 +1313,17 @@ test("UI discovery manifest changes select the visual-token gate", () => {
 	}
 });
 
-const isOracleLint = (check: Check) =>
-	check.command === "pnpm" && check.args.join(" ") === "run lint:oracles";
-
-const isSpecsDrift = (check: Check) =>
-	check.command === "pnpm" && check.args.join(" ") === "run specs:drift";
-
-test("oracle-governed packages and oracle lint config select lint:oracles", () => {
-	for (const file of [
-		"packages/economics/broker/src/budget-signal-admission.ts",
-		"packages/economics/dispatcher/test/quoted-dispatch.oracle.test.ts",
-		"packages/ci/core/src/routing.ts",
-		"eslint.oracle.config.mjs",
-	]) {
-		assert.ok(plan([file]).checks.some(isOracleLint), file);
-	}
-	for (const file of [
-		"packages/core/kernel/src/index.ts",
-		"packages/economics/broker/README.md",
-	]) {
-		assert.ok(!plan([file]).checks.some(isOracleLint), file);
-	}
-});
-
-test("TLA+ specs manifest and model changes select specs:drift", () => {
-	for (const file of [
-		"specs/specs.json",
-		"packages/runtime/core/model/TopicPolicy.tla",
-		"scripts/checks/specs-drift.mts",
-		"scripts/checks/run-tla-suite.mts",
-		"scripts/lib/tla-model-runner.mts",
-	]) {
-		assert.ok(plan([file]).checks.some(isSpecsDrift), file);
-	}
+test("leaves formatting and the plugin check to the CI lane that already ran them", () => {
+	const files = ["scripts/ci/ci-lanes.mts", "apps/agent-plugin/src/index.ts"];
+	const own = plan(files).checks;
+	assert.ok(own.some(lintCodeCheck));
+	assert.ok(own.some((c) => c.args.join(" ") === "run agent-plugin:check"));
+	const covered = plan(files, {
+		formatCoveredExternally: true,
+		pluginCheckCoveredExternally: true,
+	}).checks;
+	assert.ok(!covered.some(lintCodeCheck));
 	assert.ok(
-		!plan(["packages/core/kernel/src/index.ts"]).checks.some(isSpecsDrift),
+		!covered.some((c) => c.args.join(" ") === "run agent-plugin:check"),
 	);
 });
