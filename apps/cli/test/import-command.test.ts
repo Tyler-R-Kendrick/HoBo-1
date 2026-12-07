@@ -24,13 +24,6 @@ interface AdoptedResourceMap {
 	[name: string]: AdoptedResourceEntry;
 }
 
-// `hobo import` adopts an existing estate in place: it DISCOVERS the resources
-// the IaC state backend actually holds (per-resource stacks + outputs), merges
-// them with the project's declared Bindle into one adopted manifest, and
-// records the adoption as durable facts (`deployment.Imported` + one
-// `resource.Adopted` per discovered resource) — no provisioning runs. The
-// DeploymentView then reflects the adopted deployment as deployed/imported.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -89,8 +82,6 @@ function runInput(cwd: string) {
 	};
 }
 
-// Seed an in-memory state backend with an already-provisioned estate for the
-// given deployment, and hand back the adapter reading it.
 function seededAdapter(
 	deploymentId: string,
 	resources: Record<string, JsonObject>,
@@ -136,7 +127,6 @@ describe("createImportCommand", () => {
 				"sessions",
 			]);
 
-			// inspect now operates on the adopted deployment.
 			const inspect = envelope(
 				(await cli.run(["inspect", "--json"], { cwd })).stdout,
 			);
@@ -202,8 +192,6 @@ describe("createImportCommand", () => {
 				"sessions",
 			]);
 
-			// The adopted manifest merges declared entries (as-is) with an
-			// adopt-in-place entry per discovered resource, carrying its outputs.
 			// SAFETY: assertion required at this I/O or test boundary.
 			const adopted = data.adoptedManifest.resources[
 				"legacy-db"
@@ -215,7 +203,6 @@ describe("createImportCommand", () => {
 				endpoint: "postgres://legacy-db.internal:5432/shop",
 			});
 
-			// The adoption is a durable per-resource fact.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentId}`,
@@ -259,7 +246,7 @@ describe("createImportCommand", () => {
 			};
 			expect(data.discovered.sort()).toEqual(["legacy-bucket", "legacy-db"]);
 			expect(data.declared).toEqual([]);
-			// The adopted manifest IS the estate — every entry came from discovery.
+
 			expect(Object.keys(data.adoptedManifest.resources).sort()).toEqual([
 				"legacy-bucket",
 				"legacy-db",

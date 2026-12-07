@@ -16,10 +16,6 @@ import {
 } from "@hobo/runtime-local";
 import { afterEach, describe, expect, it } from "vitest";
 
-// S3-04 CredentialAudit projection: folds identity/token/session events into a
-// grant -> use -> revoke audit correlated by correlationId; rebuildable-from-zero
-// (the log is authoritative); its audit streams are never compacted (NFR-018).
-
 const actor: PrincipalRef = { kind: "service", id: "yard/token-broker" };
 const CORRELATION = "run:deploy-42:credentials";
 const STREAM = "credential-audit/run-deploy-42";
@@ -39,7 +35,6 @@ afterEach(() => {
 	stores = [];
 });
 
-// A full brokered-deploy credential trail: SVID issued, token granted, used, revoked.
 function credentialTrail() {
 	return [
 		{
@@ -170,7 +165,7 @@ describe("CredentialAudit retention floor (NFR-018 — never compacted)", () => 
 
 	it("keeps pre-floor audit events after a compaction pass and rebuilds identically", () => {
 		const now = Date.parse("2026-07-01T00:00:00.000Z");
-		// The grant is older than the retention floor; use/revoke are recent.
+
 		const preFloor = new Date(
 			now - CREDENTIAL_AUDIT_RETENTION_FLOOR_MS - 86_400_000,
 		).toISOString();
@@ -185,7 +180,6 @@ describe("CredentialAudit retention floor (NFR-018 — never compacted)", () => 
 			retentionFloorMs: CREDENTIAL_AUDIT_RETENTION_FLOOR_MS,
 		});
 
-		// Never compacted: nothing dropped, including the pre-floor grant.
 		expect(result.droppedCount).toBe(0);
 		expect(result.auditPreserved).toBe(true);
 		expect(result.retained).toHaveLength(3);
@@ -194,7 +188,6 @@ describe("CredentialAudit retention floor (NFR-018 — never compacted)", () => 
 		);
 		expect(olderThanFloor).toHaveLength(1);
 
-		// The projection built from the compacted stream equals the pre-compaction fold.
 		const before = credentialAuditProjection.fold(events);
 		const after = credentialAuditProjection.fold(result.retained);
 		expect(after).toEqual(before);

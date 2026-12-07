@@ -26,7 +26,6 @@ describe("session replay deep bindle serve integration", () => {
 			return { api, web };
 		});
 
-		// Auto-annotation present on web.
 		expect(
 			definition.resources.web.annotations.some(
 				(a) => a.option === "session-replay",
@@ -38,7 +37,7 @@ describe("session replay deep bindle serve integration", () => {
 			{ env: {}, stationId: "station:local" },
 		);
 		expect(sessionReplay.enabled).toBe(true);
-		// Every App Kit (web + api) is replayable by default.
+
 		expect(sessionReplay.resourceNames).toContain("web");
 		expect(sessionReplay.resourceNames).toContain("api");
 		expect(sessionReplay.reason).toBe("bindle-kit-default-on");
@@ -54,7 +53,6 @@ describe("session replay deep bindle serve integration", () => {
 		expect(html).toContain('data-hobo-replay="1"');
 		expect(page.headers.get("x-hobo-session-replay")).toBe("1");
 
-		// API Kit also exposes ingest on the wrap (JSON body pass-through).
 		const apiJson = await must(apiEntry).handler(new Request("http://x/api"));
 		expect(await apiJson.json()).toEqual({ ok: true });
 		const apiIngest = await must(apiEntry).handler(
@@ -83,7 +81,6 @@ describe("session replay deep bindle serve integration", () => {
 		);
 		expect(ingest.status).toBe(202);
 
-		// listServableEntrypoints convenience still returns wrapped handlers
 		const plain = listServableEntrypoints(definition, { env: {} });
 		const plainWeb = plain.find((e) => e.name === "web");
 		const page2 = await must(plainWeb).handler(new Request("http://x/"));

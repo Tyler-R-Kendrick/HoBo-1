@@ -1,33 +1,3 @@
-/**
- * The durable one-time-action store: sealing, single use, and denial.
- *
- * A one-time action that only exists in memory is a claim ceremony that cannot
- * survive the process that started it — and the ceremony is by definition the
- * step a human performs later. So this store is on the critical path of every
- * anonymous deployment someone eventually claims, and three of its properties
- * are security properties rather than conveniences.
- *
- * **Denial is not an oracle.** An unknown id, an id belonging to another
- * session, and an id whose audience does not match all produce the *same*
- * refusal. Distinguishing them would let a holder of one action enumerate
- * which ids exist and which fields they mismatch on — turning the store into a
- * lookup service for other people's pending claims. The tests assert the
- * messages are identical, not merely that each is refused.
- *
- * **Single use is enforced by rename, before decryption.** The atomic rename
- * is the gate: two concurrent redemptions cannot both win it, and the value is
- * only decrypted after it has been won. A store that decrypted first and
- * marked used afterwards would hand the plaintext to both racers.
- *
- * **The audit records outcomes, never the bearer.** The whole point of sealing
- * the value at rest is defeated if redeeming it writes it to a log, so there
- * is a test that scans the entire audit trail for the secret.
- *
- * The key lives in HOBO_HOME because that is the same trust boundary the
- * Station's own material sits behind. It is not a secrets manager and does not
- * pretend to be one — but it does have to survive a restart, so a second store
- * over the same home must be able to redeem what the first one sealed.
- */
 import {
 	existsSync,
 	mkdirSync,
@@ -93,7 +63,6 @@ function redemption(
 	};
 }
 
-/** The message of the refusal, or a marker when there was none. */
 async function refusal(run: () => Promise<object>): Promise<string> {
 	try {
 		await run();
@@ -111,8 +80,6 @@ describe("sealing and redeeming", () => {
 	});
 
 	it("hands back a reference without the value", async () => {
-		// The ref goes into a URL or a message; carrying the bearer would defeat
-		// the point of storing it separately.
 		const store = createFileOneTimeActionStore({ home: home() });
 		const ref = await store.put(action());
 		expect(ref).toEqual({ id: "act-1", audience: "claim", expiresAt: FUTURE });
@@ -120,8 +87,6 @@ describe("sealing and redeeming", () => {
 	});
 
 	it("does not leave the plaintext on disk", async () => {
-		// Sealed at rest. A store that wrote the record before encrypting, or
-		// left its temp file behind, would put the bearer in HOBO_HOME.
 		const dir = home();
 		const store = createFileOneTimeActionStore({ home: dir });
 		await store.put(action());
@@ -132,8 +97,6 @@ describe("sealing and redeeming", () => {
 	});
 
 	it("leaves no temporary file behind", async () => {
-		// The write is temp-then-rename; a leftover .tmp would be a sealed record
-		// nothing will ever expire.
 		const dir = home();
 		await createFileOneTimeActionStore({ home: dir }).put(action());
 		expect(
@@ -144,7 +107,6 @@ describe("sealing and redeeming", () => {
 	});
 
 	it("refuses an action with no positive expiry", async () => {
-		// An action that never expires is a standing credential.
 		const store = createFileOneTimeActionStore({ home: home() });
 		expect(await refusal(() => store.put(action({ expiresAt: 0 })))).toMatch(
 			/positive expiry/u,
@@ -157,8 +119,6 @@ describe("sealing and redeeming", () => {
 
 describe("refusing to be an oracle", () => {
 	it("gives the same answer for an unknown id and a mismatched session", async () => {
-		// The property that matters. If these differed, a holder of one action
-		// could enumerate which ids exist and which field they mismatch on.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		const unknown = await refusal(() =>
@@ -187,8 +147,6 @@ describe("refusing to be an oracle", () => {
 	});
 
 	it("does not consume the action when it denies", async () => {
-		// A denial that burned the action would let anyone destroy a pending
-		// claim by guessing its id.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		await refusal(() => store.redeem(redemption({ audience: "other" })));
@@ -196,8 +154,6 @@ describe("refusing to be an oracle", () => {
 	});
 
 	it("refuses an id shaped like a path rather than resolving it", async () => {
-		// The id becomes a filename. Without the guard, "../../../etc/passwd"
-		// would read and unlink outside the store.
 		const store = createFileOneTimeActionStore({ home: home() });
 		for (const id of ["../escape", "a/b", "", ".hidden", "x".repeat(200)]) {
 			expect(await refusal(() => store.redeem(redemption({ id })))).toMatch(
@@ -209,9 +165,6 @@ describe("refusing to be an oracle", () => {
 
 describe("single use", () => {
 	it("refuses the second redemption as a replay, not a denial", async () => {
-		// Distinct from the oracle case on purpose: once the caller has proven it
-		// holds a matching action, "you already used this" is information it is
-		// entitled to and needs, because the remedy differs.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		await store.redeem(redemption());
@@ -238,8 +191,6 @@ describe("single use", () => {
 
 describe("expiry", () => {
 	it("refuses an action past its expiry with a distinct code", async () => {
-		// Distinguishable from a denial because the remedy is different: ask for
-		// a fresh action rather than check your credentials.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action({ expiresAt: 5_000 }));
 		expect(
@@ -281,8 +232,6 @@ describe("revocation", () => {
 	});
 
 	it("clears the redeemed marker too, so the id can be reused", async () => {
-		// Revoking only the live file would leave the tombstone, and a later
-		// action under the same id would report itself already redeemed.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		await store.redeem(redemption());
@@ -292,8 +241,6 @@ describe("revocation", () => {
 	});
 
 	it("is quiet about an id that was never stored", async () => {
-		// Revocation is idempotent cleanup; throwing here would make a retry
-		// after a partial failure harder than it needs to be.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await expect(store.revoke("never-stored")).resolves.toBeUndefined();
 	});
@@ -301,8 +248,6 @@ describe("revocation", () => {
 
 describe("the audit trail", () => {
 	it("never records the bearer value", async () => {
-		// The point of sealing the value at rest is defeated if redeeming it
-		// writes it to a log.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		await store.redeem(redemption());
@@ -322,7 +267,6 @@ describe("the audit trail", () => {
 	});
 
 	it("hands back a copy rather than the live log", async () => {
-		// A caller that filtered it in place would erase the store's own record.
 		const store = createFileOneTimeActionStore({ home: home() });
 		await store.put(action());
 		expect(store.audit()).not.toBe(store.audit());
@@ -359,8 +303,6 @@ describe("the sealing key", () => {
 	});
 
 	it("survives the process that created it", async () => {
-		// The whole reason this store is on disk: the human performs the ceremony
-		// later, quite possibly after a restart.
 		const dir = home();
 		await createFileOneTimeActionStore({ home: dir }).put(action());
 		const second = createFileOneTimeActionStore({ home: dir });
@@ -368,8 +310,6 @@ describe("the sealing key", () => {
 	});
 
 	it("is not regenerated when one already exists", async () => {
-		// Regenerating would silently orphan every stored action -- they would
-		// still be there, and none of them would decrypt.
 		const dir = home();
 		createFileOneTimeActionStore({ home: dir });
 		const before = readFileSync(join(dir, "claims/action-key"), "utf8");
@@ -384,8 +324,6 @@ describe("the sealing key", () => {
 	});
 
 	it("refuses a malformed key rather than replacing it", async () => {
-		// Replacing it would destroy every pending claim without saying so. The
-		// refusal names the tradeoff so an operator makes that call knowingly.
 		const dir = home();
 		mkdirSync(join(dir, "claims"), { recursive: true });
 		writeFileSync(join(dir, "claims/action-key"), "dG9vLXNob3J0");

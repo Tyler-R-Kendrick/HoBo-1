@@ -5,8 +5,6 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { openCdStore } from "../src/cd-store.js";
 
-// The CD journal on a fleet of PostgreSQL backends, opened the way `hobo serve
-// cd` opens it. Gated like the other live lanes on HOBO_TEST_POSTGRES_URL.
 const ADMIN = process.env.HOBO_TEST_POSTGRES_URL;
 const RUN = randomUUID().replaceAll("-", "").slice(0, 8);
 const created: string[] = [];
@@ -21,7 +19,6 @@ async function admin(sql: string): Promise<void> {
 	}
 }
 
-/** Stand-in for the owner's secret store: entry name to connection string. */
 const store = new Map<string, string>();
 const readSecret = async (entry: string) => store.get(entry);
 

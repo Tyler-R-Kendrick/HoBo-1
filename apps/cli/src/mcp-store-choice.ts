@@ -42,15 +42,14 @@ import type {
 } from "./owner-store-session.js";
 import { OwnerWriteGuardUnavailableError } from "./owner-write-guard.js";
 
-// public-contract: the MCP tool that asks the owner to choose their secret store.
 export const CHOOSE_SECRET_STORE_TOOL = "choose_secret_store";
-// public-contract: the MCP App-only tool that records the owner's store choice from the picker widget.
+
 export const SUBMIT_STORE_CHOICE_TOOL = "submit_store_choice";
-// public-contract: the MCP tool that takes the sealed answer of HoBo's owner page.
+
 export const SUBMIT_OWNER_PAGE_TOOL = "submit_owner_page";
-// public-contract: the MCP App resource of the store picker.
+
 export const STORE_CHOICE_RESOURCE_URI = "ui://hobo/store-choice";
-// public-contract: the JSON-RPC method that pushes the store picker's choice ticket to the owner widget.
+
 export const STORE_CHOICE_TICKET_NOTIFICATION =
 	"notifications/hobo/store-choice";
 const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -75,13 +74,12 @@ export const NO_STORE_CHOICE_SUPPORT: StoreChoiceSupport = Object.freeze({
 	apps: false,
 });
 
-/** Read the client's `initialize` capabilities. Anything malformed means "no". */
 export function negotiateStoreChoiceSupport(
 	capabilities: JsonValue | undefined,
 ): StoreChoiceSupport {
 	if (!isJsonObject(capabilities)) return NO_STORE_CHOICE_SUPPORT;
 	const elicitation = capabilities.elicitation;
-	// `{}` (2025-06-18) or `{ form: {} }` (2025-11-25) both mean form mode.
+
 	const formElicitation =
 		isJsonObject(elicitation) &&
 		(Object.keys(elicitation).length === 0 || isJsonObject(elicitation.form));
@@ -95,7 +93,6 @@ export function negotiateStoreChoiceSupport(
 	return Object.freeze({ formElicitation, apps });
 }
 
-/** The three stores as the owner sees them; an id is for the run only. */
 export const STORE_OPTIONS = [
 	{
 		id: "infisical",
@@ -173,18 +170,12 @@ export const STORE_CHOICE_PROPERTIES: JsonObject = {
 	...STORE_FIELDS,
 };
 
-/**
- * The first form: the store alone. A store's own fields come in a second
- * form, after the owner chose it, so no one is asked about a store they did
- * not choose.
- */
 export const STORE_CHOICE_SCHEMA: JsonObject = {
 	type: "object",
 	properties: { store: STORE_FIELD },
 	required: ["store"],
 };
 
-/** The second form: only the chosen store's non-secret fields. */
 export function storeFieldsSchema(
 	store: "infisical" | "1password" | "bitwarden",
 ): JsonObject {
@@ -219,7 +210,6 @@ export class StoreChoiceInvalid extends Error {
 	}
 }
 
-/** What the owner chose, parsed: one shape per store. */
 export type StoreChoice =
 	| { readonly store: "infisical"; readonly projectId: string | undefined }
 	| {
@@ -244,7 +234,6 @@ const answerSchema = z.object({
 	BITWARDEN_SERVER_URL: field,
 });
 
-/** Parse an answer, or say which rule it broke. */
 export function parseStoreChoice(answer: JsonValue | undefined): StoreChoice {
 	const parsed = answerSchema.safeParse(answer);
 	if (!parsed.success)
@@ -277,7 +266,6 @@ export function parseStoreChoice(answer: JsonValue | undefined): StoreChoice {
 	}
 }
 
-/** The choice as the locator keeps it (the settings a run reads). */
 export function locatorSettings(choice: StoreChoice) {
 	switch (choice.store) {
 		case "infisical":

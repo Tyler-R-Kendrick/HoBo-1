@@ -9,19 +9,9 @@ import {
 import { credentialAuditToOcsf } from "./ocsf-export.js";
 
 export interface AttestCommandDeps {
-	// The shared Yard runtime whose durable log carries the credential-audit facts
-	// (`token.Granted/Used/Revoked`) the export folds. The composed CLI injects the
-	// same runtime `up` writes to.
 	readonly runtime?: YardRuntime;
 }
 
-// `hobo attest` — produce a signed-ready OCSF evidence export from the project's
-// replayable credential-audit facts (NFR-018). It folds the CredentialAudit
-// projection from the durable log (rebuild-from-zero — the log is authoritative)
-// and maps the grant -> use -> revoke trail onto OCSF 1.x Authorization records
-// with a linked credential_chain and an integrity seal digest, ready for
-// external GRC/SIEM tools. Reads only the local event store — no cloud call, no
-// credential.
 export function createAttestCommand(
 	deps: AttestCommandDeps = {},
 ): CommandModule {
@@ -47,8 +37,7 @@ export function createAttestCommand(
 				stream,
 			);
 			const rows = credentialAuditProjection.query(snapshot);
-			// Crypto-shred: subjects that requested erasure are redacted on rebuild
-			// (HOBO-295) without rewriting any historical event.
+
 			const erasedSubjects = foldErasedSubjects(
 				await collectStream(runtime.store, stream),
 			);

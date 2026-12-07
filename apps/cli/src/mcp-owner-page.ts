@@ -6,9 +6,8 @@ import { z } from "zod";
 import { STORE_OPTIONS } from "./mcp-store-choice.js";
 import { parseRelayOrigin } from "./relay-owner-session.js";
 
-// public-contract: the artifact database collection HoBo's owner page writes its sealed answer to.
 export const OWNER_PAGE_COLLECTION = "hobo-owner-page";
-// public-contract: the HKDF info string of a sealed owner page answer.
+
 export const OWNER_PAGE_INFO = "hobo-owner-page/v1";
 
 const DEFAULT_TTL_MS = 30 * 60 * 1000;

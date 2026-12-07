@@ -1,24 +1,3 @@
-/**
- * Open the CD journal (ADR-0182 D16, ADR-0135).
- *
- * - SQLite (default): one partition, one writer, behind `@hobo/storage-sqlite`.
- * - Postgres (>= 16): `@hobo/storage-postgres`, required for more than one
- *   replica or an agent fleet across Station processes.
- * - A Postgres fleet: the same store on a writer and standbys on other
- *   vendors, run by the journal's declared continuity (`cdJournalContinuity`
- *   in `@hobo/hobo-cd`, mapped by `continuityFleetPlan`). Opening runs one
- *   tick (it names the writer of an empty fleet and settles anything an
- *   interrupted run left); after that the store ticks itself on the plan's
- *   copy cadence until it is closed. Every replica may tick: each change is a
- *   compare-and-set on the register, so a second ticker loses and stops.
- *   Where the fleet cannot keep the policy (too few standbys, no quorum, one
- *   vendor) it says so once, on stderr, and serves.
- * - Memory: an in-memory SQLite journal (the same engine and semantics),
- *   reachable only with `--simulate`.
- *
- * `@hobo/cd` depends on no storage adapter; the host opens the store here.
- */
-
 import type { CdStoreSelection } from "@hobo/cd-core/compose";
 import type { DurableEventStore } from "@hobo/core";
 import {
@@ -35,13 +14,12 @@ export type CdFleetStatus = Readonly<{
 export type OpenedCdStore = Readonly<{
 	store: DurableEventStore;
 	backend: CdStoreSelection["backend"];
-	/** A fleet's writer and what keeps it from its policy; absent off a fleet. */
+
 	fleet?: () => CdFleetStatus;
 	maintain?: () => Promise<void>;
 	close(): Promise<void>;
 }>;
 
-/** Reads one entry of the owner's secret store; the only source of a connection string. */
 export type CdSecretReader = (entry: string) => Promise<string | undefined>;
 
 export type CdStoreOpener = (
@@ -105,7 +83,7 @@ async function openFleet(
 		members,
 		witnesses,
 		plan,
-		// Each member's vendor plan, where its fleet entry names one.
+
 		models: journalMemberModels(selection.members),
 		poolSize: selection.poolSize,
 		statementTimeoutMs: selection.statementTimeoutMs,
@@ -117,7 +95,7 @@ async function openFleet(
 	const shortfalls = continuityShortfalls(plan, {
 		standbys: Math.max(0, selection.members.length - 1),
 		tickEveryMs: plan.copyEveryMs,
-		// Member names and URLs do not establish independent failure domains.
+
 		witnesses: selection.witnesses.length,
 		backupsPlaced: store.backupsPlaced(),
 	}).map((shortfall) => shortfall.message);

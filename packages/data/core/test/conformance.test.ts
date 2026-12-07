@@ -1,6 +1,3 @@
-// The kit run against the reference engine. Two things are proven here: the
-// reference engine meets its own contract, and the kit itself fails closed —
-// an engine missing a port is not rated `pass` on the cases it could not run.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -21,7 +18,6 @@ import {
 
 const NOW = "2026-11-10T00:00:00.000Z";
 
-/** Skipped by an engine with no `schema` port. */
 const SCHEMA_CASE_IDS = [
 	"pattern.in-place-evolve.gated-and-restorable",
 	"pattern.in-place-evolve.failure-restores",
@@ -30,7 +26,6 @@ const SCHEMA_CASE_IDS = [
 	"schema.verify-refuses-a-trailing-statement",
 ];
 
-/** Skipped by an engine whose declaration states no record bound. */
 const SIZE_CASE_ID = "records.oversize-record-refuses-the-batch";
 
 function failures(results: readonly EngineConformanceResult[]): string {
@@ -50,10 +45,7 @@ describe("engine conformance kit", () => {
 		assert.equal(report.engine, "reference");
 		assert.equal(ENGINE_CONFORMANCE_CASE_IDS.length, 52);
 		assert.equal(report.results.length, 43);
-		// The reference engine states no record bound, so the size case has
-		// nothing to probe. It has no SQL surface; its schema cases are skipped,
-		// not passed. And without the opt-in native profile there is no native
-		// realization to prove, so those cases are skipped too.
+
 		assert.deepEqual(report.skipped, [
 			SIZE_CASE_ID,
 			...NATIVE_CONFORMANCE_CASE_IDS,
@@ -71,7 +63,7 @@ describe("engine conformance kit", () => {
 			"pattern.snapshot-and-tail.native.resumes-at-every-boundary",
 			"pattern.snapshot-and-tail.native.crash-windows.cutover",
 		]);
-		// One link per pair, as a real engine would be given one connection.
+
 		const links: ReturnType<typeof createReferenceNativeLink>[] = [];
 		const shared = createReferenceNativeLink();
 		const harness: EngineHarness = {
@@ -95,10 +87,7 @@ describe("engine conformance kit", () => {
 				id,
 			);
 		}
-		// One pair for the load case, one per phase boundary for the resume
-		// case, and one per crash window (a crash-free run, then a crash before
 
-		// by the run that opened it.
 		assert.equal(links.length, 1 + 8 + 15);
 		for (const link of links) assert.deepEqual(link.open(), []);
 	});
@@ -110,7 +99,7 @@ describe("engine conformance kit", () => {
 			now: NOW,
 			only: NATIVE_CONFORMANCE_CASE_IDS,
 		});
-		// A filtered run proves what it ran, and never folds to pass.
+
 		assert.equal(report.outcome, "unknown");
 		assert.deepEqual(report.only, NATIVE_CONFORMANCE_CASE_IDS);
 		assert.equal(failures(report.results), "");
@@ -143,13 +132,12 @@ describe("engine conformance kit", () => {
 		assert.equal(plain.nativeTransfer, undefined);
 		assert.deepEqual(plain.declaration.nativeProfiles, []);
 
-		// Declared, no port: the selector would offer what nothing can run.
 		const { nativeTransfer: _port, ...withoutPort } = native;
 		assert.throws(
 			() => assertBindingMatchesDeclaration(withoutPort),
 			/declares the native profile migration\.reference\.direct\/v1 but its nativeTransfer port does not run it/u,
 		);
-		// A port, nothing declared: a capability nobody proved.
+
 		assert.throws(
 			() =>
 				assertBindingMatchesDeclaration({
@@ -160,7 +148,7 @@ describe("engine conformance kit", () => {
 				}),
 			/runs migration\.reference\.direct\/v1 but does not declare that profile/u,
 		);
-		// A port that runs something other than what is declared.
+
 		assert.throws(
 			() =>
 				assertBindingMatchesDeclaration({
@@ -202,7 +190,7 @@ describe("engine conformance kit", () => {
 		assert.ok(
 			report.skipped.includes("pattern.snapshot-and-tail.zero-loss-under-load"),
 		);
-		// Offline copy needs no capture, so it still runs and passes.
+
 		assert.ok(
 			report.results.some(
 				(result) =>
@@ -228,7 +216,6 @@ describe("engine conformance kit", () => {
 	});
 
 	test("a broken engine fails, and cases that depend on the broken port are blocked", async () => {
-		// An apply port that drops deletes: silently wrong, the worst kind.
 		const broken = (): EngineBinding => {
 			const real = createReferenceEngine({ engine: "broken" });
 			const apply = real.apply;

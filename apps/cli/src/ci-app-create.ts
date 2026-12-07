@@ -1,24 +1,3 @@
-/**
- * public-contract: `hobo ci app create`: create the hosted relay's GitHub App with GitHub's
- * manifest flow and deposit its credentials straight into the config service
- * (Infisical, ADR-0179). The private key, webhook secret and client secret are
- * held in this process's memory between GitHub's answer and Infisical's, and
- * are never written to disk, printed, or put in an error.
- *
- * Manifest flow: https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest
- * The conversion is one-time: GitHub returns the credentials once, so a failed
- * deposit is retried from memory, and if it cannot succeed the App has to be
- * deleted and created again.
- *
- * Secretless first (ADR-0179 amendment): with `--via-workflow` this machine
- * never holds the credentials or any Infisical credential. It gets GitHub's
- * one-time manifest code from the browser's redirect and hands it, on stdin
- * to `gh workflow run`, to the relay deploy workflow's App-credentials job,
- * which converts it and writes the credentials straight into the relay's
- * folder as `hobo-ci-writer` over GitHub OIDC (`hobo ci app deposit`). The
- * one browser click on GitHub's "Create GitHub App" page stays.
- */
-
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -58,7 +37,6 @@ import {
 	type SecretStoreBindingStore,
 } from "./ci-secret-store.js";
 
-/** Entries in deposit order: the App id last, so its presence means complete. */
 export const APP_CREDENTIAL_KEYS = [
 	"HOBO_CI_GITHUB_APP_PRIVATE_KEY",
 	"HOBO_CI_WEBHOOK_SECRET",
@@ -90,44 +68,35 @@ export type AppCreateOptions = Readonly<{
 	openBrowser?: ((url: string) => void) | undefined;
 	prompt?: ((question: string) => Promise<string>) | undefined;
 	sleep?: ((ms: number) => Promise<void>) | undefined;
-	/** How long to wait for GitHub's redirect. Default 10 minutes. */
+
 	callbackTimeoutMs?: number | undefined;
-	/** Automatic deposit attempts without a terminal. Default 5. */
+
 	depositAttempts?: number | undefined;
-	/** Tests inject the config service; otherwise it is built from `env`. */
+
 	configService?:
 		| Readonly<{ client: InfisicalClient; port: SecretsPort }>
 		| undefined;
 	viaWorkflow?: boolean | undefined;
-	/**
-	 * The owner's outbound-only tunnel (HOBO_REDIRECT_RECEIVER), so GitHub's
-	 * redirect reaches this run when the owner's browser cannot reach it.
-	 */
+
 	receiver?: RedirectReceiver | undefined;
-	/**
-	 * An agent runs this for an owner it cannot bring to this machine. With a
-	 * receiver, the receiver carries the redirect; without one, the owner's
-	 * hand-off does (HOBO_APP_HANDOFF: `paste`, the default, or `store`).
-	 */
+
 	handOff?: boolean | undefined;
-	/** Reaches a tunnel's public origin (tests stand in the provider's edge). */
+
 	tunnelProbe?: typeof fetch | undefined;
-	/** How long to wait for a tunnel to carry its first request. Default 60s. */
+
 	tunnelProbeTimeoutMs?: number | undefined;
-	/** The hand-off mode, parsed at the CLI boundary; `paste` when unset. */
+
 	handOffMode?: AppHandOffMode | undefined;
-	/** The owner's pasted code (paste hand-off): one line from stdin by default. */
+
 	readCode?: (() => Promise<string>) | undefined;
-	/** Tests inject the dispatch; otherwise `gh workflow run` with the inputs on stdin. */
+
 	dispatchWorkflow?:
 		| ((inputs: Readonly<Record<string, string>>) => Promise<void>)
 		| undefined;
 }>;
 
-// public-contract: the workflow whose App-credentials job converts the manifest code.
 export const APP_CREDENTIALS_WORKFLOW = "app-credentials.yml";
 
-/** `gh workflow run <workflow> --ref main --json`, the inputs on stdin, never in argv. */
 function ghWorkflowRun(
 	inputs: Readonly<Record<string, string>>,
 ): Promise<void> {
@@ -182,7 +151,6 @@ function escapeHtml(value: string): string {
 	);
 }
 
-/** The page that posts the manifest to GitHub (the flow requires a form POST). */
 function startPage(action: string, manifest: string): string {
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Create the HoBo CI GitHub App</title></head><body><form id="m" method="post" action="${escapeHtml(action)}"><input type="hidden" name="manifest" value="${escapeHtml(manifest)}"><p>Review the App on GitHub, then create it.</p><button type="submit">Continue to GitHub</button></form><script>document.getElementById("m").submit()</script></body></html>`;
 }
@@ -190,30 +158,23 @@ function startPage(action: string, manifest: string): string {
 const DONE_PAGE =
 	'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HoBo CI</title></head><body><p>GitHub App created. Return to the terminal.</p></body></html>';
 
-/** How the loopback server hands GitHub's one-time code to the waiting command. */
 type CallbackSettlement = {
 	resolve: (code: string) => void;
 	reject: (error: Error) => void;
 };
 
-/**
- * Serve the manifest form and wait for GitHub's one redirect to
- * `/callback?code&state` on the loopback interface.
- */
 async function manifestCallback(input: {
 	manifestFor: (redirectUrl: string) => string;
 	action: string;
 	state: string;
 	timeoutMs: number;
 	show: (url: string) => void;
-	/** The owner's outbound-only tunnel; without one, loopback only. */
+
 	receiver?: RedirectReceiver | undefined;
-	/** Reaches the tunnel's public origin, to prove it carries requests here. */
+
 	probe?: typeof fetch | undefined;
 	probeTimeoutMs?: number | undefined;
 }): Promise<string> {
-	// Everything is served under one unguessable prefix: through a tunnel,
-	// nothing else on this listener answers, and it takes one callback.
 	const base = `/r/${randomBytes(24).toString("base64url")}/`;
 	const probeToken = randomBytes(16).toString("base64url");
 	const settle: CallbackSettlement = { resolve: () => {}, reject: () => {} };
@@ -232,8 +193,6 @@ async function manifestCallback(input: {
 			"referrer-policy": "no-referrer",
 		};
 		if (request.method === "GET" && url.pathname === `${base}probe`) {
-			// Proof that the tunnel's edge reaches this listener: a token only
-			// this run knows, echoed back.
 			response
 				.writeHead(204, { "x-hobo-receiver": probeToken, ...headers })
 				.end();
@@ -272,8 +231,7 @@ async function manifestCallback(input: {
 	let tunnel: OpenTunnel | undefined;
 	try {
 		tunnel = await input.receiver?.open(port);
-		// A printed URL is not a working tunnel: prove the edge carries a
-		// request to this listener before giving the owner the link.
+
 		if (tunnel !== undefined)
 			await proveTunnel(
 				`${tunnel.publicOrigin}${base}probe`,
@@ -311,7 +269,6 @@ async function manifestCallback(input: {
 	}
 }
 
-/** Wait until the tunnel's public URL reaches this run's listener, or fail. */
 async function proveTunnel(
 	url: string,
 	token: string,
@@ -337,13 +294,11 @@ async function proveTunnel(
 	);
 }
 
-/** A signed-in store client and the SecretsPort over it. */
 type ConfigServiceHandle = Readonly<{
 	client: InfisicalClient;
 	port: SecretsPort;
 }>;
 
-/** The config service the command writes to, or why there is none. */
 type ConfigServiceResolution =
 	| Readonly<{
 			ok: true;
@@ -351,7 +306,6 @@ type ConfigServiceResolution =
 	  }>
 	| Readonly<{ ok: false; message: string }>;
 
-/** Build the config service from the owner's environment, or explain what is missing. */
 function configServiceFromEnv(
 	env: AppCreateOptions["env"],
 	send: typeof fetch | undefined,
@@ -391,12 +345,11 @@ function configServiceFromEnv(
 	}
 }
 
-// public-contract: the static page that, in the owner's browser, posts the manifest to GitHub and shows GitHub's one-time code; it sends nothing anywhere.
 export const APP_HANDOFF_PAGE =
 	"https://tyler-r-kendrick.github.io/HoBo/github-app/";
-// public-contract: the progress line naming the page the owner opens to create the App and copy its code back.
+
 export const OWNER_APP_LINE_PREFIX = "HOBO_OWNER_APP";
-// public-contract: the progress line naming GitHub's prefilled registration form, when the owner stores the App themselves.
+
 export const OWNER_APP_REGISTER_LINE_PREFIX = "HOBO_OWNER_APP_REGISTER";
 
 const ManifestJson = z.object({
@@ -409,11 +362,6 @@ const ManifestJson = z.object({
 	default_permissions: z.record(z.string(), z.string()),
 });
 
-/**
- * GitHub's registration form, prefilled with URL parameters
- * (docs: registering-a-github-app-using-url-parameters). The owner creates
- * the App there with their own account; nothing comes back to this run.
- */
 export function appRegistrationUrl(manifestJson: string): string {
 	const manifest = ManifestJson.parse(JSON.parse(manifestJson));
 	const url = new URL("https://github.com/settings/apps/new");
@@ -434,7 +382,6 @@ export function appRegistrationUrl(manifestJson: string): string {
 	return url.href;
 }
 
-/** One line from stdin: the owner's pasted `code~state`. */
 function readLineFromStdin(): Promise<string> {
 	return new Promise((resolve, reject) => {
 		let text = "";
@@ -455,13 +402,6 @@ function readLineFromStdin(): Promise<string> {
 
 class PastedCodeError extends Error {}
 
-/**
- * The paste hand-off: the owner opens the static page (the manifest rides in
- * the URL fragment, which no server receives), creates the App on GitHub,
- * and GitHub redirects back to that page, which shows `code~state`. The
- * owner gives it to the agent, which writes it to this run's stdin. Nothing
- * connects to this machine and no service receives the code.
- */
 async function pastedCode(input: {
 	readonly manifestJson: string;
 	readonly action: string;
@@ -489,13 +429,6 @@ async function pastedCode(input: {
 	return code;
 }
 
-/**
- * The store hand-off: the owner registers the App on GitHub's prefilled form,
- * generates its private key and client secret there, and enters them in
- * their own store under the names given; this run waits for them, then
- * checks the App with GitHub. Nothing reaches this machine but the owner's
- * own store.
- */
 async function storeFirst(input: {
 	readonly manifestJson: string;
 	readonly relay: string;
@@ -584,9 +517,6 @@ export async function runCiAppCreate(
 		return failed("HOBO_CI_CONFIG_SERVICE_UNCONFIGURED", resolution.message);
 	const service = resolution?.ok === true ? resolution.service : undefined;
 
-	// Before GitHub: the owner can write, and no App is being replaced by
-	// accident. (Through the workflow, the writer cannot read the folder;
-	// the deposit there replaces what is present.)
 	if (service !== undefined)
 		try {
 			const { client } = service;
@@ -618,14 +548,11 @@ export async function runCiAppCreate(
 			manifestCallbackUrl: `${relay}/ci/app-bootstrap/callback`,
 			installationCallbackUrl: `${relay}/ci/app-registration/install-callback`,
 		});
-		// GitHub sends the browser back to this run (or the hand-off page),
-		// never to the relay.
+
 		manifest.redirectUrl = redirectUrl;
 		return githubAppManifestJson(manifest);
 	};
-	// Handed off with no receiver, the owner's hand-off carries the result.
-	// Handed off with no receiver, the owner's hand-off carries the result,
-	// in the mode the CLI parsed (paste by default).
+
 	const handOff: AppHandOffMode | undefined =
 		options.handOff === true && options.receiver === undefined
 			? (options.handOffMode ?? "paste")
@@ -648,8 +575,7 @@ export async function runCiAppCreate(
 			fetch: options.fetch,
 		});
 	}
-	// What becomes of GitHub's code: converted into the owner's store here,
-	// or handed to the deploy workflow (--via-workflow).
+
 	const finish = async (code: string): Promise<CommandResult> => {
 		if (service === undefined) {
 			try {
@@ -713,7 +639,6 @@ export async function runCiAppCreate(
 					});
 	} catch (error) {
 		if (error instanceof RedirectReceiverError && options.handOff === true) {
-			// A broken tunnel is not a dead end: the owner carries the code.
 			options.emitProgress(
 				`${error.code}: ${error.message} Falling back to the hand-off: you carry GitHub's code back.`,
 			);
@@ -752,12 +677,6 @@ export async function runCiAppCreate(
 	return finish(code);
 }
 
-/**
- * GitHub's one-time conversion and the deposit, wherever they run: on the
- * owner's machine (`hobo ci app create`) or in the deploy workflow over GitHub
- * OIDC (`hobo ci app deposit`). From the conversion on, the credentials exist
- * only in this process's memory until the store holds them.
- */
 async function convertAndDeposit(options: {
 	readonly code: string;
 	readonly relay: string;
@@ -776,7 +695,7 @@ async function convertAndDeposit(options: {
 	const sleep =
 		options.sleep ??
 		((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-	// The one-time conversion. From here the credentials exist only in memory.
+
 	const send = options.fetch ?? fetch;
 	let conversion: z.infer<typeof Conversion>;
 	let metadata: unknown;
@@ -862,7 +781,7 @@ async function convertAndDeposit(options: {
 		client.signOut();
 		await sleep(Math.min(30_000, 2000 * 2 ** (attempt - 1)));
 	}
-	// Drop the only references to the credentials.
+
 	for (const key of APP_CREDENTIAL_KEYS) values[key] = "";
 
 	const refs = Object.fromEntries(

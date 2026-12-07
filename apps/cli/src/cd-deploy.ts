@@ -1,15 +1,4 @@
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type, anti-slop/no-shape-in-symbol-names, anti-slop/no-runtime-typeof, anti-slop/require-safety-comment-for-type-assertion -- SAFETY: CLI flags and caught errors are untrusted input parsed here (text/list/num/oneOf); result data is an envelope payload serialized by cd-render, never read back. */
-/**
- * `hobo deploy` CD subcommands (ADR-0182 C2).
- *
- * Every subcommand is a thin, typed call into the composed
- * `ContinuousDelivery` facade (`@hobo/cd/compose`): this file parses flags,
- * calls one module method, and renders the result. It makes no delivery
- * decision and holds no fixture: the facade it receives is the real one, or
- * the labelled `--simulate` one the caller composed.
- *
- * `deploy` stays the one canonical verb; these are its subcommands.
- */
 
 import { create } from "@bufbuild/protobuf";
 import {
@@ -62,16 +51,15 @@ import { isJsonNumber, isJsonString, type JsonObject } from "./json.js";
 
 const CD_AGENT_VERSION = "1.0.0";
 
-/** What the subcommands run against. */
 export interface CdDeployHost {
 	readonly cd: ContinuousDelivery;
 	readonly ctx: CdContext;
 	readonly cwd: string;
-	/** True when composed with --simulate; echoed in every result. */
+
 	readonly simulated: boolean;
-	/** One in-process conductor for these Camps (`deploy reconcile`). */
+
 	readonly conductor?: (campIds: readonly CampId[]) => CampReconciler;
-	/** Run this process as an agent-mode reconciler until aborted (`deploy agent run`). */
+
 	readonly runAgent?: (
 		input: Readonly<{ flags: JsonObject }>,
 	) => Promise<Outcome<Readonly<{ reconcilerId: string; stoppedAt: string }>>>;
@@ -86,8 +74,6 @@ type Run = (
 ) => Promise<CommandResult>;
 
 type Sub = Readonly<{ usage: string; summary: string; run: Run }>;
-
-// ── Flag parsing (parse, don't validate) ─────────────────────────────────
 
 function text(flags: JsonObject, name: string): string | undefined {
 	const v = flags[name];
@@ -177,7 +163,6 @@ const MODES = {
 	PUBLISHER: ReconcilerMode.PUBLISHER,
 } as const;
 
-/** Deterministic idempotency key (I12): the same request twice is one request. */
 function idempotencyKey(
 	flags: JsonObject,
 	...parts: readonly (string | undefined)[]
@@ -188,8 +173,6 @@ function idempotencyKey(
 		parts.map((p) => p ?? "").join("|")
 	);
 }
-
-// ── Result helpers ─────────────────────────────────────────────────────────
 
 function outcome<T>(
 	host: CdDeployHost,
@@ -353,8 +336,6 @@ function defineFrom<K extends keyof DeliveryModule>(
 		);
 	};
 }
-
-// ── Subcommands ────────────────────────────────────────────────────────────
 
 export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 	Object.freeze({
@@ -587,7 +568,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 								: r,
 						)
 					: await loadDeliveryFile(file, opts);
-				// A JSON exports object may carry more than pipelines; re-read it whole.
+
 				const module =
 					isJson && loaded.ok && loaded.value.pipelines.length === 0
 						? await loadDeliveryFile(file, opts)
@@ -1833,7 +1814,6 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 		},
 	});
 
-/** The authorized action each mutating subcommand performs (D15), for docs and audits. */
 export const CD_DEPLOY_ACTIONS: Readonly<Record<string, CdAction>> =
 	Object.freeze({
 		"freight record": "freight.record",
@@ -1864,12 +1844,10 @@ export const CD_DEPLOY_ACTIONS: Readonly<Record<string, CdAction>> =
 		rebalance: "rebalance",
 	});
 
-/** Every CD subcommand's usage line, in table order (`hobo deploy --help`). */
 export function cdDeployUsage(): readonly string[] {
 	return Object.values(CD_DEPLOY_SUBCOMMANDS).map((s) => s.usage);
 }
 
-/** Resolve `args` to a subcommand: two-word groups first, then one word. */
 export function matchCdSubcommand(
 	args: readonly string[],
 ): Readonly<{ name: string; rest: readonly string[] }> | undefined {
@@ -1882,7 +1860,6 @@ export function matchCdSubcommand(
 	return undefined;
 }
 
-/** True when `args` names a CD subcommand (or a CD group such as `freight`). */
 export function isCdSubcommand(args: readonly string[]): boolean {
 	if (matchCdSubcommand(args)) return true;
 	const group = args[0];
@@ -1892,7 +1869,6 @@ export function isCdSubcommand(args: readonly string[]): boolean {
 	);
 }
 
-/** Dispatch one `hobo deploy` CD subcommand against a composed host. */
 export async function runCdDeploySubcommand(
 	host: CdDeployHost,
 	args: readonly string[],

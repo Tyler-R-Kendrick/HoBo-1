@@ -20,10 +20,6 @@ import {
 import { isJsonObject, isJsonString, parseJsonValue } from "../src/json.js";
 import { nodeOptionsForRun } from "../src/relaunch-node-options.js";
 
-// C-1 of the #1593 review: the relaunch passed `process.execArgv` on as it was,
-// so `node --env-file=.env hobo` re-read the file into the command OpenSesame
-// ran, and the command held the file's CLOUDFLARE_API_TOKEN beside its surrogate.
-
 const TSX_LOADER = createRequire(import.meta.url).resolve("tsx");
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const FAKE_OPENSESAME = fileURLToPath(
@@ -123,7 +119,7 @@ describe("nodeOptionsForRun", () => {
 				left: [],
 			});
 		}
-		// Without a loader to match, no --import is passed on.
+
 		expect(
 			nodeOptionsForRun({
 				execArgv: ["--import", "tsx"],

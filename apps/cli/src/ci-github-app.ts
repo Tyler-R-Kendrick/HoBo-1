@@ -2,7 +2,6 @@ import type { CredentialResolver } from "@hobo/cd-core";
 import type { CommandResult } from "@hobo/commands";
 import { githubAppInstallationRef } from "@hobo/secrets-locators/github-app";
 
-// public-contract: the GitHub REST origin `hobo ci` reads Actions history from.
 export const GITHUB_REST_ORIGIN = "https://api.github.com";
 
 const REQUEST_TIMEOUT_MS = 30_000;

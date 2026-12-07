@@ -1,28 +1,3 @@
-/**
- * Broker discovery — the document, and the client that goes looking for it.
- *
- * Discovery is mandatory before any remote or anonymous deploy, and it is the
- * only thing standing between `hobo up --broker <uri>` and sending a
- * credential to whatever answers at that address. So it fails closed: a
- * document that does not parse is not a broker.
- *
- * **`supportsAnonymous` is derived only when it is absent.** An explicit
- * `false` alongside `"anonymous"` in `authMethods` means the broker has turned
- * the lane off, and deriving `true` from the method list would send a user
- * into a session the broker will refuse. Absent, it is derived — a broker that
- * lists the method and says nothing else is offering it.
- *
- * **Endpoints are required, trimmed, and non-empty.** A whitespace-only
- * `placeEndpoint` would pass a naive presence check and then be joined into a
- * URL that resolves to the broker's root, posting a deployment to whatever
- * lives there.
- *
- * **The client tries three well-known paths and reports all three failures.**
- * Protected-resource metadata may wrap the HoBo document rather than being it,
- * and a broker that serves none of the three is a different problem from one
- * that serves a malformed one — the accumulated errors are what tell them
- * apart.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -37,7 +12,6 @@ import type { JsonFixture, JsonFixtureObject } from "./support/json-fixture.js";
 
 const BROKER = "https://public.example.com";
 
-/** A document that parses, for tests that vary one field at a time. */
 function doc(overrides: JsonFixtureObject = {}) {
 	return {
 		schemaVersion: BROKER_DISCOVERY_SCHEMA,
@@ -51,7 +25,6 @@ function doc(overrides: JsonFixtureObject = {}) {
 	};
 }
 
-/** A fetch stand-in that answers each URL from a table. */
 function fetchFrom(
 	table: Record<
 		string,
@@ -82,8 +55,6 @@ describe("document shape", () => {
 	});
 
 	it("refuses a schema version it does not know, naming the one it wants", () => {
-		// Reading a future document with today's parser would silently ignore
-		// fields that change what the broker is offering.
 		for (const schemaVersion of [
 			undefined,
 			"hobo.broker-discovery/v2",
@@ -97,8 +68,6 @@ describe("document shape", () => {
 	});
 
 	it("uses one code for every invalid document", () => {
-		// A caller distinguishes "this is not a broker" from "I could not reach
-		// it" — the individual field is in the message, not the code.
 		try {
 			parseBrokerDiscoveryDocument(doc({ brokerId: "" }));
 			expect.unreachable();
@@ -121,9 +90,6 @@ describe("required string fields", () => {
 	] as const;
 
 	it("requires each one by name", () => {
-		// Which endpoint is missing decides what the user can still do — a
-		// broker with no claim endpoint can still place. A generic refusal would
-		// lose that.
 		for (const field of REQUIRED) {
 			expect(() =>
 				parseBrokerDiscoveryDocument(doc({ [field]: undefined })),
@@ -132,9 +98,6 @@ describe("required string fields", () => {
 	});
 
 	it("refuses an empty or whitespace-only value", () => {
-		// A whitespace-only endpoint passes a naive presence check and then
-		// resolves to the broker's root — posting a deployment to whatever is
-		// there.
 		for (const field of REQUIRED) {
 			for (const value of ["", "   ", "\t\n"]) {
 				expect(() =>
@@ -153,8 +116,6 @@ describe("required string fields", () => {
 	});
 
 	it("trims surrounding whitespace rather than carrying it into a URL", () => {
-		// A trailing newline from a hand-edited document would otherwise become
-		// part of every request path.
 		const parsed = parseBrokerDiscoveryDocument(
 			doc({ placeEndpoint: `  ${BROKER}/place\n` }),
 		);
@@ -164,8 +125,6 @@ describe("required string fields", () => {
 
 describe("auth methods", () => {
 	it("requires a non-empty array", () => {
-		// A broker that advertises no way to authenticate is not usable, and
-		// discovering that here beats discovering it after a credential is minted.
 		for (const authMethods of [undefined, [], "svid", {}]) {
 			expect(() => parseBrokerDiscoveryDocument(doc({ authMethods }))).toThrow(
 				/authMethods/,
@@ -181,8 +140,6 @@ describe("auth methods", () => {
 	});
 
 	it("refuses an unsupported method, naming its index", () => {
-		// With a list of five, the index is the only thing that points at the
-		// offending entry.
 		expect(() =>
 			parseBrokerDiscoveryDocument(
 				doc({ authMethods: ["svid", "mtls", "oidc"] }),
@@ -199,7 +156,6 @@ describe("auth methods", () => {
 
 describe("supportsAnonymous", () => {
 	it("derives true from the method list when the field is absent", () => {
-		// A broker that lists the method and says nothing else is offering it.
 		expect(
 			parseBrokerDiscoveryDocument(doc({ authMethods: ["svid", "anonymous"] }))
 				.supportsAnonymous,
@@ -214,9 +170,6 @@ describe("supportsAnonymous", () => {
 	});
 
 	it("respects an explicit false even when the method is listed", () => {
-		// This is the case that matters: the broker has turned the lane off
-		// while leaving the method in its list. Deriving `true` would send the
-		// user into a session the broker will refuse.
 		expect(
 			parseBrokerDiscoveryDocument(
 				doc({ authMethods: ["anonymous"], supportsAnonymous: false }),
@@ -233,9 +186,6 @@ describe("supportsAnonymous", () => {
 	});
 
 	it("ignores a non-boolean field and falls back to derivation", () => {
-		// `"false"` from a hand-written document is not `false`. Treating the
-		// string as authoritative in either direction would be a guess; the
-		// method list is the fact that is actually there.
 		expect(
 			parseBrokerDiscoveryDocument(
 				doc({ authMethods: ["anonymous"], supportsAnonymous: "false" }),
@@ -246,8 +196,6 @@ describe("supportsAnonymous", () => {
 
 describe("optional fields", () => {
 	it("keeps a finite ttl hint and drops anything else", () => {
-		// The hint drives how long a temporary deploy is advertised as living.
-		// `NaN` or `Infinity` there would render as a nonsense deadline.
 		expect(
 			parseBrokerDiscoveryDocument(doc({ ttlHintSeconds: 900 })).ttlHintSeconds,
 		).toBe(900);
@@ -260,9 +208,6 @@ describe("optional fields", () => {
 	});
 
 	it("keeps only the string entries of restrictions", () => {
-		// Restrictions are shown to the user before they accept a temporary
-		// deploy. A non-string entry rendered into that list would read as a
-		// restriction nobody wrote.
 		expect(
 			parseBrokerDiscoveryDocument(
 				doc({ restrictions: ["no-egress", 7, null, "ttl-1h"] }),
@@ -292,8 +237,6 @@ describe("optional fields", () => {
 
 describe("discovery client", () => {
 	it("serves an injected fixed document without any fetch", async () => {
-		// The in-process mock broker and the tests both rely on this seam; a
-		// fetch slipping through would make them depend on the network.
 		const { impl, tried } = fetchFrom({});
 		const client = createBrokerDiscoveryClient({
 			fetchImpl: impl,
@@ -305,8 +248,6 @@ describe("discovery client", () => {
 	});
 
 	it("normalizes trailing slashes before looking anything up", async () => {
-		// `https://b/` and `https://b` are the same broker. Keying on the raw
-		// string would miss the fixed entry and fall through to the network.
 		const client = createBrokerDiscoveryClient({
 			fixed: new Map([[BROKER, defaultMockDiscovery(BROKER)]]),
 		});
@@ -314,8 +255,6 @@ describe("discovery client", () => {
 	});
 
 	it("parses a fixed document rather than trusting it", async () => {
-		// The fixed map is typed loosely on purpose — an embedder can put
-		// anything there, and it has to meet the same bar as a fetched one.
 		const client = createBrokerDiscoveryClient({
 			fixed: new Map([[BROKER, { schemaVersion: "wrong" }]]),
 		});
@@ -334,9 +273,6 @@ describe("discovery client", () => {
 	});
 
 	it("falls through to protected-resource metadata, then /discovery", async () => {
-		// A broker that only serves the OAuth path is still a broker, and one
-		// that serves neither may still answer at /discovery. Stopping at the
-		// first miss would refuse both.
 		const { impl, tried } = fetchFrom({
 			[`${BROKER}/.well-known/hobo-broker`]: { status: 404 },
 			[`${BROKER}/.well-known/oauth-protected-resource`]: { status: 404 },
@@ -348,8 +284,6 @@ describe("discovery client", () => {
 	});
 
 	it("unwraps a document nested under hobo_broker", async () => {
-		// Protected-resource metadata carries its own top-level fields and may
-		// embed ours. Parsing the wrapper would refuse a perfectly good broker.
 		const { impl } = fetchFrom({
 			[`${BROKER}/.well-known/hobo-broker`]: {
 				body: { resource: BROKER, hobo_broker: doc() },
@@ -362,8 +296,6 @@ describe("discovery client", () => {
 	});
 
 	it("keeps looking when one path serves a malformed document", async () => {
-		// A broker mid-deploy can serve a half-written file on one path and a
-		// good one on another. Failing on the first parse error would refuse it.
 		const { impl } = fetchFrom({
 			[`${BROKER}/.well-known/hobo-broker`]: { body: { nope: true } },
 			[`${BROKER}/.well-known/oauth-protected-resource`]: { body: doc() },
@@ -373,9 +305,6 @@ describe("discovery client", () => {
 	});
 
 	it("reports every attempt when none of the three answers", async () => {
-		// "Discovery failed" alone cannot distinguish a typo in the URI from a
-		// broker that is up but not serving the document. The per-path outcomes
-		// can.
 		const { impl } = fetchFrom({
 			[`${BROKER}/.well-known/hobo-broker`]: { status: 503 },
 			[`${BROKER}/.well-known/oauth-protected-resource`]: {
@@ -407,8 +336,6 @@ describe("defaultMockDiscovery", () => {
 	});
 
 	it("normalizes a trailing slash into the issuer", () => {
-		// The issuer is the audience a credential is bound to. A trailing slash
-		// there and not in the request would make every proof fail to verify.
 		expect(defaultMockDiscovery(`${BROKER}//`).issuer).toBe(BROKER);
 	});
 

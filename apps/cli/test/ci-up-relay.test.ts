@@ -464,7 +464,7 @@ export default bindle("relay", (b) => {
 				},
 			},
 		);
-		// A directory with no relay project in or beside it.
+
 		await plan.run(input(mkdtempSync(join(tmpdir(), "hobo-no-relay-"))));
 		expect(fellBack).toBe(true);
 	});

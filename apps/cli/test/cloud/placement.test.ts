@@ -267,7 +267,7 @@ describe("E19 placement: affinity / anti-affinity between resource classes", () 
 		);
 		expect(outcome.ok).toBe(true);
 		if (!outcome.ok) return;
-		// Without affinity the lexicographically smallest region (eu-west-1) wins.
+
 		expect(outcome.region).toBe("us-east-1");
 	});
 

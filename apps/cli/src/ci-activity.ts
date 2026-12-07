@@ -23,16 +23,14 @@ import { defaultHoboHome } from "./hobo-home.js";
 
 const DAY_MS = 86_400_000;
 
-// public-contract: the owner-store reference the relay read commands take the CI account credential from; owners store it under this name.
 export const CI_ACCOUNT_TOKEN_REF = "owner://HOBO_CI_ACCOUNT_TOKEN";
 const CREDENTIAL_SCOPE = "hobo-ci-relay-read";
 
-// public-contract: how far back `hobo ci activity` reads when --since is not given: the journal's retention.
 export const ACTIVITY_DEFAULT_WINDOW_MS = 90 * DAY_MS;
 const REQUEST_SLACK_MS = 60 * 60_000;
-// public-contract: journal entries one read API page holds (the read API's most).
+
 export const RELAY_ROUTES_PAGE = 200;
-// public-contract: the deepest a read API list may be read (the read API's most).
+
 export const RELAY_ROUTES_MAX_DEPTH = 1000;
 
 const ACTIVITY_HELP = [

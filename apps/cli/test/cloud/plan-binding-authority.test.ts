@@ -112,8 +112,6 @@ function definition(
 	});
 }
 
-// Two Cloudflare offerings for the same capability — the normal case for a
-// catalog, and precisely what makes the Yard's row the deciding constraint.
 const kvDefinition = definition(
 	"cloudflare.kv/v1",
 	"cloudflare",
@@ -296,9 +294,7 @@ describe("plan() with Yard binding authority", () => {
 			ttlSeconds: 3600,
 			tier: "standard",
 		});
-		// Provider-native parameters are a non-portable surface, and the scorer
-		// needs to name *which* row cost the portability, not merely that
-		// something did.
+
 		expect(node?.nonPortableRows?.length).toBeGreaterThan(0);
 	});
 
@@ -325,9 +321,6 @@ describe("plan() with Yard binding authority", () => {
 	});
 
 	it("fails closed when the Yard's rows admit nothing, rather than falling back", () => {
-		// A row naming a product no definition publishes must refuse. Falling
-		// through to the port-only winner would deploy an offering the Yard never
-		// declared — the Yard's authority would be advisory, not binding.
 		const result = plan(
 			helloBindle(),
 			{
@@ -415,15 +408,12 @@ describe("plan() without binding authority", () => {
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		const node = result.plan.resources[0];
-		// Absent means "not decided here", never "any product will do". A driver
-		// reading this plan must fail closed rather than guess a product.
+
 		expect(node?.productId).toBeUndefined();
 		expect(node?.realizationParameters).toBeUndefined();
 	});
 
 	it("uses manifest placement for a resource outside the Yard requirements", () => {
-		// The authority covers `sessions` only; a manifest resource outside
-		// `requirements` must not be refused for lacking an entry.
 		const manifest = parseManifest({
 			schema: "hobo.manifest/v1",
 			componentHost: { kind: "wasmtime", version: "1.0.0" },

@@ -36,15 +36,10 @@ interface StationDoctorReport {
 }
 
 export interface DoctorCommandDeps {
-	// Explicit environment snapshot for tests or an embedding host. Without one,
-	// use the same filtered process environment as the composed deploy path.
 	readonly env?: Record<string, string | undefined>;
 	readonly ownerSession?: (cwd: string) => OwnerSessionStatus;
 }
 
-// Turn the deploy-target description into operator-facing remediation lines.
-// Plain ambient tokens are ignored by the composed deploy path; recommend an
-// approved credential source instead of claiming an environment token works.
 function remediationFor(target: DeployTargetDescription): string[] {
 	if (target.live) return [];
 	return target.activate.map((option) => {
@@ -63,12 +58,6 @@ function remediationFor(target: DeployTargetDescription): string[] {
 	});
 }
 
-// `hobo doctor` — report the deploy target the current environment selects and,
-// when on the in-memory fallback, exactly what to set to go live. It calls the
-// pure `describeDeployTarget` preflight (presence-only credential inspection),
-// so it never reads a secret value and is safe to run anywhere. This makes the
-// composed binary self-describing: the same precedence `hobo up` uses is
-// surfaced as a diagnostic before anything is deployed.
 export function createDoctorCommand(
 	deps: DoctorCommandDeps = {},
 ): CommandModule {
@@ -144,8 +133,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Continuous identity migration dual fixtures (ADR-0070 extension) —
-			// offline dual-consistency oracle; fidelity remains simulated without real IdPs.
 			const dual = createContractAssertedDualFixtures({
 				tenant:
 					(isJsonString(env.HOBO_TENANT) && env.HOBO_TENANT) ||
@@ -185,7 +172,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Trails (continuous migration plane) — identity hands-off + local dual fixtures.
 			const trailTenant =
 				(isJsonString(env.HOBO_TENANT) && env.HOBO_TENANT) ||
 				profile?.session?.tenant ||
@@ -226,7 +212,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Binding delivery + 12-factor integrity (ADR-0141/0142).
 			const bindingDelivery = buildBindingDeliveryDoctorSection(env);
 			remediation.push(...bindingDelivery.remediation);
 

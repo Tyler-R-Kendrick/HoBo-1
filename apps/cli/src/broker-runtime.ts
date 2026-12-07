@@ -60,9 +60,7 @@ import {
 import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
 import { RUNTIME_PROVIDER_IDS } from "./runtime-catalog.js";
 
-// public-contract: embedded broker-runtime document schema id.
 export const EMBEDDED_BROKER_SCHEMA = "hobo.broker-runtime/v1" as const;
-// public-contract: provider id the wasm-sandbox yard registers under.
 
 const EMBEDDED_LOCAL_FEE_POLICY_HASH = contentHashOf({
 	schema: "hobo.embedded-local-service-fee/v1",

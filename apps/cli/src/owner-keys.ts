@@ -11,28 +11,10 @@ import { isLifecycleAction } from "@hobo/commands";
 import { createTrustedVault, type TrustedVault } from "@hobo/core";
 import { ownerStoreEnvironment } from "./owner-store-env.js";
 
-// Keys the composed `hobo` keeps for the owner across runs, held in the owner's
-// secret store (found through the owner's locator in their HoBo settings) and read into
-// this process's trusted vault before a verb runs. Nothing here is read from
-// the environment or written to disk, so a devbox that is destroyed loses
-// nothing: the next one signs in to the same store and finds the same keys.
-//
-//   HOBO_PULUMI_STATE_PASSPHRASE  the live Pulumi lane's retained workspace
-//                                 (HOBO_PULUMI_WORKDIR): its file:// state is
-//                                 encrypted under this, so it must be the same
-//                                 on every run.
-//   HOBO_CLAIM_ACTION_KEY         seals pending claim actions under HOBO_HOME.
-//
-// A missing key must be provisioned once by the owner. SecretsPort has no
-// atomic create, so generating and putting a key here could race another
-// machine and make its state or pending claim actions unreadable.
-
-// public-contract: the store entry an owner keeps the retained Pulumi passphrase in.
 export const PULUMI_STATE_KEY = "HOBO_PULUMI_STATE_PASSPHRASE";
-// public-contract: the store entry the claim actions' sealing key lives in.
+
 export const CLAIM_ACTION_KEY = "HOBO_CLAIM_ACTION_KEY";
 
-/** The vault the composed process reads owner keys from. */
 export const ownerKeys: TrustedVault = createTrustedVault();
 
 export type OwnerKeysOutcome =
@@ -49,15 +31,15 @@ export type OwnerKeysOutcome =
 
 export interface LoadOwnerKeysInput {
 	readonly env: NodeJS.ProcessEnv;
-	/** The verb and its first argument: only the keys it uses are read. */
+
 	readonly verb: string | null;
 	readonly subcommand: string;
-	/** Help renders without accessing owner keys. */
+
 	readonly help?: boolean;
-	/** Where the store locator is committed (the verb's working directory). */
+
 	readonly cwd: string;
 	readonly vault?: TrustedVault;
-	/** Test seam: the opened store, or undefined when none can be opened. */
+
 	readonly open?: () => Promise<OpenedSecretStore | undefined>;
 	readonly ownerStoreDeps?: Pick<OwnerStoreDeps, "openStore" | "locator">;
 }
@@ -66,7 +48,7 @@ async function openOwnerStore(
 	input: LoadOwnerKeysInput,
 ): Promise<OpenedSecretStore | undefined> {
 	if (input.open !== undefined) return input.open();
-	// The store sign-in lives in its own vault and ends with this call.
+
 	const signIn = createTrustedVault();
 	try {
 		const storeEnv = await ownerStoreSessionEnvironment(
@@ -85,12 +67,10 @@ async function openOwnerStore(
 	}
 }
 
-/** CI lifecycle commands other than status compose a local Yard. */
 export function ciUsesYard(subcommand: string): boolean {
 	return isLifecycleAction(subcommand) && subcommand !== "status";
 }
 
-/** Which keys this invocation uses (nothing opens the store for a verb that uses none). */
 export function ownerKeysFor(
 	input: Pick<LoadOwnerKeysInput, "env" | "verb" | "subcommand" | "help">,
 ): readonly string[] {
@@ -101,7 +81,7 @@ export function ownerKeysFor(
 		(input.verb === "ci" && input.subcommand === "secret-store")
 	)
 		keys.push(CLAIM_ACTION_KEY);
-	// These CI commands run without composing the Yard or its Pulumi backend.
+
 	const ciWithoutYard = input.verb === "ci" && !ciUsesYard(input.subcommand);
 	if (
 		!ciWithoutYard &&
@@ -112,7 +92,6 @@ export function ownerKeysFor(
 	return keys;
 }
 
-/** Read the owner's pre-provisioned keys into the vault. */
 export async function loadOwnerKeys(
 	input: LoadOwnerKeysInput,
 ): Promise<OwnerKeysOutcome> {

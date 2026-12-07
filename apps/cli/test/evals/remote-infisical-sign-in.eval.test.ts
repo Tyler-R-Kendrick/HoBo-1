@@ -29,16 +29,6 @@ import {
 	localOperatorAuth,
 } from "../../src/mcp-stdio.js";
 
-// EVAL: Infisical from a remote dev box, end to end, with no inbound
-// connection, no tunnel and nothing provisioned by hand. A handed-off run
-// gives the owner Infisical's sign-in link; they sign in in their own browser
-// and Infisical, unable to reach a CLI, offers its session to copy; they
-// hand it over in the HoBo MCP App's secret-capture form (sealed in their
-// browser, opened only by this process); the next run takes it from the HoBo
-// MCP server's memory and creates its own identity and access through
-// Infisical's API. Neither the copied session nor the token ever appears in
-// an MCP response (so never in the agent's context or chat).
-
 type Seal = (
 	subtle: SubtleCrypto,
 	key: CapturePublicKey,
@@ -58,7 +48,7 @@ const APPS_CLIENT = {
 };
 const PROJECT = "proj-1";
 const USER_JWT = `h.${Buffer.from(JSON.stringify({ organizationId: "org-1" })).toString("base64url")}.s`;
-// What Infisical's "Copy to clipboard" copies after the sign-in.
+
 const COPIED = Buffer.from(
 	JSON.stringify({
 		JTWToken: USER_JWT,
@@ -67,7 +57,6 @@ const COPIED = Buffer.from(
 	}),
 ).toString("base64");
 
-/** Infisical's API, answering only the owner's own session. */
 function fakeInfisical() {
 	const calls: string[] = [];
 	const fetchImpl: typeof fetch = async (input, init) => {
@@ -86,7 +75,7 @@ function fakeInfisical() {
 					environments: [{ name: "Production", slug: "prod", id: "env-1" }],
 				},
 			});
-		// Nothing provisioned yet: no identity, no project member.
+
 		if ((init?.method ?? "GET") === "GET")
 			return Response.json({ identityMemberships: [], totalCount: 0 });
 		if (url.pathname === "/api/v1/identities")
@@ -98,7 +87,6 @@ function fakeInfisical() {
 	return { calls, fetch: fetchImpl };
 }
 
-/** A remote box: no Infisical CLI, so no session to reuse. */
 const noCli: RunCommand = async () => ({
 	code: 127,
 	stdout: "",
@@ -143,7 +131,7 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 				JSON.stringify({ jsonrpc: "2.0", id, method, params }),
 				session,
 			);
-			// Over the wire: what a client receives is the JSON text.
+
 			const wire = JSON.stringify(response);
 			responses.push(wire);
 			return z.object({ result: z.json().optional() }).parse(JSON.parse(wire))
@@ -168,7 +156,6 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 				exists: () => false,
 			});
 
-		// 1. The run has no session: it refuses with the link and the capture.
 		const first = await provision();
 		if (first.kind !== "refused")
 			throw new Error("expected the sign-in refusal");
@@ -180,8 +167,6 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 		);
 		expect(api.calls).toEqual([]);
 
-		// 2. The owner signs in and hands Infisical's copied session over in the
-		// MCP App form, sealed in their browser.
 		const ticket = capture.parse(
 			await rpc("tools/call", {
 				name: "capture_secret",
@@ -208,7 +193,6 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 			status: "stored",
 		});
 
-		// 3. The next run takes it and provisions through the API.
 		const second = await provision();
 		expect(second).toMatchObject({
 			kind: "ready",
@@ -219,7 +203,6 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 		});
 		expect(api.calls).toContain("POST /api/v1/identities");
 
-		// Taken once: a later run must sign in again.
 		expect(
 			await owner.captureSecret({
 				name: INFISICAL_CLI_SESSION,
@@ -227,7 +210,7 @@ describe("EVAL remote dev box: Infisical sign-in through the HoBo MCP App, end t
 				instructions: "",
 			}),
 		).toBeUndefined();
-		// Nothing secret ever left the server in an MCP response.
+
 		const wire = responses.join("\n");
 		expect(wire).not.toContain(COPIED);
 		expect(wire).not.toContain(USER_JWT);

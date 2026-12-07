@@ -7,14 +7,12 @@ import {
 	OwnerCredentialUnavailable,
 } from "./owner-store-session.js";
 
-// public-contract: the entry in the deploy credential's project that holds the deploy token (CONFIG-SERVICE.md).
 export const RELAY_DEPLOY_TOKEN_ENTRY = "VERCEL_TOKEN";
-// public-contract: the GitHub Actions audience of the deploy credential writer.
+
 export const RELAY_GITHUB_OIDC_AUDIENCE = "https://github.com/Hobo-Labs";
-// public-contract: the deploy token reader authenticates here, never at the writer's audience.
+
 export const RELAY_DEPLOY_READER_OIDC_AUDIENCE = `${RELAY_GITHUB_OIDC_AUDIENCE}/hobo-ci-deploy-reader`;
 
-// public-contract: the owner-store locator hobo ci deploy reads the Vercel deploy token from (the entry hobo cd up keeps).
 export const RELAY_DEPLOY_TOKEN_REF = `${OWNER_CREDENTIAL_SCHEME}${VERCEL_DEPLOY_ENTRIES.token}`;
 
 const RUN_VAULT_TOKEN = "VERCEL_TOKEN";

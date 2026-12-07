@@ -23,14 +23,6 @@ import {
 } from "../../src/mcp-owner-channel.js";
 import { createInfisicalCaptureConnector } from "../../src/mcp-secret-capture.js";
 
-// EVAL: HoBo's two browser pages, explored by Bombadil
-// (https://github.com/antithesishq/bombadil) against LTL specs
-// (test/bombadil/*.spec.ts): the secret-capture page the MCP server serves,
-// and the GitHub App hand-off page. Bombadil clicks, types, pastes, goes back
-// and forward and reloads at random; every property must hold at every state
-// it reaches. Each spec is also run against a page broken on purpose, so a
-// property that cannot fail proves nothing.
-
 const here = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(here, "../..");
 const specs = path.join(packageDir, "test/bombadil");
@@ -39,7 +31,7 @@ const bombadilCli = path.join(
 	packageDir,
 	"node_modules/@antithesishq/bombadil/bin/bombadil.js",
 );
-/** Playwright's Chromium, or the build its browsers directory holds. */
+
 const browser =
 	[
 		chromium.executablePath(),
@@ -53,10 +45,8 @@ const browser =
 	].find((candidate) => existsSync(candidate)) ?? "";
 const runnable = browser !== "" && existsSync(bombadilCli);
 
-/** Exploration budget per page (Bombadil's own limit, not a wait). */
 const EXPLORE = "12s";
 
-/** Scratch directories (browser profiles, traces), removed once at the end. */
 const scratch: string[] = [];
 const scratchDir = (prefix: string) => {
 	const dir = mkdtempSync(path.join(tmpdir(), prefix));
@@ -64,7 +54,6 @@ const scratchDir = (prefix: string) => {
 	return dir;
 };
 
-/** Chromium on `url`, with its DevTools endpoint once it says it listens. */
 async function openBrowser(url: string) {
 	const profile = scratchDir("hobo-bombadil-profile-");
 	const child: ChildProcess = spawn(
@@ -73,8 +62,7 @@ async function openBrowser(url: string) {
 			"--headless=new",
 			"--no-sandbox",
 			"--disable-gpu",
-			// Under a loaded test run Chromium throttles a page it thinks is
-			// in the background, and Bombadil's screenshots of it stall.
+
 			"--disable-renderer-backgrounding",
 			"--disable-background-timer-throttling",
 			"--disable-backgrounding-occluded-windows",
@@ -107,7 +95,6 @@ async function openBrowser(url: string) {
 	};
 }
 
-/** Bombadil explores `url` against `spec`; the violations it reports, if any. */
 async function exploreOnce(url: string, spec: string) {
 	const page = await openBrowser(url);
 	const output = scratchDir("hobo-bombadil-out-");
@@ -150,12 +137,6 @@ async function exploreOnce(url: string, spec: string) {
 	}
 }
 
-/**
- * Bombadil explores `url` against `spec`. A run its browser driver could not
- * finish (it says "driver error", e.g. a screenshot the starved browser never
- * took) and that found no violation is run once more: that is the browser,
- * not the page; up to three runs in all. A violation is never retried.
- */
 async function explore(url: string, spec: string) {
 	let run = await exploreOnce(url, spec);
 	for (
@@ -167,7 +148,6 @@ async function explore(url: string, spec: string) {
 	return run;
 }
 
-/** A static server for `site/public`, with one route that may be overridden. */
 async function serve(routes: Map<string, string>) {
 	const server: Server = createServer((request, response) => {
 		const url = new URL(request.url ?? "/", "http://localhost");
@@ -208,7 +188,6 @@ let pages: Awaited<ReturnType<typeof serve>>;
 beforeAll(async () => {
 	pages = await serve(
 		new Map([
-			// Broken on purpose: the code stays in the address bar.
 			[
 				"/broken/keeps-code/",
 				handoffPage.replace(
@@ -216,7 +195,7 @@ beforeAll(async () => {
 					"",
 				),
 			],
-			// Broken on purpose: the script no longer matches its CSP hash.
+
 			[
 				"/broken/stale-csp/",
 				handoffPage.replace('show("code");', 'show("code"); void 0;'),
@@ -231,7 +210,7 @@ afterAll(async () => {
 
 describe.skipIf(!runnable)(
 	"EVAL browser pages under Bombadil: every reachable state satisfies the spec",
-	// Each case is one exploration of EXPLORE plus a browser start.
+
 	{ timeout: 90_000 },
 	() => {
 		it.each([
@@ -263,7 +242,7 @@ describe.skipIf(!runnable)(
 			[
 				"no longer matches its CSP hash",
 				"/broken/stale-csp/?code=c0de_1&state=st_1",
-				// The CSP blocks the script, so nothing clears the code.
+
 				"nothing_left_in_the_address_bar",
 			],
 		])("the hand-off spec catches a page that %s", async (_name, route, property) => {

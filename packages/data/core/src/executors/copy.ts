@@ -1,57 +1,3 @@
-/**
- * The two copy patterns for authoritative stores: `snapshot-and-tail` and
- * `offline-copy` (ADR-0177 decision 5).
- *
- * Both keep exactly one write authority at every log position. The second
- * store is fed by capture — never by an application writing twice — and
- * authority changes hands once, under a fence token.
- *
- * The seed is deliberately allowed to be fuzzy. The capture position is taken
- * *before* the scan opens and the tail replays from it afterwards, so every
- * change the scan could have missed or seen half-applied is re-applied in
- * order. That converges whether or not the engine can give a consistent
- * snapshot, which is why no engine is required to.
- *
- * Records travel one of two ways, and the plan says which. Through the `hub`,
- * this module scans, tails and applies canonical records over the ports. With
- * a `native` realization the engine moves its own records through its
- * `nativeTransfer` port, and this module does everything else exactly as
- * before: every phase, the policy verdict in front of each, the digests, the
- * fence, the cutover decision, the soak. A native realization that cannot run
- * is an error. It is never answered by running the hub instead.
- *
- * Three rules hold for both realizations, and together they are why a crash
- * or a second driver cannot leave two writable stores:
- *
- * - **Decide, record, then act.** Whatever moves or releases write authority —
- *   raising a fence, releasing one in a compensation, the flip in either
- *   direction — is preceded by a journaled fact, and every fact is a
- *   compare-and-set on the head the run read. A driver that is no longer the
- *   migration's driver loses the append and stops before it acts.
- * - **A decision binds.** A journaled cutover or rollback is finished by
- *   whichever run comes next; it is not put to the question again.
- * - **A superseded applier is refused by the store.** Every batch this module
- *   applies is conditional on the leg's watermark, and that watermark carries
- *   the journal head of the driver that wrote it. Before anything is compared
- *   under a fence, the driver stamps its own head on the leg; from then on a
- *   driver with an older view can neither apply over it nor mistake it for
- *   its own.
- *
- * Two more close what a fact in front of a side effect cannot: a driver that
- * won its append and then stalled *inside* the side effect.
- *
- * - **A late authority move is refused by the router.** Every move carries the
- *   journal head its decision was made at (`AuthorityMoveRef`). The router
- *   keeps the highest head it has applied and refuses a lower one, so a flip
- *   that lands after a later decision — a rollback — moves nothing.
- * - **A fence is used only by the migration that can prove it raised it.** The
- *   digest of every token a raise answers is journaled (`FenceRaised`). A
- *   fence found standing is written through, adopted or released only when
- *   its token's digest is one this migration journaled; otherwise the run
- *   holds. And nothing new is decided under a fence a hold was journaled
- *   against: it is released and raised afresh, so the release a stalled
- *   driver still has in flight names a token that opens nothing.
- */
 import type { DatasetSchema } from "../canonical.js";
 import {
 	compareDigests,
@@ -100,15 +46,9 @@ export interface ErasureLedger {
 export const AUTHORITY_DIRECTIONS = ["to-target", "to-source"] as const;
 export type AuthorityDirection = (typeof AUTHORITY_DIRECTIONS)[number];
 
-/**
- * One move of write authority. `migrationId` and `head` are what the router
- * compares-and-sets on (see `AuthorityMoveRef`): the same decision always
- * carries the same head, whichever run delivers it, and a later decision a
- * higher one.
- */
 export interface AuthorityFlip extends AuthorityMoveRef {
 	readonly direction: AuthorityDirection;
-	/** The token of the fence on the source — the old authority's. */
+
 	readonly fenceToken: string;
 }
 
@@ -129,22 +69,7 @@ export interface CopyMigrationOptions {
 	readonly verifyRechecks?: number;
 	readonly rampSteps?: readonly number[];
 	readonly shiftReads?: (percent: number) => Awaitable<void>;
-	/**
-	 * Move write authority. The router's contract has two halves:
-	 *
-	 * - **Idempotent at a head.** A crash between the flip and its fact re-runs
-	 *   it with the same `head`; applying it again changes nothing.
-	 * - **Compare-and-set on the head.** Keep the highest `head` applied for
-	 *   `migrationId`, in the same step that moves authority, and refuse a flip
-	 *   that names a lower one by throwing `StaleAuthorityMoveError` —
-	 *   `admitAuthorityMove(applied, flip)` does both. A driver that journaled
-	 *   its cutover and then stalled in this call is otherwise free to land the
-	 *   flip after the migration has been rolled back.
-	 *
-	 * A refusal is supersession: the run stops, records nothing and
-	 * compensates nothing. A router that ignores `head` still works for a
-	 * single driver; it does not protect against a late one.
-	 */
+
 	readonly flipAuthority: (flip: AuthorityFlip) => Awaitable<void>;
 	readonly soakDecision?: () => Awaitable<SoakDecision>;
 	readonly erasures?: ErasureLedger;
@@ -351,14 +276,6 @@ function reverseLeg(context: CopyContext, fenceToken: string): TailLeg {
 	};
 }
 
-/**
- * A reverse tail keeps the old side current, and a rollback under one is
- * `lossless` — but only if the target can be fenced while authority goes
- * back. Without that fence the target can acknowledge a write between the
- * rollback's last digest and the flip, and that write is lost. So the target's
- * `fence` port is part of what a reverse tail needs; lacking it, the posture
- * is `to-snapshot` and says so.
- */
 function hasReverseTail(options: CopyMigrationOptions): boolean {
 	return (
 		options.target.capture !== undefined &&
@@ -550,8 +467,7 @@ function nativeChannel(
 		async open() {
 			const ticket = await native.source.publish(native.sourceRef);
 			await native.target.subscribe({ ...native.targetRef, ticket });
-			// The ticket is journaled. By the port's contract it carries no
-			// credential and no record.
+
 			return {
 				realization: "native",
 				profile: native.profile,
@@ -689,13 +605,6 @@ async function raiseOwnedFence(
 	return grant.fenceToken;
 }
 
-/**
- * Give write authority back to the source because verification under the
- * fence failed. The hold is journaled first — a compare-and-set, like every
- * fact — so a driver acting on a view that is no longer true stops here, with
- * the fence still up, instead of releasing it under a cutover another driver
- * has since completed.
- */
 async function compensate(
 	context: CopyContext,
 	fenceToken: string,
@@ -718,12 +627,6 @@ async function compensate(
 	return hold;
 }
 
-/**
- * A compensation sends reads home, and the ramp that moved them is already
- * checkpointed, so nothing would move them back. Before a cutover is decided
- * they are put where the ramp left them: authority must not move to a store
- * that is serving no reads.
- */
 async function restoreReads(context: CopyContext): Promise<void> {
 	const { options, run } = context;
 	if (!run.compensated()) return;
@@ -731,13 +634,6 @@ async function restoreReads(context: CopyContext): Promise<void> {
 	if (isJsonNumber(percent)) await options.shiftReads?.(percent);
 }
 
-/**
- * What follows a journaled cutover decision, the first time and on every
- * resume. A native transfer is closed — left open, it would carry the old
- * side's retirement to the new authority as deletes. A hub leg is stamped
- * with this driver's head, so no driver that has not seen the decision can
- * apply to the new authority. Then write authority moves.
- */
 async function completeFlip(
 	context: CopyContext,
 	fenceToken: string,
@@ -753,16 +649,6 @@ async function completeFlip(
 	});
 }
 
-/**
- * The step both patterns share once the two sides are equal under a fence:
- * start the reverse tail at this quiesced point (so nothing is echoed back),
- * record the cutover, and only then move write authority.
- *
- * The order is the safety argument. The decision is journaled first, so a
- * crash after authority moved but before the phase completed is resumed by
- * finishing the move — never by re-verifying against a target that has since
- * taken writes, failing, and releasing the source's fence into a split brain.
- */
 async function flip(
 	context: CopyContext,
 	fenceToken: string,
@@ -784,7 +670,7 @@ async function flip(
 	);
 	const decision: JsonObject = {
 		migrationId: options.runtime.migrationId,
-		// The digest, never the token: see `fenceTokenDigest`.
+
 		fenceTokenDigest: fenceTokenDigest(fenceToken),
 		count: equal.count,
 		digest: equal.digest,
@@ -806,13 +692,6 @@ async function resumeFlip(
 	return decision;
 }
 
-/**
- * An interrupted rollback attempt can leave the target — the authority —
- * fenced with nothing journaled after the request. A run that is not going to
- * roll back must not carry on with the authority refusing writes, so it
- * journals a hold, releases that fence, and stops; the next run finds the
- * target writable.
- */
 async function releaseStrandedTargetFence(context: CopyContext): Promise<void> {
 	const { options, run, targetScope } = context;
 	const fence = options.target.fence;
@@ -871,14 +750,6 @@ async function soak(
 	return { decision };
 }
 
-/**
- * The soak phase, with the one thing a negative verdict does not stop: a
- * rollback. Going back moves write authority to the store the data already
- * lived in and ends the copy the verdict objects to, so a rollback that is
- * asked for runs — and the decision records the findings it ran under. Any
- * other answer holds as before, after a fence an interrupted rollback left on
- * the authority has been let go.
- */
 function soakPhase(context: CopyContext): Promise<JsonObject> {
 	const entry: SoakEntry = {};
 	return context.run.phase("soak", async () => soak(context, entry), {
@@ -901,12 +772,6 @@ function erasureWindowStart(context: CopyContext): string {
 	);
 }
 
-/**
- * Decide a rollback: establish that it is safe, journal the decision, and
- * only then start moving authority. Everything before the decision can be
- * undone by a hold; everything after it is `finishRollback`, which any later
- * run repeats until it is done.
- */
 async function rollbackFromSoak(
 	context: CopyContext,
 	denial?: PhaseDenial,
@@ -920,9 +785,6 @@ async function rollbackFromSoak(
 	const underVerdict =
 		denial === undefined ? undefined : { policyFindings: [...denial.findings] };
 	if (reverseTail) {
-		// Quiesce the target, then prove the source is current before it
-		// becomes the authority again. A lossless rollback needs the target
-		// to answer: there is no proving the source current without it.
 		const targetFence = requirePort(options.target, "fence");
 		const targetToken = await raiseOwnedFence(
 			context,
@@ -939,8 +801,6 @@ async function rollbackFromSoak(
 		const drained = await drain(leg, reversePosition, tailBatch, maxTailRounds);
 		const pair = await digests(context);
 		if (!drained.caughtUp || !compareDigests(pair.source, pair.target).equal) {
-			// Not safe to hand authority back yet: let the target keep writing.
-			// The hold is journaled before its fence is released.
 			const hold = await run.recordHold(
 				"soak",
 				"reverse tail has not converged; the source is not yet current",
@@ -969,13 +829,7 @@ async function rollbackFromSoak(
 			"a rollback to the stale source must re-apply the erasures recorded since the cutover, and no erasure ledger was supplied; nothing was rolled back",
 		);
 	}
-	// Stop the target acknowledging writes that are about to be abandoned,
-	// where the engine can — and where it answers. This rollback abandons the
-	// target, and the usual reason to abandon it is that it has failed; a
-	// rollback that waited for a dead store to be fenced would leave authority
-	// on that store. So the target's side is best effort, and the decision
-	// records whether it was fenced. A fence someone else holds there is not
-	// "unreachable": that is a hold, like anywhere else.
+
 	let targetFenced = false;
 	if (options.target.fence !== undefined) {
 		try {
@@ -1024,13 +878,6 @@ async function replayErasures(
 	return mutations.length;
 }
 
-/**
- * Carry out a journaled rollback, the first time and on every resume. Each
- * step is idempotent, and the source's fence is released last — so a run that
- * finds it down knows authority is already back and only the record is
- * missing. Until then the source is fenced and the target, where it can be,
- * is too: at no point are both writable.
- */
 async function finishRollback(
 	context: CopyContext,
 	decision: JsonObject,
@@ -1057,12 +904,7 @@ async function finishRollback(
 			}
 			erased = await replayErasures(context, decision, fenceToken);
 		}
-		// The forward channel ends with the migration: a native transfer left
-		// open would start copying the restored authority's writes to the
-		// abandoned target, and a hub subscription would pin the source's log
-		// for ever. Dropped before authority moves. Going back to a stale
-		// source does not wait for the target to answer; the source's half is
-		// dropped regardless.
+
 		const targetClosed = await channelOf(context).close({
 			targetBestEffort: !lossless,
 		});
@@ -1074,11 +916,6 @@ async function finishRollback(
 			fenceToken,
 		});
 		if (!lossless) {
-			// Read the ledger again now that authority is back and the source
-			// is still fenced. An erasure that reached the abandoned target
-			// between the first read and the flip is in the ledger and not on
-			// the source; from here on an erasure is sent to the source, which
-			// refuses it until the fence is released and is asked again after.
 			erased = Math.max(
 				erased ?? 0,
 				await replayErasures(context, decision, fenceToken),
@@ -1120,10 +957,7 @@ async function finalize(context: CopyContext): Promise<JsonObject> {
 		scope: options.scope,
 		buckets,
 	});
-	// The forward channel is dropped before the source is emptied, never
-	// after. An engine whose log records the retirement as deletes would
-	// otherwise hand them to whatever still reads that channel — and what
-	// reads it is the new authority.
+
 	await channelOf(context).close();
 	const decided = cutOverCheckpoint(context).count;
 	if (expected.count === 0 && isJsonNumber(decided) && decided > 0) {
@@ -1235,7 +1069,6 @@ export async function runSnapshotAndTail(
 					!drained.caughtUp ||
 					!compareDigests(pair.source, pair.target).equal
 				) {
-					// Compensate: the source stays the authority and reads go home.
 					throw await compensate(
 						context,
 						fenceToken,

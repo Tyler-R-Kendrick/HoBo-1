@@ -8,7 +8,6 @@ import {
 import { describe, expect, it } from "vitest";
 import { targetFromBindleDefinition } from "../src/cloud/loader.js";
 
-/** Test offerings model planner capabilities, not provider authorization. */
 function definition(port: string, features: string[]): ResourceDefinition {
 	return {
 		id: `test.${port}`,

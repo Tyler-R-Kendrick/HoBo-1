@@ -1,13 +1,3 @@
-/**
- * The reference engine: a complete, deterministic, in-memory implementation
- * of the SPI.
- *
- * It exists for three reasons. It is the executable definition of what each
- * port means, so an engine author can read one small file instead of
- * inferring semantics from a suite. It lets the conformance kit test itself.
- * And it gives every always-on test a second engine to move data to and from
- * without a server. It is not a store anyone should keep data in.
- */
 import {
 	type CanonicalRecord,
 	type DatasetSchema,
@@ -82,12 +72,6 @@ const REFERENCE_NATIVE_PATTERNS = [
 	"offline-copy",
 ] as const;
 
-/**
- * How two reference engines reach each other for a native transfer: the
- * in-memory stand-in for the network path and credential a real engine is
- * constructed with. Engines given the same link can transfer natively; the
- * ticket that crosses the port only names the origin, it never carries it.
- */
 export interface ReferenceNativeLink {
 	stall(stalled: boolean): void;
 	open(): readonly string[];

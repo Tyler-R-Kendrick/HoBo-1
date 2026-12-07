@@ -14,10 +14,6 @@ import {
 	serveMcpStdio,
 } from "../src/mcp-stdio.js";
 
-// Verification: the runnable MCP surface serves a
-// tool list with exact parity against CANONICAL_VERBS and dispatches calls
-// through the same composed command registry as the `hobo` binary.
-
 const cleanups: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
@@ -157,7 +153,7 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 				const parsed = parseJsonValue(line);
 				return { id: isJsonObject(parsed) ? parsed.id : null };
 			});
-		// The notification produced no response: exactly two replies.
+
 		expect(lines.map((line) => line.id)).toEqual([1, 2]);
 	});
 });

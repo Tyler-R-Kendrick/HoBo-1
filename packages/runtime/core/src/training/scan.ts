@@ -8,8 +8,6 @@ import {
 	scanDeclaredTrainables as scanWithGrounding,
 } from "ts-autocode-grounding";
 
-//   @trainable
-
 export type { DeclaredOperation, DeclaredParameter, DeclaredTrainableClass };
 
 export function scanDeclaredTrainables(

@@ -1,8 +1,3 @@
-/**
- * Shared Yard → Camp serve path for all component hosts
- * (local | wasm | oci | cloud-native).
- */
-
 import { createServer, type Server } from "node:http";
 import { discoveryEnvForDependency, readDependencyConfig } from "@hobo/bindles";
 import { loadBindleDefinition, NoBindleError } from "@hobo/commands";
@@ -116,10 +111,7 @@ function componentDescriptor(
 		exports: {
 			[HTTP_INCOMING_HANDLER]: {
 				// SAFETY: the export table is heterogeneous by design -- each
-				// interface has its own argument shape, and `ComponentExport`
-				// describes the table, not this entry. The host reads it back through
-				// the matching handler type (`HttpIncomingHandler` in runtime-local),
-				// than a claim that the signatures line up.
+
 				handle: (async (httpReq: HttpRequest): Promise<HttpResponse> => {
 					const req = httpReq;
 					const webReq = new Request(`http://component.local${req.path}`, {
@@ -194,9 +186,6 @@ export type MultiHostServeResult = BareMetalServeResult & {
 	};
 };
 
-/**
- * Place a Bindle into a Camp using the selected component host runtime package.
- */
 export async function serveProjectOnHost(options: {
 	readonly projectDir: string;
 	readonly componentHost: ComponentHostKind | string;
@@ -249,7 +238,7 @@ export async function serveProjectOnHost(options: {
 	}
 
 	const bindleEnv = collectBindleEnvInjections(definition);
-	// Aspire-style discovery for external / container / wasm-component deps.
+
 	for (const [name, record] of Object.entries(definition.resources)) {
 		const depConfig = readDependencyConfig(record.annotations);
 		if (depConfig === null && record.kind !== "external") continue;
@@ -268,7 +257,7 @@ export async function serveProjectOnHost(options: {
 			const http = (config.endpoints as JsonObject).http;
 			if (isJsonString(http)) resolved.httpUrl = http;
 		}
-		// Mesh URL for dependency kinds served on the camp mesh.
+
 		if (
 			record.kind === "container" ||
 			record.kind === "wasm-component" ||

@@ -47,7 +47,6 @@ import {
 } from "./ci-secret-store-resolve.js";
 import { isJsonString } from "./json.js";
 
-// public-contract: the relay's folder environment (the layout `provision` creates).
 export const RELAY_STORE_ENVIRONMENT = "prod";
 
 function data(
@@ -76,7 +75,6 @@ export type DeployTrustReport = Readonly<{
 	applied: "updated" | "set-in-dashboard";
 }>;
 
-// The binding fields connect takes from the owner, by option.
 const CONNECT_ID_OPTIONS = [
 	"project-id",
 	"relay-identity-id",
@@ -314,7 +312,6 @@ export async function runCiSecretStoreConnect(
 		}
 		binding = parseSecretStoreBinding(
 			create(SecretStoreBindingSchema, {
-				// A repair keeps what the store is; a first connect is an attach.
 				kind: existing?.kind ?? "infisical-cloud-attach",
 				endpoint:
 					text(input, "site-url") ??
@@ -481,10 +478,6 @@ function oidcHintSuffix(jwt: string | undefined): string {
 	return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
 }
 
-/**
- * When a denied login's token carries a subject the trust does not, say so
- * and name the repair. The subject is an identifier, not a secret.
- */
 function subjectRepairSuffix(
 	error: Error,
 	jwt: string | undefined,

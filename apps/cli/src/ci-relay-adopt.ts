@@ -1,23 +1,3 @@
-// `hobo ci deploy --adopt` — the token-free relay mode: HoBo delivering its
-// own hosted CI relay as a publisher that observes, never deploys.
-//
-// Verification fails closed and never needs past Vercel Deployment
-// Protection (`ci-relay-verify.ts`): the per-deployment URL, which answers 401
-// under protection, is never probed. Production probes the relay's production
-// origin (`HOBO_CI_RELAY_URL`, else the Yard's `productionOrigin`): `/healthz`
-// must name the Freight's commit, which proves the production domain serves
-// the adopted deployment, and `/readyz` must answer 200. Preview, which has no
-// unprotected URL, is verified by its deployment record: READY, and the
-// deployment of the Freight's commit. A production verification that fails is
-// recorded by CD as the promotion's end (CD's compensation restores the
-// predecessor Set in the journal) and reported by its reason: the origin
-// serves another commit, or `/readyz` says the relay is not configured, its
-// store refused it, or it is not ready. Nothing is rolled back on Vercel,
-// because this verb has no write to roll back with.
-//
-// HONEST SCOPE: exercised against recorded-shape GitHub answers, fake probes
-// and a temporary journal; no live Vercel or GitHub lane runs here.
-
 import type { VercelAdoptedDeployment } from "@hobo/cloud-vercel";
 import { type CommandResult, compileProjectManifest } from "@hobo/commands";
 import {
@@ -57,8 +37,6 @@ import { validRepository } from "./ci-repository.js";
 import { defaultHoboHome } from "./hobo-home.js";
 import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
 
-// The options `hobo ci deploy --adopt` takes; every other deploy option
-// configures a deployment this mode never makes.
 export const CI_DEPLOY_ADOPT_OPTIONS = [
 	"adopt",
 	"sha",
@@ -68,26 +46,20 @@ export const CI_DEPLOY_ADOPT_OPTIONS = [
 	"budget",
 ] as const;
 
-// public-contract: where the GitHub token the lookup reads comes from.
 export const RELAY_ADOPT_CREDENTIAL_REF = "env://GITHUB_TOKEN";
 
-// public-contract: typed refusals of `hobo ci deploy --adopt`.
 export const RELAY_ADOPT_REFUSAL = Object.freeze({
 	authRequired: "HOBO_CI_ADOPT_AUTH_REQUIRED",
 	notFound: "HOBO_CI_ADOPT_NOT_FOUND",
 	lookupFailed: "HOBO_CI_ADOPT_LOOKUP_FAILED",
 	notAdopted: "HOBO_CI_ADOPT_NOT_ADOPTED",
-	/** No production origin to verify at (HOBO_CI_RELAY_URL or the Yard's). */
+
 	originUnset: "HOBO_CI_ADOPT_ORIGIN_UNSET",
-	/**
-	 * The time budget left too little for a stage: refused before anything is
-	 * read when it cannot hold every stage's reserve, else the stage that ran
-	 * out (the deployment was READY, verification had not finished).
-	 */
+
 	budgetExhausted: "HOBO_CI_ADOPT_BUDGET_EXHAUSTED",
-	/** Vercel's deployment was still not READY when preview's share ran out. */
+
 	notReadyInBudget: "HOBO_CI_ADOPT_NOT_READY_IN_BUDGET",
-	/** Production verification failed for a named reason (ci-relay-verify.ts). */
+
 	...RELAY_VERIFY_REFUSAL,
 } as const);
 
@@ -96,32 +68,24 @@ const COMMIT = /^[0-9a-f]{40}$/u;
 const INTERVAL_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
-// public-contract: the adoption stage budgets.
 export const RELAY_ADOPT_BUDGET = Object.freeze({
-	/** The total when neither --deadline nor --budget is given. */
 	defaultMs: 12 * 60_000,
-	/** The ceiling of any deadline, and the largest --budget, in minutes. */
+
 	maxBudgetMinutes: 20,
-	/** The least the lookup is given; a smaller budget is refused up front. */
+
 	lookupMinMs: 60_000,
-	/** Held back from the lookup for preview's verification. */
+
 	previewReserveMs: 2 * 60_000,
-	/** Held back from preview for production's promotion and verification. */
+
 	productionReserveMs: 3 * 60_000,
 });
 
-/** When each stage of an adoption must end (epoch milliseconds). */
 export type RelayAdoptStages = Readonly<{
 	lookupUntil: number;
 	previewUntil: number;
 	productionUntil: number;
 }>;
 
-/**
- * The total deadline split across lookup, preview and production, or
- * undefined when it leaves the lookup less than its minimum after both
- * reserves (the command then refuses before reading anything).
- */
 export function relayAdoptStages(
 	now: number,
 	deadline: number,
@@ -135,11 +99,6 @@ export function relayAdoptStages(
 const ISO_TIME =
 	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
-/**
- * The command's total deadline from `--deadline` (an ISO-8601 time with a
- * zone) and `--budget` (whole minutes from now): the earlier of the two
- * given, else now plus the default, and never later than the ceiling.
- */
 export function relayAdoptDeadline(
 	now: number,
 	options: Readonly<{
@@ -188,21 +147,20 @@ export function relayAdoptDeadline(
 }
 
 export interface CiRelayAdoptInput {
-	/** The relay's project directory (holds `deploy/yard.ts`). */
 	readonly cwd: string;
 	readonly values: Readonly<
 		Record<string, string | boolean | string[] | undefined>
 	>;
-	/** Read for GITHUB_TOKEN (through the credentialRef) and the CD store. */
+
 	readonly env: NodeJS.ProcessEnv;
-	/** The transport GitHub's Deployments API is read with; injected in tests. */
+
 	readonly github?: HttpTransport;
-	/** The transport the verification probes use; injected in tests. */
+
 	readonly probe?: HttpTransport;
 	readonly sleep?: (ms: number) => Promise<void>;
 	readonly now?: () => number;
 	readonly home?: string;
-	/** The relay's delivery records; read from `deploy/delivery.ts` when absent. */
+
 	readonly records?: DeliveryModule;
 	readonly emitProgress: (message: string) => void;
 }
@@ -217,11 +175,6 @@ type GitHubRead =
 	| Readonly<{ ok: true; body: ReturnType<typeof parseJsonValue> }>
 	| Readonly<{ ok: false; status: number }>;
 
-/**
- * A reader of the repository's deployment records, and nothing else: the
- * transport is guarded to GitHub's API and this repository's deployments, and
- * every request is a GET.
- */
 function githubReader(
 	transport: HttpTransport,
 	repository: string,
@@ -374,14 +327,12 @@ export async function runCiRelayAdopt(
 		input.sleep ??
 		((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 
-	// Find Vercel's production deployment of the commit: the newest record
-	// whose statuses name its URL.
 	input.emitProgress(
 		`looking for Vercel's production deployment of ${project} at ${repository}@${sha}`,
 	);
 	let adopted: VercelAdoptedDeployment | undefined;
 	const findUntil = stages.lookupUntil;
-	// A clock that does not move still ends: at most one pass per interval.
+
 	let passes = Math.ceil(Math.max(0, findUntil - now()) / INTERVAL_MS) + 1;
 	try {
 		for (;;) {
@@ -429,8 +380,6 @@ export async function runCiRelayAdopt(
 		`adopting deployment ${found.deploymentId} (${found.readyState}) at ${found.url}`,
 	);
 
-	// The conductor's realization: observe the adopted deployment, never make one.
-	// The last state observed names why preview ran out, if it does.
 	let lastReadyState = found.readyState;
 	const realization: RelayRealization = {
 		async deploy(pin) {
@@ -472,7 +421,6 @@ export async function runCiRelayAdopt(
 				).readyState;
 				return lastReadyState;
 			} catch {
-				// No answer is not a state: keep observing until the wait ends.
 				return "UNKNOWN";
 			}
 		},
@@ -552,8 +500,7 @@ export async function runCiRelayAdopt(
 			]),
 		),
 	});
-	// A stage that ends incomplete at its share's end ran out of budget; one
-	// that ends incomplete earlier (held for approval) keeps its own reason.
+
 	const ranOut = (
 		outcome: RelayDeliveryOutcome,
 		until: number,
@@ -605,10 +552,6 @@ function minutes(ms: number): string {
 	return `${ms / 60_000} minutes`;
 }
 
-/**
- * A stage that ran out of its share of the budget: not READY in time (the
- * build outlasted preview's share), or READY but not verified in time.
- */
 function outOfBudget(
 	input: Readonly<{
 		node: RelayTargetName;

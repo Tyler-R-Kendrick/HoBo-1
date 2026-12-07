@@ -20,11 +20,10 @@ import {
 	createBareMetalProvider,
 } from "./local-provider.js";
 
-// public-contract: yard document schema id persisted under HOBO_HOME.
 export const BARE_METAL_YARD_SCHEMA = "hobo.yard/v1" as const;
-// public-contract: yard kind discriminator for the bare-metal lane.
+
 export const BARE_METAL_YARD_KIND = "bare-metal" as const;
-// public-contract: default yard name when none is supplied.
+
 export const DEFAULT_BARE_METAL_YARD_NAME = "local";
 export const DEFAULT_DEV_PORT = 4000;
 
@@ -35,7 +34,7 @@ export const COMPONENT_HOST_KINDS = [
 	"cloud-native",
 ] as const;
 export type ComponentHostKind = (typeof COMPONENT_HOST_KINDS)[number];
-// public-contract: default component-host kind when `--host` is not given.
+
 export const DEFAULT_COMPONENT_HOST: ComponentHostKind = "local";
 export function normalizeComponentHostKind(
 	raw: JsonValue | undefined,

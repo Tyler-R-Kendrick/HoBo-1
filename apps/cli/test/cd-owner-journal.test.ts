@@ -11,10 +11,6 @@ import { describe, expect, it } from "vitest";
 
 import { withOwnerJournalFleet } from "../src/cd-owner-journal.js";
 
-// The CD runtime a verb opens finds the journal fleet hobo cd up provisioned:
-// its shape from the owner's stored settings, connection strings read from
-// the store only when the journal opens.
-
 function memoryStore(): OpenedSecretStore {
 	return {
 		id: "infisical",
@@ -45,7 +41,7 @@ describe("withOwnerJournalFleet", () => {
 		expect(journal.env.HOBO_CD_POSTGRES_WITNESSES).toBe(
 			"journal-witness:neon-claimable",
 		);
-		// No connection string is put in the environment.
+
 		expect(JSON.stringify(journal.env)).not.toContain("postgresql://");
 		expect(
 			await journal.readSecret?.(journalMemberUrlEntry("journal-2")),
@@ -61,7 +57,7 @@ describe("withOwnerJournalFleet", () => {
 		const env = { HOBO_CD_POSTGRES_FLEET: "mine" };
 		expect(await withOwnerJournalFleet(env, tmpdir(), open)).toEqual({ env });
 		expect(opened).toBe(0);
-		// No committed locator in the directory: the store is not opened.
+
 		expect(await withOwnerJournalFleet({}, tmpdir())).toEqual({ env: {} });
 	});
 

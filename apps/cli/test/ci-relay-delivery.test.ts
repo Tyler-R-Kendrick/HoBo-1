@@ -1,8 +1,5 @@
 /* oxlint-disable anti-slop/no-reflect-get, anti-slop/no-runtime-typeof, anti-slop/require-safety-comment-for-type-assertion */
-// HoBo delivering its own CI relay through @hobo/cd: Freight, the preview ->
-// production pipeline, the gate, the conductor realizer and the probe
-// verification, all offline (a fake Vercel realization, a fake probe
-// transport, an injected clock, a temporary SQLite journal).
+
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,8 +56,7 @@ beforeAll(async () => {
 	const manifest = await compileProjectManifest(RELAY_DIR);
 	if (!manifest) throw new Error("the relay Bindle did not compile");
 	declaration = manifest;
-	// The module reads its origins once when it loads: load it under each
-	// environment through a distinct module URL.
+
 	const load = async (env: Record<string, string>, tag: string) => {
 		const saved = { ...process.env };
 		Object.assign(process.env, env);
@@ -256,8 +252,7 @@ describe("the relay's delivery records (deploy/delivery.ts)", () => {
 
 	it("verifies preview with /healthz and production with /healthz and /readyz, failing closed on no data", () => {
 		const [preview, production] = records.pipelines[0]?.nodes ?? [];
-		// The preview Camp has no config-service binding, so its /readyz answers
-		// 503 started:false: requiring it would block every production deploy.
+
 		for (const [node, urls] of [
 			[preview, [`${PREVIEW}/healthz`]],
 			[production, [`${PRODUCTION}/healthz`, `${PRODUCTION}/readyz`]],
@@ -445,15 +440,14 @@ describe("deliverRelay: HoBo's relay delivered by @hobo/cd-core", () => {
 		]);
 		expect(h.probed).toContain(`${PREVIEW}/healthz`);
 		expect(h.probed).not.toContain(`${PREVIEW}/readyz`);
-		// The shared CD journal `hobo deploy` reads: no private relay journal.
+
 		expect(existsSync(join(h.home, "cd"))).toBe(true);
 		expect(existsSync(join(h.home, "ci-relay"))).toBe(false);
 		const types = await journalTypes({
 			backend: "sqlite",
 			path: join(h.home, "cd", "journal.sqlite"),
 		});
-		// The rollout ledger is stored under the family a durable journal
-		// accepts; no private encoding is left behind.
+
 		expect(types.some((type) => type.startsWith("rollout."))).toBe(true);
 		expect(
 			types.some(
@@ -473,7 +467,7 @@ describe("deliverRelay: HoBo's relay delivered by @hobo/cd-core", () => {
 		expect(production.ok, production.ok ? "" : production.message).toBe(true);
 		if (!production.ok) return;
 		expect(production.report.state).toBe("PROMOTED");
-		// The rollouts ran on the named journal, not a private one.
+
 		const types = await journalTypes({ backend: "sqlite", path });
 		expect(types.some((type) => type.startsWith("rollout."))).toBe(true);
 		expect(existsSync(join(h.home, "ci-relay"))).toBe(false);

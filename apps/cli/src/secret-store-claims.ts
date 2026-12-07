@@ -6,23 +6,6 @@ import {
 import type { IdempotencyRecord, IdempotencyStore } from "@hobo/data-neon";
 import { z } from "zod";
 
-// A durable, owner-scoped idempotency store for creates that have no
-// server-side idempotency (Neon Claimable Postgres), kept in the owner's
-// secret store so every machine signed in to it sees the same claims.
-//
-// Each attempt at an intent is its own entry, `<prefix><intent>.<n>`, made
-// with the store's atomic create-if-absent (`SecretsPort.createOnly`): of two
-// machines claiming attempt n, exactly one creates it, and the other sees the
-// winner's record. Its terminal outcome is a separate immutable entry, so a
-// delayed writer cannot overwrite a later attempt. A definitely failed attempt
-// is followed by attempt n + 1;
-// an in-flight one is never taken over, so a crash mid-create is adopted or
-// refused, never repeated. Records (and the database ids in them) stay in
-// private custody: the secret store.
-//
-// A store that cannot create atomically has no `createOnly`, and this refuses
-// it rather than emulating a claim with read-then-write.
-
 const Attempt = z
 	.object({
 		key: z.string().min(1),
@@ -33,18 +16,15 @@ const Attempt = z
 	})
 	.strict();
 
-/** The longest run of failed attempts read before giving up on an intent. */
 const MAX_ATTEMPTS = 64;
 
 export { ClaimStoreUnavailableError } from "@hobo/ci/owner-store-errors";
 
-/** The idempotency store, marked durable for callers that require one. */
 export type DurableClaimStore = IdempotencyStore & {
 	readonly durability: "durable";
 };
 
 function entryName(prefix: string, key: string, attempt: number): string {
-	// Store names are identifiers: the intent key's other characters go.
 	const safe = key.replace(/[^A-Za-z0-9_]/gu, "_").toUpperCase();
 	return `${prefix}${safe}_${attempt}`;
 }
@@ -60,9 +40,6 @@ export function secretStoreClaims(
 	)
 		throw new ClaimStoreUnavailableError();
 
-	// A provisioner creates a store per operation. An instance cannot claim the
-	// same key twice: the IdempotencyStore interface carries no attempt token on
-	// put, so reusing it could let an old callback finish a newer attempt.
 	const claimedKeys = new Set<string>();
 	const held = new Map<string, { attempt: number; ref: string }>();
 
@@ -79,7 +56,6 @@ export function secretStoreClaims(
 		try {
 			parsed = Attempt.safeParse(JSON.parse(result.material ?? "null"));
 		} catch {
-			// JSON's parser error may quote part of the stored material.
 			throw new Error("The provisioning claim is not valid.");
 		}
 		if (!parsed.success || parsed.data.key !== key)
@@ -101,7 +77,6 @@ export function secretStoreClaims(
 		return terminal;
 	};
 
-	/** The newest attempt and its number, or none. */
 	const latest = async (key: string) => {
 		let found: { record: IdempotencyRecord; attempt: number } | undefined;
 		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -152,8 +127,7 @@ export function secretStoreClaims(
 				throw new Error(
 					`No matching claim is held for ${record.key}, or its outcome is invalid.`,
 				);
-			// Consume before awaiting, including when the provider result is
-			// ambiguous: no other callback may finish this attempt differently.
+
 			held.delete(record.key);
 			const outcome = await createOnly(
 				`${entryName(options.prefix, record.key, claim.attempt)}_RESULT`,

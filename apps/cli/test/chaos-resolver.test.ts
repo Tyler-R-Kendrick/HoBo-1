@@ -1,17 +1,3 @@
-/**
- * The chaos lane, driven against the REAL Cloudflare R2 resolver.
- *
- * The resolver plane's load-bearing claim is convergence: reconcile twice and
- * you get one resource with the same physicalId. Cooperative-transport tests
- * prove that on the happy path. They cannot prove the case that actually bites
- * in production — a fault landing *after* the provider applied a write but
- * *before* the driver observed it, which is precisely where a non-convergent
- * driver creates a second resource on retry and an operator pays for two.
- *
- * These tests inject that fault deterministically (by call index, never at
- * random) and assert the invariant holds across the retry.
- */
-
 import {
 	CLOUDFLARE_R2_PRODUCT_ID,
 	cloudflareResolverRegistry,
@@ -24,7 +10,6 @@ import type { JsonObject, JsonValue } from "../src/json.js";
 const CREDENTIAL_REF = "env://CLOUDFLARE_API_TOKEN";
 const TOKEN = "cf-secret-token-value";
 
-/** A fake account that really holds state, so duplicates are observable. */
 function account() {
 	const buckets = new Map<string, JsonObject>();
 	const json = (status: number, body: JsonValue) => ({
@@ -102,18 +87,6 @@ const request = () =>
 		credentialRef: CREDENTIAL_REF,
 	});
 
-/**
- * The refusal each injected fault must produce.
- *
- * A bare `rejects.toThrow()` — what these rows carried before — proves only
- * "the reconcile did not resolve", which every one of these cases satisfies
- * for the wrong reason just as easily as the right one: a resolver that
- * refused every faulted call with one generic error, or a harness that threw
- * before the fault was even injected, read identically. Naming the refusal per
- * fault is also how the *shape* of the guarantee becomes visible: a transport
- * failure propagates verbatim, while a provider that answers with the wrong
- * envelope is refused with the status it answered with.
- */
 const REFUSAL = {
 	"network-error": "chaos: connection reset by peer",
 	timeout: "chaos: request exceeded 15000ms deadline",
@@ -144,23 +117,18 @@ describe("chaos: the resolver plane under fault", () => {
 		expect(r2).toBeDefined();
 		if (r2 === undefined) return;
 
-		// Call 0 is the existence GET; call 1 is the create POST.
 		const chaos = chaosTransport(real.transport, [{ at: 1, fault }]);
 		await expect(r2.reconcile(request(), chaos.transport)).rejects.toThrow(
 			REFUSAL[fault],
 		);
 		expect(chaos.fired).toHaveLength(1);
 
-		// The retry runs against a clean transport, as a real re-run would.
 		const retry = await r2.reconcile(request(), real.transport);
 		expect(real.buckets.size).toBe(1);
 		expect(retry.physicalId).toBe("assets");
 	});
 
 	it("a fault AFTER the provider applied the write does not duplicate on retry", async () => {
-		// This is the case cooperative tests cannot reach: the POST succeeded
-		// and the account really holds the bucket, but the driver never saw the
-		// response. A driver that retries by creating again would bill twice.
 		const r2 = resolver();
 		if (r2 === undefined) return;
 
@@ -171,13 +139,12 @@ describe("chaos: the resolver plane under fault", () => {
 			REFUSAL["truncated-body"],
 		);
 
-		// The write really landed despite the caller's failure.
 		expect(real.buckets.size).toBe(1);
 
 		const retry = await r2.reconcile(request(), real.transport);
 		expect(real.buckets.size).toBe(1);
 		expect(retry.physicalId).toBe("assets");
-		// Read-or-create means the retry adopts rather than re-creating.
+
 		expect(retry.action).not.toBe("create");
 	});
 

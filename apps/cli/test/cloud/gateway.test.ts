@@ -151,12 +151,11 @@ describe("Gateway: Deploy command -> events -> DeploymentView projection", () =>
 		const streamId = deploymentStreamId("hello-2");
 		const events = await drain(store, streamId);
 
-		// Live: fold each growing prefix as events arrive on the wire.
 		let live = deploymentViewProjection.fold(events.slice(0, 1));
 		for (let i = 2; i <= events.length; i += 1) {
 			live = deploymentViewProjection.fold(events.slice(0, i));
 		}
-		// Rebuild: drop the sink, replay the whole stream from the log.
+
 		const rebuilt = await deploymentViewProjection.rebuildFromZero(
 			store,
 			streamId,

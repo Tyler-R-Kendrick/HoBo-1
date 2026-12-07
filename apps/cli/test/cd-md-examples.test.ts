@@ -1,9 +1,3 @@
-// Every `hobo …` example in packages/hobo/CD.md runs against the BUILT binary
-// (dist/bin/hobo.js) with --simulate and a temporary HOBO_HOME, from the repo
-// root (no Bindle there). None may fail in the shell: no `Unknown option`, no
-// usage error, no "No Bindle here". A command's own typed refusal (a missing
-// Freight, a placeholder file) is fine: the point is that the binary accepts
-// what the document tells people to type.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -17,7 +11,6 @@ const REPO = join(PACKAGE, "..", "..");
 const BIN = join(PACKAGE, "dist", "bin", "hobo.js");
 const CD_MD = readFileSync(join(PACKAGE, "CD.md"), "utf8");
 
-/** `hobo …` lines of ```sh fences and `hobo …` inline code spans. */
 function examples(markdown: string): string[] {
 	const out: string[] = [];
 	for (const fence of markdown.matchAll(/```sh\n([\s\S]*?)```/g))
@@ -54,7 +47,7 @@ function runBinary(argv: readonly string[], home: string): Promise<Ran> {
 		let output = "";
 		const collect = (chunk: Buffer) => {
 			output += chunk.toString();
-			// `serve cd` runs until stopped: once it has bound, it was accepted.
+
 			if (serve && output.includes("hobo serve cd:")) child.kill("SIGTERM");
 		};
 		child.stdout.on("data", collect);
@@ -98,7 +91,7 @@ describe("CD.md examples", () => {
 					const home = await mkdtemp(join(tmpdir(), "cd-md-"));
 					try {
 						const argv = argvOf(example);
-						// --port 0: parallel `serve cd` runs never collide on a port.
+
 						const port = argv.indexOf("--port");
 						if (port >= 0) argv[port + 1] = "0";
 						const ran = await runBinary(

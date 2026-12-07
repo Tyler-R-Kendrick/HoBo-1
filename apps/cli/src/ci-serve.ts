@@ -94,7 +94,7 @@ export interface CiServeOptions {
 	readonly admission?: string;
 	readonly allowInsecure?: boolean;
 	readonly withWorker?: boolean;
-	/** Serve without the CI agent even when the project configures one. */
+
 	readonly noAgent?: boolean;
 	readonly printConfig?: boolean;
 	readonly repo?: string;
@@ -128,22 +128,18 @@ interface ResolvedServePlan {
 	readonly redacted: CiServeRedactedSnapshot;
 }
 
-/**
- * Environment for the `--with-worker` sidecar. The worker keeps its own lease
- * journal: SQLite under the serve state dir, never the relay's file.
- */
 export function ciWorkerEnvironment(input: {
 	relayEnv: NodeJS.ProcessEnv;
 	store: CiWorkerStore;
 	stateDir: string;
 }): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = { ...input.relayEnv };
-	// HOBO_CI_DB is the relay's journal; a second writer must not open it.
+
 	delete env.HOBO_CI_DB;
 	env.HOBO_CI_STORE = input.store.kind;
 	env.HOBO_CI_WORKER_DB =
 		input.relayEnv.HOBO_CI_WORKER_DB ?? join(input.stateDir, "worker.sqlite");
-	// A setting the removed Postgres store read; the worker reads it no more.
+
 	delete env.HOBO_CI_STORE_URL_ENV;
 	return env;
 }
@@ -154,11 +150,6 @@ type RelayStarter = (
 	ports: { readonly secrets: RelaySecrets },
 ) => Promise<RunningRelay>;
 
-/**
- * The relay's startup with the CI agent beside it, from `@hobo/ci-agent`. The
- * agent and its model SDK are not part of the `hobo` CLI; they are loaded
- * only when a project's `.hobo/ci.json` has an `agent` block.
- */
 async function loadAgentRelay() {
 	try {
 		return (await import("@hobo/ci-agent/relay-main"))
@@ -176,12 +167,6 @@ async function loadAgentRelay() {
 	}
 }
 
-/**
- * Pull admission for a relay with no public webhook URL: the same GitHub job
- * poller the box worker runs, feeding the relay's inbox. Only the repository
- * this serve was started for is read, and only once the relay holds a
- * connection for it; the relay's own tick then admits what was accepted.
- */
 export function startPullAdmission(input: {
 	github: GithubTransport;
 	relay: {
@@ -529,10 +514,6 @@ export async function resolveCiServePlan(input: {
 	return { ...planBase, installationId };
 }
 
-// Secrets `ci serve` reads: from a mounted file the environment names
-// (`<NAME>_FILE`), else from the run's trusted vault, which holds what the
-// owner's secret store gave this run. Never from a value in the environment,
-// where every child process would inherit it.
 const INLINE_SECRETS = Object.freeze([
 	"HOBO_CI_GITHUB_APP_PRIVATE_KEY",
 	"HOBO_CI_WEBHOOK_SECRET",
@@ -540,7 +521,6 @@ const INLINE_SECRETS = Object.freeze([
 	"HOBO_CI_INGRESS_FORWARD_SECRET",
 ] as const);
 
-/** Refuse secret values set in the environment, naming them (never their values). */
 export function refuseInlineSecrets(env: NodeJS.ProcessEnv): void {
 	const named = INLINE_SECRETS.filter((name) => env[name]);
 	if (named.length === 0) return;
@@ -569,14 +549,8 @@ async function readSecret(
 	return value;
 }
 
-/** The store entry an account token for the local control plane may be kept in. */
 const ACCOUNT_TOKEN_ENTRY = "HOBO_CI_ACCOUNT_TOKEN";
 
-/**
- * Read the GitHub App connection `hobo ci up` deposited from the owner's store
- * into `vault`, and the account token when the store keeps one (with or
- * without a connection). False when no store opens or it holds no connection.
- */
 async function loadStoredConnection(
 	open: () => Promise<OpenedSecretStore | undefined>,
 	vault: TrustedVault,
@@ -603,7 +577,6 @@ async function loadStoredConnection(
 	});
 }
 
-/** The owner's store, opened without a page: the committed locator and a non-interactive sign-in. */
 function ownerStoreOpener(
 	env: NodeJS.ProcessEnv,
 	cwd: string,
@@ -636,7 +609,6 @@ function serveLog(
 }
 
 interface ServeCredentials {
-	/** The App key's file, when it came from one (the relay is handed the key itself). */
 	readonly keyPath: string | undefined;
 	readonly privateKey: string;
 	readonly tokenPath: string;
@@ -731,7 +703,7 @@ async function ensureCredentials(
 			privateKey: await boundedText(String(configuredKeyPath), 65536),
 			tokenPath: controlPath,
 			webhookSecret,
-			// An App id names the App; it is not a secret.
+
 			appId:
 				env.HOBO_CI_GITHUB_APP_ID?.trim() ||
 				(await readSecret(env, "HOBO_CI_GITHUB_APP_ID")),
@@ -742,7 +714,7 @@ async function ensureCredentials(
 		privateKeyEncoding: { type: "pkcs8", format: "pem" },
 		publicKeyEncoding: { type: "spki", format: "pem" },
 	});
-	// A throwaway key for a loopback relay, held in memory only.
+
 	const webhookSecret = `synthetic-webhook-secret-${createHash("sha256").update(directory).digest("hex")}`;
 	const token = `synthetic-local-token-${createHash("sha256").update(directory).digest("hex")}`;
 	await writeFile(
@@ -779,13 +751,13 @@ export async function startCiServe(input: {
 	env: NodeJS.ProcessEnv;
 	git: (args: readonly string[], cwd: string) => Promise<string>;
 	emitProgress?: (message: string) => void;
-	/** The owner's secret store (test seam); by default opened from the committed locator. */
+
 	openStore?: () => Promise<OpenedSecretStore | undefined>;
-	/** GitHub verification seam for lifecycle tests. */
+
 	fetch?: typeof fetch;
-	/** Relay startup seam for lifecycle tests. */
+
 	startRelay?: RelayStarter;
-	/** The worker script to run (test seam); the isolated worker daemon by default. */
+
 	workerScript?: string;
 }): Promise<CiServeHandle> {
 	refuseInlineSecrets(input.env);
@@ -798,15 +770,12 @@ export async function startCiServe(input: {
 	await mkdir(stateDir, { recursive: true, mode: 0o700 });
 	const requireRealCredentials =
 		!LOOPBACK.has(plan.host) && !plan.allowInsecureLoopback;
-	// What the owner's store gives this run lives in this vault, in memory,
-	// and is wiped when the relay stops.
+
 	const vault = createTrustedVault();
 	let startupRelay: RunningRelay | undefined;
 	let pollStop: (() => void) | undefined;
 	let worker: ChildProcess | undefined;
 	try {
-		// Explicitly mounted App files win as a unit; then the store's connection;
-		// then a key imported under HOBO_HOME.
 		const filesConfigured = Boolean(
 			input.env.HOBO_CI_GITHUB_APP_KEY_FILE ||
 				input.env.HOBO_CI_GITHUB_APP_ID ||
@@ -855,8 +824,7 @@ export async function startCiServe(input: {
 		if (plan.allowInsecureLoopback)
 			relayEnv.HOBO_CI_ALLOW_INSECURE_LOOPBACK = "1";
 		relayEnv.HOBO_CI_GITHUB_APP_ID = credentials.appId;
-		// The relay is handed its secrets in memory (below); its environment names
-		// none, so the worker it may spawn inherits none.
+
 		delete relayEnv.HOBO_CI_GITHUB_APP_KEY_FILE;
 		delete relayEnv.HOBO_CI_WEBHOOK_SECRET_FILE;
 		delete relayEnv.HOBO_CI_INGRESS_FORWARD_SECRET_FILE;
@@ -899,8 +867,7 @@ export async function startCiServe(input: {
 			throw new Error(
 				"gh-actions engine is required for local relay serve today",
 			);
-		// The agent is part of the project's configuration: an `agent` block turns
-		// it on. It keeps its journal and clones under this serve's state.
+
 		const agentBlock = input.options.noAgent
 			? undefined
 			: parseCiAgentBlock(await readFile(plan.configPath, "utf8"));
@@ -960,8 +927,7 @@ export async function startCiServe(input: {
 						import.meta.url,
 					),
 				);
-			// The App key and webhook secret go to the worker on an inherited pipe
-			// (fd 3), written once and closed: in neither its environment nor a file.
+
 			workerEnv[WORKER_SECRETS_FD] = "3";
 			const started = spawn(process.execPath, ["--import", "tsx", script], {
 				env: workerEnv,
@@ -978,8 +944,7 @@ export async function startCiServe(input: {
 					webhookSecret: credentials.webhookSecret,
 				}),
 			);
-			// Serving is reported only once the worker says it is serving; an
-			// early exit or a timeout fails startup, which stops the relay.
+
 			const timeoutMs = Number(
 				input.env.HOBO_CI_WORKER_START_TIMEOUT_MS ?? "600000",
 			);
@@ -1045,7 +1010,7 @@ export async function runCiServe(input: {
 	git: (args: readonly string[], cwd: string) => Promise<string>;
 	emitProgress?: (message: string) => void;
 	waitUntilSignal?: boolean;
-	/** Relay startup seam for lifecycle tests. */
+
 	startRelay?: RelayStarter;
 }): Promise<CommandResult> {
 	try {

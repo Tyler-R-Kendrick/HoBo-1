@@ -1,10 +1,3 @@
-/**
- * `hobo ci secret-store plan|provision`, then `hobo claim open|finalize`, then
- * `hobo ci deploy` reading the committed binding — the whole claim-driven
- * path for the relay's config/secret store, against a local Infisical
- * stand-in. No provider is contacted, and no claim link, password or token
- * appears in any result, file or event this test can see.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -67,10 +60,6 @@ const LAYOUT = {
 	repo: "Hobo-Labs/HoBo",
 };
 
-/**
- * GitHub's REST API for the relay repository (the pact's shapes in
- * @hobo/secret-store-claim); every other request goes to the local stand-in.
- */
 const withGithub: typeof fetch = async (request, init) => {
 	const url = new URL(String(request));
 	if (url.host !== "api.github.com") return fetch(request, init);
@@ -151,7 +140,7 @@ describe("hobo ci secret-store plan", () => {
 		expect(data.claimSteps.join("\n")).toContain(
 			"hobo claim open secret-store",
 		);
-		// A plan contacts nothing.
+
 		expect(stub.bodies).toHaveLength(0);
 	});
 });
@@ -191,8 +180,7 @@ describe("provision → claim open → claim finalize → deploy inputs", () => 
 			},
 		});
 		expect(provisioned.ok).toBe(true);
-		// The deploy identity trusts the subject GitHub issues for the
-		// repository, with its ids pinned: never the legacy repo:owner/name.
+
 		expect(
 			stub.identities.find((identity) => identity.name === "hobo-ci-deploy")
 				?.oidc,
@@ -224,7 +212,6 @@ describe("provision → claim open → claim finalize → deploy inputs", () => 
 			loadSecretStoreBinding(ownerStoreStandIn(cwd)),
 		).rejects.toThrow(/not valid/u);
 
-		// Nothing secret reached the durable claim journal.
 		const journal = JSON.stringify(
 			await collectStream(runtime.store, claimStreamFor(deploymentRef)),
 		);

@@ -129,8 +129,7 @@ describe("production Yard runtime composition", () => {
 				for await (const event of input.store.read("composition:probe"))
 					history.push(event);
 				expect(history).toHaveLength(1);
-				// Constructor validation of the financial/native proof requirements occurs
-				// after asynchronous credential/provider initialization.
+
 				throw new Error("stop after observing persisted configuration");
 			},
 		}).catch((error) => error);

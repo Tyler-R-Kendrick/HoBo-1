@@ -67,30 +67,20 @@ const CREDENTIAL_LOCATOR = /^owner:\/\/[A-Za-z_][A-Za-z0-9_.-]{0,127}$/u;
 const DOCKER_BINARY = /^(?:docker|podman|\/[^\s\0]{1,255})$/u;
 const MAX_DRAIN_MS = 24 * 60 * 60_000;
 const ABSOLUTE_PATH = /^\/[^\0]{1,4095}$/u;
-/** An https base URL for controller releases; no userinfo, so no credential. */
+
 const RELEASE_URL = /^https:\/\/[^\s@/]{1,253}(?:\/[^\s@]{0,2048})?$/u;
 
-/** What a runner host's agent is told about itself (`HOBO_CD_RUNNER_HOST`). */
 export type RunnerHostAgentConfig = Readonly<{
 	hostId: string;
 	hostKind: RunnerHostKind;
-	/** Locator of the registry read credential the host's engine holds. */
+
 	credentialRef: string;
-	/** The container engine CLI (default `docker`). */
+
 	dockerBinary?: string;
-	/**
-	 * The box worker's journal (`HOBO_CI_WORKER_DB`); the job ports are read
-	 * from its directory. Default: the worker's own default path. A local
-	 * runner names its state directory instead (`worker.directory`), which
-	 * has no journal: its database path is `worker.sqlite` there.
-	 */
+
 	workerDatabase?: string;
 	drainDeadlineMs?: number;
-	/**
-	 * How the controller runs: a container (the default) or a process the
-	 * worker daemon's supervisor runs, with releases fetched by digest from
-	 * `releases` (an absolute directory or an `https://` base URL).
-	 */
+
 	controller?: RunnerHostControllerConfig;
 }>;
 
@@ -107,7 +97,6 @@ function refusal(code: string, message: string, remediation: string) {
 
 const CONFIG_REMEDIATION = `Write the runner host's agent config as JSON {"hostId":"<device name in fleet hobo>","hostKind":"box-worker|fleet-device|developer-device","credentialRef":"owner://<NAME>","docker":{"binary":"docker"},"worker":{"database":"/var/lib/hobo-ci/worker.sqlite"} or {"directory":"<local runner state directory>"},"controller":{"mode":"container"} or {"mode":"process","releases":"<absolute directory or https:// base URL>"},"drainDeadlineMs":7200000} and name it with ${CD_RUNNER_HOST_ENV} (packages/providers/ci/gh-actions/deploy/runner-fleet/README.md).`;
 
-/** Parse the agent config once; every problem is listed, nothing partial is returned. */
 export function parseRunnerHostAgentConfig(
 	value: JsonValue,
 ): Outcome<RunnerHostAgentConfig> {
@@ -248,20 +237,10 @@ export function parseRunnerHostAgentConfig(
 	};
 }
 
-// ── Agent side ─────────────────────────────────────────────────────────────
-
 const IMAGE_BY_DIGEST = /^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$/u;
 
-/** Which realization parameter of the runner-host row a host runs. */
 export type RunnerHostReference = "image" | RunnerReleaseParameter;
 
-/**
- * The controller a resolved Set asks a runner host for: the plan row the Set
- * resolved to `hobo-ci.runner-host/v1`, its `reference` realization parameter
- * (`image` for a container, the host kind's release for a supervised
- * process: `runnerHostRealizationParameters`), pinned by digest. Undefined
- * when the Set has no such row or the row has no such parameter.
- */
 export function runnerHostImageOf(
 	resolved: RealizeInput["resolved"],
 	reference: RunnerHostReference = "image",
@@ -274,7 +253,6 @@ export function runnerHostImageOf(
 	return undefined;
 }
 
-/** `runner-host-<what>` from a realizer refusal, else the generic code. */
 function codeOf(message: string): string {
 	return /^(runner-host-[a-z-]+)/u.exec(message)?.[1] ?? "realize-failed";
 }
@@ -302,8 +280,7 @@ function observation(
 		fenceToken: input.fence.toString(10),
 		status,
 		observedAt: new Date(nowMs).toISOString(),
-		// Attributes are only declared observe fields (the feed refuses the
-		// rest), so the controller digest rides the physical id instead.
+
 		resources: [
 			create(ResourceObservationSchema, {
 				resource: report.resource.resource,
@@ -322,7 +299,6 @@ function observation(
 	});
 }
 
-/** `sha256:<hex>` of a digest-pinned image reference. */
 const targetDigest = (image: string): string =>
 	image.slice(image.indexOf("@") + 1);
 
@@ -336,18 +312,13 @@ export type RunnerHostRealizerInput = Readonly<{
 	hostId: string;
 	credentialRef: string;
 	drainDeadlineMs?: number;
-	/**
-	 * The row parameter this host runs (default `image`): a process-mode host
-	 * runs its kind's release, whose digest is its bytes' sha256, never the
-	 * image's manifest digest.
-	 */
+
 	reference?: RunnerHostReference;
 	now: () => number;
-	/** The realizer makes no HTTP call; the transport refuses any. */
+
 	transport?: HttpTransport;
 }>;
 
-/** The realizer's code for a swap whose verify failed and was restored. */
 const VERIFY_FAILED = "runner-host-verify-failed";
 const MAX_REMEMBERED_FAILURES = 16;
 
@@ -355,18 +326,12 @@ const NO_HTTP: HttpTransport = async () => {
 	throw new Error("the runner-host realizer makes no HTTP call");
 };
 
-/**
- * The `@hobo/cd` Realizer for one runner host. Converge is the resolver's
- * `reconcile` (drain, swap by digest, verify, roll back on a failed verify);
- * observe is its `read`. Only an observed, serving controller at the Set's
- * digest is CONVERGED (I5).
- */
 export function createRunnerHostRealizer(
 	input: RunnerHostRealizerInput,
 ): Realizer {
 	const transport = input.transport ?? NO_HTTP;
 	const reference = input.reference ?? "image";
-	/** Sets whose digest failed verify on this host, with that refusal. */
+
 	const verifyFailed = new Map<
 		string,
 		Readonly<{ code: string; message: string; remediation: string }>
@@ -383,7 +348,6 @@ export function createRunnerHostRealizer(
 		});
 	}
 
-	/** What the host looks like now, for a refusal's report. */
 	async function current(
 		realize: RealizeInput,
 		image: string,
@@ -455,10 +419,7 @@ export function createRunnerHostRealizer(
 			if (wrongHost(realize)) return foreign(realize);
 			const image = runnerHostImageOf(realize.resolved, reference);
 			if (image === undefined) return unresolved(realize);
-			// A Set whose digest already failed verify here (and was restored)
-			// is not swapped again on every pass: the host keeps serving the
-			// restored controller and reports the same refusal until a new
-			// Set replaces this one (or the agent restarts and tries once more).
+
 			const failed = verifyFailed.get(realize.desired.setId);
 			if (failed !== undefined) {
 				const after = await current(realize, image);
@@ -479,8 +440,7 @@ export function createRunnerHostRealizer(
 				const nowMs = input.now();
 				const report = runnerHostCampReport(outcome, nowMs);
 				const digest = digestOf(outcome);
-				// CONVERGED only at the Set's digest, observed serving (I5): a
-				// healthy controller at another digest is still converging.
+
 				return observation(
 					realize,
 					digest === targetDigest(image) && report.resource.healthy
@@ -502,7 +462,7 @@ export function createRunnerHostRealizer(
 				};
 				if (refusal.code === VERIFY_FAILED) {
 					verifyFailed.set(realize.desired.setId, refusal);
-					// Bounded: only the most recent failed Sets are remembered.
+
 					for (const setId of verifyFailed.keys()) {
 						if (verifyFailed.size <= MAX_REMEMBERED_FAILURES) break;
 						verifyFailed.delete(setId);
@@ -533,26 +493,17 @@ export function createRunnerHostRealizer(
 	});
 }
 
-// ── Station side ───────────────────────────────────────────────────────────
-
 const STATION: CdContext["principal"] = {
 	kind: "service",
 	id: "cd-station:runner-host-health",
 };
 
-/** Whether an observation is a runner-host agent's report. */
 function isRunnerHostReport(observation: ReconcileObservationRecord): boolean {
 	return observation.resources.some(
 		(resource) => resource.kind === RUNNER_HOST_PRODUCT_ID,
 	);
 }
 
-/**
- * Feed one accepted runner-host observation into Camp inventory: the health
- * claims become health-source conditions at the Station's clock, the claims
- * are merged, and a host that is not ready carries
- * `hobo.ci/runner-host-unready` (NO_PLACE) until it is. Returns what it did.
- */
 export async function ingestRunnerHostHealth(
 	input: Readonly<{
 		inventory: Pick<CampInventory, "observe" | "taint" | "untaint">;
@@ -572,7 +523,7 @@ export async function ingestRunnerHostHealth(
 	// SAFETY: the feed accepted the observation for this lease's Camp.
 	const campId = observation.campId as CampId;
 	const health = runnerHostHealthConditions(observation.claims, nowMs);
-	/** A refused inventory write is an ingest failure the caller reports. */
+
 	const settled = (outcome: Outcome<unknown>, step: string) => {
 		if (!outcome.ok)
 			throw new Error(
@@ -597,9 +548,7 @@ export async function ingestRunnerHostHealth(
 	const ready = health.conditions.every(
 		(condition) => condition.status === "CONDITION_STATUS_TRUE",
 	);
-	// Taint and untaint replace by key and effect and journal nothing when
-	// unchanged, so each report states the host's readiness outright: no
-	// read-then-write that two concurrent reports could interleave.
+
 	const marked = !ready
 		? await input.inventory.taint(
 				{
@@ -646,14 +595,6 @@ function acceptedObservation(
 	}
 }
 
-/**
- * Wrap the delivery feed so every observation the feed ACCEPTED (201, after
- * its own SVID, DPoP, lease and fence checks) from a runner-host agent is
- * also ingested into Camp inventory. A failed ingest never fails the agent's
- * report (the reconcile status is already journaled), but it is never
- * silent either: `onError` gets it, so stale readiness or a missed taint is
- * visible to the operator.
- */
 export function withRunnerHostHealthIngest(
 	factories: CdFactories,
 	onError: (error: Error) => void,
@@ -691,27 +632,13 @@ export function withRunnerHostHealthIngest(
 	});
 }
 
-// ── Station side: verification ─────────────────────────────────────────────
-
 export type RunnerHostVerifySuiteDeps = Readonly<{
 	desired: Pick<DesiredStateReader, "current" | "status">;
 	inventory: Pick<CampInventory, "status">;
-	/** The port that answers every other suite (fail-closed by default). */
+
 	otherwise: VerifyPort;
 }>;
 
-/**
- * The verify suite a runner fleet node runs (`RUNNER_HOST_VERIFY_SUITE`),
- * answered from what the host's own agent observed, never assumed: PASS when
- * the agent reported the Camp's current Set, of the verified Freight,
- * CONVERGED (its controller serving at the Set's digest) and the host is
- * READY in Camp inventory (the health its reports carry: advert fresh,
- * healthy). A report on that Set that is not CONVERGED (a failed verify the
- * agent restored, a refused drain) or a host that is not ready FAILs. Until
- * the agent reports on the Set at all the suite does not complete, so the
- * engine retries it each tick up to the node's progress deadline and then
- * fails it for no data. Any other suite goes to `otherwise`.
- */
 export function createRunnerHostVerifySuite(
 	d: RunnerHostVerifySuiteDeps,
 ): VerifyPort {
@@ -744,8 +671,7 @@ export function createRunnerHostVerifySuite(
 					"A newer Set replaced the one under verification; verify that Set's promotion instead.",
 				);
 			const observed = await d.desired.status(input.campId);
-			// A CONVERGED report names its Set; any other report is on the
-			// current Set when it was made after that Set was applied.
+
 			const reported =
 				observed !== undefined &&
 				(observed.setId === set.setId ||

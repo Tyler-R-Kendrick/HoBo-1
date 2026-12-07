@@ -2,8 +2,6 @@ import { useProviderRegions } from "../../../../scripts/test/fixtures/provider-r
 
 useProviderRegions();
 
-// The policy verdict is computed over every place data rests or passes. These
-// tests are the "compliant at both ends, non-compliant in the middle" cases.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -256,9 +254,6 @@ describe("evaluateCustodyPath", () => {
 	});
 });
 
-// `Date.parse` reads an instant with no offset as local time, so the same
-// path expired in Tokyo and passed in Los Angeles. Instants are read strictly;
-// `instants-timezone.test.ts` runs the same cases under three real zones.
 describe("custody instants are strict RFC 3339", () => {
 	function relay(retainUntil: string): JsonObject {
 		return {
@@ -299,11 +294,10 @@ describe("custody instants are strict RFC 3339", () => {
 
 	test("one deadline in three spellings is one deadline, compared to the microsecond", () => {
 		for (const [retainUntil, expected] of [
-			// One microsecond after NOW.
 			["2026-11-10T00:00:00.000001Z", []],
 			["2026-11-10T09:00:00.000001+09:00", []],
 			["2026-11-09T16:00:00.000001-08:00", []],
-			// Exactly NOW: a deadline reached is a deadline passed.
+
 			["2026-11-10T09:00:00+09:00", ["CUSTODY_RETENTION_EXPIRED@runner"]],
 		] as const) {
 			assert.deepEqual(codes([relay(retainUntil)]), expected, retainUntil);
@@ -311,8 +305,6 @@ describe("custody instants are strict RFC 3339", () => {
 	});
 });
 
-// A pattern creates copies beyond its two ends. A path that leaves one out
-// was never judged there, so it cannot be `ok` for that pattern.
 describe("a custody path must name every role its migration creates", () => {
 	const HUB_NO_REVERSE = { realization: "hub", reverseTail: false } as const;
 
@@ -350,8 +342,7 @@ describe("a custody path must name every role its migration creates", () => {
 				"retiring-source",
 			],
 			"log-pivot": ["source", "target", "event-log", "relay", "capture-log"],
-			// The log it leaves and the log it moves into: two roles, so a
-			// path that names only one of them does not cover the handoff.
+
 			"stream-handoff": ["event-log", "relay", "target-event-log"],
 		} satisfies Record<MigrationPatternId, readonly string[]>;
 		for (const pattern of MIGRATION_PATTERNS) {
@@ -365,7 +356,7 @@ describe("a custody path must name every role its migration creates", () => {
 
 	test("a stream-handoff path that names only the log it leaves is incomplete: the destination log is a custody point of its own", () => {
 		const handoff = { pattern: "stream-handoff" } as const;
-		// The reviewer's path: the source log and the runner, nothing else.
+
 		const leaving = verdictFor(["event-log", "relay"], handoff);
 		assert.equal(leaving.ok, false);
 		assert.deepEqual(
@@ -374,15 +365,13 @@ describe("a custody path must name every role its migration creates", () => {
 				"stream-handoff creates a target-event-log (it moves the journal's streams into another log) and the path names none",
 			],
 		);
-		// The same path, judged with no migration named, is positive — and the
-		// roles it lists are what a gate reads to refuse the handoff anyway.
+
 		const bare = verdictFor(["event-log", "relay"]);
 		assert.equal(bare.ok, true);
 		assert.deepEqual(uncoveredCustodyRoles(bare, handoff), [
 			"target-event-log",
 		]);
-		// Two points both called `event-log` do not stand in for it: a verdict
-		// lists roles, and a list of roles cannot show two different logs.
+
 		const twice = evaluateCustodyPath({
 			path: parseCustodyPath({
 				points: [
@@ -397,8 +386,7 @@ describe("a custody path must name every role its migration creates", () => {
 		assert.deepEqual(uncoveredCustodyRoles(twice, handoff), [
 			"target-event-log",
 		]);
-		// Named, the destination is judged like any other point — here it is
-		// outside the residency constraint, and that is now a finding.
+
 		const complete = verdictFor(
 			["event-log", "relay", "target-event-log"],
 			handoff,
@@ -425,7 +413,6 @@ describe("a custody path must name every role its migration creates", () => {
 	});
 
 	test("the realization and the reverse tail change what is created", () => {
-		// A reverse tail retains the target's change log.
 		assert.deepEqual(
 			requiredCustodyRoles({
 				pattern: "offline-copy",
@@ -434,8 +421,7 @@ describe("a custody path must name every role its migration creates", () => {
 			}),
 			["source", "target", "relay", "capture-log", "retiring-source"],
 		);
-		// A native transfer carries no record through the runner, and retains
-		// the log itself; it has no reverse tail whatever the caller says.
+
 		assert.deepEqual(
 			requiredCustodyRoles({
 				pattern: "offline-copy",
@@ -444,7 +430,7 @@ describe("a custody path must name every role its migration creates", () => {
 			}),
 			["source", "target", "capture-log", "retiring-source"],
 		);
-		// Unstated means the more demanding reading of each.
+
 		assert.deepEqual(requiredCustodyRoles({ pattern: "offline-copy" }), [
 			"source",
 			"target",
@@ -512,7 +498,7 @@ describe("a custody path must name every role its migration creates", () => {
 			verdictFor(["source", "rollback-snapshot"], migration).ok,
 			true,
 		);
-		// With no migration stated the path is judged as a path: two ends.
+
 		assert.deepEqual(
 			verdictFor(["source", "rollback-snapshot"]).findings.map(
 				(finding) => finding.detail,

@@ -1,16 +1,3 @@
-/**
- * The engine SPI — the ports a `@hobo/data-<engine>` package implements
- * (ADR-0177 decision 2).
- *
- * Every port is optional except `datasets` and `records`. Absence is a
- * declaration, not a missing export: a port an engine cannot provide is what
- * makes a migration pattern ineligible, and the selector says so by name.
- *
- * Every method may be synchronous or asynchronous (`Awaitable`). An embedded
- * engine answers synchronously, a networked one does not, and the executors
- * await both the same way.
- */
-
 import type {
 	FenceOperationClaim as FenceOperationClaimWire,
 	FenceOperationObservation as FenceOperationObservationWire,
@@ -115,7 +102,7 @@ export interface DatasetPort {
 export interface WriteRequest {
 	readonly dataset: string;
 	readonly mutations: readonly RecordMutation[];
-	/** Presented by the migration authority to write through its own fence. */
+
 	readonly fenceToken?: string;
 }
 
@@ -131,16 +118,6 @@ export interface ReadRequest {
 }
 
 export interface RecordPort {
-	/**
-	 * Atomic. Refuses with `FencedWriteError` when a fence covers a mutation's
-	 * tenant — the tenant's own fence or a dataset-wide one — unless the write
-	 * presents that fence's token. A token of any other fence, or of a fence
-	 * since released, is no token.
-	 *
-	 * A mutation's key is the canonical key of its record; a key in any other
-	 * spelling is refused (or, for an upsert, stored under the canonical key),
-	 * and a delete naming a non-canonical key is refused.
-	 */
 	write(request: WriteRequest): Awaitable<WriteReceipt>;
 	read(request: ReadRequest): Awaitable<CanonicalRecord | undefined>;
 }
@@ -161,7 +138,7 @@ export interface SnapshotPort {
 
 export interface CaptureStartRequest {
 	readonly scope: DatasetScope;
-	/** Durable name for this reader; a slot, a journal cursor, a resume token. */
+
 	readonly subscription: string;
 }
 
@@ -207,17 +184,6 @@ export interface WatermarkRequest {
 }
 
 export interface ChangeApplyPort {
-	/**
-	 * Apply the changes and record the watermark in one transaction. Redelivery
-	 * of a batch is harmless: upserts and deletes are idempotent in order.
-	 *
-	 * An apply is a write: into a fenced scope it is refused with
-	 * `FencedWriteError` unless it presents the fence's token.
-	 *
-	 * With `expectedWatermark`, the same transaction first checks that the
-	 * recorded watermark is the one named, and refuses the whole batch with
-	 * `StaleApplyError` when it is not.
-	 */
 	apply(request: ApplyRequest): Awaitable<ApplyReceipt>;
 	watermark(request: WatermarkRequest): Awaitable<Position | undefined>;
 }
@@ -254,7 +220,7 @@ export type FenceOperationClaim = Readonly<
 		readonly scope: DatasetScope;
 	}
 >;
-/** A destination's signed terminal result for the exact source claim. */
+
 export type FenceOperationReceipt = Readonly<
 	Omit<
 		FenceOperationReceiptWire,
@@ -284,7 +250,7 @@ export interface FenceOperationPort {
 			receiverKeyId: string;
 		}>,
 	): Awaitable<FenceOperationClaim>;
-	/** Completes only on a signed exact-operation terminal receipt. */
+
 	complete(receipt: FenceOperationReceipt): Awaitable<void>;
 	inspect(
 		scope: DatasetScope,
@@ -293,26 +259,12 @@ export interface FenceOperationPort {
 }
 
 export interface WriteFencePort {
-	/**
-	 * Optional source operation lock; absence does not imply one. A host must
-	 * independently verify the source's provider and current placement, its
-	 * enforcement and privileged-writer restrictions, and the receiver's
-	 * identity and funded authority before relying on this port for cutover.
-	 */
 	readonly operation?: FenceOperationPort;
-	/**
-	 * Idempotent: raising a raised fence returns its existing token. A fence
-	 * raised after a release is a new fence with a new token; the old token
-	 * opens nothing.
-	 *
-	 * `raise` returns only once no write that began before it can still land:
-	 * an in-flight write either commits before `raise` returns or is refused.
-	 * A fence that let a straggler land afterwards would not be a fence.
-	 */
+
 	raise(request: FenceRaiseRequest): Awaitable<FenceGrant>;
 
 	heldToken(scope: DatasetScope): Awaitable<string | undefined>;
-	/** Only the token holder may release. */
+
 	release(request: FenceReleaseRequest): Awaitable<void>;
 	status(scope: DatasetScope): Awaitable<FenceStatus>;
 }
@@ -328,13 +280,6 @@ export interface RetireReceipt {
 }
 
 export interface RetirePort {
-	/**
-	 * Destructive. Refused without the token of the fence raised on exactly
-	 * this scope, and without a matching digest. Redelivery after it committed
-	 * is harmless: retiring a scope that is already empty, with the fence's
-	 * token, removes nothing and succeeds. What it removed is not replayed to
-	 * a capture subscription started afterwards.
-	 */
 	retire(request: RetireRequest): Awaitable<RetireReceipt>;
 }
 
@@ -376,24 +321,6 @@ export interface NativeReachedRequest extends NativeTransferRef {
 	readonly mark: Position;
 }
 
-/**
- * An engine moving its own records: the transport of a `native` realization.
- *
- * The port replaces exactly two things the hub does — the seed and the tail —
- * and nothing else. An executor still owns the phase model, the policy verdict
- * before every phase, digest verification through `verify`, the fence, the
- * cutover decision and the flip, the soak posture, and the journal. So the
- * port never decides that a copy is correct; it only moves records and says
- * how far it got.
- *
- * One port serves both roles. `publish`, `mark` and `reached` are asked of the
- * source; `subscribe`, `seeded`, `pause` and `resume` of the target; `stop` of
- * each.
- *
- * Nothing that crosses the port may carry a credential or a record: the ticket
- * is journaled. How the target reaches the source — a connection string, a
- * network path — is given to the binding when it is constructed.
- */
 export interface NativeTransferPort {
 	readonly profiles: readonly string[];
 	publish(request: NativeTransferRef): Awaitable<JsonObject>;

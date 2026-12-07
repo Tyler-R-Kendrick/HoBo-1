@@ -13,16 +13,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { EVIDENCE_DIRECTORY, loadTrustEvidence } from "../src/recipe-plane.js";
 
-// The whole pre-provision chain, with nothing hand-written in the middle: run
-// the anonymous conformance suites against the reference adapter, emit the
-// signed evidence artifact the live lane publishes, drop it where the CLI
-// reads evidence, and confirm the CLI parses it back into the trust evidence
-// selection consumes.
-//
-// The point is the seam. An offer that compiles against evidence nobody
-// produced is theatre; an offer that fails closed when the evidence directory
-// is empty — and stops failing once a real run lands — is the contract.
-
 const dirs: string[] = [];
 afterEach(async () => {
 	for (const dir of dirs) await rm(dir, { recursive: true, force: true });
@@ -92,7 +82,7 @@ describe("evidence published by a real conformance run", () => {
 		const [first] = evidence;
 		expect(first?.providerId).toBe("reference-cloud");
 		expect(first?.productDefinitionId).toBe("reference.claimable-postgres");
-		// The conformance run decided these; nothing here asserted them.
+
 		expect(Object.keys(first?.checks ?? {}).length).toBeGreaterThan(0);
 	});
 
@@ -115,8 +105,7 @@ describe("evidence published by a real conformance run", () => {
 			path.join(home, EVIDENCE_DIRECTORY, "broken.json"),
 			'{"evidence":{"schemaVersion":"nope"}}',
 		);
-		// Skipping the bad file would let a provider lose its evidence and keep
-		// its ranking, so the load fails instead.
+
 		await expect(
 			loadTrustEvidence(path.join(home, EVIDENCE_DIRECTORY)),
 		).rejects.toThrow(/evidence-invalid/u);

@@ -13,10 +13,6 @@ import {
 	PULUMI_STATE_KEY,
 } from "../src/owner-keys.js";
 
-// The owner's keys live in their secret store and reach the composed process
-// only through its trusted vault: provisioned once and reused by later runs,
-// including on another machine that signs in to the same store.
-
 const directories: string[] = [];
 afterEach(async () => {
 	for (const dir of directories.splice(0))
@@ -71,7 +67,7 @@ describe("ownerKeysFor", () => {
 		expect(
 			ownerKeysFor({ env: live("/w"), verb: null, subcommand: "" }),
 		).toEqual([]);
-		// A disposable workspace keeps its key in memory; no store is needed.
+
 		expect(
 			ownerKeysFor({
 				env: { HOBO_PULUMI_LIVE: "1" },
@@ -174,7 +170,7 @@ describe("loadOwnerKeys", () => {
 		expect(made).toBe("owner-provisioned-passphrase");
 		const stored = await port.access(PULUMI_STATE_KEY);
 		expect(stored.status === "ok" && stored.material).toBe(made);
-		// A new machine: a new vault, the same store, the same key.
+
 		const second = createTrustedVault();
 		await loadOwnerKeys({ ...input, vault: second });
 		expect(second.reveal(PULUMI_STATE_KEY)).toBe(made);
@@ -269,7 +265,7 @@ describe("loadOwnerKeys", () => {
 			code: "HOBO_PULUMI_STATE_KEY_MISSING",
 		});
 		expect(JSON.stringify(outcome)).not.toContain("infisical://proj/");
-		// Nothing was made up in its place.
+
 		expect((await port.access(PULUMI_STATE_KEY)).status).not.toBe("ok");
 	});
 

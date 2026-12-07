@@ -7,16 +7,6 @@ import { z } from "zod";
 import { initializeResult, OPENSESAME_CREDENTIALS } from "../mcp-handshake.js";
 import { prepareSourceWorkspace } from "../mcp-source-workspace.js";
 
-// The `hobo-mcp` entry point. A host starts it and waits a fixed time (30
-// seconds in Claude Code) for the answer to `initialize`; on a machine that
-// has just booted, loading the composed CLI can take longer than that. So
-// this file imports nothing heavy: it answers `initialize` at once from the
-// handshake module, and hands every line, `initialize` included, to the full
-// server as soon as it has loaded (mcp-serve.ts), dropping the full server's
-// own answer to that one `initialize`. Requests that arrive meanwhile wait in
-// order; nothing is timed.
-
-/** The host's `initialize`, the one request answered here. */
 const Initialize = z.object({
 	jsonrpc: z.literal("2.0"),
 	id: z.union([z.string(), z.number()]),
@@ -26,11 +16,7 @@ const Initialize = z.object({
 		.loose()
 		.optional(),
 });
-/**
- * The full server's own answer to `initialize`: a result with `serverInfo`.
- * Only that is dropped, never another response that shares its id (a host
- * may number a `ping` "1" and an `initialize` 1).
- */
+
 const InitializeAnswer = z.object({
 	id: z.union([z.string(), z.number(), z.null()]),
 	method: z.undefined().optional(),
@@ -47,8 +33,6 @@ const parsed = <T>(schema: z.ZodType<T>, line: string): T | undefined => {
 };
 
 async function main(): Promise<number> {
-	// Under OpenSesame the server relaunches itself with stdin passed
-	// through, so this process must not read stdin first.
 	if (process.env.HOBO_CREDENTIALS === OPENSESAME_CREDENTIALS)
 		return (await import("../mcp-serve.js")).runHoboMcp();
 	const toServer = new PassThrough();
@@ -74,8 +58,7 @@ async function main(): Promise<number> {
 		hostGone.abort();
 		toServer.end();
 	});
-	// The full server's output, less its answer to the `initialize` already
-	// answered above.
+
 	let pending = "";
 	let dropped = false;
 	const fromServer = new Writable({
@@ -103,15 +86,11 @@ async function main(): Promise<number> {
 		const { serveHoboMcpOn } = await import("../mcp-serve.js");
 		return await serveHoboMcpOn({ input: toServer, output: fromServer });
 	} catch (error) {
-		// The host was told the server is ready: say why it is not, and end.
 		process.stderr.write(
 			`hobo-mcp: the server did not start: ${error instanceof Error ? error.message : "unknown error"}\n`,
 		);
 		return 1;
 	} finally {
-		// However the full server ended (a refusal, an error, the host's end
-		// of input), nothing is left to answer what still arrives: stop
-		// reading, so the process ends and the host sees it.
 		lines.close();
 		process.stdin.destroy();
 	}

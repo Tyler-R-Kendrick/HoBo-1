@@ -1,46 +1,3 @@
-// `hobo ci deploy` — HoBo delivering its own hosted CI relay, a thin front
-// over @hobo/cd.
-//
-// The relay is a HoBo app (`packages/ci-vercel/src/bindle.ts`), built by Vercel
-// from the git repository. This verb loads that Bindle from the project
-// directory, checks it names no provider, and places it with the relay's Yard
-// (`deploy/yard.ts`, `ci-relay-yard.ts`): the Yard names the provider, the
-// project and repository, and the binding rows; the Camp the target names
-// chooses the rows its environment requires, and those rows project the
-// non-secret settings (the config service's coordinates among them). Only
-// Vercel Yards are realized here today.
-//
-// A real run does not deploy by itself: it hands the relay to CD
-// (`ci-relay-delivery.ts`). The build is recorded as Freight (the Bindle, its
-// declaration and the commit it pins), promoted through the relay's pipeline
-// (`deploy/delivery.ts`: preview, then production, which takes only Freight
-// preview qualified) and the CD gate, and realized by a conductor reconciler
-// whose realizer is `createVercelDeployProvider`'s git-artifact mode: the
-// settings first, then one deployment for the whole Bindle. `--wait` drives the
-// promotion to its end: READY, then the node's probes (`/healthz` for
-// preview, `/healthz` and `/readyz` for production, failing closed on no
-// data), then qualification. Without `--wait` the command returns once the
-// deployment exists, unverified. The journal is the shared CD journal
-// (`<HOBO_HOME>/cd`, or the store HOBO_CD_SQLITE_PATH / HOBO_CD_POSTGRES_URL
-// names), the one `hobo deploy` reads.
-//
-// `--provision` first attaches the chosen Marketplace bindings (the cache)
-// with the Vercel CLI, idempotently (`ci-relay-provision.ts`).
-//
-// What it deliberately does not do: set a secret (a `--set` must name a field
-// the app's `config()` schema declares non-secret, and pass the name and value
-// screen in `vercel-env-policy.ts`), provision a database or a storage
-// integration, or create the project unless `--create-project` asks.
-//
-// `--dry-run` forms the plan (`VercelGitDeploymentPlan`,
-// data-models/vercel_git_deployment.proto) with the same functions the client
-// sends with, names the delivery CD would run, reads no token and opens no
-// connection.
-//
-// HONEST SCOPE: exercised against fake transports and a temporary journal
-// only. No live deployment has been made from this repository through this
-// verb.
-
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -190,7 +147,6 @@ export function relayStoreCoordinates(
 	)}\n`;
 }
 
-// The options of `hobo ci deploy`, as `parseCiArgs` names them.
 export const CI_DEPLOY_OPTIONS = [
 	"repo",
 	"ref",
@@ -208,7 +164,6 @@ export const CI_DEPLOY_OPTIONS = [
 	"build",
 ] as const;
 
-// The ones no other `hobo ci` command takes.
 export const CI_DEPLOY_ONLY_OPTIONS = [
 	"ref",
 	"sha",
@@ -224,9 +179,8 @@ export const CI_DEPLOY_ONLY_OPTIONS = [
 ] as const;
 
 export interface CiRelayDeployInput {
-	// The relay's project directory: the one that holds `src/bindle.ts`.
 	readonly cwd: string;
-	// The parsed `hobo ci` options.
+
 	readonly values: Readonly<
 		Record<string, string | boolean | string[] | undefined>
 	>;
@@ -234,45 +188,35 @@ export interface CiRelayDeployInput {
 	readonly credentials?: TrustedVault;
 	readonly ownerCredentials?: CredentialResolver;
 	readonly bindingStore?: SecretStoreBindingStore;
-	// The Vercel transport; injected in tests, the global `fetch` otherwise.
+
 	readonly fetch?: VercelFetch;
 	readonly credentialFetch?: typeof fetch;
-	// The Vercel CLI `--provision` runs; injected in tests. Otherwise the
-	// executable `HOBO_VERCEL_CLI` names, or `vercel` on the PATH.
+
 	readonly runVercelCli?: VercelCliRunner;
 	readonly runVercelBuild?: VercelBuildRunner;
 	readonly checkoutHead?: (repoRoot: string) => Promise<string>;
-	// `--wait`'s clock; injected in tests.
+
 	readonly sleep?: (ms: number) => Promise<void>;
 	readonly now?: () => number;
-	// HOBO_HOME: where the CD journal and artifact store live by default.
+
 	readonly home?: string;
-	// The transport the verification probes use; injected in tests.
+
 	readonly probe?: HttpTransport;
 	readonly emitProgress: (message: string) => void;
 }
 
-// How long a deploy drives its promotion (READY, then verification), and how
-// often it looks.
 const WAIT_LIMIT_MS = 20 * 60_000;
 const WAIT_INTERVAL_MS = 10_000;
 
 const PLAN_SCHEMA_VERSION = "hobo.vercel-git-deployment-plan/v1";
 
-// A canonical Vercel team id, as `selectIacProvider` requires of
-// `VERCEL_TEAM_ID`: a slug or a name would select no team, or another.
 const TEAM_ID = /^team_[A-Za-z0-9]+$/u;
 
-// Where each target's verification probes reach the relay (deploy/delivery.ts
-// reads the same names).
 export const RELAY_VERIFY_ORIGIN = Object.freeze({
 	preview: "HOBO_CI_RELAY_PREVIEW_URL",
 	production: "HOBO_CI_RELAY_URL",
 } as const);
 
-// What each target's verification probes (deploy/delivery.ts declares the
-// same): the preview Camp has no config-service binding, so its /readyz
-// answers 503 and only /healthz is required there.
 export const RELAY_VERIFY_PATHS = Object.freeze({
 	preview: Object.freeze(["/healthz"]),
 	production: Object.freeze(["/healthz", "/readyz"]),
@@ -283,7 +227,6 @@ const HTTPS_ORIGIN = /^https:\/\/[^/?#\s]+\/?$/u;
 const ISO_TIME =
 	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
-// A directory of the repository: relative, and never above it.
 const ROOT_DIRECTORY = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$/u;
 
 function usage(message: string): CommandResult {
@@ -294,7 +237,6 @@ function refused(code: string, message: string): CommandResult {
 	return { ok: false, status: "rejected", code, message };
 }
 
-// One setting the app's `config()` schema declares, and whether it is a secret.
 interface DeclaredSetting {
 	readonly name: string;
 	readonly sensitivity: ConfigSensitivity;
@@ -329,7 +271,6 @@ async function declaredSettings(
 	throw new TypeError("selected Bindle config declaration unavailable");
 }
 
-// `--set NAME=value`, split at the first `=`.
 function parseSettings(
 	raw: readonly string[],
 ): ReadonlyMap<string, string> | string {
@@ -344,9 +285,6 @@ function parseSettings(
 	return settings;
 }
 
-// Why a setting may not be set here, or undefined when it may. The reason
-// names a setting only when the app declares it: a name the app never declared
-// is whatever was typed, and is not echoed any more than a value is.
 function settingRefusal(
 	name: string,
 	value: string,
@@ -356,7 +294,7 @@ function settingRefusal(
 ): string | undefined {
 	if (placement.settings.has(name))
 		return `Camp ${placement.camp}'s bindings set ${name}; change the Yard, not the command`;
-	// A binding's input is a non-secret setting the Yard declares.
+
 	const field = declared.find((candidate) => candidate.name === name);
 	if (field && field.sensitivity !== "public")
 		return `${name} is declared ${field.sensitivity} by ${bindle}; the deploy command can set only public fields`;
@@ -369,7 +307,6 @@ function settingRefusal(
 	return undefined;
 }
 
-// The plan as its dry run prints it: who deploys what where, and each request.
 function describePlan(plan: VercelGitDeploymentPlan): string {
 	const source = plan.gitSource;
 	const commit =
@@ -421,7 +358,6 @@ function describePlan(plan: VercelGitDeploymentPlan): string {
 	return lines.join("\n");
 }
 
-// How a real run delivers the relay through @hobo/cd, as its dry run prints it.
 function describeDelivery(
 	yard: Yard,
 	target: "preview" | "production",
@@ -440,8 +376,6 @@ function describeDelivery(
 	].join("\n");
 }
 
-// The provider and driver come from the Yard: it is the one place a provider is
-// named (ADR-0157).
 function programFor(
 	definition: BindleDefinition,
 	placement: RelayPlacement,
@@ -459,8 +393,6 @@ function programFor(
 	};
 }
 
-// The Vercel CLI as `--provision` runs it: no shell, the token and the
-// project's coordinates in its environment, its output read, never printed.
 function vercelCliFrom(
 	env: NodeJS.ProcessEnv,
 	coordinates: Readonly<Record<string, string>>,
@@ -785,7 +717,6 @@ export async function runCiRelayDeploy(
 			`Camp ${placement.camp} reads the relay's configuration from the owner's secret store, and that store holds no relay binding yet: connect it first (hobo ci secret-store connect through the owner hand-off).`,
 		);
 
-	// The Yard's settings and the command's, one map, sorted by name.
 	const configuration = new Map(
 		[...placement.settings, ...settings].sort(([a], [b]) =>
 			a < b ? -1 : a > b ? 1 : 0,
@@ -798,8 +729,7 @@ export async function runCiRelayDeploy(
 			"A staged production deployment requires --sha naming the commit preview already qualified.",
 		);
 	const createProject = values["create-project"] === true;
-	// The Yard's root directory is saved on a project this deploy creates; an
-	// existing project keeps its own unless the command names one.
+
 	const rootDirectory =
 		text("root-directory") ??
 		(createProject ? placement.rootDirectory : undefined);
@@ -884,8 +814,6 @@ export async function runCiRelayDeploy(
 				: [],
 		});
 	} catch (error) {
-		// The client's own checks: a ref that is not a ref, a sha that is not a
-		// commit sha. Their messages are fixed text and quote no input.
 		return usage(
 			error instanceof TypeError
 				? error.message
@@ -974,8 +902,7 @@ export async function runCiRelayDeploy(
 			? "deploy token read from the owner's store session"
 			: "deploy token taken from this run's vault (read from the owner's store by hobo ci up)",
 	);
-	// Whatever a result says, it does not say the token: a Vercel answer is
-	// redacted where it is read, and this is the last line before the terminal.
+
 	const withoutToken = (value: string) => value.split(token).join("[redacted]");
 
 	input.emitProgress(
@@ -987,9 +914,7 @@ export async function runCiRelayDeploy(
 		...(input.sleep !== undefined ? { sleep: input.sleep } : undefined),
 		...(teamId !== undefined && teamId !== "" ? { teamId } : undefined),
 	});
-	// The conductor's Vercel side: the git deployment of the commit the
-	// Freight pins, and its readiness. Failures keep the codes and messages
-	// this command always returned.
+
 	interface CreatedDeployment {
 		deploymentId?: string;
 		commit?: string;
@@ -1159,9 +1084,6 @@ export async function runCiRelayDeploy(
 	const realization: RelayRealization = {
 		async deploy(pin, context) {
 			try {
-				// Attach the Marketplace bindings first: their variables reach the
-				// build. One that cannot be attached is reported, not fatal: the
-				// relay reports a missing cache on /readyz.
 				let attached: readonly AttachmentResult[] = [];
 				if (provision && placement.attachments.length > 0) {
 					const team =
@@ -1231,9 +1153,7 @@ export async function runCiRelayDeploy(
 					...(input.fetch !== undefined ? { fetch: input.fetch } : undefined),
 				});
 				const deploymentId = `hobo-ci-deploy-${randomUUID()}`;
-				// The provider realizes the whole Bindle as one deployment: the
-				// first resource's apply deploys, and the rest answer with the
-				// same outputs.
+
 				let outputs: IacOutputs = {};
 				for (const resource of resources)
 					outputs = await provider.apply(
@@ -1883,8 +1803,7 @@ export async function runCiRelayDeploy(
 	}
 	const handover = delivered.handover ?? {};
 	const readyState = handover.readyState;
-	// The deployment never became READY: the promotion ran out of time, or
-	// its rollout's deadline failed it. Said as this command always said it.
+
 	if (
 		delivered.code === "HOBO_CI_DEPLOY_NOT_READY" ||
 		(readyState !== undefined && readyState !== "READY")
@@ -1940,8 +1859,6 @@ export async function runCiRelayDeploy(
 	};
 }
 
-// A failed realization, with the code and message this command has always
-// returned for it, and never the token.
 function realizationFailure(
 	error: Error,
 	withoutToken: (value: string) => string,

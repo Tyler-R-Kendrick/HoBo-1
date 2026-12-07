@@ -10,12 +10,6 @@ import { createTrustedVault } from "@hobo/core";
 
 import type { CdSecretReader } from "./cd-store.js";
 
-// The CD journal fleet `hobo cd up` provisioned, for the CD runtime a verb
-// opens (`hobo serve cd`, `hobo deploy`): its shape from the owner's stored
-// settings and its connection strings read from the store when the journal
-// opens. Only where the project commits a store locator, and only when the
-// environment selects no journal of its own.
-
 export type OwnerJournal = Readonly<{
 	env: Readonly<Record<string, string | undefined>>;
 	readSecret?: CdSecretReader;

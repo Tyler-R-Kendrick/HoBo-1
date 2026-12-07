@@ -1,13 +1,3 @@
-// Repo-declared topology reaches `hobo deploy`: Yards from a Yard
-// module and Camps from a delivery module, parsed once with the generated
-// cd_topology schemas, then resolved by `camp list`, `pipeline apply` and
-// `agent token`.
-//
-// The parse runs in-process on the data-models fixtures (a @hobo/yards Yard
-// in JSON form, a runner-fleet Camp record). The repository's real Yard and
-// delivery modules load in the BUILT binary (a child process per command):
-// they load through tsx and @hobo/yards, whose module state is process-wide,
-// and this file shares its worker with the rest of the suite.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -53,7 +43,6 @@ type Envelope = Readonly<{
 	data?: object;
 }>;
 
-/** Use an isolated project while loading the repository's real topology modules. */
 function deploy(
 	home: string,
 	argv: readonly string[],
@@ -95,13 +84,11 @@ function deploy(
 }
 
 const FIXTURES = join(PACKAGE, "data-models", "fixtures", "cd_topology");
-// A valid fixture as the plain JSON object a module export would be; the
-// topology parser under test is what reads its members.
+
 const fixture = (name: string): object =>
 	// SAFETY: every file under fixtures/cd_topology/valid is a JSON object (the CUE gate vets it).
 	JSON.parse(readFileSync(join(FIXTURES, "valid", name), "utf8")) as object;
-// The relay's Yard as `yard()` builds it, extra members included (the parse
-// reads only what the topology needs).
+
 const RELAY = {
 	...fixture("relay-yard.json"),
 	require: [],

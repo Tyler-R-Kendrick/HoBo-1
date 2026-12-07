@@ -93,7 +93,6 @@ class CiLinkSaveError extends Error {}
 
 export { CI_HELP } from "./ci-help.js";
 
-// public-contract: the owner-store entry hobo ci reads its CI account credential from.
 export const CI_ACCOUNT_TOKEN_REF = "owner://HOBO_CI_ACCOUNT_TOKEN";
 
 async function ciAccountToken(
@@ -526,7 +525,7 @@ export function createCiCommand(
 		openBrowser?: (url: string) => void;
 		sleep?: (ms: number) => Promise<void>;
 		now?: () => number;
-		/** The Vercel transport of `hobo ci deploy`; the global fetch when absent. */
+
 		vercelFetch?: VercelFetch;
 		deployCredentials?: TrustedVault;
 		ownerSession?: TrustedVault;
@@ -537,17 +536,17 @@ export function createCiCommand(
 			typeof loadOwnerDeployCredentials
 		>[0]["ownerSettings"];
 		readDeployCredential?: typeof readRelayDeployToken;
-		/** The Vercel CLI `hobo ci deploy --provision` runs; spawned when absent. */
+
 		vercelCli?: VercelCliRunner;
 		vercelBuild?: VercelBuildRunner;
 		checkoutHead?: (repoRoot: string) => Promise<string>;
-		/** HOBO_HOME for `hobo ci deploy`'s CD journal; the default home when absent. */
+
 		hoboHome?: string;
-		/** The transport `hobo ci deploy --adopt` reads GitHub's Deployments API with. */
+
 		githubHttp?: HttpTransport;
-		/** The transport `hobo ci deploy --wait`'s verification probes use. */
+
 		probeHttp?: HttpTransport;
-		/** The Yard runtime `hobo ci secret-store provision` records its claim in. */
+
 		runtime?: YardRuntime;
 		ownerCredentials?: (cwd: string) => CredentialResolver;
 		fleetAgentVault?: (cwd: string) => AgentVaultRouter | undefined;
@@ -868,9 +867,7 @@ export function createCiCommand(
 						Boolean(process.stdin.isTTY && process.stderr.isTTY)) &&
 					!flags.json &&
 					!values["non-interactive"];
-				// The owner's outbound-only tunnel: --receiver, else the
-				// non-secret HOBO_REDIRECT_RECEIVER; none means the hand-off.
-				// Both, and the hand-off mode, are parsed here, at the boundary.
+
 				let receiver: RedirectReceiver | undefined;
 				let handOffMode: AppHandOffMode;
 				try {
@@ -908,8 +905,7 @@ export function createCiCommand(
 					handOff: values["hand-off"] === true,
 					handOffMode,
 					receiver,
-					// Every request of this run goes through the proxy the
-					// environment requires, read once up front.
+
 					tunnelProbe:
 						deps.fetch ?? egressFetch(egressFrom(deps.env ?? process.env)),
 					interactive,
@@ -1199,8 +1195,6 @@ export function createCiCommand(
 						return usage("The selected Git remote does not exist.");
 					if (!remote && remotes.length === 1) remote = remotes[0];
 					if (!remote && remotes.length > 1) {
-						// Reuse only a unique remote matching the user-owned link. A
-						// damaged link never prevents independent GitHub run queries.
 						let previous: CiLink | undefined;
 						try {
 							previous = await readLink(path);
@@ -1330,8 +1324,6 @@ export function createCiCommand(
 				try {
 					state = await client.getPolicy();
 				} catch (error) {
-					// The relay could not be reached at all (status 0): offline,
-					// `status` still says what this machine knows of itself.
 					const offline =
 						command === "status" &&
 						error instanceof CiRelayClientError &&

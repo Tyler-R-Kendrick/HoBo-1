@@ -1,29 +1,3 @@
-/**
- * `hobo claim status|open|finalize` — the ownership ceremony verbs themselves.
- *
- * The sibling `claim-ceremony.test.ts` covers the pieces these verbs sit on
- * (the status view, the durable plane, the one-time action store). This file
- * covers the orchestration in `runClaimCeremony`, where the load-bearing claim
- * of ADR-0151 lives: **a provider redirect is an observation, never proof**.
- *
- * Three properties carry most of the risk, and each has a way of quietly
- * inverting itself:
- *
- * 1. `open` hands the operator a bearer URL and records nothing but an
- *    observation. If it ever marked the item claimed, anyone who could make the
- *    CLI open a URL would own the resource.
- * 2. `finalize` refuses outright when no independent verifier is wired. The
- *    tempting failure is to treat "no verifier configured" as "nothing
- *    objected" and pass — which is the same bug with better manners.
- * 3. Obligations gate completion. Ownership verifying is not the end of the
- *    ceremony; a rotation or revocation still outstanding means the item is not
- *    complete, and the result says so with the specific actions named.
- *
- * The refusal paths are tested for their *codes*, not just their falsity: the
- * composed CLI and the MCP surface both branch on `code`, so a refusal that
- * degraded to a generic failure would still look "handled" while losing the
- * caller's ability to tell a missing bundle from an expired action.
- */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -100,16 +74,12 @@ function bundle(
 	};
 }
 
-/**
- * A ceremony call against a fresh runtime and an isolated home, with the
- * bundle injected the way the composed binary injects it after `up`.
- */
 async function ceremony(
 	subcommand: "status" | "open" | "finalize",
 	args: readonly string[],
 	options: {
 		readonly items?: readonly ClaimItem[];
-		/** Omit to run with no bundle at all — the "nothing to claim" path. */
+
 		readonly withBundle?: boolean;
 		readonly verifyOwnership?: (input: {
 			readonly item: ClaimItem;
@@ -117,7 +87,7 @@ async function ceremony(
 		}) => Promise<{ readonly verified: boolean; readonly evidenceRef: string }>;
 		readonly now?: number;
 		readonly env?: NodeJS.ProcessEnv;
-		/** Seed the one-time action store so `open` has something to redeem. */
+
 		readonly seedAction?: boolean;
 	} = {},
 ) {
@@ -166,9 +136,6 @@ async function ceremony(
 
 describe("the runtime requirement", () => {
 	it("refuses without a Yard runtime rather than acting on nothing", async () => {
-		// Every verb reads and writes the durable claim journal. With no runtime
-		// there is no journal, and a "success" here would be a claim the operator
-		// believes happened and that nothing recorded.
 		const result = await runClaimCeremony({
 			subcommand: "status",
 			args: [],
@@ -192,7 +159,6 @@ describe("the runtime requirement", () => {
 	});
 
 	it("names the subcommand that was refused", async () => {
-		// The MCP surface reports this back to a caller that never saw the args.
 		const result = await runClaimCeremony({
 			subcommand: "finalize",
 			args: ["item-db"],
@@ -212,8 +178,6 @@ describe("the bundle precondition", () => {
 	});
 
 	it("tells the operator which deployment it looked for", async () => {
-		// Two checkouts of the same project are two deployments; without the ref
-		// an operator cannot tell "no bundle" from "wrong directory".
 		const { result, deploymentRef } = await ceremony("status", [], {
 			withBundle: false,
 		});
@@ -226,8 +190,6 @@ describe("the bundle precondition", () => {
 	});
 
 	it("attaches an injected bundle so the first status call works", async () => {
-		// Without this, `hobo claim status` immediately after `up` would say there
-		// is nothing to claim while resources sit unclaimed.
 		const { result } = await ceremony("status", []);
 		expect(result.ok).toBe(true);
 	});
@@ -238,8 +200,6 @@ describe("item id requirement", () => {
 		"open",
 		"finalize",
 	] as const)("requires an item id for %s", async (subcommand) => {
-		// "Claim whatever is next" is precisely the implicit selection an
-		// ownership ceremony exists to prevent.
 		const { result } = await ceremony(subcommand, []);
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_CLAIM_USAGE");
@@ -251,7 +211,6 @@ describe("item id requirement", () => {
 	});
 
 	it("points at status to list the ids", async () => {
-		// A refusal that does not say where the ids come from strands the operator.
 		const { result } = await ceremony("finalize", []);
 		expect(String((result.remediation as string[])[0])).toContain(
 			"hobo claim status",
@@ -271,7 +230,6 @@ describe("status", () => {
 	});
 
 	it("counts the outstanding items against the total", async () => {
-		// "1 of 2" is the shape an operator uses to know the ceremony is partial.
 		const { result } = await ceremony("status", [], {
 			items: [item(), item({ id: "item-edge", providerId: "cloudflare" })],
 		});
@@ -279,13 +237,11 @@ describe("status", () => {
 	});
 
 	it("names the earliest deadline in the message", async () => {
-		// Two providers means two clocks; the earliest is the one that bites.
 		const { result } = await ceremony("status", []);
 		expect(String(result.message)).toContain(String(FAR_FUTURE));
 	});
 
 	it("omits the deadline clause when nothing has one", async () => {
-		// A dangling "earliest deadline " with nothing after it reads as a bug.
 		const { result } = await ceremony("status", [], {
 			items: [item({ deadline: undefined })],
 		});
@@ -308,14 +264,11 @@ describe("status", () => {
 	});
 
 	it("includes the per-item view in the data", async () => {
-		// `--json` consumers read the items, not the sentence.
 		const { result } = await ceremony("status", []);
 		expect((result.data as { items: unknown[] }).items).toHaveLength(1);
 	});
 
 	it("succeeds rather than refusing when work remains", async () => {
-		// Outstanding work is the normal state of a ceremony in progress, not an
-		// error; a non-zero exit here would break any script that polls status.
 		const { result } = await ceremony("status", []);
 		expect(result.ok).toBe(true);
 	});
@@ -331,8 +284,6 @@ describe("open", () => {
 	});
 
 	it("tells the operator to run finalize afterwards", async () => {
-		// Opening is half the ceremony; an operator who stops here leaves the
-		// resource unverified and the obligations undischarged.
 		const { result } = await ceremony("open", ["item-db"], {
 			seedAction: true,
 		});
@@ -340,9 +291,6 @@ describe("open", () => {
 	});
 
 	it("does not mark the item claimed", async () => {
-		// The whole point of ADR-0151: a redirect says a human visited a page, not
-		// that ownership moved. Anything stronger than `pending` here would let a
-		// mere page-visit transfer a resource.
 		const { result } = await ceremony("open", ["item-db"], {
 			seedAction: true,
 		});
@@ -365,8 +313,6 @@ describe("open", () => {
 	});
 
 	it("reports a null deadline rather than omitting the field", async () => {
-		// An absent key and an absent deadline are different facts; a `--json`
-		// consumer that saw neither could not tell them apart.
 		const { result } = await ceremony("open", ["item-db"], {
 			items: [item({ deadline: undefined })],
 			seedAction: true,
@@ -383,8 +329,6 @@ describe("open", () => {
 	});
 
 	it("says the item is already complete when that is why", async () => {
-		// Same refusal, two very different operator situations: nothing to do
-		// because it is done, versus nothing to do because something is wrong.
 		const { result } = await ceremony("open", ["item-db"], {
 			items: [item({ oneTimeActionRef: undefined, status: "completed" })],
 		});
@@ -403,9 +347,6 @@ describe("open", () => {
 	});
 
 	it("refuses an expired action", async () => {
-		// Redeeming past the deadline would hand out a URL the provider has
-		// already invalidated, and the failure would surface as a confusing
-		// provider-side error instead of an honest local one.
 		const { result } = await ceremony("open", ["item-db"], {
 			items: [item({ deadline: NOW - 1 })],
 			seedAction: true,
@@ -416,7 +357,6 @@ describe("open", () => {
 	});
 
 	it("treats a deadline exactly at now as expired", async () => {
-		// The boundary is inclusive; a deadline reached is a deadline passed.
 		const { result } = await ceremony("open", ["item-db"], {
 			items: [item({ deadline: NOW })],
 			seedAction: true,
@@ -442,7 +382,6 @@ describe("open", () => {
 	});
 
 	it("reports a claim failure for an item that does not exist", async () => {
-		// Not a crash, and not a silently-invented item.
 		const { result } = await ceremony("open", ["item-nope"], {
 			seedAction: true,
 		});
@@ -458,8 +397,6 @@ describe("open", () => {
 	});
 
 	it("refuses the replay of an already-redeemed action", async () => {
-		// Single-use is the property that keeps a leaked shell history from being
-		// a second chance at the resource.
 		const runtime = createDefaultYardRuntime();
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cwd = await tempDir("hobo-claim-replay-");
@@ -497,8 +434,6 @@ describe("open", () => {
 	});
 
 	it("scopes the redemption to the configured tenant", async () => {
-		// A tenant mismatch must not redeem; otherwise the store's tenancy check
-		// is decorative and one tenant's action opens another's resource.
 		const { result } = await ceremony("open", ["item-db"], {
 			seedAction: true,
 			env: { HOBO_TENANT: "acme" },
@@ -522,14 +457,12 @@ describe("finalize", () => {
 	});
 
 	it("refuses when no independent verifier is configured", async () => {
-		// The dangerous alternative is to read "nothing objected" as "verified".
 		const { result } = await ceremony("finalize", ["item-db"]);
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("HOBO_CLAIM_VERIFIER_UNAVAILABLE");
 	});
 
 	it("says the verifier must be independent", async () => {
-		// Self-attestation by the thing being claimed is not verification.
 		const { result } = await ceremony("finalize", ["item-db"]);
 		expect(String(result.message)).toContain("independent provider verifier");
 	});
@@ -543,7 +476,6 @@ describe("finalize", () => {
 	});
 
 	it("reports how many items are still outstanding after one finalizes", async () => {
-		// The operator needs to know the ceremony is not over.
 		const { result } = await ceremony("finalize", ["item-db"], {
 			items: [item(), item({ id: "item-edge", providerId: "cloudflare" })],
 			verifyOwnership: verified,
@@ -552,8 +484,6 @@ describe("finalize", () => {
 	});
 
 	it("holds the item open while post-claim obligations remain", async () => {
-		// Ownership moving is not the end: a binding still to rotate or a
-		// bootstrap authority still to revoke means the creator can still act.
 		const { result } = await ceremony("finalize", ["item-db"], {
 			items: [
 				item({
@@ -567,7 +497,6 @@ describe("finalize", () => {
 	});
 
 	it("names each outstanding obligation", async () => {
-		// "2 obligations remain" without naming them is not actionable.
 		const { result } = await ceremony("finalize", ["item-db"], {
 			items: [
 				item({
@@ -591,7 +520,6 @@ describe("finalize", () => {
 	});
 
 	it("counts already-completed obligations as discharged", async () => {
-		// Otherwise finalize could never succeed for an item that had any.
 		const { result } = await ceremony("finalize", ["item-db"], {
 			items: [
 				item({
@@ -605,9 +533,6 @@ describe("finalize", () => {
 	});
 
 	it("passes the item and the clock to the verifier", async () => {
-		// A verifier that cannot see the item cannot check the right subject, and
-		// one that reads the wall clock instead of the ceremony's would disagree
-		// with every deadline the rest of the command enforces.
 		let seen: { item: ClaimItem; nowMs: number } | undefined;
 		await ceremony("finalize", ["item-db"], {
 			verifyOwnership: async (input) => {
@@ -648,8 +573,6 @@ describe("finalize", () => {
 	});
 
 	it("includes the full status view in the finalized result", async () => {
-		// The caller gets the whole ceremony's state back, not just the one item,
-		// so a scripted loop can decide whether to keep going.
 		const { result } = await ceremony("finalize", ["item-db"], {
 			verifyOwnership: verified,
 		});
@@ -658,13 +581,6 @@ describe("finalize", () => {
 });
 
 describe("the sequence contract between two commands in one invocation", () => {
-	// `finalize` applies two commands back to back — VerifyOwnership, then
-	// CompleteClaimItem — without re-reading the stream in between. Each apply
-	// writes one command envelope *plus one per emitted fact*, so the second
-	// append's `expectedSeq` has to come from the first append's report rather
-	// than from `previous + 1`. Guessing `+1` made the whole finalize happy path
-	// die with an optimistic-concurrency conflict, which read like a concurrent
-	// writer when it was really arithmetic.
 	it("reports a seq that accounts for the emitted facts", async () => {
 		const runtime = createDefaultYardRuntime();
 		stores.push(runtime.store as RuntimeLocalEventStore);
@@ -682,8 +598,6 @@ describe("the sequence contract between two commands in one invocation", () => {
 	});
 
 	it("matches what a fresh rebuild of the same stream reports", async () => {
-		// The reported seq is only useful if it is the same number the store
-		// would hand back; anything else just moves the conflict one call later.
 		const runtime = createDefaultYardRuntime();
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const first = await rebuildClaimState(
@@ -705,7 +619,6 @@ describe("the sequence contract between two commands in one invocation", () => {
 	});
 
 	it("lets a second command follow the first without re-reading", async () => {
-		// This is the shape `finalize` uses; before the fix it threw.
 		const runtime = createDefaultYardRuntime();
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const first = await rebuildClaimState(
@@ -733,8 +646,6 @@ describe("the sequence contract between two commands in one invocation", () => {
 
 describe("home resolution", () => {
 	it("uses the --home flag over the environment default", async () => {
-		// The one-time action store lives under the home; reading the wrong one
-		// means the action is "missing" even though it was just minted.
 		const { result } = await ceremony("open", ["item-db"], {
 			seedAction: true,
 			env: { HOBO_HOME: "/nonexistent/elsewhere" },
@@ -743,8 +654,6 @@ describe("home resolution", () => {
 	});
 
 	it("ignores an empty --home rather than treating it as a path", async () => {
-		// An empty string resolves to the process cwd on most path APIs, which is
-		// the repo — exactly where a test must never write.
 		const runtime = createDefaultYardRuntime();
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cwd = await tempDir("hobo-claim-home-");
@@ -766,8 +675,6 @@ describe("home resolution", () => {
 
 describe("project directory resolution", () => {
 	it("prefers the context's project directory", async () => {
-		// The deployment ref is derived from it; picking the shell cwd instead
-		// would address a different deployment than the one `up` created.
 		const { result, deploymentRef } = await ceremony("status", [], {
 			withBundle: false,
 		});

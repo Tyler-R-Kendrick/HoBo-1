@@ -12,7 +12,6 @@ import {
 	InfisicalError,
 } from "@hobo/secrets-infisical";
 
-// public-contract: the name of the Agent Vault proxy HoBo registers and runs in the owner's project.
 export const AGENT_VAULT_PROXY_NAME = "hobo";
 const SESSION_TTL = "1h";
 const SESSION_TTL_MS = 60 * 60 * 1000;

@@ -35,21 +35,7 @@ import {
 } from "./bare-metal-yard.js";
 import { isJsonObject, isJsonString } from "./json.js";
 
-// Serve a Bindle on a **local Yard** (glossary):
-//   Yard  = provider-specific control plane (what `hobo yard init` installs)
-//   Camp  = provider-specific placement target (here: dev-local)
-//   Component host = Camp capability that executes components (Wasmtime-shaped)
-//
-// This path is the default local Yard realization:
-//   - composes a real Camp under the local Yard
-//   - external components only open public TCP (default: web)
-//   - private components (default: api) on <bindle>.hobo.internal/<name> only
-//   - services__* + bindle env injection
-//
-// Process-local mesh is intentional (not sealed isolation). For isolate-per-
-
 export type LocalYardServeResult = BareMetalServeResult & {
-	/** Camp component-host backend used for this serve. */
 	readonly componentHost: "local";
 	readonly engine: {
 		readonly source: "cli" | "in-process";
@@ -108,10 +94,7 @@ function componentDescriptor(
 		exports: {
 			[HTTP_INCOMING_HANDLER]: {
 				// SAFETY: the export table is heterogeneous by design -- each
-				// interface has its own argument shape, and `ComponentExport`
-				// describes the table, not this entry. The host reads it back through
-				// the matching handler type (`HttpIncomingHandler` in runtime-local),
-				// than a claim that the signatures line up.
+
 				handle: (async (httpReq: HttpRequest): Promise<HttpResponse> => {
 					const req = httpReq;
 					const webReq = new Request(`http://component.local${req.path}`, {
@@ -185,10 +168,6 @@ async function listen(
 	return server;
 }
 
-/**
- * Place a Bindle into a Camp on the local Yard and serve it.
- * Yard = control plane; Camp = placement; Component host = execution.
- */
 export async function serveBindleOnLocalYard(options: {
 	readonly projectDir: string;
 	readonly yard?: BareMetalYard;
@@ -242,7 +221,6 @@ export async function serveBindleOnLocalYard(options: {
 		);
 	}
 
-	// Component host is a Camp capability (glossary), not the Yard itself.
 	const componentHost = createRuntimeLocalComponentHost({
 		engine: engineInfo.engine,
 		appendEvent: () => {},
@@ -351,7 +329,7 @@ export async function serveBindleOnLocalYard(options: {
 			serviceDiscoveryKey: endpoint.serviceDiscoveryKey,
 		})),
 	});
-	// Overlay named discovery keys onto services__* (prefer named when portless).
+
 	for (const [key, value] of Object.entries(named.serviceDiscovery)) {
 		serviceDiscovery[key] = value;
 		process.env[key] = value;
