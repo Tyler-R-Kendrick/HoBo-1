@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Failover and rebalance"
-description: "Governed failover and explicit rebalance. Assembled from the Runbook section of packages/cd/core/src/failover/README.md."
+description: "Governed failover and explicit rebalance. Assembled from the Runbook section of packages/internal/cd/core/src/failover/README.md."
 tags: [hobo, cd, runbook, failover]
 ---
 
 # HoBo.CD runbook: Failover and rebalance
 
-Governed failover and explicit rebalance. This page is assembled from the **Runbook** section of `packages/cd/core/src/failover/README.md`,
+Governed failover and explicit rebalance. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/failover/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

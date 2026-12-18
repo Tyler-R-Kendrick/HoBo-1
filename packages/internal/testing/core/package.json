@@ -1,0 +1,44 @@
+{
+  "name": "@hobo/testing-core",
+  "version": "0.0.1",
+  "license": "MIT",
+  "description": "HoBo out-of-box application test harness: deploy a collected Bindle topology, assert against it, and destroy it, across an in-process whole-graph lane and a credential-gated ephemeral-Camp lane, with an ADR-0042 fidelity attestation on every handle.",
+  "type": "module",
+  "files": [
+    "LICENSE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@hobo/manifest-bindings": "workspace:*",
+    "@hobo/yards": "workspace:*",
+    "@hobo/testing-contract-harness": "workspace:*",
+    "@hobo/core": "workspace:*",
+    "@hobo/data-core": "workspace:*",
+    "@hobo/data-sqlite": "workspace:*",
+    "@hobo/identity-core": "workspace:*",
+    "@hobo/runtime-local": "workspace:*",
+    "@hobo/runtime-wit": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "effect": "4.2.1",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "tsrs -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.lanes-tests.json",
+    "lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+    "pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+    "test": "vitest run --config ../../../../vitest.config.ts test/",
+    "test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+  }
+}

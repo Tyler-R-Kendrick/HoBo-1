@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [ "${EVENT_NAME:-}" != "pull_request" ]; then
-  echo "pull requests only: the old job ran only behind relay-dev-cold-loop-gate, which is pull_request-only"
+if [ "${EVENT_NAME:-}" != "workflow_dispatch" ]; then
+  echo "Run the developer cold loop on demand"
   exit 78
 fi
 

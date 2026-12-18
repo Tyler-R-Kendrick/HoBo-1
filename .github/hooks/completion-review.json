@@ -4,8 +4,8 @@
     "agentStop": [
       {
         "type": "command",
-        "bash": "python3 scripts/agent/completion_hook.py",
-        "powershell": "python scripts/agent/completion_hook.py",
+        "bash": "node --experimental-strip-types scripts/agent/completion-hook.mts",
+        "powershell": "node --experimental-strip-types scripts/agent/completion-hook.mts",
         "cwd": ".",
         "timeoutSec": 10
       },
@@ -20,8 +20,8 @@
     "userPromptSubmitted": [
       {
         "type": "command",
-        "bash": "python3 scripts/agent/completion_hook.py prompt",
-        "powershell": "python scripts/agent/completion_hook.py prompt",
+        "bash": "node --experimental-strip-types scripts/agent/completion-hook.mts prompt",
+        "powershell": "node --experimental-strip-types scripts/agent/completion-hook.mts prompt",
         "cwd": ".",
         "timeoutSec": 10
       }

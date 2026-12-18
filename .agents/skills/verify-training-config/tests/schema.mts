@@ -3,13 +3,13 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const cue = process.env.HOBO_CUE_BIN ?? 'cue';
-const schema = process.env.TRAINING_CONFIG_VERIFY_CUE_PATH ?? path.resolve('packages/training/core/data-models/training_optimizer.cue');
+const schema = process.env.TRAINING_CONFIG_VERIFY_CUE_PATH ?? path.resolve('packages/internal/training/core/data-models/training_optimizer.cue');
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'hobo-training-config-cue-'));
 try {
   const version = spawnSync(cue, ['version'], { encoding: 'utf8' });
-  if (version.error || version.status !== 0 || !version.stdout.includes('cue version v0.14.0')) throw new Error('CUE 0.14.0 is required; set HOBO_CUE_BIN to its executable');
+  if (version.error || version.status !== 0 || !version.stdout.includes('cue version v0.18.0')) throw new Error('CUE 0.18.0 is required; set HOBO_CUE_BIN to its executable');
   copyFileSync(schema, path.join(scratch, 'schema.cue'));
-  const run = (name, body) => {
+  const run = (name: string, body: string) => {
     writeFileSync(path.join(scratch, `${name}.cue`), `package training_optimizer\n${body}\n`);
     return spawnSync(cue, ['vet', '-c', 'schema.cue', `${name}.cue`], { cwd: scratch, encoding: 'utf8' });
   };

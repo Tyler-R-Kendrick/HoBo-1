@@ -5,6 +5,7 @@ bash scripts/ci/lanes/data-live.scope.sh || exit $?
 timeout 420 pnpm exec turbo run build \
   --filter=@hobo/data-core... \
   --filter=@hobo/data-sqlite... \
+  --filter=@hobo/data-node-sqlite... \
   --filter=@hobo/data-postgres... \
   --filter=@hobo/data-mongodb... \
   --filter=@hobo/trails... \

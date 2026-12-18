@@ -1,0 +1,1480 @@
+{
+  "supported": 166,
+  "total": 196,
+  "definitions": [
+    {
+      "name": "BudgetPolicyIdentifier",
+      "file": "budget_policy.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyInteger",
+      "file": "budget_policy.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyConstraintRecord",
+      "file": "budget_policy.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyRecord",
+      "file": "budget_policy.cue",
+      "line": 14,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget_policy.cue:21:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_policy.cue:22:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget_policy.cue:31:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget_policy.cue:34:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget_policy.cue:38:2"
+        }
+      ]
+    },
+    {
+      "name": "BudgetScopeIdentityRecord",
+      "file": "budget_policy.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyMeasurementRecord",
+      "file": "budget_policy.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyEvaluationContextRecord",
+      "file": "budget_policy.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "BudgetPolicyEvaluationRecord",
+      "file": "budget_policy.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "CapabilitySlot",
+      "file": "capability_slot.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "CapabilityProfileId",
+      "file": "capability_slot.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "SlotBindingErrorCode",
+      "file": "capability_slot.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "SlotBindingRecord",
+      "file": "capability_slot.cue",
+      "line": 17,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "capability_slot.cue:25:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "capability_slot.cue:28:2"
+        }
+      ]
+    },
+    {
+      "name": "SlotBindingRefusalRecord",
+      "file": "capability_slot.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "DataStoreOfferingId",
+      "file": "data_store_catalog.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "DataStoreProviderId",
+      "file": "data_store_catalog.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "DataStoreClaimSourceRecord",
+      "file": "data_store_catalog.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "DataStoreCatalogClaimRecord",
+      "file": "data_store_catalog.cue",
+      "line": 23,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "data_store_catalog.cue:31:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "data_store_catalog.cue:34:2"
+        }
+      ]
+    },
+    {
+      "name": "DataStoreCatalogEntryRecord",
+      "file": "data_store_catalog.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "data_store_catalog.cue:31:2",
+          "via": "#DataStoreCatalogClaimRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "data_store_catalog.cue:34:2",
+          "via": "#DataStoreCatalogClaimRecord"
+        }
+      ]
+    },
+    {
+      "name": "JobAttemptId",
+      "file": "job_submission.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "JobSubmitRequestRecord",
+      "file": "job_submission.cue",
+      "line": 4,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bytes",
+          "at": "job_submission.cue:6:16"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "job_submission.cue:7:2"
+        }
+      ]
+    },
+    {
+      "name": "JobAcceptedRecord",
+      "file": "job_submission.cue",
+      "line": 9,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "expression:<=",
+          "at": "job_submission.cue:11:29"
+        }
+      ]
+    },
+    {
+      "name": "JobRejectedRecord",
+      "file": "job_submission.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "JobUnknownRecord",
+      "file": "job_submission.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "JobSubmissionRecord",
+      "file": "job_submission.cue",
+      "line": 17,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:20"
+        },
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:36"
+        },
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:54"
+        },
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:83"
+        },
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:101"
+        },
+        {
+          "construct": "bottom",
+          "at": "job_submission.cue:21:117"
+        },
+        {
+          "construct": "expression:<=",
+          "at": "job_submission.cue:11:29",
+          "via": "#JobAcceptedRecord"
+        }
+      ]
+    },
+    {
+      "name": "JurisdictionRecord",
+      "file": "jurisdiction.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "RegionJurisdictionMappingRecord",
+      "file": "jurisdiction.cue",
+      "line": 13,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:15:21"
+        }
+      ]
+    },
+    {
+      "name": "ResidencyConstraintRecord",
+      "file": "jurisdiction.cue",
+      "line": 18,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:20:29"
+        },
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:21:29"
+        }
+      ]
+    },
+    {
+      "name": "TransferMechanismRecord",
+      "file": "jurisdiction.cue",
+      "line": 24,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:25:21"
+        },
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:26:21"
+        }
+      ]
+    },
+    {
+      "name": "TransferBasisRecord",
+      "file": "jurisdiction.cue",
+      "line": 31,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:33:21"
+        },
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:34:21"
+        }
+      ]
+    },
+    {
+      "name": "ResidencyEvaluationRecord",
+      "file": "jurisdiction.cue",
+      "line": 38,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:42:28"
+        },
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:33:21",
+          "via": "#TransferBasisRecord"
+        },
+        {
+          "construct": "selector",
+          "at": "jurisdiction.cue:34:21",
+          "via": "#TransferBasisRecord"
+        }
+      ]
+    },
+    {
+      "name": "ResourceOfferingRecord",
+      "file": "offering_resolution.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ResourceOfferingProfileRecord",
+      "file": "offering_resolution.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "ResourceOfferingRequestRecord",
+      "file": "offering_resolution.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "ResourceOfferingMatchRecord",
+      "file": "offering_resolution.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "ResourceOfferingResolveResultRecord",
+      "file": "offering_resolution.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "StationOfferingRegistrationRecord",
+      "file": "offering_resolution.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "DeploymentPhase",
+      "file": "phase.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "PhaseScopedCapability",
+      "file": "phase.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "PhaseScopeRecord",
+      "file": "phase.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "PhaseScopedCapabilityRecord",
+      "file": "phase.cue",
+      "line": 12,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "phase.cue:15:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "phase.cue:18:2"
+        }
+      ]
+    },
+    {
+      "name": "PhaseViolationRecord",
+      "file": "phase.cue",
+      "line": 23,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "phase.cue:27:37"
+        }
+      ]
+    },
+    {
+      "name": "RealizedResourceRecord",
+      "file": "realization_result.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "SecretRefRecord",
+      "file": "realization_result.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "RealizationBindingRecord",
+      "file": "realization_result.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "RealizationResultRecord",
+      "file": "realization_result.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "TransportMethod",
+      "file": "resource_resolver.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "TransportUrl",
+      "file": "resource_resolver.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "TransportHost",
+      "file": "resource_resolver.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "TransportPathPrefix",
+      "file": "resource_resolver.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "TransportGuardErrorCode",
+      "file": "resource_resolver.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "ResolverAction",
+      "file": "resource_resolver.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "ResolverErrorCode",
+      "file": "resource_resolver.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "CredentialLocator",
+      "file": "resource_resolver.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "ResolverId",
+      "file": "resource_resolver.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "Directive",
+      "file": "resource_resolver.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "LogicalId",
+      "file": "resource_resolver.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "PhysicalId",
+      "file": "resource_resolver.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "TransportGuardPolicyRecord",
+      "file": "resource_resolver.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "TransportRequestRecord",
+      "file": "resource_resolver.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "TransportGuardRefusalRecord",
+      "file": "resource_resolver.cue",
+      "line": 75,
+      "supported": true
+    },
+    {
+      "name": "ResolvedResourceRefRecord",
+      "file": "resource_resolver.cue",
+      "line": 80,
+      "supported": true
+    },
+    {
+      "name": "ResolveRequestRecord",
+      "file": "resource_resolver.cue",
+      "line": 87,
+      "supported": true
+    },
+    {
+      "name": "ResolveOutcomeRecord",
+      "file": "resource_resolver.cue",
+      "line": 100,
+      "supported": true
+    },
+    {
+      "name": "ResolverRefusalRecord",
+      "file": "resource_resolver.cue",
+      "line": 110,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "resource_resolver.cue:116:2"
+        }
+      ]
+    },
+    {
+      "name": "SqlIdentifier",
+      "file": "schema_ir.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "SqlTypeToken",
+      "file": "schema_ir.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "SchemaColumnRecord",
+      "file": "schema_ir.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "SchemaIndexRecord",
+      "file": "schema_ir.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "SchemaTableRecord",
+      "file": "schema_ir.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "SchemaIrRecord",
+      "file": "schema_ir.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "MigrationPhaseName",
+      "file": "schema_ir.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "MigrationStepKind",
+      "file": "schema_ir.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "MigrationStepRecord",
+      "file": "schema_ir.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "MigrationPlanRecord",
+      "file": "schema_ir.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "SelfHostFacet",
+      "file": "self_hosted_data_store.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "RegisteredComputeCapabilityRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "RegisteredCatalogRowRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "HostFormSourceRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "RegisteredHostFacetClaimRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "RegisteredHostFormRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "RegisteredHostDeclarationRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "SelfHostFormAssessmentRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "SelfHostFacetFindingRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "SelfHostAssessmentRecord",
+      "file": "self_hosted_data_store.cue",
+      "line": 65,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "self_hosted_data_store.cue:74:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "self_hosted_data_store.cue:77:2"
+        }
+      ]
+    },
+    {
+      "name": "ActorLeaseRecord",
+      "file": "actor_host_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "FoldEventRecord",
+      "file": "actor_host_port.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "ActorAppendResultRecord",
+      "file": "actor_host_port.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "CapabilityDenialCode",
+      "file": "capability_enforcement.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CapabilityDiagnosticCode",
+      "file": "capability_enforcement.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "DiagnosticSeverity",
+      "file": "capability_enforcement.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "CapabilityGrant",
+      "file": "capability_enforcement.cue",
+      "line": 23,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "capability_enforcement.cue:28:2"
+        }
+      ]
+    },
+    {
+      "name": "CapabilityUsage",
+      "file": "capability_enforcement.cue",
+      "line": 31,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "capability_enforcement.cue:33:2"
+        }
+      ]
+    },
+    {
+      "name": "CapabilityDiagnostic",
+      "file": "capability_enforcement.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "GrantEvaluation",
+      "file": "capability_enforcement.cue",
+      "line": 46,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "capability_enforcement.cue:28:2",
+          "via": "#CapabilityGrant"
+        }
+      ]
+    },
+    {
+      "name": "LinkEstablished",
+      "file": "capability_enforcement.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "LinkCalled",
+      "file": "capability_enforcement.cue",
+      "line": 63,
+      "supported": true
+    },
+    {
+      "name": "CapabilityGrantDenied",
+      "file": "capability_enforcement.cue",
+      "line": 74,
+      "supported": true
+    },
+    {
+      "name": "Sha256Ref",
+      "file": "capability_manifest.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ManifestSignature",
+      "file": "capability_manifest.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ManifestIndex",
+      "file": "capability_manifest.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "CapabilityPort",
+      "file": "capability_manifest.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "CapabilitiesFile",
+      "file": "capability_manifest.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "AuthFlow",
+      "file": "capability_manifest.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "AuthAudit",
+      "file": "capability_manifest.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "AuthFile",
+      "file": "capability_manifest.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "CostFile",
+      "file": "capability_manifest.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "CapabilityManifestBundle",
+      "file": "capability_manifest.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "InterfaceStability",
+      "file": "capability_manifest.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "SleepTimer",
+      "file": "clock_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CronSchedule",
+      "file": "clock_port.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "ClockTraceEntry",
+      "file": "clock_port.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "ClockSnapshot",
+      "file": "clock_port.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "PortRequestRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CapabilityMatchRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "FreeTierRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "CostSignalRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "IacResourceRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "IacProgramRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "BuildArtifactRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "BuildSpecRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "ResourcePlanRecord",
+      "file": "cloud_provider_port.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "EphemeralKey",
+      "file": "ephemeral_state.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "EphemeralVersion",
+      "file": "ephemeral_state.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "EphemeralTtlMs",
+      "file": "ephemeral_state.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "EphemeralEntry",
+      "file": "ephemeral_state.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "EphemeralLockLease",
+      "file": "ephemeral_state.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "EphemeralRingEntry",
+      "file": "ephemeral_state.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "EphemeralRingRead",
+      "file": "ephemeral_state.cue",
+      "line": 26,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "ephemeral_state.cue:29:23"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "ephemeral_state.cue:30:27"
+        }
+      ]
+    },
+    {
+      "name": "EphemeralCommandCost",
+      "file": "ephemeral_state.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "EphemeralCommandUsage",
+      "file": "ephemeral_state.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "PrincipalKind",
+      "file": "event_envelope.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "PrincipalRef",
+      "file": "event_envelope.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "EventEnvelope",
+      "file": "event_envelope.cue",
+      "line": 11,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bytes",
+          "at": "event_envelope.cue:24:19"
+        }
+      ]
+    },
+    {
+      "name": "DuplicatePolicy",
+      "file": "extension_plugin.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ExtensionPointId",
+      "file": "extension_plugin.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "PluginExtensionDeclaration",
+      "file": "extension_plugin.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "PluginManifest",
+      "file": "extension_plugin.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "PluginPackageManifest",
+      "file": "extension_plugin.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "PortKind",
+      "file": "port_descriptor.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "PortDescriptor",
+      "file": "port_descriptor.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "LeaseState",
+      "file": "queue_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "EnqueueRequest",
+      "file": "queue_port.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "QueueMessage",
+      "file": "queue_port.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "QueueEventRecord",
+      "file": "queue_port.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "ResourceLifecycleObservationRecord",
+      "file": "resource_lifecycle.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "resource_lifecycle.cue:23:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "resource_lifecycle.cue:27:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "resource_lifecycle.cue:28:2"
+        }
+      ]
+    },
+    {
+      "name": "ResourceMutationJournalEntry",
+      "file": "resource_lifecycle.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "ProviderResourceRecordEnvelope",
+      "file": "resource_lifecycle.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "SqliteOpenRequest",
+      "file": "sqlite_provider.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "SqliteWriteOutcome",
+      "file": "sqlite_provider.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "SqliteProviderDescriptor",
+      "file": "sqlite_provider.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "StreamerRunStatus",
+      "file": "streamer_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "StreamerFrame",
+      "file": "streamer_port.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "StreamerRunResult",
+      "file": "streamer_port.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "WeightStrategy",
+      "file": "traffic_routing.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ProviderKind",
+      "file": "traffic_routing.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Realization",
+      "file": "traffic_routing.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Capability",
+      "file": "traffic_routing.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "TrafficRoutingBackendRecord",
+      "file": "traffic_routing.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "TrafficRoutingMatchRecord",
+      "file": "traffic_routing.cue",
+      "line": 21,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "traffic_routing.cue:23:12"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingRuleRecord",
+      "file": "traffic_routing.cue",
+      "line": 26,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "traffic_routing.cue:23:12",
+          "via": "#TrafficRoutingMatchRecord"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingAvailabilityRecord",
+      "file": "traffic_routing.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "TrafficRoutingResiliencyRecord",
+      "file": "traffic_routing.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "TrafficRoutingIntentRecord",
+      "file": "traffic_routing.cue",
+      "line": 43,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "traffic_routing.cue:23:12",
+          "via": "#TrafficRoutingMatchRecord"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingPlanRecord",
+      "file": "traffic_routing.cue",
+      "line": 51,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "traffic_routing.cue:23:12",
+          "via": "#TrafficRoutingMatchRecord"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingApplyResultRecord",
+      "file": "traffic_routing.cue",
+      "line": 62,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "traffic_routing.cue:70:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "traffic_routing.cue:74:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "traffic_routing.cue:77:2"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingStatusRecord",
+      "file": "traffic_routing.cue",
+      "line": 82,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "traffic_routing.cue:87:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "traffic_routing.cue:90:2"
+        }
+      ]
+    },
+    {
+      "name": "TrafficRoutingRevokeResultRecord",
+      "file": "traffic_routing.cue",
+      "line": 95,
+      "supported": true
+    },
+    {
+      "name": "TrafficRouting",
+      "file": "traffic_routing.cue",
+      "line": 101,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "traffic_routing.cue:23:12",
+          "via": "#TrafficRoutingMatchRecord"
+        }
+      ]
+    },
+    {
+      "name": "OpenInferenceSpanKind",
+      "file": "training_engine.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "GeneratedRegion",
+      "file": "training_engine.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "TrajectoryAgent",
+      "file": "training_engine.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "TrajectoryRun",
+      "file": "training_engine.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "TrajectorySubject",
+      "file": "training_engine.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "OpenInferenceSpan",
+      "file": "training_engine.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "TrajectoryReward",
+      "file": "training_engine.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "TrajectoryPayload",
+      "file": "training_engine.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "Trajectory",
+      "file": "training_engine.cue",
+      "line": 69,
+      "supported": true
+    },
+    {
+      "name": "TrainingRubric",
+      "file": "training_engine.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "ContractRef",
+      "file": "training_engine.cue",
+      "line": 85,
+      "supported": true
+    },
+    {
+      "name": "OptimizeRequest",
+      "file": "training_engine.cue",
+      "line": 91,
+      "supported": true
+    },
+    {
+      "name": "CandidateEdit",
+      "file": "training_engine.cue",
+      "line": 99,
+      "supported": true
+    },
+    {
+      "name": "CandidatePatch",
+      "file": "training_engine.cue",
+      "line": 105,
+      "supported": true
+    },
+    {
+      "name": "TrainingArtifact",
+      "file": "training_engine.cue",
+      "line": 110,
+      "supported": true
+    },
+    {
+      "name": "TrainingArtifactProgram",
+      "file": "training_engine.cue",
+      "line": 117,
+      "supported": true
+    },
+    {
+      "name": "ProgramDemo",
+      "file": "training_engine.cue",
+      "line": 123,
+      "supported": true
+    },
+    {
+      "name": "CandidateProvenance",
+      "file": "training_engine.cue",
+      "line": 128,
+      "supported": true
+    },
+    {
+      "name": "TrainingCandidate",
+      "file": "training_engine.cue",
+      "line": 134,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "embedding:binaryexpr",
+          "at": "training_engine.cue:138:2"
+        }
+      ]
+    },
+    {
+      "name": "DeliveryGuarantee",
+      "file": "messaging_port.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ActorPlacementMode",
+      "file": "messaging_port.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "TopicSpec",
+      "file": "messaging_port.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "SubscriptionSpec",
+      "file": "messaging_port.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "MessagingSpec",
+      "file": "messaging_port.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "PublishRequest",
+      "file": "messaging_port.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "PublishedMessage",
+      "file": "messaging_port.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "ConsumedMessage",
+      "file": "messaging_port.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "MessagingEventRecord",
+      "file": "messaging_port.cue",
+      "line": 65,
+      "supported": true
+    }
+  ]
+}

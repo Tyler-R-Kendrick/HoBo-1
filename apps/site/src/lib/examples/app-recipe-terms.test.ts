@@ -4,10 +4,17 @@ import {
 	compareByTerms,
 	primitivesForExample,
 	recipesForExample,
+	stationClaim,
+	termsForDeployment,
 	termsRows,
 } from "./app-recipe-terms.js";
+import {
+	mergeBudgetPolicy,
+	resolveDeployPlan,
+	type StationTarget,
+} from "./policy-planner.js";
 import type { RecipeTerm } from "./recipe-terms.js";
-
+import type { DeployedStation } from "./station-registry.js";
 
 function exampleWith(
 	resources: Readonly<Record<string, "kv" | "queue">>,
@@ -143,5 +150,127 @@ describe("the disclosure rows", () => {
 			),
 		);
 		expect(rows.get("paid by")).toBe("HoBo, capped at 500 minor units");
+	});
+});
+
+describe("the terms of the selected stations", () => {
+	const now = Date.parse("2026-08-06T00:00:00Z");
+	const policy = mergeBudgetPolicy({ redundancy: "mirror" });
+	function station(targetId: string, ttl?: number): DeployedStation {
+		const base = {
+			id: `station:${targetId}`,
+			yardId: `yard:${targetId}`,
+			providerId: targetId,
+			targetId,
+			createdAt: new Date(now).toISOString(),
+			label: targetId,
+			policy,
+		};
+		if (ttl === undefined) return base;
+		return {
+			...base,
+			claimUrl: `https://${targetId}.example/claim`,
+			expiresAt: new Date(now + ttl).toISOString(),
+		};
+	}
+	const local = station("browser-wasm");
+	const first = station("netlify", 3_600_000);
+	const second = station("cloudflare", 7_200_000);
+	const pool = [local, first, second];
+	const yards = pool.map(({ yardId, providerId, targetId }) => ({
+		id: yardId,
+		providerId,
+		targetId,
+		campId: "camp",
+	}));
+	function terms(
+		selection: readonly DeployedStation[],
+		time = now,
+		registry = pool,
+	) {
+		const targets: StationTarget[] = selection.map(
+			({ targetId, yardId, providerId }) => ({
+				id: targetId,
+				yardId,
+				providerId,
+				canHostNow: true,
+				resourceClass:
+					targetId === "browser-wasm" ? "local" : "anonymous-remote",
+				estimatedMonthlySpendUsd: 0,
+			}),
+		);
+		return termsForDeployment(
+			yards,
+			resolveDeployPlan(targets, policy),
+			registry,
+			time,
+		);
+	}
+
+	it("discloses only selected claims and clears them on a switch to the browser", () => {
+		const remote = terms([first, second]);
+		expect(remote.status).toBe("active");
+		expect(remote.expiresAt).toBe(now + 3_600_000);
+		expect(new Map(remote.rows).get("claim actions")).toBe("2");
+		expect(remote.summary).toContain("netlify");
+		expect(remote.summary).toContain("cloudflare");
+		expect(JSON.stringify(remote.rows)).not.toContain("https://");
+		const browser = terms([local], now, [
+			{
+				...first,
+				targetId: local.targetId,
+				providerId: local.providerId,
+				yardId: local.yardId,
+			},
+		]);
+		expect(browser.status).toBe("active");
+		expect(new Map(browser.rows).get("claim actions")).toBe("0");
+		expect(browser.summary).toContain("no sponsor");
+		expect(browser.expiresAt).toBeNull();
+		expect(JSON.stringify(browser)).not.toMatch(
+			/netlify|cloudflare|deadline|https:/iu,
+		);
+	});
+
+	it.each(["webernetes", "lakebed"])(
+		"matches %s bridge endpoints only to their own station",
+		(target) => {
+			const host = station(target);
+			const endpointUrl = `http://127.0.0.1:8787/stations/${encodeURIComponent(host.id)}`;
+			expect(stationClaim({ ...host, endpointUrl }, now)).toBeNull();
+			expect(
+				stationClaim({ ...host, endpointUrl: `${endpointUrl}other` }, now),
+			).toBe("unavailable");
+			expect(
+				stationClaim(
+					{
+						...host,
+						endpointUrl: endpointUrl.replace("127.0.0.1", "other.example"),
+					},
+					now,
+				),
+			).toBe("unavailable");
+		},
+	);
+
+	it("rejects stale, missing and mismatched hosts without reusing earlier terms", () => {
+		expect(terms([first, second], now + 3_600_000).status).toBe("expired");
+		expect(terms([second], now + 3_600_000).status).toBe("active");
+		for (const records of [
+			[],
+			[{ ...first, providerId: "cloudflare" }],
+			[{ ...first, expiresAt: "invalid" }],
+			[{ ...first, claimUrl: "javascript:alert(1)" }],
+			[station("netlify")],
+		]) {
+			const result = terms([first], now, records);
+			expect(result.status).toBe("unavailable");
+			expect(result.rows).toEqual([]);
+		}
+		expect(
+			terms([{ ...first, providerId: "cloudflare" }], now, [
+				{ ...first, providerId: "cloudflare" },
+			]).status,
+		).toBe("unavailable");
 	});
 });

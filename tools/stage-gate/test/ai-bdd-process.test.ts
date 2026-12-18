@@ -15,6 +15,10 @@ import { describe, expect, it } from "vitest";
 import { runAiBdd } from "../src/ai-bdd-process.js";
 import { killQuietly, REPO_ROOT } from "./helpers/release-gate.js";
 
+const TYPESCRIPT_LOADER = fileURLToPath(
+	new URL("../../../scripts/lib/ts-loader.mts", import.meta.url),
+);
+
 const STOP_SCRIPT = join(
 	dirname(fileURLToPath(import.meta.url)),
 	"helpers",
@@ -90,7 +94,7 @@ describe("the check once ai-bdd has settled", () => {
 			process.execPath,
 			[
 				"--import",
-				"tsx",
+				TYPESCRIPT_LOADER,
 				"--import",
 				pathToFileURL(ACTIVE_RESOURCES_SCRIPT).href,
 				"tools/stage-gate/scripts/check-acceptance.mts",
@@ -264,7 +268,7 @@ describe("stopRunningAiBdd, as the check calls it on its own SIGINT or SIGTERM",
 			process.execPath,
 			[
 				"--import",
-				"tsx",
+				TYPESCRIPT_LOADER,
 				STOP_SCRIPT,
 				"SIGINT",
 				"20000",

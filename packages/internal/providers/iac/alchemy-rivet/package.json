@@ -1,0 +1,223 @@
+{
+	"name": "@hobo/iac-alchemy-rivet",
+	"version": "0.0.1",
+	"description": "Alchemy IaC bindings for the Rivet actor runtime. Hosting and pricing are supplied separately.",
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": "^22.20.0 || >=24.5.0"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./websocket-sessions": {
+			"types": "./dist/rivet-websocket-sessions.d.ts",
+			"default": "./dist/rivet-websocket-sessions.js"
+		},
+		"./http-document": {
+			"types": "./dist/rivet-http-document.d.ts",
+			"default": "./dist/rivet-http-document.js"
+		},
+		"./http-document-mapper": {
+			"types": "./dist/rivet-http-document-mapper.d.ts",
+			"default": "./dist/rivet-http-document-mapper.js"
+		},
+		"./document-mapper": {
+			"types": "./dist/rivet-document-mapper.d.ts",
+			"default": "./dist/rivet-document-mapper.js"
+		},
+		"./scheduler-mapper": {
+			"types": "./dist/rivet-scheduler-mapper.d.ts",
+			"default": "./dist/rivet-scheduler-mapper.js"
+		},
+		"./job-mapper": {
+			"types": "./dist/rivet-job-mapper.d.ts",
+			"default": "./dist/rivet-job-mapper.js"
+		},
+		"./http-scheduler": {
+			"types": "./dist/rivet-http-scheduler.d.ts",
+			"default": "./dist/rivet-http-scheduler.js"
+		},
+		"./http-job": {
+			"types": "./dist/rivet-http-job.d.ts",
+			"default": "./dist/rivet-http-job.js"
+		},
+		"./http-job-mapper": {
+			"types": "./dist/rivet-http-job-mapper.d.ts",
+			"default": "./dist/rivet-http-job-mapper.js"
+		},
+		"./http-scheduler-mapper": {
+			"types": "./dist/rivet-http-scheduler-mapper.d.ts",
+			"default": "./dist/rivet-http-scheduler-mapper.js"
+		},
+		"./http-wit-queue-mapper": {
+			"types": "./dist/rivet-http-wit-queue-mapper.d.ts",
+			"default": "./dist/rivet-http-wit-queue-mapper.js"
+		},
+		"./http-wit-queue": {
+			"types": "./dist/rivet-http-wit-queue.d.ts",
+			"default": "./dist/rivet-http-wit-queue.js"
+		},
+		"./http-topic-bus/runtime": {
+			"types": "./dist/rivet-http-topic-runtime.d.ts",
+			"default": "./dist/rivet-http-topic-runtime.js"
+		},
+		"./http-topic-bus": {
+			"types": "./dist/rivet-http-topic-bus.d.ts",
+			"default": "./dist/rivet-http-topic-bus.js"
+		},
+		"./bindle-messaging": {
+			"types": "./dist/rivet-bindle-messaging.d.ts",
+			"default": "./dist/rivet-bindle-messaging.js"
+		},
+		"./bindle-messaging-mapper": {
+			"types": "./dist/rivet-bindle-messaging-mapper.d.ts",
+			"default": "./dist/rivet-bindle-messaging-mapper.js"
+		},
+		"./external-pool-mapper": {
+			"types": "./dist/rivet-external-pool-mapper.d.ts",
+			"default": "./dist/rivet-external-pool-mapper.js"
+		},
+		"./external-environment": {
+			"types": "./dist/rivet-external-environment.d.ts",
+			"default": "./dist/rivet-external-environment.js"
+		},
+		"./bindle-kv": {
+			"types": "./dist/rivet-bindle-kv.d.ts",
+			"default": "./dist/rivet-bindle-kv.js"
+		},
+		"./bindle-kv-mapper": {
+			"types": "./dist/rivet-bindle-kv-mapper.d.ts",
+			"default": "./dist/rivet-bindle-kv-mapper.js"
+		},
+		"./bindle-bucket": {
+			"types": "./dist/rivet-bindle-bucket.d.ts",
+			"default": "./dist/rivet-bindle-bucket.js"
+		},
+		"./bindle-bucket-mapper": {
+			"types": "./dist/rivet-bindle-bucket-mapper.d.ts",
+			"default": "./dist/rivet-bindle-bucket-mapper.js"
+		},
+		"./kv-record": {
+			"types": "./dist/rivet-kv-record.d.ts",
+			"default": "./dist/rivet-kv-record.js"
+		},
+		"./bucket-record": {
+			"types": "./dist/rivet-bucket-record.d.ts",
+			"default": "./dist/rivet-bucket-record.js"
+		},
+		"./mappers": {
+			"types": "./dist/rivet.d.ts",
+			"default": "./dist/rivet.js"
+		},
+		"./namespace": {
+			"types": "./dist/rivet-namespace.d.ts",
+			"default": "./dist/rivet-namespace.js"
+		},
+		"./runtime": {
+			"types": "./dist/rivet-runtime.d.ts",
+			"default": "./dist/rivet-runtime.js"
+		},
+		"./queue": {
+			"types": "./dist/rivet-queue.d.ts",
+			"default": "./dist/rivet-queue.js"
+		},
+		"./queue/runtime": {
+			"types": "./dist/rivet-queue-runtime.d.ts",
+			"default": "./dist/rivet-queue-runtime.js"
+		},
+		"./kv/client": {
+			"types": "./dist/rivet-kv-client.d.ts",
+			"default": "./dist/rivet-kv-client.js"
+		},
+		"./kv": {
+			"types": "./dist/rivet-kv.d.ts",
+			"default": "./dist/rivet-kv.js"
+		},
+		"./kv/runtime": {
+			"types": "./dist/rivet-kv-runtime.d.ts",
+			"default": "./dist/rivet-kv-runtime.js"
+		},
+		"./composition": {
+			"types": "./dist/rivet-composition-support.d.ts",
+			"default": "./dist/rivet-composition-support.js"
+		},
+		"./standalone": {
+			"types": "./dist/rivet-standalone.d.ts",
+			"default": "./dist/rivet-standalone.js"
+		},
+		"./multi": {
+			"types": "./dist/rivet-multi.d.ts",
+			"default": "./dist/rivet-multi.js"
+		},
+		"./http-kv/runtime": {
+			"types": "./dist/rivet-http-kv-runtime.d.ts",
+			"default": "./dist/rivet-http-kv-runtime.js"
+		},
+		"./http-kv": {
+			"types": "./dist/rivet-http-kv.d.ts",
+			"default": "./dist/rivet-http-kv.js"
+		},
+		"./http-queue": {
+			"types": "./dist/rivet-http-queue.d.ts",
+			"default": "./dist/rivet-http-queue.js"
+		},
+		"./host/cd": {
+			"types": "./dist/host/cd.d.ts",
+			"default": "./dist/host/cd.js"
+		},
+		"./host/ci": {
+			"types": "./dist/host/ci.d.ts",
+			"default": "./dist/host/ci.js"
+		},
+		"./host/identity": {
+			"types": "./dist/host/identity.d.ts",
+			"default": "./dist/host/identity.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/runtime-rivet": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"peerDependencies": {
+		"@alchemy.run/rivet": "2.0.0-beta.88",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "~4.2.0",
+		"rivetkit": "3.1.3",
+		"@alchemy.run/domain": "2.0.0-beta.88"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@alchemy.run/domain": "2.0.0-beta.88",
+		"@alchemy.run/rivet": "2.0.0-beta.88",
+		"@hobo/bindles": "workspace:*",
+		"@types/node": "^24.13.2",
+		"@types/ws": "8.18.2",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1",
+		"rivetkit": "3.1.3",
+		"vitest": "^5.1.2",
+		"ws": "8.23.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsrs --noEmit -p tsconfig.integration-tests.json && tsrs --noEmit -p tsconfig.live-tests.json",
+		"test": "vitest run",
+		"test:contract:consumer": "vitest run contracts/consumer"
+	}
+}

@@ -11,6 +11,7 @@ import {
 	type TransportResponse,
 } from "@hobo/core";
 import { createMemorySecretsPort, type SecretsPort } from "@hobo/identity-core";
+import { SECRET_STORE_BINDING_ENTRY } from "@hobo/secrets-claim-adapters";
 import { describe, expect, it } from "vitest";
 
 import { createDeployCommand } from "../src/deploy-command.js";
@@ -71,6 +72,56 @@ function signedIn(owner: OwnerStore): OwnerSignIn {
 }
 
 describe("owner store session", () => {
+	it("restricts projection reads to the original CI session, binding and runtime keys", async () => {
+		const bitwarden = {
+			kind: "bitwarden-oidc",
+			endpoint: "https://projection.example.test",
+			vercelTeamId: "team_hobo",
+			vercelTeamSlug: "hobo-labs",
+			vercelProjectId: "prj_relay",
+			vercelProjectName: "hobo-ci",
+			environment: "production",
+		} as const;
+
+		const config = { HOBO_CI_PUBLIC_URL: "https://hobo-ci.vercel.app" };
+		const text = JSON.stringify(bitwarden);
+		const port = await storeHolding({
+			...config,
+			VERCEL_TOKEN: STORE_SIGN_IN,
+		});
+		let getConfig: () => Promise<Readonly<Record<string, string>>> =
+			async () => ({});
+		const sessions = createOwnerStoreSessions({
+			signIn: signedIn(ownerStoreFor({ chosen: true, id: "bitwarden", port })),
+			bitwardenBinding: { cwd: CWD, binding: bitwarden },
+			async pinBitwardenDeployment(_binding, _id, _phase, read) {
+				getConfig = read;
+			},
+		});
+		await sessions.establish(CWD, "ci");
+		const entries = sessions.entries(CWD, "ci");
+		expect(sessions.entries(CWD, "cd").pinBitwardenDeployment).toBeUndefined();
+		expect(
+			sessions.entries("/other", "ci").pinBitwardenDeployment,
+		).toBeUndefined();
+		expect(await entries.read(SECRET_STORE_BINDING_ENTRY)).toBe(text);
+		expect((await port.access(SECRET_STORE_BINDING_ENTRY)).status).toBe(
+			"denied",
+		);
+		await entries.pinBitwardenDeployment?.(bitwarden, "dpl_staged", "stage");
+		expect(await getConfig()).toEqual(config);
+		await port.put(
+			SECRET_STORE_BINDING_ENTRY,
+			JSON.stringify({ ...bitwarden, vercelProjectId: "prj_other" }),
+		);
+		await expect(getConfig()).rejects.toThrow(OwnerCredentialUnavailable);
+		await port.put(SECRET_STORE_BINDING_ENTRY, text);
+		sessions.invalidate?.(CWD, "ci");
+		await sessions.establish(CWD, "ci");
+		await expect(getConfig()).rejects.toThrow(OwnerCredentialUnavailable);
+		await sessions.close();
+	});
+
 	it("opens the requested CI or CD family folder during owner sign-in", async () => {
 		const folders: string[] = [];
 		const port = await storeHolding({});
@@ -182,23 +233,31 @@ describe("owner store session", () => {
 	it.each([
 		["an approval that lapsed", "HOBO_CI_BITWARDEN_NOT_APPROVED", "kept"],
 		["a refused API key", "HOBO_CI_BITWARDEN_API_KEY_REJECTED", undefined],
-	])("after %s, the next sign-in has the API key the owner entered: %s", async (_case, code, expected) => {
-		const kept = createTrustedVault();
-		const seen: (string | undefined)[] = [];
-		const sessions = createOwnerStoreSessions({
-			keptFor: () => kept,
-			signIn: async ({ vault }) => {
-				seen.push(vault.reveal("BW_CLIENTSECRET"));
-				vault.put("BW_CLIENTID", "user.synthetic-client");
-				vault.put("BW_CLIENTSECRET", "kept");
-				return { kind: "refused", code, message: "Not yet.", remediation: [] };
-			},
-		});
-		await sessions.establish(CWD, "ci");
-		await sessions.establish(CWD, "ci");
-		expect(seen).toEqual([undefined, expected]);
-		await sessions.close();
-	});
+	])(
+		"after %s, the next sign-in has the API key the owner entered: %s",
+		async (_case, code, expected) => {
+			const kept = createTrustedVault();
+			const seen: (string | undefined)[] = [];
+			const sessions = createOwnerStoreSessions({
+				keptFor: () => kept,
+				signIn: async ({ vault }) => {
+					seen.push(vault.reveal("BW_CLIENTSECRET"));
+					vault.put("BW_CLIENTID", "user.synthetic-client");
+					vault.put("BW_CLIENTSECRET", "kept");
+					return {
+						kind: "refused",
+						code,
+						message: "Not yet.",
+						remediation: [],
+					};
+				},
+			});
+			await sessions.establish(CWD, "ci");
+			await sessions.establish(CWD, "ci");
+			expect(seen).toEqual([undefined, expected]);
+			await sessions.close();
+		},
+	);
 
 	it("says what failed when a sign-in throws, without its links or identifiers", async () => {
 		const sessions = createOwnerStoreSessions({
@@ -418,6 +477,45 @@ describe("owner store session", () => {
 		expect(sessions.status(CWD)).toEqual({ established: false });
 	});
 
+	it("checks the bound runtime folder only in a current CI owner session", async () => {
+		const { parseInfisicalBinding } = await import("@hobo/secrets-infisical");
+		const binding = parseInfisicalBinding({
+			siteUrl: "https://store.example",
+			projectId: PRIVATE_PROJECT,
+			environment: "prod",
+			secretPath: "/relay",
+		});
+		const owner = ownerStoreFor({ chosen: true, port: await storeHolding({}) });
+		if (!owner.opened) throw new Error("missing fixture store");
+		let reads = 0;
+		const sessions = createOwnerStoreSessions({
+			signIn: signedIn({
+				...owner,
+				opened: {
+					...owner.opened,
+					readInfisicalFolder: async (target) => {
+						expect(target).toEqual(binding);
+						reads++;
+						return {};
+					},
+				},
+			}),
+		});
+		const inspect = sessions.entries(CWD, "ci").inspectRelay;
+		if (!inspect) throw new Error("missing reader");
+		const origin = "https://relay.example";
+		await expect(inspect(binding, origin)).rejects.toBeInstanceOf(
+			OwnerCredentialUnavailable,
+		);
+		await sessions.establish(CWD, "ci");
+		const checked = await inspect(binding, origin);
+		expect(checked.missing).toContain("HOBO_CI_GITHUB_APP_CLIENT_ID");
+		await sessions.close();
+		await expect(inspect(binding, origin)).rejects.toBeInstanceOf(
+			OwnerCredentialUnavailable,
+		);
+		expect(reads).toBe(1);
+	});
 	it("reads and writes owner store entries only inside an established session", async () => {
 		const port = await storeHolding({});
 		const sessions = createOwnerStoreSessions({
@@ -530,10 +628,47 @@ describe("owner store session", () => {
 		expect(resolved).toEqual({ token: HOSTINGER_TOKEN });
 	});
 
-	it("doctor reports whether the owner store session is established, label only", async () => {
+	it("reports the connected CI store without treating it as CD access or asking for sign-in again", async () => {
+		const scopes: string[] = [];
+		const report = await createDoctorCommand({
+			env: {},
+			ownerSession: (cwd, family) => {
+				expect(cwd).toBe(CWD);
+				scopes.push(family ?? "default");
+				return family === "ci"
+					? { established: true, store: "Bitwarden" }
+					: { established: false };
+			},
+		}).run({
+			context: { cwd: CWD },
+			flags: {},
+			args: [],
+			verb: "doctor",
+			emitProgress: () => undefined,
+		});
+		expect(scopes.sort()).toEqual(["cd", "ci"]);
+		expect(report.data).toMatchObject({
+			ownerStoreSession: { established: false },
+			ownerStoreSessions: {
+				ci: { established: true },
+				cd: { established: false },
+			},
+		});
+		expect(report.message).toContain("CI owner store connected.");
+		expect(JSON.stringify(report)).not.toContain("Bitwarden");
+		expect(report.message).toContain("CD owner store disconnected.");
+		expect(report.remediation?.join(" ") ?? "").not.toContain(
+			"choose_secret_store",
+		);
+	});
+
+	it("retains CD status for legacy clients and prompts only when neither store is connected", async () => {
 		const established = await createDoctorCommand({
 			env: {},
-			ownerSession: () => ({ established: true, store: "Infisical" }),
+			ownerSession: (_, family) =>
+				family === "cd"
+					? { established: true, store: "Infisical" }
+					: { established: false },
 		}).run({
 			context: { cwd: CWD },
 			flags: {},
@@ -544,6 +679,16 @@ describe("owner store session", () => {
 		expect(established.data).toMatchObject({
 			ownerStoreSession: { established: true, store: "Infisical" },
 		});
+		expect(established.message).toContain("CI owner store disconnected.");
+		expect(established.message).toContain("CD owner store connected.");
+		expect(established.message).not.toContain("Infisical");
+		expect(established.data).toHaveProperty("ownerStoreSessions", {
+			ci: { established: false },
+			cd: { established: true },
+		});
+		expect(established.remediation?.join(" ") ?? "").not.toContain(
+			"choose_secret_store",
+		);
 		const missing = await createDoctorCommand({
 			env: {},
 			ownerSession: () => ({ established: false }),

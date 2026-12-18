@@ -5,6 +5,10 @@ unset GITHUB_HEAD_REF GITHUB_BASE_REF
 
 SHARD="${LANE_SHARD:?LANE_SHARD is required}"
 SHARD_TOTAL="${LANE_SHARDS:?LANE_SHARDS is required}"
+test_args=("--shard=$SHARD/$SHARD_TOTAL" --run "--anon-profile=$LANE_ARTIFACTS/turbo-profile-workspace-tests-${SHARD}.json")
+if [ -n "${WORKSPACE_SHARD_BATCH:-}" ]; then
+	test_args=("--parallel-shards=$WORKSPACE_SHARD_BATCH")
+fi
 
 case "$EVENT_NAME" in
 	pull_request)
@@ -33,11 +37,11 @@ case "$TESTS" in
 		fi
 		git diff --name-only "$BASE" HEAD |
 			timeout 30m node --experimental-strip-types --no-warnings scripts/ci/dependent-tests.mts \
-				--base="$BASE" --shard="$SHARD/$SHARD_TOTAL" --run --anon-profile="$LANE_ARTIFACTS/turbo-profile-workspace-tests-${SHARD}.json"
+				--base="$BASE" "${test_args[@]}"
 		;;
 	all)
 		printf "" | timeout 30m node --experimental-strip-types --no-warnings scripts/ci/dependent-tests.mts \
-			--shard="$SHARD/$SHARD_TOTAL" --run --anon-profile="$LANE_ARTIFACTS/turbo-profile-workspace-tests-${SHARD}.json"
+			"${test_args[@]}"
 		;;
 	*) echo "Invalid or missing merge-group test scope: $TESTS" >&2; exit 1 ;;
 esac

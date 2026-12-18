@@ -80,9 +80,11 @@ function signedJwt(authorization: string | null): boolean {
 
 function fakeGithub(installation: number | "none" = INSTALLATION_ID) {
 	const calls: string[] = [];
+	const bodies: (BodyInit | null | undefined)[] = [];
 	const fetchImpl: typeof fetch = async (input, init) => {
 		const url = String(input);
 		const method = init?.method ?? "GET";
+		bodies.push(init?.body);
 		calls.push(`${method} ${url}`);
 		const headers = new Headers(init?.headers);
 		if (!signedJwt(headers.get("authorization")))
@@ -108,7 +110,7 @@ function fakeGithub(installation: number | "none" = INSTALLATION_ID) {
 			);
 		return new Response("{}", { status: 404 });
 	};
-	return { calls, fetchImpl };
+	return { calls, fetchImpl, bodies };
 }
 
 async function established(input: {
@@ -167,6 +169,35 @@ describe("github-app:// locators in the owner store session", () => {
 			"GET https://api.github.com/repos/Hobo-Labs/HoBo/installation",
 			`POST https://api.github.com/app/installations/${INSTALLATION_ID}/access_tokens`,
 		]);
+	});
+
+	it("binds release asset reads to the requested installation and repository", async () => {
+		const github = fakeGithub();
+		const sessions = await established({
+			relayFolder: relayHolding({
+				[GITHUB_APP_ID_ENTRY]: APP_ID,
+				[GITHUB_APP_PRIVATE_KEY_ENTRY]: privateKey,
+			}),
+			fetch: github.fetchImpl,
+		});
+		try {
+			const credentials = sessions.credentials(CWD);
+			const rejected = await refusal(
+				credentials.resolve(REF, "cd-release-asset:1:42"),
+			);
+			expect(rejected.reason).toBe("github-app-refused");
+			expect(rejected.message).not.toContain(INSTALLATION_TOKEN);
+			expect(github.calls).toHaveLength(1);
+			await credentials.resolve(REF, `cd-release-asset:${INSTALLATION_ID}:42`);
+			expect(github.bodies.at(-1)).toBe(
+				JSON.stringify({
+					repository_ids: [42],
+					permissions: { contents: "read" },
+				}),
+			);
+		} finally {
+			await sessions.close();
+		}
 	});
 
 	it("refuses without the App credentials, naming hobo ci app create", async () => {

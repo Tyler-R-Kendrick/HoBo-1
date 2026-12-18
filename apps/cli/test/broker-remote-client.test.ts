@@ -38,20 +38,23 @@ describe("remote deployment endpoint safety", () => {
 		"https://other.example/v1/place",
 		"http://broker.example/v1/place",
 		"https://user:pass@broker.example/v1/place",
-	])("refuses unsafe discovered placement endpoint %s before sending credentials", async (placeEndpoint) => {
-		const { client: remote, seen } = client([], {
-			...DISCOVERY,
-			placeEndpoint,
-		});
-		await expect(
-			remote.place({
-				bindleName: "app",
-				projectDir: "/app",
-				credential: CREDENTIAL,
-			}),
-		).rejects.toMatchObject({ code: "HOBO_BROKER_ENDPOINT_UNSAFE" });
-		expect(seen).toHaveLength(0);
-	});
+	])(
+		"refuses unsafe discovered placement endpoint %s before sending credentials",
+		async (placeEndpoint) => {
+			const { client: remote, seen } = client([], {
+				...DISCOVERY,
+				placeEndpoint,
+			});
+			await expect(
+				remote.place({
+					bindleName: "app",
+					projectDir: "/app",
+					credential: CREDENTIAL,
+				}),
+			).rejects.toMatchObject({ code: "HOBO_BROKER_ENDPOINT_UNSAFE" });
+			expect(seen).toHaveLength(0);
+		},
+	);
 
 	it("does not follow redirects carrying anonymous-session POST bodies", async () => {
 		const { client: remote, seen } = client([{ status: 307 }]);

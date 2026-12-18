@@ -1,5 +1,8 @@
-import type { DeliveryGuarantee, MessagingCapabilities } from "@hobo/core";
-import { assertDeliverySupported, MessagingCapabilityError } from "@hobo/core";
+import type { DeliveryGuarantee, MessagingCapabilities } from "@hobo-labs/core";
+import {
+	assertDeliverySupported,
+	MessagingCapabilityError,
+} from "@hobo-labs/core";
 
 export interface MessagingCanDeployRequest {
 	readonly requiredDelivery: DeliveryGuarantee;

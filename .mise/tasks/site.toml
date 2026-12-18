@@ -1,0 +1,33 @@
+["site:typecheck"]
+run = "turbo run typecheck --filter=@hobo/site"
+
+["site:check"]
+run = "turbo run typecheck test --filter=@hobo/site"
+
+["pages:prerequisites"]
+run = "node --no-warnings scripts/release/build-release-site-prebuild.mts --with-cli"
+
+["pages:astro"]
+depends = ["pages:prerequisites"]
+run = ["pnpm --filter @hobo/site run typecheck", "pnpm --filter @hobo/site run build"]
+
+["pages:assemble"]
+depends = ["pages:astro"]
+run = "node --no-warnings apps/site/ci/scheduled.mts assemble"
+
+["pages:verify-dist"]
+depends = ["pages:assemble"]
+run = [
+  'node --import ./scripts/lib/ts-loader.mts apps/site/scripts/examples-verify-dist.mts --dist "$RUNNER_TEMP/candidate/site"',
+  'node --import ./scripts/lib/ts-loader.mts apps/site/scripts/landing-verify-dist.mts --dist "$RUNNER_TEMP/candidate/site"',
+]
+
+["pages:candidate"]
+depends = ["pages:verify-dist"]
+run = [
+  'node --no-warnings scripts/release/release-freight-cli.mts pack "$RUNNER_TEMP/candidate/hobo-release-cli.tgz"',
+  "node --no-warnings apps/site/ci/scheduled.mts record",
+]
+
+["pages:publish"]
+run = "node --no-warnings apps/site/ci/scheduled.mts publish"

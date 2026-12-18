@@ -8,7 +8,7 @@ import {
 	ownerStore,
 	ownerStoreSessionEnvironment,
 } from "@hobo/ci";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 import { ownerStoreEnvironment } from "./owner-store-env.js";
 
 export async function loadOwnerDeployCredentials(input: {

@@ -20,12 +20,12 @@ capabilities:
 
 billing:
   currency: USD
-  version: "2026.11.11"
-  effectiveFrom: 2026-11-11T00:00:00Z
+  version: "2026.12.08"
+  effectiveFrom: 2026-12-08T00:00:00Z
   source:
-    url: https://vercel.com/docs/vercel-blob/usage-and-pricing
-    checkedAt: 2026-11-11
-    note: UNVERIFIED for this store; Pro rates via @hobo/data-vercel-blob.
+    url: https://vercel.com/docs/pricing/regional-pricing/iad1
+    checkedAt: 2026-12-08
+    note: UNVERIFIED for the deployed store. Published iad1 operation rates; Pro credits are shared.
   billables:
     - id: simple-operations
       category: service

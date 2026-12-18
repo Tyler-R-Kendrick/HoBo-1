@@ -325,9 +325,6 @@ export async function runStageGate(
 			Object.assign(evidence, rawEvidence);
 		}
 		const status = timedOut ? "not_run" : checkStatusOf(check, exitCode);
-		if (status === "passed") {
-			passed.set(check.checkId, evidence);
-		}
 		checkResults.push({
 			checkId: check.checkId,
 			command: check.command,
@@ -335,14 +332,10 @@ export async function runStageGate(
 			status,
 			evidence,
 		});
-		const artifactEvidence = mergeArtifactEvidence(evidence);
-		if (artifactEvidence) {
-			artifact = artifactEvidence;
-		}
-		const signatureEvidence = mergeSignatureEvidence(evidence);
-		if (signatureEvidence) {
-			signature = signatureEvidence;
-		}
+		if (status !== "passed") continue;
+		passed.set(check.checkId, evidence);
+		artifact = mergeArtifactEvidence(evidence) ?? artifact;
+		signature = mergeSignatureEvidence(evidence) ?? signature;
 	}
 
 	const finishedAt = new Date().toISOString();

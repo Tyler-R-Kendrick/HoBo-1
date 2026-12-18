@@ -1,10 +1,10 @@
-import type { QuoteScenario } from "../packages/economics/pricing/src/_generated/pricing_pb.js";
-import { catalogHashOf } from "../packages/economics/pricing/src/catalog.js";
+import type { QuoteScenario } from "../packages/internal/economics/pricing/src/_generated/pricing_pb.js";
+import { catalogHashOf } from "../packages/internal/economics/pricing/src/catalog.js";
 import {
 	type JsonValue,
 	parseQuoteScenario,
-} from "../packages/economics/pricing/src/json.js";
-import { stateHashOf } from "../packages/economics/pricing/src/state.js";
+} from "../packages/internal/economics/pricing/src/json.js";
+import { stateHashOf } from "../packages/internal/economics/pricing/src/state.js";
 
 const AT = "2026-01-01T00:00:00Z";
 const HORIZON = "2026-01-31T23:59:59Z";

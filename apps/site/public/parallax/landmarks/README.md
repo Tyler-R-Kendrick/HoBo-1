@@ -9,23 +9,6 @@ folder only holds the artwork.
 Same rule as the plates: **supplied art, used as given, nothing drawn here.** A
 landmark whose file is missing simply does not render.
 
-## Where they come from
-
-Every file here is built by one script, from art in the Reference tier:
-
-```sh
-uv run media/scripts/build-trail-art.py landmarks
-```
-
-| Source | What it is | How paper becomes alpha |
-|---|---|---|
-| `media/public/reference/scene-props/*.webp` | the five approved scene props (signpost, train, depot, blimp, steamboat) | **enclosure** — paper is flood-filled from the border |
-| `media/public/reference/trail-props/*.png` | three reviewed prop boards, six props to a sheet, named in `boards.json` | **their own alpha** — generated with a real transparent background |
-
-The five approved props used to be traced into the full-width scene panels the
-landing page stopped for. Those panels are gone; the props stand on the trail
-instead, cut from the same approved drawings.
-
 ## The contract
 
 - Grayscale + alpha PNG, posterized to 8 levels per channel, like the plates.

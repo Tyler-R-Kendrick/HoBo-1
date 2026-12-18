@@ -1,0 +1,120 @@
+{
+  "supported": 19,
+  "total": 19,
+  "definitions": [
+    {
+      "name": "AgentDefinition",
+      "file": "agent_task.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "AgentTask",
+      "file": "agent_task.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "AgentEvidence",
+      "file": "agent_task.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "AgentProposal",
+      "file": "agent_task.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "AgentDecision",
+      "file": "agent_task.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "AgentReceipt",
+      "file": "agent_task.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "AgentAttempt",
+      "file": "agent_task.cue",
+      "line": 64,
+      "supported": true
+    },
+    {
+      "name": "AgentCheckpoint",
+      "file": "agent_task.cue",
+      "line": 74,
+      "supported": true
+    },
+    {
+      "name": "AgentOperation",
+      "file": "agent_task.cue",
+      "line": 82,
+      "supported": true
+    },
+    {
+      "name": "AgentCapacity",
+      "file": "agent_task.cue",
+      "line": 95,
+      "supported": true
+    },
+    {
+      "name": "AgentRoute",
+      "file": "agent_task.cue",
+      "line": 104,
+      "supported": true
+    },
+    {
+      "name": "AgentDelivery",
+      "file": "agent_task.cue",
+      "line": 109,
+      "supported": true
+    },
+    {
+      "name": "WorkflowRunJournalRecord",
+      "file": "authoring.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ActorActivationRecord",
+      "file": "authoring.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "AgentToolCallRecord",
+      "file": "authoring.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "CapabilityGrantRecord",
+      "file": "authoring.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "RuntimeScaffoldRecord",
+      "file": "runtime.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "FieldMetadata",
+      "file": "trainable_manifest_fact.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "TrainableManifestFact",
+      "file": "trainable_manifest_fact.cue",
+      "line": 8,
+      "supported": true
+    }
+  ]
+}

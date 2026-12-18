@@ -7,11 +7,11 @@
 	"description": "Run the @hobo/cd-core conformance suites, matrices, chaos lane and load lane against reference adapters, and watch each suite catch a broken one.",
 	"scripts": {
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test": "vitest run",
-		"test:chaos": "vitest run test/cd-chaos.test.ts",
-		"test:load": "vitest run test/cd-fanout-load.test.ts",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check --no-errors-on-unmatched ."
+		"test": "vitest run --config ../../vitest.config.ts",
+		"test:chaos": "vitest run --config ../../vitest.config.ts test/cd-chaos.test.ts",
+		"test:load": "vitest run --config ../../vitest.config.ts test/cd-fanout-load.test.ts",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here"
 	},
 	"dependencies": {
 		"@hobo/cd-core": "workspace:*",

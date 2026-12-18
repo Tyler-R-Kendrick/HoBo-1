@@ -202,9 +202,13 @@ export function fakeGithub(
 				(entry) =>
 					entry.id === Number(jobs[1]) && entry.attempt === Number(jobs[2]),
 			);
+			const page = Number(/[?&]page=(\d+)/u.exec(path)?.[1] ?? 1);
+			const perPage = Number(/[?&]per_page=(\d+)/u.exec(path)?.[1] ?? 30);
 			return JSON.stringify({
 				total_count: run?.jobs.length ?? 0,
-				jobs: run ? run.jobs.map((entry) => restJob(run, entry)) : [],
+				jobs: (run?.jobs ?? [])
+					.slice((page - 1) * perPage, page * perPage)
+					.map((entry) => restJob(run as InsightRun, entry)),
 			});
 		}
 		return options.also?.(request);

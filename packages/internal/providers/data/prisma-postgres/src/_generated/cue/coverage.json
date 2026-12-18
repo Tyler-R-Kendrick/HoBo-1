@@ -1,0 +1,163 @@
+{
+  "supported": 16,
+  "total": 21,
+  "definitions": [
+    {
+      "name": "SecretRefLocator",
+      "file": "provider_prisma_postgres.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "BareHostname",
+      "file": "provider_prisma_postgres.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "ClaimUrl",
+      "file": "provider_prisma_postgres.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "ProjectId",
+      "file": "provider_prisma_postgres.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Instant",
+      "file": "provider_prisma_postgres.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "Region",
+      "file": "provider_prisma_postgres.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "ExpirySource",
+      "file": "provider_prisma_postgres.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "PrismaClaimState",
+      "file": "provider_prisma_postgres.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "PrismaOutputMode",
+      "file": "provider_prisma_postgres.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "PrismaCreateDocument",
+      "file": "provider_prisma_postgres.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "PrismaNonSecretEndpoint",
+      "file": "provider_prisma_postgres.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "PrismaClaimAction",
+      "file": "provider_prisma_postgres.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "PrismaAssociatedResourceRef",
+      "file": "provider_prisma_postgres.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "PrismaClaimPlan",
+      "file": "provider_prisma_postgres.cue",
+      "line": 78,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_prisma_postgres.cue:90:2"
+        }
+      ]
+    },
+    {
+      "name": "Ttl",
+      "file": "provider_prisma_postgres.cue",
+      "line": 97,
+      "supported": true
+    },
+    {
+      "name": "ArgvElement",
+      "file": "provider_prisma_postgres.cue",
+      "line": 102,
+      "supported": true
+    },
+    {
+      "name": "PrismaProvisionOperation",
+      "file": "provider_prisma_postgres.cue",
+      "line": 104,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call:list.Contains",
+          "at": "provider_prisma_postgres.cue:127:8"
+        }
+      ]
+    },
+    {
+      "name": "PrismaClaimSummary",
+      "file": "provider_prisma_postgres.cue",
+      "line": 131,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_prisma_postgres.cue:141:2"
+        }
+      ]
+    },
+    {
+      "name": "PrismaProvisionReceipt",
+      "file": "provider_prisma_postgres.cue",
+      "line": 146,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_prisma_postgres.cue:141:2",
+          "via": "#PrismaClaimSummary"
+        }
+      ]
+    },
+    {
+      "name": "PrismaProviderFact",
+      "file": "provider_prisma_postgres.cue",
+      "line": 173,
+      "supported": true
+    },
+    {
+      "name": "PrismaDestroyOutcome",
+      "file": "teardown.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "teardown.cue:11:2"
+        }
+      ]
+    }
+  ]
+}

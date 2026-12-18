@@ -46,7 +46,7 @@
           },
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent/completion_hook.py\"",
+            "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/completion-hook.mts\"",
             "timeout": 10,
             "statusMessage": "Reviewing task completion"
           },
@@ -67,6 +67,11 @@
             "type": "command",
             "command": "sh \"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/dev/ensure-hooks-path.sh\" >/dev/null 2>&1; exit 0",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/bindle-context.mts\"",
+            "timeout": 10
           }
         ]
       }
@@ -76,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent/completion_hook.py\" prompt",
+            "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/completion-hook.mts\" prompt",
             "timeout": 10,
             "statusMessage": "Tracking task scope"
           }
@@ -88,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/agent/completion_hook.py\" interrupt",
+            "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/completion-hook.mts\" interrupt",
             "timeout": 3
           }
         ]

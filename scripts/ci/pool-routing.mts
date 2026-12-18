@@ -1,5 +1,19 @@
 export type PoolHealthState = "healthy" | "degraded" | "unproven" | "down";
 
+const HEALTH_RANK = {
+	down: 0,
+	unproven: 1,
+	degraded: 2,
+	healthy: 3,
+} as const satisfies Record<PoolHealthState, number>;
+
+export function meetsHealthTier(
+	measured: PoolHealthState,
+	minimum: PoolHealthState | undefined,
+): boolean {
+	return minimum === undefined || HEALTH_RANK[measured] >= HEALTH_RANK[minimum];
+}
+
 export type PoolObservation<Tier extends string = string> = Readonly<{
 	id: string;
 	label: string;

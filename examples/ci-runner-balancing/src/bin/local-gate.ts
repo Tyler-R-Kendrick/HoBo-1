@@ -31,7 +31,9 @@ function main(): void {
 	});
 
 	const results = suite.map((gate) => {
-		console.log(`\n=== local-gate: ${gate.id} — ${gate.command} ${gate.args.join(" ")} ===`);
+		console.log(
+			`\n=== local-gate: ${gate.id} — ${gate.command} ${gate.args.join(" ")} ===`,
+		);
 		const started = Date.now();
 		const child = spawnSync(gate.command, [...gate.args], {
 			stdio: "inherit",

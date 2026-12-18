@@ -3,7 +3,6 @@ import { bindle } from "@hobo/bindles";
 import { shopApi } from "./api.js";
 import { storefront } from "./webapp.js";
 
-
 export default bindle("multi-cloud-shop", (b) => {
 	const products = b.kv().allow("get", "set");
 	const orders = b.queue().allow("enqueue");

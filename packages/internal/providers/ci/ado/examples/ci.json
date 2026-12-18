@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "hobo.ci.ado/v1",
+  "pool": "hobo-local",
+  "demands": [
+    "Agent.OS -equals Linux"
+  ],
+  "pipelinePath": "packages/internal/providers/ci/ado/examples/pipeline.json",
+  "artifactPrefix": "hobo"
+}

@@ -14,11 +14,13 @@ const PROVIDER_GAPS: ReadonlySet<string> = new Set([
 	"capability.port-unavailable",
 	"capability.provider-not-approved",
 	"placement.providers-unavailable",
+	"placement.region-unavailable",
 ]);
 
 interface Gap {
 	readonly resource: string;
 	readonly port: string;
+	readonly region: boolean;
 	readonly candidates: readonly string[];
 }
 
@@ -50,6 +52,7 @@ function gapsOf(
 			{
 				resource: entry.resource,
 				port: entry.requiredPort,
+				region: entry.code === "placement.region-unavailable",
 				candidates: candidates(entry.requiredPort),
 			},
 		];
@@ -71,11 +74,12 @@ export function createProviderCeremonyUp(
 			if (first.code !== "HOBO_PLAN_REJECTED") return first;
 			const gaps = gapsOf(first, deps.candidates);
 			if (gaps.length === 0) return first;
-			const suggestions = gaps.map((gap) =>
-				gap.candidates.length > 0
-					? `${gap.resource} (port ${gap.port}): hobo add ${gap.candidates.join(" | ")}`
-					: `${gap.resource} (port ${gap.port}): no installable provider offers it; register one with hobo registry add <manifest>`,
-			);
+			const suggestions = gaps.map((gap) => {
+				const need = `${gap.resource} (port ${gap.port}${gap.region ? ", requested region" : ""})`;
+				return gap.candidates.length > 0
+					? `${need}: hobo add ${gap.candidates.join(" | ")}`
+					: `${need}: no installable provider offers it; register one with hobo registry add <manifest>`;
+			});
 			const unanswerable = gaps.some((gap) => gap.candidates.length === 0);
 			if (
 				input.flags.whatIf === true ||
@@ -91,7 +95,9 @@ export function createProviderCeremonyUp(
 				field: {
 					name: fieldName(gap.resource),
 					label: `Provider for ${gap.resource}`,
-					description: `No connected provider serves port ${gap.port}; choose one to connect.`,
+					description: gap.region
+						? `No connected provider serves port ${gap.port} in the requested region; choose one to connect.`
+						: `No connected provider serves port ${gap.port}; choose one to connect.`,
 					kind: "choice",
 					required: true,
 					...(gap.candidates[0] !== undefined

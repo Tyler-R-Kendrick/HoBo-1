@@ -12,7 +12,7 @@ import { describe, it } from "node:test";
 import {
 	RELAY_CI_COMMANDS,
 	RELAY_MCP_TOOLS,
-} from "../../packages/ci/core/src/runner-order/relay-job.ts";
+} from "../../packages/internal/ci/core/src/runner-order/relay-job.ts";
 import {
 	CATALOG_PATH,
 	type CatalogEntry,
@@ -167,7 +167,7 @@ describe("S07 error catalog: collecting codes from source", () => {
 		const entries = collectCodes(
 			new Map([
 				[
-					"packages/providers/ci/gh-actions/src/main.ts",
+					"packages/internal/providers/ci/gh-actions/src/main.ts",
 					`const WIRING_DB_VARIABLE = "HOBO_CI_WIRING_DB";
 					function required(env: NodeJS.ProcessEnv, name: string): string { return env[name] ?? ""; }
 					function integer(name: string, fallback: number): number { return fallback; }
@@ -229,7 +229,7 @@ describe("S07 error catalog: the page", () => {
 		assert.equal(
 			committed,
 			fresh,
-			"docs/ci/errors.md is stale: run node --import tsx scripts/ci/error-catalog.mts",
+			"docs/ci/errors.md is stale: run node scripts/ci/error-catalog.mts",
 		);
 	});
 

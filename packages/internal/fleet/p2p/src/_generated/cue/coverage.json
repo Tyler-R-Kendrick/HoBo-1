@@ -1,0 +1,18 @@
+{
+  "supported": 2,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "FleetP2pConfig",
+      "file": "fleet_p2p.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "FleetP2p",
+      "file": "fleet_p2p.cue",
+      "line": 7,
+      "supported": true
+    }
+  ]
+}

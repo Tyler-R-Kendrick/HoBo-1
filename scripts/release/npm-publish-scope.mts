@@ -12,7 +12,7 @@ type ScopeMap = {
 };
 
 export function assertNpmScopeMapAllowlist(map: ScopeMap): void {
-	if (!map.publicScope.startsWith("@hobo-labs")) {
+	if (map.publicScope !== "@hobo-labs") {
 		throw new Error("npm-scope-map: publicScope must be @hobo-labs");
 	}
 	if (
@@ -85,14 +85,14 @@ function remapDeps(
 			if (!version) {
 				out[mapped ?? name] = range;
 			} else if (mapped) {
-				out[name] = `npm:${mapped}@${version}`;
+				out[mapped] = version;
 			} else if (!development) {
 				throw new Error(
 					`npm-scope-map: runtime workspace dependency ${name} has no public package mapping`,
 				);
 			}
 		} else if (mapped && version) {
-			out[name] = `npm:${mapped}@${range}`;
+			out[mapped] = range;
 		} else {
 			out[mapped ?? name] = range;
 		}

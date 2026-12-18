@@ -1,0 +1,993 @@
+{
+  "supported": 61,
+  "total": 85,
+  "definitions": [
+    {
+      "name": "HostingFinancialName",
+      "file": "hosting_planning.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HostingMoney",
+      "file": "hosting_planning.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "HostingBudgetSnapshot",
+      "file": "hosting_planning.cue",
+      "line": 5,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:14:41"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:21:41"
+        }
+      ]
+    },
+    {
+      "name": "HostingUsageBound",
+      "file": "hosting_planning.cue",
+      "line": 25,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:29:29"
+        }
+      ]
+    },
+    {
+      "name": "HostingPriceQuote",
+      "file": "hosting_planning.cue",
+      "line": 31,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:45:37"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:55:37",
+          "via": "#HostingChargeComponent"
+        }
+      ]
+    },
+    {
+      "name": "HostingChargeComponent",
+      "file": "hosting_planning.cue",
+      "line": 50,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:55:37"
+        }
+      ]
+    },
+    {
+      "name": "HostingProviderCharge",
+      "file": "hosting_planning.cue",
+      "line": 58,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:61:37"
+        }
+      ]
+    },
+    {
+      "name": "HostingEntitlementClaim",
+      "file": "hosting_planning.cue",
+      "line": 63,
+      "supported": true
+    },
+    {
+      "name": "HostingEntitlement",
+      "file": "hosting_planning.cue",
+      "line": 69,
+      "supported": true
+    },
+    {
+      "name": "HostingPlanningInput",
+      "file": "hosting_planning.cue",
+      "line": 80,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:83:39"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:83:48"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:14:41",
+          "via": "#HostingBudgetSnapshot"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:21:41",
+          "via": "#HostingBudgetSnapshot"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:45:37",
+          "via": "#HostingPriceQuote"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:29:29",
+          "via": "#HostingUsageBound"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:55:37",
+          "via": "#HostingChargeComponent"
+        }
+      ]
+    },
+    {
+      "name": "HostingResourceCommitment",
+      "file": "hosting_planning.cue",
+      "line": 92,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:99:47"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:61:37",
+          "via": "#HostingProviderCharge"
+        }
+      ]
+    },
+    {
+      "name": "HostingPlanCommitment",
+      "file": "hosting_planning.cue",
+      "line": 104,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:113:34"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:83:39",
+          "via": "#HostingPlanningInput"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:83:48",
+          "via": "#HostingPlanningInput"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:99:47",
+          "via": "#HostingResourceCommitment"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:14:41",
+          "via": "#HostingBudgetSnapshot"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:21:41",
+          "via": "#HostingBudgetSnapshot"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:45:37",
+          "via": "#HostingPriceQuote"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:29:29",
+          "via": "#HostingUsageBound"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:61:37",
+          "via": "#HostingProviderCharge"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_planning.cue:55:37",
+          "via": "#HostingChargeComponent"
+        }
+      ]
+    },
+    {
+      "name": "TransitionInteger",
+      "file": "hosting_transition.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "HostingTransitionPhase",
+      "file": "hosting_transition.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "HostingTransitionAction",
+      "file": "hosting_transition.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "HostingTransitionConstraints",
+      "file": "hosting_transition.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "HostingDestinationLiability",
+      "file": "hosting_transition.cue",
+      "line": 19,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:28:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:31:2"
+        }
+      ]
+    },
+    {
+      "name": "HostingTransitionPlan",
+      "file": "hosting_transition.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:36:2"
+        },
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:37:2"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:43:36"
+        },
+        {
+          "construct": "field-reference",
+          "at": "hosting_transition.cue:44:38"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:44:118"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:48:77"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:49:77"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:51:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:61:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:68:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:71:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:86:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:28:2",
+          "via": "#HostingDestinationLiability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:31:2",
+          "via": "#HostingDestinationLiability"
+        }
+      ]
+    },
+    {
+      "name": "HostingTransitionOperation",
+      "file": "hosting_transition.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:98:44"
+        }
+      ]
+    },
+    {
+      "name": "HostingTransitionObservation",
+      "file": "hosting_transition.cue",
+      "line": 104,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:28:2",
+          "via": "#HostingDestinationLiability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:31:2",
+          "via": "#HostingDestinationLiability"
+        }
+      ]
+    },
+    {
+      "name": "HostingTransitionState",
+      "file": "hosting_transition.cue",
+      "line": 124,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:36:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:37:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:43:36",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "field-reference",
+          "at": "hosting_transition.cue:44:38",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:44:118",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:48:77",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:49:77",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:51:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:61:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:68:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:71:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:86:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:28:2",
+          "via": "#HostingDestinationLiability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:31:2",
+          "via": "#HostingDestinationLiability"
+        }
+      ]
+    },
+    {
+      "name": "HostingTransitionEvent",
+      "file": "hosting_transition.cue",
+      "line": 132,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:36:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "let",
+          "at": "hosting_transition.cue:37:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:43:36",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "field-reference",
+          "at": "hosting_transition.cue:44:38",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:44:118",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:48:77",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_transition.cue:49:77",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:51:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:61:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:68:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:71:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:86:2",
+          "via": "#HostingTransitionPlan"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:28:2",
+          "via": "#HostingDestinationLiability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosting_transition.cue:31:2",
+          "via": "#HostingDestinationLiability"
+        }
+      ]
+    },
+    {
+      "name": "CloudPlanObjective",
+      "file": "cloud.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "ResourceIntent",
+      "file": "cloud.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "PlacementPropertySelector",
+      "file": "cloud.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "PlacementAffinityRule",
+      "file": "cloud.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "PlacementSpread",
+      "file": "cloud.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "PlacementPickN",
+      "file": "cloud.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "PlacementCriteria",
+      "file": "cloud.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "ResourceDefinitionRef",
+      "file": "cloud.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "CapabilityVerdict",
+      "file": "cloud.cue",
+      "line": 65,
+      "supported": true
+    },
+    {
+      "name": "RankedCandidate",
+      "file": "cloud.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "RejectedCandidate",
+      "file": "cloud.cue",
+      "line": 77,
+      "supported": true
+    },
+    {
+      "name": "CloudCredentialKeyPattern",
+      "file": "cloud.cue",
+      "line": 85,
+      "supported": true
+    },
+    {
+      "name": "MatchDecided",
+      "file": "cloud.cue",
+      "line": 87,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "cloud.cue:106:27"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:118:2",
+          "via": "#FinancialRoutingDisclosure"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:123:2",
+          "via": "#FinancialRoutingDisclosure"
+        }
+      ]
+    },
+    {
+      "name": "FinancialRoutingDisclosure",
+      "file": "cloud.cue",
+      "line": 110,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:118:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:123:2"
+        }
+      ]
+    },
+    {
+      "name": "ResourcePlan",
+      "file": "cloud.cue",
+      "line": 128,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "cloud.cue:143:27"
+        }
+      ]
+    },
+    {
+      "name": "DeploymentPlan",
+      "file": "cloud.cue",
+      "line": 147,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "cloud.cue:143:27",
+          "via": "#ResourcePlan"
+        }
+      ]
+    },
+    {
+      "name": "DeploymentPlanned",
+      "file": "cloud.cue",
+      "line": 154,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "cloud.cue:143:27",
+          "via": "#ResourcePlan"
+        }
+      ]
+    },
+    {
+      "name": "PlanRemediation",
+      "file": "cloud.cue",
+      "line": 160,
+      "supported": true
+    },
+    {
+      "name": "DeploymentPlanRejected",
+      "file": "cloud.cue",
+      "line": 170,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "cloud.cue:173:40"
+        }
+      ]
+    },
+    {
+      "name": "RegistryCatalogEntry",
+      "file": "cloud.cue",
+      "line": 176,
+      "supported": true
+    },
+    {
+      "name": "ProviderApprovedRecord",
+      "file": "cloud.cue",
+      "line": 184,
+      "supported": true
+    },
+    {
+      "name": "ResourceActorState",
+      "file": "cloud.cue",
+      "line": 192,
+      "supported": true
+    },
+    {
+      "name": "IacProgram",
+      "file": "cloud.cue",
+      "line": 195,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "cloud.cue:143:27",
+          "via": "#ResourcePlan"
+        }
+      ]
+    },
+    {
+      "name": "ScopedCredential",
+      "file": "cloud.cue",
+      "line": 207,
+      "supported": true
+    },
+    {
+      "name": "ExecOutputRecord",
+      "file": "cloud.cue",
+      "line": 214,
+      "supported": true
+    },
+    {
+      "name": "ExecDiffRecord",
+      "file": "cloud.cue",
+      "line": 220,
+      "supported": true
+    },
+    {
+      "name": "ExecSucceededRecord",
+      "file": "cloud.cue",
+      "line": 226,
+      "supported": true
+    },
+    {
+      "name": "ExecFailedRecord",
+      "file": "cloud.cue",
+      "line": 232,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "cloud.cue:239:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:243:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:246:2"
+        }
+      ]
+    },
+    {
+      "name": "ResourceActorSnapshot",
+      "file": "cloud.cue",
+      "line": 251,
+      "supported": true
+    },
+    {
+      "name": "ResourceProvisioningRecord",
+      "file": "cloud.cue",
+      "line": 260,
+      "supported": true
+    },
+    {
+      "name": "ResourceProvisionedRecord",
+      "file": "cloud.cue",
+      "line": 270,
+      "supported": true
+    },
+    {
+      "name": "ResourceFailedRecord",
+      "file": "cloud.cue",
+      "line": 278,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "cloud.cue:287:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:292:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:295:2"
+        }
+      ]
+    },
+    {
+      "name": "ResourceReconciledRecord",
+      "file": "cloud.cue",
+      "line": 300,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:316:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:325:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:333:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:341:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cloud.cue:342:2"
+        }
+      ]
+    },
+    {
+      "name": "ResourceDestroyingRecord",
+      "file": "cloud.cue",
+      "line": 345,
+      "supported": true
+    },
+    {
+      "name": "ResourceDestroyedRecord",
+      "file": "cloud.cue",
+      "line": 354,
+      "supported": true
+    },
+    {
+      "name": "DeploymentDeployedRecord",
+      "file": "cloud.cue",
+      "line": 360,
+      "supported": true
+    },
+    {
+      "name": "DeploymentRolledBackRecord",
+      "file": "cloud.cue",
+      "line": 366,
+      "supported": true
+    },
+    {
+      "name": "DeploymentTransitionRecord",
+      "file": "cloud.cue",
+      "line": 372,
+      "supported": true
+    },
+    {
+      "name": "ReopenedResource",
+      "file": "cloud.cue",
+      "line": 382,
+      "supported": true
+    },
+    {
+      "name": "DeploymentReopenedRecord",
+      "file": "cloud.cue",
+      "line": 387,
+      "supported": true
+    },
+    {
+      "name": "CredentialAuditScope",
+      "file": "cloud.cue",
+      "line": 396,
+      "supported": true
+    },
+    {
+      "name": "CredentialGrantAudit",
+      "file": "cloud.cue",
+      "line": 402,
+      "supported": true
+    },
+    {
+      "name": "CredentialAuditTimelineEntry",
+      "file": "cloud.cue",
+      "line": 415,
+      "supported": true
+    },
+    {
+      "name": "CredentialAuditRecord",
+      "file": "cloud.cue",
+      "line": 421,
+      "supported": true
+    },
+    {
+      "name": "ResolvedDeploymentSetRecord",
+      "file": "cloud.cue",
+      "line": 433,
+      "supported": true
+    },
+    {
+      "name": "AttestedPrincipalRecord",
+      "file": "cloud.cue",
+      "line": 445,
+      "supported": true
+    },
+    {
+      "name": "SecretFreeStatusRecord",
+      "file": "cloud.cue",
+      "line": 455,
+      "supported": true
+    },
+    {
+      "name": "SafetyEnvelopeRecord",
+      "file": "cloud.cue",
+      "line": 462,
+      "supported": true
+    },
+    {
+      "name": "A2HHandoffRecord",
+      "file": "cloud.cue",
+      "line": 474,
+      "supported": true
+    },
+    {
+      "name": "TopologyNode",
+      "file": "cloud.cue",
+      "line": 488,
+      "supported": true
+    },
+    {
+      "name": "TopologyEdge",
+      "file": "cloud.cue",
+      "line": 500,
+      "supported": true
+    },
+    {
+      "name": "TopologyViewRow",
+      "file": "cloud.cue",
+      "line": 507,
+      "supported": true
+    },
+    {
+      "name": "LaneGrantRecord",
+      "file": "cloud.cue",
+      "line": 514,
+      "supported": true
+    },
+    {
+      "name": "ReleaseName",
+      "file": "release.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Image",
+      "file": "release.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "Locator",
+      "file": "release.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Target",
+      "file": "release.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Port",
+      "file": "release.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ServiceRole",
+      "file": "release.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Dependency",
+      "file": "release.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "PublicPort",
+      "file": "release.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "DurableMount",
+      "file": "release.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "ReleaseCoordinates",
+      "file": "release.cue",
+      "line": 25,
+      "supported": true
+    }
+  ]
+}

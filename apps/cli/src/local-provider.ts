@@ -1,4 +1,5 @@
 import type { RegistrableProvider } from "@hobo/control-plane";
+import { featureMatcher } from "@hobo-labs/core/provider-mapping";
 
 export function createProviderFromPorts(
 	id: string,
@@ -10,10 +11,7 @@ export function createProviderFromPorts(
 		regions: [region],
 		capabilities: ports.map((port) => ({
 			port,
-			satisfies: (req) =>
-				req.port === port
-					? { kind: "full" }
-					: { kind: "none", missing: [req.port] },
+			satisfies: featureMatcher({ port, features: [] }),
 			estimateCost: () => ({
 				marginalPrice: "0",
 				sku: `${id}-${port}`,

@@ -1,4 +1,3 @@
-import { healthSourceIds } from "@hobo/cd-source-adapters";
 // Delivery as code for a Bindle built on GitHub Actions (ADR-0182 D3, D4).
 // Apply with `hobo deploy pipeline apply --file src/hobo.delivery.ts`.
 //
@@ -34,11 +33,13 @@ import {
 	VerificationSpecRecordSchema,
 	WindowKind,
 } from "@hobo/cd-core";
+import { healthSourceIds } from "@hobo/cd-source-adapters";
 
 export const BINDLE = "acme/shop";
 export const REPOSITORY = "acme/shop";
 export const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
-export const SLSA_BUILDER = "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v2.1.0";
+export const SLSA_BUILDER =
+	"https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v2.1.0";
 export const RELEASE_WORKFLOW = `https://github.com/${REPOSITORY}/.github/workflows/release.yml@refs/heads/main`;
 
 /** GitHub OIDC trusted publisher: exact-match claims, no wildcards. */
@@ -95,7 +96,8 @@ const errorRate = create(HealthQueryRecordSchema, {
 	name: "http_error_ratio",
 	sourceRef: healthSourceIds.PROMETHEUS,
 	endpointRef: "prometheus://observability/prod",
-	query: 'sum(rate(http_requests_total{app="shop",code=~"5.."}[1m])) / sum(rate(http_requests_total{app="shop"}[1m]))',
+	query:
+		'sum(rate(http_requests_total{app="shop",code=~"5.."}[1m])) / sum(rate(http_requests_total{app="shop"}[1m]))',
 	unit: "ratio",
 	cohortLabel: "track",
 });
@@ -106,7 +108,14 @@ export const canaryVerification = create(VerificationSpecRecordSchema, {
 	requiredObservations: CD_DEFAULTS.verificationRequiredObservations,
 	progressDeadlineMs: BigInt(CD_DEFAULTS.verificationProgressDeadlineMs),
 	failOnNoData: true,
-	comparisons: [create(ComparisonCheckRecordSchema, { query: errorRate, direction: Direction.HIGHER_IS_WORSE, sensitivity: Sensitivity.MEDIUM, minSamples: 3 })],
+	comparisons: [
+		create(ComparisonCheckRecordSchema, {
+			query: errorRate,
+			direction: Direction.HIGHER_IS_WORSE,
+			sensitivity: Sensitivity.MEDIUM,
+			minSamples: 3,
+		}),
+	],
 });
 
 export const pipeline = create(PipelineRecordSchema, {
@@ -150,7 +159,12 @@ export const pipeline = create(PipelineRecordSchema, {
 });
 
 /** The module `hobo deploy pipeline apply --file` reads. */
-export const delivery = { sources: [source], publishers: [publisher], windows: [weekendFreeze], pipelines: [pipeline] };
+export const delivery = {
+	sources: [source],
+	publishers: [publisher],
+	windows: [weekendFreeze],
+	pipelines: [pipeline],
+};
 
 // Cohort used by the canary query's label; exported so the dashboards match.
 export const CANARY_COHORT = Cohort.CANARY;

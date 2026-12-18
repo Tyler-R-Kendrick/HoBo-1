@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package hobo.site.app_directory;
+
+message AppListing {
+  string id = 1;
+  string title = 2;
+  string outcome = 3;
+  string job = 4;
+  string custody = 5;
+  bool persistent = 6;
+  string prerequisite = 7;
+  string mode = 8;
+  repeated string steps = 9;
+  string repository = 10;
+  string revision = 11;
+  repeated string recipes = 12;
+  BrowserCheck check = 13;
+}
+
+message BrowserCheck {
+  string checked = 1;
+  string revision = 2;
+  string digest = 3;
+  string app = 4;
+  string target = 5;
+  bool started = 6;
+  bool first_use = 7;
+  bool cleared = 8;
+}
+
+message AppDirectory {
+  string schema_version = 1;
+  repeated AppListing apps = 2;
+}

@@ -1,0 +1,45 @@
+{
+	"name": "@hobo/runtime-rivet",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Optional Camp runtime realizing ActorHost over a HoBo-owned actor-local journal. RivetKit is the preferred engine; node:sqlite is the local/oracle driver.",
+	"type": "module",
+	"engines": {
+		"node": "^22.20.0 || >=24.5.0"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@rivetkit/rivetkit-wasm": "3.1.3",
+		"rivetkit": "3.1.3"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/testing-conformance": "workspace:*",
+		"@hobo/runtime-wit": "workspace:*",
+		"@types/node": ">=24.0.0",
+		"esbuild": "0.28.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "tsrs --noEmit -p tsconfig.client-tests.json && vitest run"
+	}
+}

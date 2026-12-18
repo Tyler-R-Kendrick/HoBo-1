@@ -183,7 +183,7 @@ describe("deps build window: wiring", () => {
 		expect(script).not.toContain("deps-build-headroom");
 		expect(script).not.toContain("headroomOk");
 		const build = read(
-			"packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
+			"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
 		);
 		const ensure = build.indexOf("ensure_deps_build_headroom() {");
 		expect(build.indexOf("builder prune", ensure)).toBeGreaterThan(ensure);
@@ -194,7 +194,7 @@ describe("deps build window: wiring", () => {
 
 	it("the worker still gives a job the identity the script reads", () => {
 		const controller = read(
-			"packages/providers/ci/gh-actions/src/isolated-worker/container-controller.ts",
+			"packages/internal/providers/ci/gh-actions/src/isolated-worker/container-controller.ts",
 		);
 		expect(controller).toContain(
 			"env.HOBO_CI_HOST_JOB_DIRECTORY = jobDirectory",

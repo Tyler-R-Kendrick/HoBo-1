@@ -21,7 +21,7 @@ const action = ".github/actions/ci-runner-preflight";
 const version = readFileSync(
 	join(
 		repo,
-		"packages/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt",
+		"packages/internal/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt",
 	),
 	"utf8",
 ).trim();
@@ -32,7 +32,7 @@ function fixture() {
 	const actionDir = join(root, action);
 	const versionPath = join(
 		root,
-		"packages/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt",
+		"packages/internal/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt",
 	);
 	for (const directory of [
 		bin,
@@ -49,7 +49,19 @@ function fixture() {
 		join(repo, "scripts/lib/mise-path.sh"),
 		join(root, "scripts/lib/mise-path.sh"),
 	);
-	writeFileSync(join(root, "mise.toml"), "[tools]\n");
+	mkdirSync(join(root, "scripts/ci"));
+	copyFileSync(
+		join(repo, "scripts/ci/runner-preflight.mts"),
+		join(root, "scripts/ci/runner-preflight.mts"),
+	);
+	copyFileSync(
+		join(repo, "scripts/lib/ci-runner-contract.mts"),
+		join(root, "scripts/lib/ci-runner-contract.mts"),
+	);
+	writeFileSync(
+		join(root, "mise.toml"),
+		'[tools]\nnode = "24"\nz3 = "4.15.4"\n',
+	);
 	writeFileSync(versionPath, `${version}\n`);
 	const installer = join(root, "installer.sh");
 	const installerBody = `#!/bin/sh
@@ -59,7 +71,8 @@ printf 'target\\n' >> "$HOBO_MISE_TEST_USED"
 case "$1" in
   --version) echo '${version} linux-x64' ;;
   bin-paths) dirname "$0" ;;
-  trust|install) exit 0 ;;
+  install) printf '%s\n' "$*" >> "$HOBO_MISE_TEST_USED" ;;
+  trust) exit 0 ;;
   *) exit 1 ;;
 esac
 MISE
@@ -114,16 +127,21 @@ esac
 	writeFileSync(output, "");
 	const curlLog = join(root, "curl.log");
 	const used = join(root, "used.log");
-	const run = (installPath = target, runnerEnvironment = "github-hosted") =>
+	const run = (
+		installPath = target,
+		runnerEnvironment = "github-hosted",
+		jobTools = "all",
+	) =>
 		spawnSync("bash", [join(actionDir, "hosted-toolchain.sh")], {
 			cwd: root,
 			encoding: "utf8",
 			env: {
 				...process.env,
-				PATH: `${bin}:/usr/bin:/bin`,
+				PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
 				HOME: join(root, "home"),
 				RUNNER_ENVIRONMENT: runnerEnvironment,
 				HOBO_CI_BOAT_DISPATCH: "",
+				HOBO_CI_JOB_TOOLS: jobTools,
 				GITHUB_PATH: output,
 				MISE_INSTALL_PATH: installPath,
 				MISE_INSTALL_ATTEMPTS: "1",
@@ -147,12 +165,38 @@ esac
 }
 
 describe("hosted mise bootstrap", () => {
+	it("does not install tools excluded from the job's preflight", () => {
+		const f = fixture();
+		try {
+			const result = f.run(f.target, "github-hosted", "");
+			assert.equal(result.status, 0, result.stderr);
+			assert.match(readFileSync(f.used, "utf8"), /^install --locked node$/mu);
+		} finally {
+			rmSync(f.root, { recursive: true, force: true });
+		}
+	});
+
+	it("installs a scoped tool when the job requests it", () => {
+		const f = fixture();
+		try {
+			const result = f.run(f.target, "github-hosted", "z3");
+			assert.equal(result.status, 0, result.stderr);
+			assert.match(
+				readFileSync(f.used, "utf8"),
+				/^install --locked node z3$/mu,
+			);
+		} finally {
+			rmSync(f.root, { recursive: true, force: true });
+		}
+	});
+
 	it("uses a verified versioned installer when the mutable installer cannot fetch release checksums", () => {
 		const f = fixture();
 		try {
 			const result = f.run();
 			assert.equal(result.status, 0, result.stderr);
 			assert.ok(existsSync(f.target));
+			assert.match(readFileSync(f.used, "utf8"), /^install --locked$/mu);
 			assert.ok(
 				readFileSync(f.output, "utf8").split("\n").includes(dirname(f.target)),
 			);

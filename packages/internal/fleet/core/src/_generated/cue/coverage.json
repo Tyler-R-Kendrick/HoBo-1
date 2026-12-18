@@ -1,0 +1,2421 @@
+{
+  "supported": 50,
+  "total": 123,
+  "definitions": [
+    {
+      "name": "U32",
+      "file": "fleet.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "U64",
+      "file": "fleet.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Bytes",
+      "file": "fleet.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "Timestamp",
+      "file": "fleet.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "Sha256",
+      "file": "fleet.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "Hex64",
+      "file": "fleet.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "Base64Url32",
+      "file": "fleet.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "Jwk",
+      "file": "fleet.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "Text",
+      "file": "fleet.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "PrincipalRef",
+      "file": "fleet.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "Url",
+      "file": "fleet.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "LoopbackUri",
+      "file": "fleet.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "UserCode",
+      "file": "fleet.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "DnsName",
+      "file": "fleet.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "Label",
+      "file": "fleet.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "Transport",
+      "file": "fleet.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "MemberId",
+      "file": "fleet.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "FleetId",
+      "file": "fleet.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "MemberName",
+      "file": "fleet.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "Tenant",
+      "file": "fleet.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "KeyId",
+      "file": "fleet.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "WorkDigest",
+      "file": "fleet.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "OrderId",
+      "file": "fleet.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "Context",
+      "file": "fleet.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "FleetErrorCode",
+      "file": "fleet.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "KeyAlgorithm",
+      "file": "fleet.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "KeyPurpose",
+      "file": "fleet.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "MemberKind",
+      "file": "fleet.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "MemberState",
+      "file": "fleet.cue",
+      "line": 72,
+      "supported": true
+    },
+    {
+      "name": "DeviceClass",
+      "file": "fleet.cue",
+      "line": 75,
+      "supported": true
+    },
+    {
+      "name": "Role",
+      "file": "fleet.cue",
+      "line": 77,
+      "supported": true
+    },
+    {
+      "name": "AttestationTier",
+      "file": "fleet.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "SandboxTier",
+      "file": "fleet.cue",
+      "line": 82,
+      "supported": true
+    },
+    {
+      "name": "TrustClass",
+      "file": "fleet.cue",
+      "line": 84,
+      "supported": true
+    },
+    {
+      "name": "CoordinationMode",
+      "file": "fleet.cue",
+      "line": 86,
+      "supported": true
+    },
+    {
+      "name": "ApprovalMode",
+      "file": "fleet.cue",
+      "line": 88,
+      "supported": true
+    },
+    {
+      "name": "SessionPurpose",
+      "file": "fleet.cue",
+      "line": 90,
+      "supported": true
+    },
+    {
+      "name": "Health",
+      "file": "fleet.cue",
+      "line": 92,
+      "supported": true
+    },
+    {
+      "name": "Availability",
+      "file": "fleet.cue",
+      "line": 94,
+      "supported": true
+    },
+    {
+      "name": "VerdictState",
+      "file": "fleet.cue",
+      "line": 96,
+      "supported": true
+    },
+    {
+      "name": "Refusal",
+      "file": "fleet.cue",
+      "line": 98,
+      "supported": true
+    },
+    {
+      "name": "WorkOrigin",
+      "file": "fleet.cue",
+      "line": 100,
+      "supported": true
+    },
+    {
+      "name": "ReceiptStatus",
+      "file": "fleet.cue",
+      "line": 102,
+      "supported": true
+    },
+    {
+      "name": "ControlKind",
+      "file": "fleet.cue",
+      "line": 105,
+      "supported": true
+    },
+    {
+      "name": "SandboxRank",
+      "file": "fleet.cue",
+      "line": 108,
+      "supported": true
+    },
+    {
+      "name": "PublicKeyRef",
+      "file": "fleet.cue",
+      "line": 115,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:120:2"
+        }
+      ]
+    },
+    {
+      "name": "SignedEnvelope",
+      "file": "fleet.cue",
+      "line": 123,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2"
+        }
+      ]
+    },
+    {
+      "name": "WitnessedEnvelope",
+      "file": "fleet.cue",
+      "line": 132,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "KeyBundle",
+      "file": "fleet.cue",
+      "line": 138,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:144:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:146:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:147:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:148:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:149:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:120:2",
+          "via": "#PublicKeyRef"
+        }
+      ]
+    },
+    {
+      "name": "SealedBox",
+      "file": "fleet.cue",
+      "line": 153,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:158:2"
+        }
+      ]
+    },
+    {
+      "name": "Platform",
+      "file": "fleet.cue",
+      "line": 161,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2"
+        }
+      ]
+    },
+    {
+      "name": "Membership",
+      "file": "fleet.cue",
+      "line": 167,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:172:2"
+        }
+      ]
+    },
+    {
+      "name": "MemberRecord",
+      "file": "fleet.cue",
+      "line": 175,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:207:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:209:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:210:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:211:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:213:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:219:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:222:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:225:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:233:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:236:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:172:2",
+          "via": "#Membership"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "RepositoryRule",
+      "file": "fleet.cue",
+      "line": 239,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:243:2"
+        }
+      ]
+    },
+    {
+      "name": "OidcTrustRule",
+      "file": "fleet.cue",
+      "line": 246,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:252:2"
+        }
+      ]
+    },
+    {
+      "name": "ResidencyRule",
+      "file": "fleet.cue",
+      "line": 255,
+      "supported": true
+    },
+    {
+      "name": "FleetPolicy",
+      "file": "fleet.cue",
+      "line": 261,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:283:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:285:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:286:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:290:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:291:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:252:2",
+          "via": "#OidcTrustRule"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:243:2",
+          "via": "#RepositoryRule"
+        }
+      ]
+    },
+    {
+      "name": "FleetRecord",
+      "file": "fleet.cue",
+      "line": 297,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:308:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:310:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:311:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:316:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:283:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:285:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:286:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:290:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:291:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:252:2",
+          "via": "#OidcTrustRule"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:243:2",
+          "via": "#RepositoryRule"
+        }
+      ]
+    },
+    {
+      "name": "TrustRecord",
+      "file": "fleet.cue",
+      "line": 324,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:333:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:120:2",
+          "via": "#PublicKeyRef"
+        }
+      ]
+    },
+    {
+      "name": "AuthorityDiscovery",
+      "file": "fleet.cue",
+      "line": 336,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:340:2"
+        }
+      ]
+    },
+    {
+      "name": "Discovery",
+      "file": "fleet.cue",
+      "line": 343,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:351:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2",
+          "via": "#WitnessedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "SignInStart",
+      "file": "fleet.cue",
+      "line": 354,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:364:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:366:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:367:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:370:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "SignInChallenge",
+      "file": "fleet.cue",
+      "line": 375,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:382:2"
+        }
+      ]
+    },
+    {
+      "name": "SignInComplete",
+      "file": "fleet.cue",
+      "line": 385,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:389:2"
+        }
+      ]
+    },
+    {
+      "name": "PersonCredential",
+      "file": "fleet.cue",
+      "line": 392,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:399:2"
+        }
+      ]
+    },
+    {
+      "name": "SignInCallback",
+      "file": "fleet.cue",
+      "line": 402,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:406:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:407:2"
+        }
+      ]
+    },
+    {
+      "name": "SignInDeviceCode",
+      "file": "fleet.cue",
+      "line": 410,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:412:2"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalView",
+      "file": "fleet.cue",
+      "line": 415,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:424:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:425:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalDecision",
+      "file": "fleet.cue",
+      "line": 428,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:431:2"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalResult",
+      "file": "fleet.cue",
+      "line": 434,
+      "supported": true
+    },
+    {
+      "name": "SignInPoll",
+      "file": "fleet.cue",
+      "line": 438,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:440:2"
+        }
+      ]
+    },
+    {
+      "name": "SignInRefresh",
+      "file": "fleet.cue",
+      "line": 443,
+      "supported": true
+    },
+    {
+      "name": "TokenCreateRequest",
+      "file": "fleet.cue",
+      "line": 445,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:452:2"
+        }
+      ]
+    },
+    {
+      "name": "TokenCreateResponse",
+      "file": "fleet.cue",
+      "line": 455,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:459:2"
+        }
+      ]
+    },
+    {
+      "name": "BootstrapTokenRecord",
+      "file": "fleet.cue",
+      "line": 462,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:471:2"
+        }
+      ]
+    },
+    {
+      "name": "TokenList",
+      "file": "fleet.cue",
+      "line": 474,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:471:2",
+          "via": "#BootstrapTokenRecord"
+        }
+      ]
+    },
+    {
+      "name": "EnrollmentRequest",
+      "file": "fleet.cue",
+      "line": 478,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:495:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:496:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "DeclareRequest",
+      "file": "fleet.cue",
+      "line": 499,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:508:2"
+        }
+      ]
+    },
+    {
+      "name": "OverlayJoin",
+      "file": "fleet.cue",
+      "line": 511,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:516:2"
+        }
+      ]
+    },
+    {
+      "name": "EnrollmentResponse",
+      "file": "fleet.cue",
+      "line": 519,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:523:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:351:2",
+          "via": "#Discovery"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:516:2",
+          "via": "#OverlayJoin"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2",
+          "via": "#WitnessedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "LifecycleRequest",
+      "file": "fleet.cue",
+      "line": 526,
+      "supported": true
+    },
+    {
+      "name": "MembershipRequest",
+      "file": "fleet.cue",
+      "line": 531,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:535:2"
+        }
+      ]
+    },
+    {
+      "name": "CredentialRequest",
+      "file": "fleet.cue",
+      "line": 538,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:544:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "SessionTicket",
+      "file": "fleet.cue",
+      "line": 547,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:554:2"
+        }
+      ]
+    },
+    {
+      "name": "ConnectProof",
+      "file": "fleet.cue",
+      "line": 557,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:560:2"
+        }
+      ]
+    },
+    {
+      "name": "ConnectToken",
+      "file": "fleet.cue",
+      "line": 563,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:566:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "CredentialResponse",
+      "file": "fleet.cue",
+      "line": 569,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:576:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2",
+          "via": "#WitnessedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "RotationStatement",
+      "file": "fleet.cue",
+      "line": 579,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:583:2"
+        }
+      ]
+    },
+    {
+      "name": "KeyRotationRequest",
+      "file": "fleet.cue",
+      "line": 586,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:589:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "Capacity",
+      "file": "fleet.cue",
+      "line": 592,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:597:2"
+        }
+      ]
+    },
+    {
+      "name": "UsageMeasurement",
+      "file": "fleet.cue",
+      "line": 602,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:605:2"
+        }
+      ]
+    },
+    {
+      "name": "ReliabilitySamples",
+      "file": "fleet.cue",
+      "line": 608,
+      "supported": true
+    },
+    {
+      "name": "Observation",
+      "file": "fleet.cue",
+      "line": 613,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:635:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:637:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:638:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:597:2",
+          "via": "#Capacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:605:2",
+          "via": "#UsageMeasurement"
+        }
+      ]
+    },
+    {
+      "name": "FleetMemberView",
+      "file": "fleet.cue",
+      "line": 643,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:664:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:597:2",
+          "via": "#Capacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "FleetCapacity",
+      "file": "fleet.cue",
+      "line": 667,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:675:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:676:2"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:677:17"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:678:17"
+        }
+      ]
+    },
+    {
+      "name": "FleetView",
+      "file": "fleet.cue",
+      "line": 681,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:688:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:675:2",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:676:2",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:677:17",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:678:17",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:664:2",
+          "via": "#FleetMemberView"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:597:2",
+          "via": "#Capacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "FleetVerdict",
+      "file": "fleet.cue",
+      "line": 691,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:699:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:701:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:702:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:705:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:710:2"
+        }
+      ]
+    },
+    {
+      "name": "WorkNeeds",
+      "file": "fleet.cue",
+      "line": 717,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "WorkSubmission",
+      "file": "fleet.cue",
+      "line": 726,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:739:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "WorkOffer",
+      "file": "fleet.cue",
+      "line": 742,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:760:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:762:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:763:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:766:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:767:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "Claim",
+      "file": "fleet.cue",
+      "line": 773,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:782:2"
+        }
+      ]
+    },
+    {
+      "name": "WorkOrder",
+      "file": "fleet.cue",
+      "line": 785,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:795:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:797:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:798:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:799:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:158:2",
+          "via": "#SealedBox"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:760:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:762:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:763:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:766:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:767:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "WorkReceipt",
+      "file": "fleet.cue",
+      "line": 802,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:814:2"
+        }
+      ]
+    },
+    {
+      "name": "WorkLogChunk",
+      "file": "fleet.cue",
+      "line": 817,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:822:2"
+        }
+      ]
+    },
+    {
+      "name": "WorkSubmissionRequest",
+      "file": "fleet.cue",
+      "line": 825,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:834:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        }
+      ]
+    },
+    {
+      "name": "WorkStatus",
+      "file": "fleet.cue",
+      "line": 837,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:845:2"
+        }
+      ]
+    },
+    {
+      "name": "WorkLogs",
+      "file": "fleet.cue",
+      "line": 848,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:822:2",
+          "via": "#WorkLogChunk"
+        }
+      ]
+    },
+    {
+      "name": "ViolationReport",
+      "file": "fleet.cue",
+      "line": 853,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:857:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:859:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:860:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:861:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:864:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "Assignment",
+      "file": "fleet.cue",
+      "line": 869,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call:list.IsSorted",
+          "at": "fleet.cue:878:76"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:879:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:881:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:882:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:888:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:891:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:892:2"
+        }
+      ]
+    },
+    {
+      "name": "AssignmentLog",
+      "file": "fleet.cue",
+      "line": 897,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:900:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:902:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:903:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:904:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:907:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:908:2"
+        },
+        {
+          "construct": "call:list.IsSorted",
+          "at": "fleet.cue:878:76",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:879:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:881:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:882:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:888:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:891:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:892:2",
+          "via": "#Assignment"
+        }
+      ]
+    },
+    {
+      "name": "SessionParty",
+      "file": "fleet.cue",
+      "line": 911,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:916:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:917:2"
+        }
+      ]
+    },
+    {
+      "name": "SessionRequest",
+      "file": "fleet.cue",
+      "line": 920,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:928:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:930:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:931:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:935:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:916:2",
+          "via": "#SessionParty"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:917:2",
+          "via": "#SessionParty"
+        }
+      ]
+    },
+    {
+      "name": "SessionGrant",
+      "file": "fleet.cue",
+      "line": 941,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:952:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:954:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:955:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:959:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:916:2",
+          "via": "#SessionParty"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:917:2",
+          "via": "#SessionParty"
+        }
+      ]
+    },
+    {
+      "name": "SessionClose",
+      "file": "fleet.cue",
+      "line": 965,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:972:2"
+        }
+      ]
+    },
+    {
+      "name": "MemberControl",
+      "file": "fleet.cue",
+      "line": 975,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:980:2"
+        }
+      ]
+    },
+    {
+      "name": "AuditEntry",
+      "file": "fleet.cue",
+      "line": 983,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:993:2"
+        }
+      ]
+    },
+    {
+      "name": "AuditCheckpoint",
+      "file": "fleet.cue",
+      "line": 996,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:1001:2"
+        }
+      ]
+    },
+    {
+      "name": "AuditEntries",
+      "file": "fleet.cue",
+      "line": 1004,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:993:2",
+          "via": "#AuditEntry"
+        }
+      ]
+    },
+    {
+      "name": "AuditCheckpoints",
+      "file": "fleet.cue",
+      "line": 1008,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2",
+          "via": "#WitnessedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "MemberList",
+      "file": "fleet.cue",
+      "line": 1012,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "FleetList",
+      "file": "fleet.cue",
+      "line": 1016,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        }
+      ]
+    },
+    {
+      "name": "FleetError",
+      "file": "fleet.cue",
+      "line": 1020,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:1024:2"
+        }
+      ]
+    },
+    {
+      "name": "Fleet",
+      "file": "fleet.cue",
+      "line": 1027,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:431:2",
+          "via": "#ApprovalDecision"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:424:2",
+          "via": "#ApprovalView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:425:2",
+          "via": "#ApprovalView"
+        },
+        {
+          "construct": "call:list.IsSorted",
+          "at": "fleet.cue:878:76",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:879:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:881:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:882:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:888:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:891:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:892:2",
+          "via": "#Assignment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:900:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:902:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:903:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:904:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:907:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:908:2",
+          "via": "#AssignmentLog"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:1001:2",
+          "via": "#AuditCheckpoint"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:993:2",
+          "via": "#AuditEntry"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:340:2",
+          "via": "#AuthorityDiscovery"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:471:2",
+          "via": "#BootstrapTokenRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:597:2",
+          "via": "#Capacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:782:2",
+          "via": "#Claim"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:560:2",
+          "via": "#ConnectProof"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:566:2",
+          "via": "#ConnectToken"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:544:2",
+          "via": "#CredentialRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:576:2",
+          "via": "#CredentialResponse"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:508:2",
+          "via": "#DeclareRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:351:2",
+          "via": "#Discovery"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:495:2",
+          "via": "#EnrollmentRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:496:2",
+          "via": "#EnrollmentRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:523:2",
+          "via": "#EnrollmentResponse"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:675:2",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:676:2",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:677:17",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "fleet.cue:678:17",
+          "via": "#FleetCapacity"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:1024:2",
+          "via": "#FleetError"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:664:2",
+          "via": "#FleetMemberView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:283:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:285:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:286:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:290:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:291:2",
+          "via": "#FleetPolicy"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:308:2",
+          "via": "#FleetRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:310:2",
+          "via": "#FleetRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:311:2",
+          "via": "#FleetRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:316:2",
+          "via": "#FleetRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:699:2",
+          "via": "#FleetVerdict"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:701:2",
+          "via": "#FleetVerdict"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:702:2",
+          "via": "#FleetVerdict"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:705:2",
+          "via": "#FleetVerdict"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:710:2",
+          "via": "#FleetVerdict"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:688:2",
+          "via": "#FleetView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:144:2",
+          "via": "#KeyBundle"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:146:2",
+          "via": "#KeyBundle"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:147:2",
+          "via": "#KeyBundle"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:148:2",
+          "via": "#KeyBundle"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:149:2",
+          "via": "#KeyBundle"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:589:2",
+          "via": "#KeyRotationRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:980:2",
+          "via": "#MemberControl"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:207:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:209:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:210:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:211:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:213:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:219:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:222:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:225:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:233:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:236:2",
+          "via": "#MemberRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:172:2",
+          "via": "#Membership"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:535:2",
+          "via": "#MembershipRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:635:2",
+          "via": "#Observation"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:637:2",
+          "via": "#Observation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:638:2",
+          "via": "#Observation"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:252:2",
+          "via": "#OidcTrustRule"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:516:2",
+          "via": "#OverlayJoin"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:399:2",
+          "via": "#PersonCredential"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:164:2",
+          "via": "#Platform"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:120:2",
+          "via": "#PublicKeyRef"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:243:2",
+          "via": "#RepositoryRule"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:583:2",
+          "via": "#RotationStatement"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:158:2",
+          "via": "#SealedBox"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:972:2",
+          "via": "#SessionClose"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:952:2",
+          "via": "#SessionGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:954:2",
+          "via": "#SessionGrant"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:955:2",
+          "via": "#SessionGrant"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:959:2",
+          "via": "#SessionGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:916:2",
+          "via": "#SessionParty"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:917:2",
+          "via": "#SessionParty"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:928:2",
+          "via": "#SessionRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:930:2",
+          "via": "#SessionRequest"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:931:2",
+          "via": "#SessionRequest"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:935:2",
+          "via": "#SessionRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:554:2",
+          "via": "#SessionTicket"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:406:2",
+          "via": "#SignInCallback"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:407:2",
+          "via": "#SignInCallback"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:382:2",
+          "via": "#SignInChallenge"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:389:2",
+          "via": "#SignInComplete"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:412:2",
+          "via": "#SignInDeviceCode"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:440:2",
+          "via": "#SignInPoll"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:364:2",
+          "via": "#SignInStart"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:366:2",
+          "via": "#SignInStart"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:367:2",
+          "via": "#SignInStart"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:370:2",
+          "via": "#SignInStart"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:129:2",
+          "via": "#SignedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:452:2",
+          "via": "#TokenCreateRequest"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:459:2",
+          "via": "#TokenCreateResponse"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:333:2",
+          "via": "#TrustRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:605:2",
+          "via": "#UsageMeasurement"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:857:2",
+          "via": "#ViolationReport"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:859:2",
+          "via": "#ViolationReport"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:860:2",
+          "via": "#ViolationReport"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:861:2",
+          "via": "#ViolationReport"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:864:2",
+          "via": "#ViolationReport"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:135:2",
+          "via": "#WitnessedEnvelope"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:822:2",
+          "via": "#WorkLogChunk"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:760:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:762:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:763:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:766:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fleet.cue:767:2",
+          "via": "#WorkOffer"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:795:2",
+          "via": "#WorkOrder"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:797:2",
+          "via": "#WorkOrder"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:798:2",
+          "via": "#WorkOrder"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:799:2",
+          "via": "#WorkOrder"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:814:2",
+          "via": "#WorkReceipt"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:845:2",
+          "via": "#WorkStatus"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:739:2",
+          "via": "#WorkSubmission"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "fleet.cue:834:2",
+          "via": "#WorkSubmissionRequest"
+        }
+      ]
+    }
+  ]
+}

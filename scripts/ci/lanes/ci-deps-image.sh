@@ -24,7 +24,7 @@ if [ "$source" = "build" ]; then
   trap 'docker image rm "$candidate" >/dev/null 2>&1 || true' EXIT
   HOBO_CI_DEPS_BUILD_WAIT_MS=300000 node --experimental-strip-types --no-warnings --import ./scripts/lib/ts-source-resolve.mts scripts/ci/wait-deps-build-window.mts
   HOBO_CI_DEPS_VALIDATE_ONLY=1 \
-    bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote
+    bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote
 fi
 
 if [ "$source" != "build" ]; then

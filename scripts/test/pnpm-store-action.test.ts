@@ -78,6 +78,94 @@ describe("pnpm store cache selection", () => {
 		);
 	});
 
+	it("offers the compact seed only on a cold worker, with the same exact key for save and restore", () => {
+		assert.deepEqual(resolveStore({ COMPACT: "true" }), [
+			"compact=true",
+			"use-cache=false",
+		]);
+		assert.deepEqual(
+			resolveStore({ COMPACT: "true", HOBO_CI_PNPM_STORE_DIR: "/mnt/pnpm" }),
+			["use-cache=false"],
+		);
+		assert.deepEqual(
+			resolveStore({ COMPACT: "true", RUNNER_ENVIRONMENT: "github-hosted" }),
+			["compact=true", ...cacheOutputs],
+		);
+		assert.equal(
+			action.split(
+				"key: hobo-small-v10-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}",
+			).length - 1,
+			2,
+		);
+		assert.match(action, /if: steps.small.outputs.cache-hit == 'true'/u);
+	});
+
+	it("probes the hosted seed without restoring or publishing a full store", () => {
+		const prewarm = {
+			RUNNER_ENVIRONMENT: "github-hosted",
+			CACHE_MODE: "prewarm",
+			GITHUB_REF: "refs/heads/main",
+		};
+		assert.deepEqual(resolveStore(prewarm), [
+			"use-cache=false",
+			"prewarm=true",
+		]);
+		for (const env of [
+			{ GITHUB_REF: "refs/heads/topic" },
+			{ HOBO_CI_PNPM_STORE_MOUNTED: "1" },
+			{ RUNNER_ENVIRONMENT: "self-hosted" },
+		]) {
+			assert.deepEqual(resolveStore({ ...prewarm, ...env }), [
+				"use-cache=false",
+			]);
+		}
+		assert.ok(action.includes("lookup-only: ${{ inputs.mode == 'prewarm' }}"));
+		assert.match(
+			action,
+			/if: steps\.store\.outputs\.prewarm == 'true' && steps\.small\.outputs\.cache-hit != 'true'/u,
+		);
+		assert.match(
+			action,
+			/Save small packages from main\s+if: .*github\.ref == 'refs\/heads\/main'.*steps\.seed\.outputs\.compact == 'true'/u,
+		);
+	});
+
+	it("keeps the full store available on a compact miss without restoring it twice", () => {
+		for (const runner of ["github-hosted", "self-hosted"]) {
+			const lane = {
+				COMPACT: "true",
+				COLD_SELF_HOSTED_CACHE: "true",
+				RUNNER_ENVIRONMENT: runner,
+			};
+			assert.deepEqual(resolveStore(lane), ["compact=true", ...cacheOutputs]);
+			assert.deepEqual(
+				resolveStore({ ...lane, HOBO_CI_PNPM_STORE_MOUNTED: "1" }),
+				["use-cache=false"],
+			);
+		}
+		assert.deepEqual(
+			resolveStore({
+				COMPACT: "true",
+				RUNNER_ENVIRONMENT: "github-hosted",
+				CACHE_MODE: "save",
+			}),
+			cacheOutputs,
+		);
+		assert.match(
+			action,
+			/Restore pnpm store seeded by main\s+if: .*steps\.small\.outputs\.cache-hit != 'true'/u,
+		);
+		const provider = readFileSync(
+			".github/actions/provider-setup/action.yml",
+			"utf8",
+		);
+		assert.ok(!provider.includes("/actions/pnpm-store"));
+		assert.ok(provider.includes('cold-self-hosted-cache: "true"'));
+		assert.ok(provider.includes("preferred-job: pricing-pricing"));
+		assert.ok(provider.includes("main-build-platform:"));
+		assert.ok(provider.includes("HOBO_CI_PROVIDER: ${{ github.job }}"));
+	});
+
 	it("keeps mounted stores ahead of the optional cache", () => {
 		for (const env of [
 			{ HOBO_CI_PNPM_STORE_MOUNTED: "1" },
@@ -97,6 +185,15 @@ describe("pnpm store cache selection", () => {
 		);
 	});
 
+	it("prefers a dedicated plugin store and falls back to the workspace store on a miss", () => {
+		const host = { RUNNER_ENVIRONMENT: "github-hosted", PLUGIN_ONLY: "true" };
+		for (const mode of ["restore", "save"])
+			assert.deepEqual(resolveStore({ ...host, CACHE_MODE: mode }), [
+				...cacheOutputs,
+				"prefix=plugin-",
+			]);
+		assert.match(action, /restore-keys: \|\s+pnpm-store-/u);
+	});
 	it("preserves the single-file Actions cache key for both restore and save", () => {
 		const host = { RUNNER_ENVIRONMENT: "github-hosted" };
 		assert.deepEqual(
@@ -109,7 +206,7 @@ describe("pnpm store cache selection", () => {
 		);
 		assert.equal(
 			action.split(
-				"key: pnpm-store-${{ runner.os }}-${{ steps.store.outputs.lockfile-hash }}",
+				"key: ${{ steps.store.outputs.prefix }}pnpm-store-${{ runner.os }}-${{ steps.store.outputs.lockfile-hash }}",
 			).length - 1,
 			2,
 		);

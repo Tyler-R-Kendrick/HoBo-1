@@ -148,19 +148,16 @@ describe("parseAiBddRunReport", () => {
 		]);
 	});
 
-	it.each([
-		"../../etc",
-		"a/b",
-		".hidden",
-		"",
-		"x\\y",
-	])("refuses run id %j, which is not one directory name", (runId) => {
-		const doc = fixtureDoc("passed");
-		doc.runId = runId;
-		expect(issuesOf(bytesOf(doc))).toEqual([
-			"runId: expected one directory name (letters, digits, . _ -)",
-		]);
-	});
+	it.each(["../../etc", "a/b", ".hidden", "", "x\\y"])(
+		"refuses run id %j, which is not one directory name",
+		(runId) => {
+			const doc = fixtureDoc("passed");
+			doc.runId = runId;
+			expect(issuesOf(bytesOf(doc))).toEqual([
+				"runId: expected one directory name (letters, digits, . _ -)",
+			]);
+		},
+	);
 
 	it("a replay that failed a scenario is evidence of the failure", () => {
 		const evidence = parseAiBddRunReport(
@@ -215,17 +212,16 @@ describe("parseAiBddRunReport", () => {
 		);
 	});
 
-	it.each([
-		"coverage",
-		"warnings",
-		"startedAt",
-	])("refuses a report without %s, a field the gate does not interpret", (field) => {
-		const doc = fixtureDoc("passed");
-		delete doc[field];
-		expect(issuesOf(bytesOf(doc))).toContain(
-			`${field}: required by RunReport v1`,
-		);
-	});
+	it.each(["coverage", "warnings", "startedAt"])(
+		"refuses a report without %s, a field the gate does not interpret",
+		(field) => {
+			const doc = fixtureDoc("passed");
+			delete doc[field];
+			expect(issuesOf(bytesOf(doc))).toContain(
+				`${field}: required by RunReport v1`,
+			);
+		},
+	);
 
 	it("refuses a key repeated in one object (the last one would win)", () => {
 		const text = fixtureBytes("report.v1.passed.json")
@@ -258,13 +254,16 @@ describe("parseAiBddRunReport", () => {
 		"2026-10-13T01:14:10.915+00:00",
 		"2026-10-13 01:14:10.915Z",
 		"2026-13-45T25:61:61.000Z",
-	])("refuses startedAt %j, which is not the toISOString form v1 pins", (startedAt) => {
-		const doc = fixtureDoc("passed");
-		doc.startedAt = startedAt;
-		expect(issuesOf(bytesOf(doc))).toEqual([
-			"startedAt: expected an ISO 8601 timestamp in toISOString form (YYYY-MM-DDTHH:MM:SS.sssZ)",
-		]);
-	});
+	])(
+		"refuses startedAt %j, which is not the toISOString form v1 pins",
+		(startedAt) => {
+			const doc = fixtureDoc("passed");
+			doc.startedAt = startedAt;
+			expect(issuesOf(bytesOf(doc))).toEqual([
+				"startedAt: expected an ISO 8601 timestamp in toISOString form (YYYY-MM-DDTHH:MM:SS.sssZ)",
+			]);
+		},
+	);
 
 	it("refuses run-level and per-purpose tokens, and a cost above zero", () => {
 		const doc = fixtureDoc("passed");

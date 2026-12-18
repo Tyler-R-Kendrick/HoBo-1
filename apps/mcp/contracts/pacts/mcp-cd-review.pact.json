@@ -1,0 +1,133 @@
+{
+	"consumer": {
+		"name": "agent-mcp-client"
+	},
+	"provider": {
+		"name": "hobo-svid-bound-mcp-server"
+	},
+	"interactions": [
+		{
+			"description": "inspect a failing revision",
+			"request": {
+				"tool": "cd",
+				"input": {
+					"camp": "prod",
+					"args": [
+						"inspect-source",
+						"--app",
+						"checkout",
+						"--subject",
+						"registry",
+						"--subscription",
+						"stable",
+						"--json"
+					]
+				}
+			},
+			"response": {
+				"status": "inspected",
+				"body": {
+					"ok": true,
+					"code": "INSPECTED",
+					"output": {
+						"app": "checkout",
+						"camp": "prod",
+						"failure": {
+							"revision": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+							"metric": "error-rate",
+							"observed": 58,
+							"threshold": 5
+						},
+						"plan": {
+							"targetId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+							"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+							"predecessor": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+							"expectedVersion": 3
+						},
+						"requiredReviewerRole": "approver",
+						"evidenceRefs": [
+							"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+						],
+						"nextRead": [
+							"hobo",
+							"cd",
+							"plans",
+							"show",
+							"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+							"--json"
+						]
+					}
+				}
+			}
+		},
+		{
+			"description": "propose the compatible predecessor for independent review",
+			"request": {
+				"tool": "cd",
+				"input": {
+					"camp": "prod",
+					"args": [
+						"propose",
+						"--app",
+						"checkout",
+						"--subject",
+						"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+						"--target-id",
+						"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+						"--expected-version",
+						"3",
+						"--idempotency-key",
+						"review-1",
+						"--reason",
+						"Review release 2.3",
+						"--reviewed",
+						"--json"
+					]
+				}
+			},
+			"response": {
+				"status": "review-requested",
+				"body": {
+					"ok": true,
+					"code": "ACCEPTED",
+					"output": {
+						"operationId": "sha256:e8122e244d977b68f333a6cc608e949fe50f800b185bbaf308a960fb24878b7b",
+						"inverse": {
+							"action": "restore",
+							"from": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+							"to": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+							"requiresReview": true
+						}
+					}
+				}
+			}
+		},
+		{
+			"description": "direct recovery is denied",
+			"request": {
+				"tool": "cd",
+				"input": {
+					"camp": "prod",
+					"args": [
+						"recover",
+						"--app",
+						"checkout",
+						"--subject",
+						"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+						"--plan-digest",
+						"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"--reviewed"
+					]
+				}
+			},
+			"response": {
+				"status": "denied",
+				"body": {
+					"ok": false,
+					"code": "MCP_SCOPE_DENIED",
+					"output": null
+				}
+			}
+		}
+	]
+}

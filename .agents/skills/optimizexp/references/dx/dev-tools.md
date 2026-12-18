@@ -14,7 +14,7 @@ timestamp: 2026-07-30T00:00:00Z
 |---|---|
 | Doctor / bootstrap | `pnpm run doctor`, setup scripts |
 | Search | `tgrep`, `rg`, `ast-grep` |
-| Token hygiene | RTK, headroom, caveman |
+| Token hygiene | RTK, headroom |
 | Semantic code | Serena MCP |
 | Package scripts | consistent `test`/`lint` names |
 

@@ -7,8 +7,6 @@
  * the contract.
  *
  * Usage:
- *   node --import tsx .agents/skills/optimizexp/harness/lint-runs.mts --all
- *   node --import tsx .agents/skills/optimizexp/harness/lint-runs.mts --run <id>
  *   … [--json]
  */
 import { spawnSync } from "node:child_process";

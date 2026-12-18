@@ -5,7 +5,8 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 export const prefersStill = (): boolean => reduced.matches;
 
-export const isPaused = (): boolean => document.documentElement.dataset.motion === "still";
+export const isPaused = (): boolean =>
+	document.documentElement.dataset.motion === "still";
 
 export const isStill = (): boolean => prefersStill() || isPaused();
 
@@ -24,8 +25,7 @@ export function setPaused(on: boolean): void {
 	try {
 		if (on) localStorage.setItem(STORE, "still");
 		else localStorage.removeItem(STORE);
-	} catch {
-	}
+	} catch {}
 	document.dispatchEvent(new CustomEvent(EVENT));
 }
 

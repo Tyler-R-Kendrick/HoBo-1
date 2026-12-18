@@ -1,0 +1,66 @@
+---
+import { SANDBOX_PROVIDERS } from "../lib/examples/live/sandbox/providers";
+import Icon from "./ExampleIcon.astro";
+---
+
+<dialog data-settings-panel data-destination aria-labelledby="destination-name">
+	<header>
+		<h2 id="destination-name">Destination settings</h2>
+		<button type="button" data-close aria-label="Close"><Icon name="close" /></button>
+	</header>
+	<div class="policy-body">
+		<p data-description></p>
+		<div class="guide-fields" data-runner-fields hidden>
+			<label class="check-line">
+				<input type="checkbox" name="priority" />
+				<span data-priority>Prefer this runner</span>
+			</label>
+			<div data-registration>
+				<label
+					>GitHub organization (optional)
+					<input name="organization" placeholder="Organization login" autocomplete="off" />
+				</label>
+				<p>
+					Leave this empty to create a private GitHub App on your personal account. Give it access to one test
+					repository to read files and run workflows.
+				</p>
+			</div>
+			<label class="check-line" data-install-confirm hidden>
+				<input type="checkbox" name="blacksmith" />
+				My organization has Blacksmith installed.
+			</label>
+			<a data-blacksmith-link href="https://www.blacksmith.sh/" target="_blank" rel="noreferrer"
+				>Set up Blacksmith</a
+			>
+		</div>
+		<div class="guide-fields" data-box-fields hidden>
+			<div class="box-links">
+				<a data-key-link href={SANDBOX_PROVIDERS[0].keyUrl} target="_blank" rel="noreferrer">Get an API key</a
+				>
+				<a data-rates href={SANDBOX_PROVIDERS[0].source} target="_blank" rel="noreferrer">See pricing</a>
+			</div>
+			<label class="check-line"
+				><input type="checkbox" name="include-provider" />Include this provider in the comparison</label
+			>
+			<div data-key-editor>
+				<label
+					>API key for one run<input
+						type="password"
+						name="sandbox-key"
+						maxlength="4096"
+						autocomplete="off"
+						spellcheck="false"
+					/></label
+				>
+				<small data-key-help></small>
+			</div>
+			<p data-box-warning></p>
+		</div>
+		<div data-setup-slot></div>
+	</div>
+	<footer>
+		<button type="button" data-close>Cancel</button><button class="btn btn-primary" type="button" data-save
+			>Save changes</button
+		>
+	</footer>
+</dialog>

@@ -22,7 +22,7 @@ pnpm run test:file .optimizexp/features/cli-help-and-doctor/test/cli-help-and-do
 # cucumber (optimizexp profile, if configured)
 pnpm run test:behavior:optimizexp -- --name "cli-help-and-doctor"
 # or:
-node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js \
+node --import ./scripts/lib/ts-loader.mts node_modules/@cucumber/cucumber/bin/cucumber.js \
   --config .optimizexp/cucumber.yaml \
   --name "cli-help-and-doctor"
 ```

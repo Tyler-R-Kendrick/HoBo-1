@@ -20,7 +20,7 @@ const repo = join(root, "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 const yamlPath = createRequire(import.meta.url).resolve("yaml", {
-	paths: [join(repo, "packages/providers/ci/gh-actions")],
+	paths: [join(repo, "packages/internal/providers/ci/gh-actions")],
 });
 const yaml: {
 	parse(source: string, options: { merge: boolean }): Plain;
@@ -29,7 +29,6 @@ const yaml: {
 
 const parseYaml = (source: string): Tree =>
 	fromPlain(yaml.parse(source, { merge: true }));
-
 
 const NATS_TEMPLATES = ["nats/standalone.conf", "nats/ha.conf"] as const;
 const CONTROL_LINE_FLOOR = 8 * 1024;
@@ -120,7 +119,6 @@ describe("NATS server templates", () => {
 		expect(text(ha, "server_name")).toBeTruthy();
 	});
 });
-
 
 const COMPOSE_FILES = ["compose.standalone.yml", "compose.ha.yml"] as const;
 const HOBO_IMAGES = [
@@ -236,7 +234,6 @@ describe("Compose files", () => {
 		});
 	}
 });
-
 
 const WORKLOAD_KINDS = new Set([
 	"Deployment",
@@ -387,10 +384,12 @@ describe("Kubernetes manifests", () => {
 	});
 });
 
-
 function jsonFieldNames(message: string): Set<string> {
 	const proto = readFileSync(
-		join(repo, "packages/fleet/authority/data-models/fleet_authority.proto"),
+		join(
+			repo,
+			"packages/internal/fleet/authority/data-models/fleet_authority.proto",
+		),
 		"utf8",
 	);
 	const body =
@@ -458,7 +457,6 @@ describe("service configuration", () => {
 	});
 });
 
-
 const ARGUMENT = /"([^"]*)"|(\S+)/gu;
 const splitArguments = (line: string) =>
 	[...line.matchAll(ARGUMENT)].map((match) => match[1] ?? match[2] ?? "");
@@ -518,7 +516,6 @@ describe("service definitions", () => {
 	});
 });
 
-
 const dockerfile = (image: string) =>
 	readFileSync(
 		join(repo, "deploy/release/images", image, "Dockerfile"),
@@ -547,7 +544,7 @@ describe("release images", () => {
 		const manifest = fromPlain(
 			JSON.parse(
 				readFileSync(
-					join(repo, "packages/fleet/authority/package.json"),
+					join(repo, "packages/internal/fleet/authority/package.json"),
 					"utf8",
 				),
 			),
@@ -561,9 +558,19 @@ describe("release images", () => {
 		}
 	});
 
-	it("the relay image verifies the pinned iroh-relay download", () => {
+	it("stages a pinned and verified iroh-relay before building the image", () => {
 		const source = dockerfile("hobo-fleet-relay");
-		expect(source).toMatch(/sha256sum -c/u);
-		expect(source).toContain("IROH_RELAY_VERSION=1.4.1");
+		const staging = readFileSync(
+			join(repo, "scripts/release/push-release-service-image.mts"),
+			"utf8",
+		);
+		expect(source).toContain("COPY iroh-relay /usr/local/bin/iroh-relay");
+		expect(source).not.toMatch(/^RUN .*\b(?:curl|wget)\b/mu);
+		expect(staging).toContain('IROH_RELAY_VERSION = "1.4.1"');
+		expect(staging).toContain('createHash("sha256")');
+		expect(staging.indexOf("actual !== asset.sha256")).toBeLessThan(
+			staging.indexOf('exec("tar",'),
+		);
+		expect(staging).toContain("stageIrohRelay(staging.stagingRoot)");
 	});
 });

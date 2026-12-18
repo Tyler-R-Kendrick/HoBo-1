@@ -9,12 +9,13 @@ tags: [hobo, fleet, runbook, maintenance, nats]
 
 Every device connects to NATS through the auth callout: the authority's
 responders verify the session ticket and the device's proof and return a
-10-minute user JWT. The callout is a single point of failure for **new**
+user JWT valid for 10 minutes, or until the session ticket expires if that
+comes first. The callout is a single point of failure for **new**
 connections, so it runs as two or more responders in one queue group.
 
 **Signals:** the `fleet-nats-callout` row of the status page (target 0.9995
 monthly), a burst of `hobo_fleet_callout_refused`, devices reporting the bus
-down after their 10-minute credential expires. Callout p99 is meant to stay
+down after their credential expires. Callout p99 is meant to stay
 under 300 ms.
 
 ## What still works

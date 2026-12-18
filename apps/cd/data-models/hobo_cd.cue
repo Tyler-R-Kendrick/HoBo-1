@@ -17,6 +17,6 @@ package hobo_cd
 
 #VercelJunctionRecord: {
 	junction: =~"^[a-z0-9-]+$"
-	yards: [string, string, ...string]
-	store: #SecretStore
+	yards:    [string, string, ...string]
+	store:    #SecretStore
 }

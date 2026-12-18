@@ -36,9 +36,9 @@ Feature: x
 			"  Scenario: Show help",
 			"    When I run `hobo --help`",
 			'    Then stdout contains "Usage"',
-			"  Scenario: Reject an unknown command",
-			"    When I run `hobo missing`",
-			"    Then exit code is 2",
+			"  Scenario: Find deployment options",
+			"    When I run `hobo up --help`",
+			'    Then stdout contains "hobo up"',
 		].join("\n");
 		writeFileSync(path.join(dir, "hobo-help-developer.feature"), body);
 		const result = checkGherkinQuality(dir);
@@ -49,7 +49,7 @@ Feature: x
 describe("pickPrimaryCommand preference", () => {
 	it("prefers the hobo shell over agent:check script", () => {
 		const report: DiscoveryReport = {
-			featureId: "hobo-yard",
+			featureId: "hobo-doctor",
 			seed: "agent inventory for coding agent",
 			scannedAt: new Date().toISOString(),
 			packageScripts: ["agent:check", "eval:agent:mock"],
@@ -66,8 +66,8 @@ describe("pickPrimaryCommand preference", () => {
 				},
 				{
 					kind: "shell-command",
-					id: "shell:hobo yard",
-					command: "hobo yard",
+					id: "shell:hobo doctor",
+					command: "hobo doctor",
 					confidence: "high",
 					reason: "product CLI",
 					implementsSteps: [],
@@ -76,7 +76,7 @@ describe("pickPrimaryCommand preference", () => {
 		};
 		const p = pickPrimaryCommand(report);
 		assert.ok(p);
-		assert.match(p!.command ?? "", /hobo yard/);
+		assert.match(p!.command ?? "", /hobo doctor/);
 	});
 });
 

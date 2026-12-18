@@ -10,9 +10,8 @@
   "seconds": 130,
   "needs": {
     "install": true,
-    "browser": true,
+    "browser": false,
     "java": false,
-    "python": false,
     "docker": false,
     "tools_all": false
   },

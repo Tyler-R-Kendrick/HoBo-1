@@ -8,6 +8,23 @@ function isMissingFileError(error: Error): boolean {
 	return "code" in error && error.code === "ENOENT";
 }
 
+async function fileExists(path: string): Promise<boolean> {
+	try {
+		await stat(path);
+		return true;
+	} catch (error) {
+		if (!(error instanceof Error && isMissingFileError(error))) throw error;
+		return false;
+	}
+}
+
+async function isFormalCheckFolder(folder: string): Promise<boolean> {
+	return (
+		!(await fileExists(join(folder, "SKILL.md"))) &&
+		(await fileExists(join(folder, "VERIFY.md")))
+	);
+}
+
 // domain-view: parse-produced manifest entry; wire form is SkillManifestEntry in data-models/agent_skills.proto.
 export interface SkillManifestEntry {
 	readonly name: string;
@@ -67,26 +84,8 @@ export const HOBO_OWNED_ALLOWED_FIELDS: readonly string[] = Object.freeze([
 	"allowed-tools",
 ]);
 
-export function skillUsesHoboOwnedFrontmatter(
-	frontmatter: FrontmatterFields,
-): boolean {
-	for (const key of frontmatter.fields.keys()) {
-		if (!HOBO_OWNED_ALLOWED_FIELDS.includes(key)) {
-			return false;
-		}
-	}
-	return true;
-}
-
 const HOBO_REVIEWED_VENDORED_SKILL_NAMES: ReadonlySet<string> = new Set([
 	"ask-matt",
-	"cavecrew",
-	"caveman",
-	"caveman-commit",
-	"caveman-compress",
-	"caveman-help",
-	"caveman-review",
-	"caveman-stats",
 	"codebase-design",
 	"decision-mapping",
 	"design-an-interface",
@@ -471,7 +470,7 @@ function parseFrontmatterFields(markdown: string): FrontmatterFields {
 	return { fields, children, deeplyNested, unrecognizedTopLevel };
 }
 
-function strictSkillIssues(
+export function checkHoboOwnedSkillFrontmatter(
 	skill: string,
 	markdown: string,
 ): SkillConformanceIssue[] {
@@ -561,6 +560,7 @@ export async function loadSkillsManifest(
 			);
 		}
 		if (!dirent.isDirectory()) continue;
+		if (await isFormalCheckFolder(join(root, dirent.name))) continue;
 		const entry = join(dirent.name, "SKILL.md");
 		const markdown = await readFile(join(root, entry), "utf8");
 		const parsed = parseSkillFrontmatter(markdown);
@@ -599,6 +599,7 @@ export async function checkSkillsConformance(
 			continue;
 		}
 		if (!dirent.isDirectory()) continue;
+		if (await isFormalCheckFolder(join(root, dirent.name))) continue;
 		const skillMd = join(root, dirent.name, "SKILL.md");
 		let markdown: string;
 		try {
@@ -616,7 +617,7 @@ export async function checkSkillsConformance(
 		try {
 			const parsed = parseSkillFrontmatter(markdown);
 			if (isStrict(dirent.name, parsed.name)) {
-				issues.push(...strictSkillIssues(dirent.name, markdown));
+				issues.push(...checkHoboOwnedSkillFrontmatter(dirent.name, markdown));
 			}
 			const prior = seen.get(parsed.name);
 			if (prior !== undefined) {
@@ -630,7 +631,7 @@ export async function checkSkillsConformance(
 			}
 		} catch (error) {
 			const strictIssues = isStrict(dirent.name, dirent.name)
-				? strictSkillIssues(dirent.name, markdown)
+				? checkHoboOwnedSkillFrontmatter(dirent.name, markdown)
 				: [];
 			issues.push(...strictIssues);
 			if (!strictIssues.some((issue) => issue.code === "unparseable")) {

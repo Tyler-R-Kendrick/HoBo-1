@@ -1,0 +1,377 @@
+---
+import Base from "../../layouts/Base.astro";
+import { readinessSections, reviewProgress, startReview } from "../../lib/stage/readiness";
+import { href } from "../../lib/url";
+import "../../styles/trail/appearance.css";
+
+const initial = reviewProgress(startReview());
+const title = "Production readiness";
+const description = "Check access, costs, traffic and recovery before sending people to a new version of your app.";
+---
+
+<Base title={`${title} · HoBo`} description={description} localFont>
+	<div class="container review">
+		<div class="overview">
+			<header>
+				<a href={href("/operations/")}>Operations</a>
+				<h1>{title}</h1>
+				<p>Before you switch traffic, confirm each step for this release. Leave anything you can’t verify unchecked.</p>
+				<p class="privacy">This manual self-check stays on this page. Leaving or reloading clears your answers.</p>
+			</header>
+			<div class="summary">
+				<output aria-live="polite" aria-atomic="true">
+					<strong id="result">Incomplete</strong>
+					<span id="count">0 of {initial.total} verified</span>
+				</output>
+				<progress id="progress" aria-label="Verified checks" value="0" max={initial.total}></progress>
+				<div class="actions">
+					<button type="button" id="next" disabled>Next open check</button>
+					<button type="button" id="reset" disabled>Reset</button>
+				</div>
+				<p id="limits">HoBo doesn’t measure app health or authorize a deployment here.</p>
+			</div>
+			<noscript>Enable JavaScript to track your checks. You can still read the steps below.</noscript>
+		</div>
+
+		<form autocomplete="off" aria-label="Manual production self-check">
+			<fieldset>
+				<legend>Does the app save data?</legend>
+				<p id="scope">Include accounts, uploads and records kept by other services.</p>
+				<div class="choices">
+					{[["yes", "Yes"], ["no", "No"], ["unsure", "Not sure"]].map(([value, label]) => (
+						<label>
+							<input type="radio" name="persistence" value={value} aria-describedby="scope explanation" disabled />
+							{label}
+						</label>
+					))}
+				</div>
+				<p id="explanation" aria-live="polite">Only choose No if there’s no saved data to recover.</p>
+			</fieldset>
+
+			{readinessSections.map(({ id, title, checks }) => (
+				<section id={id} aria-labelledby={`${id}-title`}>
+					<h2 id={`${id}-title`}>{title}</h2>
+					{id === "recovery" && <p id="recovery-help">Choose Yes above to verify backup and restore.</p>}
+					{checks.map(({ id, title, action }) => (
+						<label class="check">
+							<input type="checkbox" id={id} disabled aria-labelledby={`${id}-title`} aria-describedby={`${id}-action`} />
+							<span>
+								<strong id={`${id}-title`}>{title}</strong>
+								<span id={`${id}-action`}>{action}</span>
+							</span>
+						</label>
+					))}
+				</section>
+			))}
+			<footer>
+				<h2>Review with the owner</h2>
+				<p>Agree on who will watch traffic, when to stop and how to reach the person who can roll back. Follow your usual approval process.</p>
+				<p>Guides open in a new tab so you can keep your place.</p>
+				<nav aria-label="Operations guides">
+					<a href={href("/reference/config-secrets/")} target="_blank" rel="noopener">Secrets</a>
+					<a href={href("/operations/endpoint-monitor/")} target="_blank" rel="noopener">Health monitoring</a>
+					<a href={href("/cicd/progressive-delivery/")} target="_blank" rel="noopener">Traffic changes</a>
+					<a href={href("/operations/handoffs/")} target="_blank" rel="noopener">Approvals</a>
+				</nav>
+			</footer>
+		</form>
+	</div>
+</Base>
+
+<script>
+	import {
+		choosePersistence,
+		confirmCheck,
+		readinessSections,
+		reviewProgress,
+		startReview,
+	} from "../../lib/stage/readiness";
+
+	function get<T extends HTMLElement = HTMLElement>(selector: string): T {
+		const element = document.querySelector<T>(selector);
+		if (!element) throw new Error(`Missing review control ${selector}`);
+		return element;
+	}
+
+	let review = startReview();
+	const form = get<HTMLFormElement>(".review form");
+	const choices = form.querySelectorAll<HTMLInputElement>('[name="persistence"]');
+	const next = get<HTMLButtonElement>("#next");
+	const reset = get<HTMLButtonElement>("#reset");
+	const progress = get<HTMLProgressElement>("#progress");
+	const inputs = readinessSections.flatMap(({ id: section, checks }) =>
+		checks.map(({ id }) => ({ id, section, input: get<HTMLInputElement>(`#${id}`) })),
+	);
+
+	function render() {
+		const { persistence, confirmed } = review;
+		const { total, verified, next: open } = reviewProgress(review);
+		for (const choice of choices) {
+			choice.disabled = false;
+			choice.checked = choice.value === persistence;
+		}
+		for (const { input, section, id } of inputs) {
+			input.disabled = section === "recovery" && persistence !== "yes";
+			input.checked = confirmed.has(id);
+		}
+		get("#recovery").hidden = persistence === "no";
+		get("#recovery-help").hidden = persistence === "yes";
+		get("#explanation").textContent = persistence === "unsure"
+			? "Ask the app owner where records and files are kept. This check stays open until you know."
+			: persistence === "no"
+				? "Backup and restore checks are excluded. You still need a rollback plan."
+				: persistence === "yes"
+					? "Verify backup and restore under Data recovery."
+					: "Only choose No if there’s no saved data to recover.";
+		get("#result").textContent = open ? "Incomplete" : "Self-check complete";
+		get("#count").textContent = `${verified} of ${total} verified`;
+		progress.max = total;
+		progress.value = verified;
+		next.hidden = !open;
+		next.disabled = !open;
+		reset.disabled = persistence === null && confirmed.size === 0;
+	}
+
+	function clear() {
+		review = startReview();
+		render();
+	}
+
+	form.addEventListener("submit", (event) => event.preventDefault());
+	for (const choice of choices) {
+		choice.addEventListener("change", () => {
+			const { value } = choice;
+			if (value === "yes" || value === "no" || value === "unsure") {
+				review = choosePersistence(review, value);
+				render();
+			}
+		});
+	}
+	for (const { id, input } of inputs) {
+		input.addEventListener("change", () => {
+			review = confirmCheck(review, id, input.checked);
+			render();
+		});
+	}
+	next.addEventListener("click", () => {
+		const { next: open } = reviewProgress(review);
+		const target = open === "persistence"
+			? form.querySelector<HTMLInputElement>("input:checked[type=radio]") ?? choices[0]
+			: inputs.find(({ id }) => id === open)?.input;
+		target?.focus({ preventScroll: true });
+		target?.scrollIntoView({ block: "center" });
+	});
+	reset.addEventListener("click", () => {
+		clear();
+		choices[0]?.focus();
+	});
+	window.addEventListener("pageshow", (event) => {
+		if (event.persisted) clear();
+	});
+	clear();
+</script>
+
+<style>
+	.review {
+		display: grid;
+		grid-template-columns: minmax(17rem, 0.62fr) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(3rem, 8vw, 7rem);
+		padding-block: clamp(2rem, 5vw, 4rem) 6rem;
+	}
+
+	.overview {
+		position: sticky;
+		top: calc(var(--header-h) + 2rem);
+	}
+
+	a {
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.22em;
+	}
+
+	h1 {
+		margin: 1rem 0;
+		font: 400 clamp(2.75rem, 5vw, 4rem) / 1.02 var(--font-display);
+		text-wrap: balance;
+	}
+
+	p {
+		margin: 0.4rem 0 0;
+		color: var(--text-mute);
+		line-height: 1.5;
+	}
+
+	header p:first-of-type {
+		color: var(--text);
+		font-size: 1.12rem;
+	}
+
+	.privacy, #limits, #explanation {
+		margin-top: 0.85rem;
+		font-size: 0.925rem;
+	}
+
+	.summary {
+		margin-top: 1.75rem;
+		border-block: 1px solid var(--border-strong);
+		padding-block: 1.25rem;
+	}
+
+	output, .choices, .actions, nav {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+
+	output {
+		justify-content: space-between;
+		line-height: 1.3;
+	}
+
+	#count {
+		font-variant-numeric: tabular-nums;
+		color: var(--text-mute);
+	}
+
+	progress {
+		display: block;
+		width: 100%;
+		height: 0.45rem;
+		margin-block: 0.75rem 1.15rem;
+		border: none;
+		background: var(--border);
+		accent-color: var(--go);
+		border-radius: var(--control-radius);
+		overflow: hidden;
+	}
+
+	progress::-webkit-progress-bar { background: var(--border); }
+	progress::-webkit-progress-value { background: var(--go); }
+	progress::-moz-progress-bar { background: var(--go); }
+
+	button, .choices label {
+		padding: 0.6rem 1rem;
+		min-height: 2.75rem;
+		color: var(--text);
+		border-radius: var(--control-radius);
+		background: var(--bg);
+		border: 1px solid var(--border-strong);
+		font: 600 1rem / 1.3 var(--font-sans);
+	}
+
+	#next {
+		background: var(--accent);
+		color: var(--accent-ink);
+		border-color: var(--accent);
+	}
+
+	button:disabled { color: var(--text-faint); }
+
+	fieldset {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+
+	legend, h2 {
+		font: 400 1.8rem / 1.2 var(--font-display);
+		padding: 0;
+		margin: 0;
+	}
+
+	.choices { margin-block: 1.1rem 0; }
+
+	.choices label {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		flex: 1 0 auto;
+		justify-content: center;
+	}
+
+	.choices label:has(:checked) {
+		border-color: var(--ink);
+		background: var(--bg-inset);
+		box-shadow: inset 0 0 0 1px var(--ink);
+	}
+
+	button:hover:enabled, .choices label:hover {
+		outline: 2px solid var(--text);
+		outline-offset: -2px;
+	}
+
+	#next:hover:enabled {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	section, footer {
+		margin-top: 2rem;
+		border-top: 2px dashed var(--border-strong);
+		padding-top: 1.6rem;
+	}
+
+	h2 { margin-bottom: 0.5rem; }
+
+	.check {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: start;
+		column-gap: 0.85rem;
+		padding-block: 1.1rem;
+		line-height: 1.5;
+	}
+
+	.check + .check { border-top: 1px solid var(--border); }
+	.check:last-child { padding-bottom: 0; }
+	.check:has(:checked) strong { color: var(--go); }
+	.check:has(:disabled) { cursor: not-allowed; }
+	.check:has(:enabled):hover strong { text-decoration: underline; }
+
+	.check span span {
+		display: block;
+		margin-top: 0.2rem;
+		color: var(--text-mute);
+	}
+
+	input {
+		margin: 0;
+		scroll-margin-block: 2rem;
+	}
+
+	.check input {
+		margin-top: 0.2rem;
+		width: 1.2rem;
+		height: 1.2rem;
+		accent-color: var(--go);
+	}
+
+	nav { gap: 0.5rem 1.25rem; margin-top: 1rem; }
+
+	@media (max-width: 50rem) {
+		.review { display: block; padding-top: 1.25rem; }
+		.overview { display: contents; }
+		h1 { font-size: clamp(2.1rem, 9vw, 3rem); margin-block: 0.65rem; }
+		header p:first-of-type { font-size: 1rem; }
+		.summary {
+			position: sticky;
+			z-index: 2;
+			top: var(--header-h);
+			margin-block: 1.25rem 1.75rem;
+			padding-block: 0.85rem;
+			background: var(--bg);
+		}
+		progress { margin-block: 0.6rem 0.8rem; }
+		input { scroll-margin-top: 13rem; }
+		.choices label { padding-inline: 0.65rem; }
+	}
+
+	@media (max-height: 43rem), (max-width: 23rem) {
+		.overview, .summary { position: static; }
+		input { scroll-margin-top: 2rem; }
+	}
+</style>

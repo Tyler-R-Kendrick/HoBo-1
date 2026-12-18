@@ -39,6 +39,7 @@ import {
 	cpuMs,
 	type Growth,
 	grewLinearly,
+	growthBreach,
 	holdToBackstop,
 	LINEAR_GROWTH_LIMIT,
 	measureGrowth,
@@ -365,7 +366,7 @@ export function referenceFloor(
 
 // One floor per reference and length for the whole process, lowered by every
 // sweep that scans faster: load can only lift a scan, never speed one up.
-const floors = new Map<(text: string) => void, Map<number, number>>();
+const floors = new WeakMap<(text: string) => void, Map<number, number>>();
 
 /** How many scans the reference is the fastest of. */
 export const REFERENCE_SCANS = 32;
@@ -478,8 +479,14 @@ export function judgeInput(
 		input: input.name,
 		ratio,
 		...screened,
-		growth: again.ratio < growth.ratio ? again : growth,
+		growth: steadierGrowth(growth, again),
 	};
+}
+
+export function steadierGrowth(first: Growth, second: Growth): Growth {
+	if (grewLinearly(second, SWEEP_GROWTH_MIN_MS)) return second;
+	if (grewLinearly(first, SWEEP_GROWTH_MIN_MS)) return first;
+	return second.ratio < first.ratio ? second : first;
 }
 
 export class SweepGrowthError extends Error {
@@ -488,10 +495,10 @@ export class SweepGrowthError extends Error {
 
 	constructor(offenders: readonly SweepResult[]) {
 		super(
-			`grew ${LINEAR_GROWTH_LIMIT}x or more on: ${offenders
+			`grew faster than linear on: ${offenders
 				.map((offender) =>
 					offender.hungMs === undefined
-						? `${offender.input} (${offender.growth?.ratio.toFixed(1)}x from ${offender.growth?.length} characters)`
+						? `${offender.input} (${offender.growth?.ratio.toFixed(1)}x from ${offender.growth?.length} characters: ${offender.growth === undefined ? "no growth measured" : (growthBreach(offender.growth, SWEEP_GROWTH_MIN_MS) ?? "within every cap")})`
 						: `${offender.input} (one call ran ${Math.round(offender.hungMs)} ms)`,
 				)
 				.join("; ")}`,
@@ -541,15 +548,6 @@ export function assertSweepLinear(
 	const offenders = results.filter(offends);
 	if (offenders.length > 0) throw new SweepGrowthError(offenders);
 	return results;
-}
-
-/**
- * The literal words a pattern's source spells out (`console`, `Token`,
- * `postgres`), each run of three or more letters: what a sweep builds its
- * word inputs from when nobody lists them.
- */
-export function patternWords(pattern: RegExp): readonly string[] {
-	return [...new Set(pattern.source.match(/[A-Za-z]{3,}/gu) ?? [])];
 }
 
 /**

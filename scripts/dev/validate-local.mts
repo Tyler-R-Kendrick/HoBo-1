@@ -16,7 +16,7 @@ function runPnpm(pnpmArgs: string[]): number {
 
 let status = runPnpm(["run", "standards:check", "--", `--base=${base}`]);
 if (status === 0) {
-	status = runPnpm(["run", "test:changed"]);
+	status = runPnpm(["run", "test:changed", "--", `--base=${base}`]);
 }
 
 process.exit(status);

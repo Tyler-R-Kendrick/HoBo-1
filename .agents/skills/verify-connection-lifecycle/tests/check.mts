@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const root=process.env.IDENTITY_VERIFY_SOURCE_ROOT ?? path.resolve('packages/identity/core/src');
+const root=process.env.IDENTITY_VERIFY_SOURCE_ROOT ?? path.resolve('packages/internal/identity/core/src');
 const {ConnectionService}=await import(pathToFileURL(path.join(root,'connection.ts')).href);
 const {createInMemoryVault}=await import(pathToFileURL(path.join(root,'token-broker.ts')).href);
 const user={kind:'user' as const,id:'user:alice'};

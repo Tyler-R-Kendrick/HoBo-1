@@ -1,0 +1,150 @@
+{
+  "supported": 24,
+  "total": 24,
+  "definitions": [
+    {
+      "name": "ControlApiError",
+      "file": "control_api.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ControlApiResponse",
+      "file": "control_api.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "YardStreamEvent",
+      "file": "control_api.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "CdReasonCode",
+      "file": "control_api.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "CdReason",
+      "file": "control_api.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "CdReadEnvelope",
+      "file": "control_api.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "CdPosition",
+      "file": "control_api.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "CdStreamFrame",
+      "file": "control_api.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "CdCampCurrent",
+      "file": "control_api.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "CdPipelineNodeView",
+      "file": "control_api.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "CdTimelineEntry",
+      "file": "control_api.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "ProjectName",
+      "file": "projects.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ProjectTime",
+      "file": "projects.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "ProjectSeq",
+      "file": "projects.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ProjectRevision",
+      "file": "projects.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "PastExposure",
+      "file": "projects.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "Exposure",
+      "file": "projects.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "ServiceHealth",
+      "file": "projects.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "ProjectSnapshot",
+      "file": "projects.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "ProjectEvent",
+      "file": "projects.cue",
+      "line": 46,
+      "supported": true
+    },
+    {
+      "name": "MissingSamples",
+      "file": "projects.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "ProjectAlert",
+      "file": "projects.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "ProjectWindow",
+      "file": "projects.cue",
+      "line": 63,
+      "supported": true
+    },
+    {
+      "name": "ProjectCursor",
+      "file": "projects.cue",
+      "line": 72,
+      "supported": true
+    }
+  ]
+}

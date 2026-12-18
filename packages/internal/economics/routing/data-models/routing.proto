@@ -1,0 +1,66 @@
+syntax = "proto3";
+package hobo.routing.v1;
+
+message Resource {
+  string id = 1;
+  string from = 2;
+  string to = 3;
+  string region = 4;
+  repeated string domains = 5;
+  uint32 capacity = 6;
+  uint32 latency_ms = 7;
+  optional uint32 queue_ms_per_unit = 8;
+  uint32 recovery_ms = 9;
+  string fixed_micros = 10;
+  string unit_micros = 11;
+  uint32 observed_at = 12;
+  bool healthy = 13;
+}
+
+message Path {
+  optional uint32 epoch = 1;
+  string id = 2;
+  repeated string hops = 3;
+  optional uint32 lag_ms = 4;
+  optional bool fenced = 5;
+  repeated string voters = 6;
+}
+
+message Demand {
+  optional uint32 epoch = 1;
+  string id = 2;
+  string source = 3;
+  uint32 units = 4;
+  uint32 max_latency_ms = 5;
+  repeated Path paths = 6;
+  optional string incumbent = 7;
+  optional string movement_micros = 8;
+  optional uint32 locked_until = 9;
+  optional string writer = 10;
+  optional uint32 quorum = 11;
+}
+
+message Event {
+  optional uint32 latency_bps = 1;
+  optional uint32 capacity_bps = 2;
+  string id = 3;
+  uint32 probability_bps = 4;
+  bool required = 5;
+  repeated string failed = 6;
+  uint32 detection_ms = 7;
+}
+
+message Network {
+  uint32 now = 1;
+  uint32 max_age = 2;
+  string budget_micros = 3;
+  uint32 availability_bps = 4;
+  uint32 rpo_ms = 5;
+  uint32 rto_ms = 6;
+  repeated string regions = 7;
+  uint32 limit = 8;
+  string objective = 9;
+  repeated Resource resources = 10;
+  repeated Demand demands = 11;
+  repeated Event events = 12;
+}

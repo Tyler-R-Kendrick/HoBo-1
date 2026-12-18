@@ -1,0 +1,38 @@
+{
+	"extends": "../../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"types": [
+			"node"
+		],
+		"strict": true,
+		"noImplicitAny": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true
+	},
+	"include": [
+		"src/domain/backend-routing",
+		"src/domain/broker",
+		"src/domain/dispatcher",
+		"src/domain/identity",
+		"src/domain/stations",
+		"src/domain/ci",
+		"src/domain/cd",
+		"src/host/cd",
+		"src/host/sqlite",
+		"src/host/ci",
+		"src/host/identity",
+		"test/backend-routing-domain.test.ts",
+		"test/broker-control-domain.test.ts",
+		"test/dispatch-routing-domain.test.ts",
+		"test/station-routing-domain.test.ts",
+		"test/sqlite-domain-platform.test.ts",
+		"test/cd-release-domain.test.ts",
+		"test/cd-kargo-pull-domain.test.ts",
+		"test/cd-release-host.test.ts",
+		"test/ci-fleet-domain.test.ts",
+		"test/ci-fleet-host.test.ts",
+		"test/auth-onboarding-domain.test.ts",
+		"test/auth-onboarding-host.test.ts"
+	]
+}

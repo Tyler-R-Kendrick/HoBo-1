@@ -1,22 +1,5 @@
 import { create } from "@bufbuild/protobuf";
 import {
-	EPHEMERAL_STATE_COMMAND_COST,
-	EPHEMERAL_STATE_MAX_TTL_MS,
-	type EphemeralKey,
-	type EphemeralStatePort,
-	parseEphemeralKey,
-	parseEphemeralTtlMs,
-	parseTenantId,
-} from "@hobo/core";
-import {
-	billingPeriod,
-	type FleetRoute,
-	type FleetUsageMeasurement,
-	type FleetUsageUnit,
-	parseFleetUsageUnit,
-	routeFleetByBudget,
-} from "@hobo/economics-backend-routing";
-import {
 	ApprovalMode,
 	type AssignmentEntry,
 	CoordinationMode,
@@ -44,6 +27,23 @@ import {
 	ephemeralAssignmentReplica,
 } from "@hobo/fleet-core/assignment";
 import { createLocalFleet } from "@hobo/fleet-core/membership";
+import {
+	EPHEMERAL_STATE_COMMAND_COST,
+	EPHEMERAL_STATE_MAX_TTL_MS,
+	type EphemeralKey,
+	type EphemeralStatePort,
+	parseEphemeralKey,
+	parseEphemeralTtlMs,
+	parseTenantId,
+} from "@hobo-labs/core";
+import {
+	billingPeriod,
+	type FleetRoute,
+	type FleetUsageMeasurement,
+	type FleetUsageUnit,
+	parseFleetUsageUnit,
+	routeFleetByBudget,
+} from "@hobo-labs/engine/matching/routing";
 import type {
 	CacheBackendId,
 	CacheUsage,
@@ -173,12 +173,22 @@ export function classifyCacheFailure(error: Error | undefined): Health {
 	if (error === undefined) return Health.UNKNOWN;
 	const text = `${"code" in error ? String(error.code) : ""} ${error.message}`;
 	if (
+		/time(?:d )?out|deadline|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN/iu.test(
+			text,
+		)
+	)
+		return Health.UNREACHABLE;
+	if (
 		/quota|limit (?:has been )?(?:reached|exceeded)|max (?:daily|monthly) request|exceeded/iu.test(
 			text,
 		)
 	)
 		return Health.QUOTA_EXHAUSTED;
-	if (/unauthori[sz]ed|forbidden|WRONGPASS|NOAUTH|\b40[13]\b|auth/iu.test(text))
+	if (
+		/unauthori[sz]ed|forbidden|WRONGPASS|NOAUTH|\b40[13]\b|\bauth(?:enticat\w*|ori[sz]\w*)?\b/iu.test(
+			text,
+		)
+	)
 		return Health.AUTH;
 	return Health.UNREACHABLE;
 }

@@ -1,0 +1,38 @@
+{
+  "name": "@hobo/economics-routing",
+  "version": "0.0.1",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "codegen": "pnpm --dir ../../../.. exec node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --packages-root packages --filter packages/internal/economics/routing",
+    "build": "tsrs -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+    "test": "vitest run --config ../../../../vitest.config.ts",
+    "test:schema": "pnpm --dir ../../../.. exec node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --check --packages-root packages --filter packages/internal/economics/routing",
+    "verify": "node model/prove.mts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@hobo/economics-calculator": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "description": "Scenario-aware capacity, continuity and network routing for HoBo.",
+  "publishConfig": {
+    "access": "public"
+  }
+}

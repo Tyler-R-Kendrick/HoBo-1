@@ -96,6 +96,14 @@ describe("state-machine verification jobs", () => {
 		[
 			'name="${1##*/}"',
 			`printf 'start %s\\n' "$name" >>'${events}'`,
+			'if [[ "${FAKE_PAIR_BARRIER:-}" == 1 && ( "$name" == verify-a || "$name" == verify-d ) ]]; then',
+			`  touch '${repo}/started-'"$name"`,
+			"  for ((attempt = 0; attempt < 1000; attempt++)); do",
+			`    [[ -f '${repo}/started-verify-a' && -f '${repo}/started-verify-d' ]] && break`,
+			"    sleep 0.01",
+			"  done",
+			`  [[ -f '${repo}/started-verify-a' && -f '${repo}/started-verify-d' ]] || exit 1`,
+			"fi",
 			'sleep "${FAKE_SKILL_SECONDS:-0.4}"',
 			`printf 'end %s\\n' "$name" >>'${events}'`,
 			'echo "checked $name"',
@@ -103,7 +111,6 @@ describe("state-machine verification jobs", () => {
 			"",
 		].join("\n"),
 	);
-	writeFileSync(join(repo, "tla2tools.jar"), "");
 	for (const name of [
 		"verify-e",
 		"verify-bad",
@@ -131,8 +138,6 @@ describe("state-machine verification jobs", () => {
 				encoding: "utf8",
 				env: {
 					...isolated,
-					"BASH_FUNC_sha256sum%%": "() {  cat >/dev/null\n}",
-					TLA2TOOLS: join(repo, "tla2tools.jar"),
 					...env,
 				},
 			},
@@ -176,6 +181,29 @@ describe("state-machine verification jobs", () => {
 		assert.equal(result.status, 0, result.stderr);
 		assert.equal(result.peak, 1);
 		assert.match(result.stdout, /with 1 jobs/u);
+	});
+
+	it("starts the longest selected skill first and preserves result order", () => {
+		const estimates = join(repo, "scripts/checks/formal-skill-seconds.tsv");
+		writeFileSync(estimates, "verify-d\t90\nverify-a\t20\nverify-bad\t100\n");
+		try {
+			const result = runWith(
+				{ FAKE_PAIR_BARRIER: "1" },
+				"--jobs=2",
+				"verify-a",
+				"verify-c",
+				"verify-d",
+			);
+			assert.equal(result.status, 0, result.stderr);
+			const first = readFileSync(events, "utf8").split("\n").slice(0, 2);
+			assert.deepEqual(first.sort(), ["start verify-a", "start verify-d"]);
+			assert.match(
+				result.stdout,
+				/^PASS verify-a .*\nPASS verify-c .*\nPASS verify-d /u,
+			);
+		} finally {
+			rmSync(estimates, { force: true });
+		}
 	});
 
 	it("fails after every skill ran and prints the failing skill's log", () => {

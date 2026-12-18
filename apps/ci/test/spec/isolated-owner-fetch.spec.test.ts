@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import {
@@ -27,6 +27,7 @@ import {
 	OWNER_DEFAULT_RESPONSE_LIMIT,
 	ownerTrustCertificates,
 } from "../../src/isolated-owner-wire.js";
+import { writeLoopbackCertificate } from "../support/loopback-certificate.js";
 
 const marker = "fixture-private-transport-value";
 const fixtureOwnerFetch: typeof isolatedOwnerFetch = (env, options) =>
@@ -299,30 +300,7 @@ describe("isolated owner fetch", () => {
 
 	it("honors the selected proxy, bypass list, and CA bundle in the child", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "hobo-owner-ca-"));
-		const key = join(dir, "key.pem");
-		const cert = join(dir, "cert.pem");
-		execFileSync(
-			"openssl",
-			[
-				"req",
-				"-x509",
-				"-newkey",
-				"rsa:2048",
-				"-nodes",
-				"-days",
-				"1",
-				"-subj",
-				"/CN=localhost",
-				"-addext",
-				"subjectAltName=IP:127.0.0.1",
-				"-keyout",
-				key,
-				"-out",
-				cert,
-			],
-			{ stdio: "ignore" },
-		);
-		const tls = { key: readFileSync(key), cert: readFileSync(cert) };
+		const { cert, tls } = await writeLoopbackCertificate(dir);
 		const server = createHttpsServer(tls, (request, response) => {
 			if (request.url === "/redirect") {
 				response.writeHead(307, { location: "https://127.0.0.1:1/" });
@@ -414,47 +392,15 @@ describe("isolated owner fetch", () => {
 
 	it("preserves the parent's effective system trust without inheriting Node options", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "hobo-owner-system-ca-"));
-		const key = join(dir, "key.pem");
-		const cert = join(dir, "cert.pem");
 		const bundle = join(dir, "many-roots.pem");
-		execFileSync(
-			"openssl",
-			[
-				"req",
-				"-x509",
-				"-newkey",
-				"rsa:2048",
-				"-nodes",
-				"-days",
-				"1",
-				"-subj",
-				"/CN=localhost",
-				"-addext",
-				"subjectAltName=IP:127.0.0.1",
-				"-keyout",
-				key,
-				"-out",
-				cert,
-			],
-			{ stdio: "ignore" },
-		);
-		const hash = execFileSync(
-			"openssl",
-			["x509", "-hash", "-noout", "-in", cert],
-			{
-				encoding: "utf8",
-			},
-		).trim();
-		copyFileSync(cert, join(dir, `${hash}.0`));
+		const { cert, subjectHash, tls } = await writeLoopbackCertificate(dir);
+		copyFileSync(cert, join(dir, `${subjectHash}.0`));
 		writeFileSync(bundle, readFileSync(cert, "utf8").repeat(1200));
 		let requests = 0;
-		const server = createHttpsServer(
-			{ key: readFileSync(key), cert: readFileSync(cert) },
-			(_request, response) => {
-				requests += 1;
-				response.end("fixture-ok");
-			},
-		);
+		const server = createHttpsServer(tls, (_request, response) => {
+			requests += 1;
+			response.end("fixture-ok");
+		});
 		await new Promise<void>((resolve) =>
 			server.listen(0, "127.0.0.1", resolve),
 		);

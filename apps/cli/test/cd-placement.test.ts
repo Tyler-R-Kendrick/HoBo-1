@@ -1,4 +1,5 @@
 /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion -- command and store fixtures use narrowed casts in tests. */
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -21,8 +22,10 @@ import { createTrustedVault } from "@hobo/core";
 import type { RuntimeLocalEventStore } from "@hobo/runtime-local";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { parseCdVercelRevision } from "../src/_generated/cue/hobo/parse.js";
 import {
 	type CdPrebuiltDelivery,
+	createCdLifecycleCommand,
 	createCdVercelUpCommand,
 	routePreparedPlacements,
 	withYardOfferings,
@@ -42,14 +45,6 @@ const REPOSITORY = path.resolve(
 	fileURLToPath(new URL("../../../", import.meta.url)),
 );
 const CD_PROJECT = path.join(REPOSITORY, "apps", "cd");
-const CD_VERCEL = path.join(
-	REPOSITORY,
-	"packages",
-	"providers",
-	"cd",
-	"vercel",
-);
-
 let stores: RuntimeLocalEventStore[] = [];
 afterEach(() => {
 	for (const store of stores) store.close();
@@ -206,8 +201,15 @@ function preparedVault() {
 	return vault;
 }
 
-describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
-	it("bundles the store binding into the build of the current commit and sets no Vercel variable", async () => {
+const revision = parseCdVercelRevision({
+	teamId: "team_abc",
+	projectId: "prj_cd",
+	deploymentId: "dpl_staged",
+	previousDeploymentId: "dpl_previous",
+	sha: "a".repeat(40),
+});
+describe("hobo cd up promotes a staged production deployment", () => {
+	it("binds the selected release to its Yard and the owner session without passing coordinates", async () => {
 		const runtime = createDefaultYardRuntime({ env: {} });
 		trackRuntimeLocalStore(runtime);
 		const deployed: string[] = [];
@@ -217,7 +219,7 @@ describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
 		const up = createCdVercelUpCommand({
 			credentials: preparedVault(),
 			runtime,
-			resolveGitHead: async () => ({ ref: "feature/x", sha: "a".repeat(40) }),
+			revision,
 			prebuiltProvider: (delivery) => {
 				seen = delivery;
 				return {
@@ -254,13 +256,11 @@ describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
 			token: "tok_test",
 			teamId: "team_abc",
 			project: "hobo-cd",
-			rootDirectory: "packages/providers/cd/vercel",
-			sha: "a".repeat(40),
-			bundle: {
-				file: path.join(CD_VERCEL, "deploy", "secret-store.binding.json"),
-				text: COORDINATES,
-			},
+			revision,
+			bindingDigest: createHash("sha256").update(COORDINATES).digest("hex"),
 		});
+		expect(seen).not.toHaveProperty("bundle");
+		expect(seen).not.toHaveProperty("repoRoot");
 		expect(seen).not.toHaveProperty("configuration");
 		expect(JSON.stringify(result)).not.toContain(SYNTHETIC_ID);
 		expect(progress.join("\n")).not.toContain(SYNTHETIC_ID);
@@ -297,7 +297,7 @@ describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
 		const up = createCdVercelUpCommand({
 			credentials: preparedVault(),
 			runtime: createDefaultYardRuntime({ env: {} }),
-			resolveGitHead: async () => ({ sha: "a".repeat(40) }),
+			revision,
 			prebuiltProvider: () => {
 				throw new Error("received credentials");
 			},
@@ -321,7 +321,7 @@ describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
 		const up = createCdVercelUpCommand({
 			credentials: vault,
 			runtime: createDefaultYardRuntime({ env: {} }),
-			resolveGitHead: async () => ({ ref: "feature/x", sha: "a".repeat(40) }),
+			revision,
 			prebuiltProvider: () => {
 				throw new Error("must not deliver");
 			},
@@ -333,61 +333,103 @@ describe("hobo cd up delivers CD on Vercel as a prebuilt build", () => {
 		expect(result).toMatchObject({
 			ok: false,
 			code: "HOBO_CD_UP_STORE_SESSION_REQUIRED",
-			message: expect.stringContaining("never sets them as Vercel variables"),
+			message: expect.stringContaining(
+				"never sets the coordinates as Vercel variables",
+			),
 		});
 	});
 
-	it("builds a detached checkout by its commit, with no branch needed", async () => {
-		let seen: CdPrebuiltDelivery | undefined;
-		const progress: string[] = [];
+	it("requires an existing staged revision, including inside a source checkout", async () => {
 		const up = createCdVercelUpCommand({
 			credentials: preparedVault(),
 			runtime: createDefaultYardRuntime({ env: {} }),
-			resolveGitHead: async () => ({ sha: "b".repeat(40) }),
-			prebuiltProvider: (delivery) => {
-				seen = delivery;
-				return {
-					id: "fake",
-					preview: async () => ({ summary: "", changes: 1 }),
-					apply: async () => ({}),
-					destroy: async () => {},
-					refresh: async () => ({ drift: false, observed: {} }),
-				};
+			upWith: () => {
+				throw new Error("must not converge");
 			},
-			upWith: () => ({
-				implemented: true,
-				run: async () => ({
+		});
+		expect((await up.run(cdUpRunInput())).code).toBe("BUILD_REQUIRED");
+	});
+	it("binds CLI flags to one run and refuses aliases, incomplete and duplicate selections before preparation", async () => {
+		const selected: (typeof revision | undefined)[] = [];
+		const module: CommandModule = {
+			implemented: true,
+			async run() {
+				return {
 					ok: true,
 					status: "ok",
 					code: "HOBO_OK",
 					message: "",
 					data: {},
-				}),
+				};
+			},
+		};
+		const command = createCdLifecycleCommand({
+			family: "cd",
+			resolveProject: () => ({
+				ok: true,
+				source: "fixture",
+				projectDir: CD_PROJECT,
 			}),
+			up: module,
+			down: module,
+			plan: module,
+			prepare: async () => ({
+				kind: "ready",
+				steps: [],
+				credentials: preparedVault(),
+			}),
+			upWith: (_vault, selection) => {
+				selected.push(selection);
+				return module;
+			},
 		});
-		const result = await up.run({
-			...cdUpRunInput(),
-			emitProgress: (line) => progress.push(line),
-		});
-		expect(result.ok).toBe(true);
-		expect(seen?.sha).toBe("b".repeat(40));
-		expect(progress.join("\n")).toContain(`building ${"b".repeat(12)} with`);
+		const args = [
+			"up",
+			"--staged-project",
+			revision.projectId,
+			"--staged-team",
+			revision.teamId,
+			"--staged-sha",
+			revision.sha,
+			"--from",
+			revision.previousDeploymentId,
+			"--staged-deployment",
+		];
+		const run = (values: string[]) =>
+			command.run({ ...cdUpRunInput(), verb: "cd", args: values });
+		expect((await run([...args, revision.deploymentId])).ok).toBe(true);
+		expect((await run([...args, "latest.example"])).code).toBe(
+			"BUILD_REQUIRED",
+		);
+		expect((await run(args)).code).toBe("BUILD_REQUIRED");
+		expect(
+			(
+				await run([
+					...args,
+					revision.deploymentId,
+					"--staged-team",
+					revision.teamId,
+				])
+			).code,
+		).toBe("BUILD_REQUIRED");
+		expect((await run(["up"])).code).toBe("BUILD_REQUIRED");
+		expect(selected).toEqual([revision]);
 	});
-
-	it("refuses outside a git checkout", async () => {
+	it("refuses a revision bound to a different owner before constructing the provider", async () => {
 		const up = createCdVercelUpCommand({
-			credentials: createTrustedVault(),
+			credentials: preparedVault(),
 			runtime: createDefaultYardRuntime({ env: {} }),
-			resolveGitHead: async () => undefined,
+			revision: parseCdVercelRevision({ ...revision, teamId: "team_south" }),
+			prebuiltProvider: () => {
+				throw new Error("must not hand off credentials");
+			},
 			upWith: () => {
 				throw new Error("must not converge");
 			},
 		});
-		const result = await up.run(cdUpRunInput());
-		expect(result.code).toBe("HOBO_CD_UP_NO_CHECKOUT");
+		expect((await up.run(cdUpRunInput())).code).toBe("WRONG_TARGET");
 	});
-
-	it("refuses without packages/providers/cd/vercel instead of delivering a CD that cannot start", async () => {
+	it("refuses without packages/internal/providers/cd/vercel instead of delivering a CD that cannot start", async () => {
 		const elsewhere = path.join(REPOSITORY, "packages");
 		const up = createCdVercelUpCommand({
 			credentials: preparedVault(),

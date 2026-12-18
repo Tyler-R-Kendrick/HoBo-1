@@ -1,0 +1,100 @@
+{
+  "consumer": {
+    "name": "deployment-agent"
+  },
+  "provider": {
+    "name": "hobo-svid-bound-mcp-server"
+  },
+  "interactions": [
+    {
+      "description": "A deployment operation without an authenticated resource resolver refuses the ambient CLI",
+      "request": {
+        "tool": "access",
+        "input": {
+          "args": [
+            "operate",
+            "{\"intent\":\"diagnose\"}"
+          ]
+        }
+      },
+      "response": {
+        "status": "refused",
+        "body": {
+          "ok": false,
+          "status": "refused",
+          "code": "HOBO_OPERATION_REFUSED",
+          "output": {
+            "data": {
+              "reason": "unsupported"
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "A missing tool grant stops before resource resolution",
+      "request": {
+        "tool": "access",
+        "input": {
+          "args": [
+            "operate",
+            "{\"intent\":\"diagnose\"}"
+          ]
+        }
+      },
+      "response": {
+        "status": "denied",
+        "body": {
+          "ok": false,
+          "status": "denied",
+          "code": "MCP_SCOPE_DENIED"
+        }
+      }
+    },
+    {
+      "description": "A resource grant from another tenant cannot authorize a diagnosis",
+      "request": {
+        "tool": "access",
+        "input": {
+          "args": [
+            "operate",
+            "{\"intent\":\"diagnose\"}"
+          ]
+        }
+      },
+      "response": {
+        "status": "denied",
+        "body": {
+          "ok": false,
+          "status": "denied",
+          "code": "HOBO_OPERATION_DENIED",
+          "output": {
+            "data": {
+              "reason": "resource_access"
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "An authenticated diagnosis returns the operation status",
+      "request": {
+        "tool": "access",
+        "input": {
+          "args": [
+            "operate",
+            "{\"intent\":\"diagnose\"}"
+          ]
+        }
+      },
+      "response": {
+        "status": "diagnosed",
+        "body": {
+          "ok": true,
+          "status": "diagnosed",
+          "tool": "access"
+        }
+      }
+    }
+  ]
+}

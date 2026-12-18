@@ -208,36 +208,36 @@ describe("private CD issuer bootstrap", () => {
 		expect(reference).toMatch(/^HOBO_CD_ISSUER_[A-F0-9]{64}$/u);
 	});
 
-	it.each([
-		"name",
-		"value",
-	] as const)("refuses an observed random-candidate %s mismatch", async (mismatch) => {
-		let value: string | undefined;
-		const candidates = createRandomIssuerCandidatesFromSecrets({
-			async put(_name, material) {
-				value = material;
-				return { versionId: "version" };
-			},
-			async access() {
-				return value === undefined
-					? { status: "denied", code: "secret-not-found" }
-					: {
-							status: "ok",
-							material: mismatch === "value" ? "synthetic mismatch" : value,
-							versionId: "version",
-						};
-			},
-			async canonicalName(name) {
-				return mismatch === "name" ? name.slice(0, 20) : name;
-			},
-			async supportsExactName() {
-				return true;
-			},
-		});
-		await expect(
-			candidates.createCandidate("synthetic new value"),
-		).rejects.toThrow();
-	});
+	it.each(["name", "value"] as const)(
+		"refuses an observed random-candidate %s mismatch",
+		async (mismatch) => {
+			let value: string | undefined;
+			const candidates = createRandomIssuerCandidatesFromSecrets({
+				async put(_name, material) {
+					value = material;
+					return { versionId: "version" };
+				},
+				async access() {
+					return value === undefined
+						? { status: "denied", code: "secret-not-found" }
+						: {
+								status: "ok",
+								material: mismatch === "value" ? "synthetic mismatch" : value,
+								versionId: "version",
+							};
+				},
+				async canonicalName(name) {
+					return mismatch === "name" ? name.slice(0, 20) : name;
+				},
+				async supportsExactName() {
+					return true;
+				},
+			});
+			await expect(
+				candidates.createCandidate("synthetic new value"),
+			).rejects.toThrow();
+		},
+	);
 
 	it("retries only the same candidate value and a late write cannot replace the winner", async () => {
 		const values = new Map<string, string>();
@@ -510,43 +510,42 @@ describe("private CD issuer bootstrap", () => {
 		}
 	});
 
-	it.each([
-		"missing",
-		"corrupted",
-		"different-key",
-	] as const)("does not claim an unreadable or mismatched candidate: %s", async (failure) => {
-		let claims = 0;
-		let creates = 0;
-		const journal: PrivateIssuerJournal = {
-			async readWinner() {
-				return undefined;
-			},
-			async claimWinner() {
-				claims += 1;
-				return "created";
-			},
-		};
-		const candidates: PrivateIssuerCandidates = {
-			async createCandidate() {
-				creates += 1;
-				return "synthetic-private-candidate";
-			},
-			async readCandidate() {
-				if (failure === "missing") return undefined;
-				if (failure === "corrupted") return "synthetic invalid key";
-				return generateKeyPairSync("rsa", { modulusLength: 2048 })
-					.privateKey.export({ format: "pem", type: "pkcs8" })
-					.toString();
-			},
-		};
-		await expect(
-			prepareCdIssuer({ origin, candidates, journal }),
-		).rejects.toThrow(
-			expect.objectContaining({ code: "cd-issuer-unavailable" }),
-		);
-		expect(creates).toBe(1);
-		expect(claims).toBe(0);
-	});
+	it.each(["missing", "corrupted", "different-key"] as const)(
+		"does not claim an unreadable or mismatched candidate: %s",
+		async (failure) => {
+			let claims = 0;
+			let creates = 0;
+			const journal: PrivateIssuerJournal = {
+				async readWinner() {
+					return undefined;
+				},
+				async claimWinner() {
+					claims += 1;
+					return "created";
+				},
+			};
+			const candidates: PrivateIssuerCandidates = {
+				async createCandidate() {
+					creates += 1;
+					return "synthetic-private-candidate";
+				},
+				async readCandidate() {
+					if (failure === "missing") return undefined;
+					if (failure === "corrupted") return "synthetic invalid key";
+					return generateKeyPairSync("rsa", { modulusLength: 2048 })
+						.privateKey.export({ format: "pem", type: "pkcs8" })
+						.toString();
+				},
+			};
+			await expect(
+				prepareCdIssuer({ origin, candidates, journal }),
+			).rejects.toThrow(
+				expect.objectContaining({ code: "cd-issuer-unavailable" }),
+			);
+			expect(creates).toBe(1);
+			expect(claims).toBe(0);
+		},
+	);
 
 	it("reopens the same winner on every replica and rejects a different origin", async () => {
 		const candidates = new Candidates();

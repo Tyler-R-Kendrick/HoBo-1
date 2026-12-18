@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { isManualVerificationTest } from "../lib/manual-verification-tests.mts";
 import {
 	gitLsFiles,
 	readFilesFrom,
@@ -18,9 +19,18 @@ const WORKSPACE_SOURCE_PATH =
 export function packagesScriptsTestsImport(
 	shard?: TestShard,
 	only?: ReadonlySet<string>,
+	promotion = false,
 ): readonly string[] {
-	const files = gitLsFiles(["scripts/test/*.test.ts"]).filter(
-		(file) => only === undefined || only.has(file),
+	const candidates = new Set([
+		...gitLsFiles(["scripts/test/*.test.ts"]),
+		...(only ?? []),
+	]);
+	const files = [...candidates].filter(
+		(file) =>
+			/^scripts\/test\/[^/]+\.test\.ts$/u.test(file) &&
+			existsSync(file) &&
+			(only === undefined || only.has(file)) &&
+			(!promotion || !isManualVerificationTest(file)),
 	);
 	const queue = shard === undefined ? files : selectShard(files, shard);
 	const seen = new Set<string>();
@@ -67,6 +77,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	const filters = packagesScriptsTestsImport(
 		readShard(args),
 		readFilesFrom(args),
+		args.includes("--promotion"),
 	).map((name) => `--filter=${name}...`);
 	if (filters.length > 0) process.stdout.write(`${filters.join("\n")}\n`);
 }

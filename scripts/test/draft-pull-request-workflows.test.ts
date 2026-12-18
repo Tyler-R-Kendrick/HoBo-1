@@ -15,8 +15,8 @@ import {
 	draftGateEntryJobs,
 	gateRelayIf,
 	gateRelayRunsOn,
-	HOSTED_RELAY_LABELS,
 	jobLevelIfHasRequiredDraftGate,
+	LINUX_RELAY_INPUTS,
 	type LintActionsResult,
 	lintActionsRepository,
 	normalizeDraftIfExpression,
@@ -37,7 +37,7 @@ const pullRequestOn =
 	"on:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]\n  push:\n    branches: [main]\n";
 
 const relayUses =
-	"relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52";
+	"relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf";
 
 function relayedJob({
 	id,
@@ -57,8 +57,13 @@ function relayedJob({
 		condition === undefined ? "" : `    if: ${condition}\n`;
 	const gate = /\balways\(\)/.test(condition ?? "");
 	const jobIf = gate ? gateRelayIf(relay) : relayIf(relay);
-	const runsOn = gate ? gateRelayRunsOn(relay) : relayRunsOn(relay);
-	return `  ${relay}:\n${relayNeeds}${relayCondition}    permissions: {}\n    uses: ${relayUses}\n    with:\n${HOSTED_RELAY_LABELS.map(([provider, label]) => `      ${provider}: ${label}\n`).join("")}  ${id}:\n    needs: [${[relay, ...needs].join(", ")}]\n    if: ${jobIf}\n    runs-on: ${runsOn}\n    steps:\n${steps}`;
+	const defaultRunner = id !== "actions-lock";
+	const runsOn =
+		gate && !defaultRunner ? gateRelayRunsOn(relay) : relayRunsOn(relay);
+	const inputs = defaultRunner
+		? ""
+		: `    with:\n${LINUX_RELAY_INPUTS.map(([provider, label]) => `      ${provider}: ${label}\n`).join("")}`;
+	return `  ${relay}:\n${relayNeeds}${relayCondition}    permissions: {}\n    uses: ${relayUses}\n${inputs}  ${id}:\n    needs: [${[relay, ...needs].join(", ")}]\n    if: ${jobIf}\n    runs-on: ${runsOn}\n    steps:\n${steps}`;
 }
 
 const routeSteps =
@@ -84,11 +89,11 @@ const actionsLockJob = (jobIf: string) =>
 
 function jobIdsFromText(text: string): string[] {
 	const lines = text.split(/\r?\n/);
-	const jobsIndex = lines.findIndex((line) => line === "jobs:");
+	const jobsIndex = lines.indexOf("jobs:");
 	assert.notEqual(jobsIndex, -1);
 	return lines
 		.slice(jobsIndex + 1)
-		.filter((line) => /^  [A-Za-z0-9_-]+:$/.test(line))
+		.filter((line) => /^ {2}[A-Za-z0-9_-]+:$/.test(line))
 		.map((line) => line.slice(2, -1));
 }
 
@@ -102,7 +107,10 @@ function draftGatedBlocks(
 			!jobBlockFromText(text, id).some((line) => line.startsWith("    needs:")),
 	);
 	return draftGateEntryJobs(file, jobIds, entryJobIds).map((id) => {
-		const checked = entryJobIds.includes(id) ? id : `relay-${id}`;
+		const checked =
+			entryJobIds.includes(id) || !jobIds.includes(`relay-${id}`)
+				? id
+				: `relay-${id}`;
 		return [checked, jobBlockFromText(text, checked)] as const;
 	});
 }
@@ -118,14 +126,14 @@ function workflowsWithPullRequest(): string[] {
 
 function jobBlockFromText(text: string, jobId: string): string[] {
 	const lines = text.split(/\r?\n/);
-	const jobsIndex = lines.findIndex((line) => line === "jobs:");
+	const jobsIndex = lines.indexOf("jobs:");
 	assert.notEqual(jobsIndex, -1);
 	const start = lines.findIndex(
 		(line, index) => index > jobsIndex && line === `  ${jobId}:`,
 	);
 	assert.notEqual(start, -1);
 	const nextJob = lines.findIndex(
-		(line, index) => index > start && /^  [A-Za-z0-9_-]+:$/.test(line),
+		(line, index) => index > start && /^ {2}[A-Za-z0-9_-]+:$/.test(line),
 	);
 	return lines.slice(start, nextJob === -1 ? lines.length : nextJob);
 }
@@ -204,7 +212,7 @@ describe("draft pull request CI policy", () => {
 		const gated = draftGatedBlocks("hobo-ci.yml", text);
 		assert.ok(gated.length > 0);
 		for (const [jobId, block] of gated) {
-			assert.match(jobId, /^relay-/u);
+			assert.match(jobId, /^(?:relay-|required-checks$|stack-top$)/u);
 			assert.equal(
 				jobLevelIfHasRequiredDraftGate("hobo-ci.yml", jobId, block),
 				true,
@@ -278,7 +286,10 @@ describe("draft pull request CI policy", () => {
 	});
 
 	it("skips the required PR impact gate on drafts but keeps it fail-closed for ready PRs and the queue", () => {
-		const text = readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8");
+		const text = readFileSync(
+			"scripts/test/fixtures/legacy-hobo-fabric.yml",
+			"utf8",
+		);
 		const relay = jobBlockFromText(text, "relay-pr-gate").join("\n");
 		const block = jobBlockFromText(text, "pr-gate").join("\n");
 		assert.match(
@@ -287,11 +298,11 @@ describe("draft pull request CI policy", () => {
 		);
 		assert.match(
 			block,
-			/if: \$\{\{ always\(\) && needs\.relay-pr-gate\.result != 'skipped' \}\}/u,
+			/if: \$\{\{ !cancelled\(\) && needs\.relay-pr-gate\.result != 'skipped' \}\}/u,
 		);
 		assert.match(
 			block,
-			/runs-on: \$\{\{ needs\.relay-pr-gate\.outputs\.runner \|\| 'ubuntu-latest' \}\}/u,
+			/runs-on: \$\{\{ needs\.relay-pr-gate\.outputs\.runner \}\}/u,
 		);
 		assert.match(
 			block,
@@ -311,6 +322,73 @@ describe("draft pull request CI policy", () => {
 				),
 				`${planned} must be planned-and-green or unplanned-and-skipped`,
 			);
+	});
+
+	it("validates a pull request stack once, on its top layer, against main", () => {
+		const text = readFileSync(join(workflowDir, "hobo-ci.yml"), "utf8");
+		assert.doesNotMatch(
+			text.split("\n  merge_group:\n")[0] ?? "",
+			/^ {2}pull_request:\n {4}branches:/mu,
+		);
+		const jobIf = (jobId: string) =>
+			(
+				jobBlockFromText(text, jobId)
+					.find((line) => line.startsWith("    if: "))
+					?.slice("    if: ".length) ?? ""
+			).replace(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/u, "$1");
+		const scenarios = [
+			["push", "", "", false, true, false],
+			["merge_group", "", "", false, true, true],
+			["pull_request", "main", "", false, true, true],
+			["pull_request", "feature/lower", "true", true, false, false],
+			["pull_request", "feature/lower", "false", true, true, true],
+			["pull_request", "feature/lower", "", true, true, true],
+		] as const;
+		for (const [event, base, below, stack, validate, report] of scenarios) {
+			const values = new Map<string, string | boolean>([
+				["github.event_name", event],
+				["github.event.pull_request.draft", false],
+				["github.event.pull_request.base.ref", base],
+				["github.run_attempt", "1"],
+				["needs.stack-top.result", stack ? "success" : "skipped"],
+				["needs.stack-top.outputs.below", below],
+			]);
+			const read = (path: string) => values.get(path) ?? null;
+			const at = `${event} into ${base || "-"} with below=${below || "-"}`;
+			assert.equal(evaluateExpression(jobIf("stack-top"), read), stack, at);
+			assert.equal(
+				evaluateExpression(jobIf("relay-validate"), read),
+				validate,
+				at,
+			);
+			assert.equal(
+				evaluateExpression(jobIf("required-checks"), read),
+				report,
+				at,
+			);
+		}
+		const dependents = [
+			...(text.split("\njobs:\n")[1] ?? "").matchAll(/^ {2}([a-z][\w-]*):$/gmu),
+		]
+			.map(([, jobId]) => jobId ?? "")
+			.filter((jobId) =>
+				jobBlockFromText(text, jobId).some((line) =>
+					line.startsWith("    needs: "),
+				),
+			);
+		assert.ok(dependents.includes("relay-validate-parts"));
+		for (const jobId of dependents) {
+			assert.match(
+				jobIf(jobId),
+				/!cancelled\(\)|always\(\)|failure\(\)/u,
+				`${jobId} runs after a skipped stack-top job`,
+			);
+		}
+		const steps = jobBlockFromText(text, "validate").join("\n");
+		assert.match(
+			steps,
+			/if: github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref != 'main'\n {8}run: \|\n {10}set -euo pipefail\n {10}base="\$\(git merge-base refs\/remotes\/origin\/main HEAD\)"\n {10}echo "PR_STACK_BASE=\$base" >> "\$GITHUB_ENV"/u,
+		);
 	});
 
 	it("keeps the label-gated examples E2E fixture out of pull request and merge queue CI", () => {
@@ -344,12 +422,12 @@ describe("draft pull request CI policy", () => {
 
 	it("does not start always-running aggregate jobs on drafts", () => {
 		for (const [file, id, queue] of [
-			["hobo-ci.yml", "pr-gate", true],
+			["hobo-ci.yml", "required-checks", true],
 		] as const) {
 			const text = readFileSync(join(workflowDir, file), "utf8");
-			const block = jobBlockFromText(text, `relay-${id}`);
+			const block = jobBlockFromText(text, id);
 			const line = block.find((entry) => entry.startsWith("    if:"));
-			assert.ok(line, `${file}:relay-${id} must have a job condition`);
+			assert.ok(line, `${file}:${id} must have a job condition`);
 			const expression = line
 				.replace(/^\s*if:\s*/, "")
 				.replace(/^\$\{\{\s*/, "")

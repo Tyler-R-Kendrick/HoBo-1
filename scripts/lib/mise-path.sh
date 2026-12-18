@@ -67,7 +67,7 @@ mise_trust_hobo_root() {
 
 mise_install_tools_with_retry() {
 	local attempt=1 attempts="${MISE_TOOLS_INSTALL_ATTEMPTS:-3}" delay="${MISE_TOOLS_INSTALL_RETRY_DELAY:-5}"
-	until hobo_mise install; do
+	until hobo_mise install "$@"; do
 		if ((attempt >= attempts)); then
 			echo "mise: tool install failed after ${attempts} attempts" >&2
 			return 1
@@ -84,6 +84,6 @@ mise_install_project_tools() {
 	(
 		cd "$root"
 		mise_trust_hobo_root "$root"
-		mise_install_tools_with_retry
+		MISE_GLOBAL_CONFIG_FILE=/dev/null/mise.toml mise_install_tools_with_retry --locked "${@:2}"
 	)
 }

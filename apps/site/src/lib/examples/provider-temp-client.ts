@@ -3,8 +3,8 @@ import {
 	currentLocationHref,
 	isJsonObject,
 	isJsonString,
-	parseJsonTree,
 	type JsonValue,
+	parseJsonTree,
 } from "../json-inspect.js";
 
 export type ProviderTempProvision = {
@@ -33,16 +33,15 @@ export const PROVIDER_TEMP_IDS = Object.freeze([
 
 export type ProviderTempId = (typeof PROVIDER_TEMP_IDS)[number];
 
+export const PROVIDER_TEMP_API_HEADER = "x-hobo-temporary-api";
+
 export const PROVIDER_TEMP_API_VERSION = "hobo-temp-v2" as const;
 
 export const PROVIDER_TEMP_API_MISSING =
 	"Temporary station API returned HTML/non-JSON. Stale or static site has no /api/provider-temp. Restart: HOBO_NETLIFY_TEMP_MOCK=1 HOBO_LAKEBED_TEMP_MOCK=1 pnpm --filter @hobo/site run dev (kill old :4321). GitHub Pages cannot provision remote yards.";
 
 export function isProviderTempId(id: string): id is ProviderTempId {
-	for (const candidate of PROVIDER_TEMP_IDS) {
-		if (candidate === id) return true;
-	}
-	return false;
+	return PROVIDER_TEMP_IDS.some((candidate) => candidate === id);
 }
 
 export function sameOriginProviderTempApiBase(
@@ -163,10 +162,13 @@ export async function provisionProviderTempStation(input: {
 	if (
 		!isJsonString(body.claimUrl) ||
 		!isJsonString(body.stationUrl) ||
-		!isJsonString(body.stationId) ||
+		body.stationId !== input.stationId ||
+		(body.providerId !== undefined && body.providerId !== input.providerId) ||
 		!isJsonString(body.expiresAt)
 	) {
-		throw new Error(`${input.providerId} temp broker missing stationUrl/claimUrl`);
+		throw new Error(
+			"Missing or mismatched station details. Deploy this station again.",
+		);
 	}
 	const provisioned: ProviderTempProvision = {
 		ok: true,

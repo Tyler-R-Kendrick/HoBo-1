@@ -64,9 +64,7 @@ function envNumber(
 }
 
 /** Sum actions/minutes usage items from the enhanced billing platform. */
-export function foldUsageItems(
-	items: readonly UsageItem[],
-): FoldedUsage {
+export function foldUsageItems(items: readonly UsageItem[]): FoldedUsage {
 	let spendUsd = 0;
 	let unitsUsed = 0;
 	for (const item of items) {
@@ -164,7 +162,11 @@ export function githubActionsUsage(options: GithubBillingOptions): UsageReader {
 			const legacy = await readJson(
 				`${apiBase}/${accountPath}/settings/billing/actions`,
 			);
-			if (legacy !== undefined && isJsonObject(legacy) && "total_minutes_used" in legacy) {
+			if (
+				legacy !== undefined &&
+				isJsonObject(legacy) &&
+				"total_minutes_used" in legacy
+			) {
 				const folded = foldLegacyActionsBilling(legacy, price);
 				return create(UsageSnapshotSchema, {
 					providerId,

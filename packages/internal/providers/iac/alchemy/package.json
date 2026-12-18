@@ -1,0 +1,182 @@
+{
+	"name": "@hobo/iac-alchemy",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./yard": {
+			"types": "./dist/yard.d.ts",
+			"default": "./dist/yard.js"
+		},
+		"./prebuilt": {
+			"types": "./dist/prebuilt.d.ts",
+			"default": "./dist/prebuilt.js"
+		},
+		"./provider": {
+			"types": "./dist/provider.d.ts",
+			"default": "./dist/provider.js"
+		},
+		"./bindle": {
+			"types": "./dist/bindle.d.ts",
+			"default": "./dist/bindle.js"
+		},
+		"./bindle-contract": {
+			"types": "./dist/bindle-contract.d.ts",
+			"default": "./dist/bindle-contract.js"
+		},
+		"./errors": {
+			"types": "./dist/errors.d.ts",
+			"default": "./dist/errors.js"
+		},
+		"./source-fence": {
+			"types": "./dist/source-fence.d.ts",
+			"default": "./dist/source-fence.js"
+		},
+		"./mapper-support": {
+			"types": "./dist/mapper-support.d.ts",
+			"default": "./dist/mapper-support.js"
+		},
+		"./adapter-support": {
+			"types": "./dist/adapter-support.d.ts",
+			"default": "./dist/adapter-support.js"
+		},
+		"./worker-boundary": {
+			"types": "./dist/worker-boundary.d.ts",
+			"default": "./dist/worker-boundary.js"
+		},
+		"./node-runtime-boundary": {
+			"types": "./dist/node-runtime-boundary.d.ts",
+			"default": "./dist/node-runtime-boundary.js"
+		},
+		"./domain/backend-routing": {
+			"types": "./dist/domain/backend-routing/index.d.ts",
+			"default": "./dist/domain/backend-routing/index.js"
+		},
+		"./domain/dispatcher": {
+			"types": "./dist/domain/dispatcher/index.d.ts",
+			"default": "./dist/domain/dispatcher/index.js"
+		},
+		"./domain/stations": {
+			"types": "./dist/domain/stations/index.d.ts",
+			"default": "./dist/domain/stations/index.js"
+		},
+		"./domain/broker": {
+			"types": "./dist/domain/broker/index.d.ts",
+			"default": "./dist/domain/broker/index.js"
+		},
+		"./runners": {
+			"types": "./dist/runners/index.d.ts",
+			"default": "./dist/runners/index.js"
+		},
+		"./environments": {
+			"types": "./dist/environments/index.d.ts",
+			"default": "./dist/environments/index.js"
+		},
+		"./test-harness": {
+			"types": "./dist/test-harness/index.d.ts",
+			"default": "./dist/test-harness/index.js"
+		},
+		"./existing-connection": {
+			"types": "./dist/existing-connection.d.ts",
+			"default": "./dist/existing-connection.js"
+		},
+		"./hosted-primitive": {
+			"types": "./dist/hosted-primitive.d.ts",
+			"default": "./dist/hosted-primitive.js"
+		},
+		"./host/checkpoint": {
+			"types": "./dist/host/checkpoint.d.ts",
+			"default": "./dist/host/checkpoint.js"
+		},
+		"./host/sqlite": {
+			"types": "./dist/host/sqlite/domain-platform.d.ts",
+			"default": "./dist/host/sqlite/domain-platform.js"
+		},
+		"./domain/cd": {
+			"types": "./dist/domain/cd/index.d.ts",
+			"default": "./dist/domain/cd/index.js"
+		},
+		"./host/cd": {
+			"types": "./dist/host/cd/index.d.ts",
+			"default": "./dist/host/cd/index.js"
+		},
+		"./domain/ci": {
+			"types": "./dist/domain/ci/index.d.ts",
+			"default": "./dist/domain/ci/index.js"
+		},
+		"./host/ci": {
+			"types": "./dist/host/ci/index.d.ts",
+			"default": "./dist/host/ci/index.js"
+		},
+		"./domain/identity": {
+			"types": "./dist/domain/identity/index.d.ts",
+			"default": "./dist/domain/identity/index.js"
+		},
+		"./host/identity": {
+			"types": "./dist/host/identity/index.d.ts",
+			"default": "./dist/host/identity/index.js"
+		},
+		"./host/identity/sqlite": {
+			"types": "./dist/host/identity/sqlite.d.ts",
+			"default": "./dist/host/identity/sqlite.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/iac-alchemy-contracts": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/yards": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"peerDependencies": {
+		"@alchemy.run/domain": "2.0.0-beta.88",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "~4.2.0",
+		"@effect/platform-node": "~4.2.0"
+	},
+	"peerDependenciesMeta": {
+		"@alchemy.run/domain": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@alchemy.run/domain": "2.0.0-beta.88",
+		"@hobo/identity-core": "workspace:*",
+		"@hobo/packs-better-auth": "workspace:*",
+		"@alchemy.run/rivet": "2.0.0-beta.88",
+		"alchemy": "2.0.0-beta.88",
+		"better-auth": "1.7.30",
+		"effect": "4.2.1",
+		"@effect/platform-node": "4.2.1",
+		"rivetkit": "3.1.3",
+		"ws": "8.23.2",
+		"vitest": "^5.1.2",
+		"@types/node": "^24.13.2",
+		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"typescript": "^6.0.3"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.build.json && tsrs -p tsconfig.domain-build.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.build.json && tsrs --noEmit -p tsconfig.domain-build.json && tsrs --noEmit -p tsconfig.domain-tests.json && tsrs --noEmit -p tsconfig.yard-tests.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsrs --noEmit -p tsconfig.secret-tests.json && tsrs --noEmit -p tsconfig.capability-tests.json && tsrs --noEmit -p tsconfig.domain-tests.json && tsrs --noEmit -p tsconfig.model-tests.json",
+		"test": "vitest run",
+		"test:contract:consumer": "vitest run contracts/consumer"
+	}
+}

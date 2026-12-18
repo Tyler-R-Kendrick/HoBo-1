@@ -1,0 +1,40 @@
+{
+	"extends": "../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": [
+		"test/sqlite-atomic-queue-store.test.ts",
+		"test/bindle-external-host.test.ts",
+		"test/job-wit-host.test.ts",
+		"test/notification-wit-host.test.ts",
+		"test/bindle-operations-composition.test.ts",
+		"test/bindle-named-component.test.ts",
+		"test/bindle-named-async-component.test.ts",
+		"test/bindle-operations-async-component.test.ts",
+		"test/job-scheduler-timer.test.ts",
+		"test/bindle-job-grants.test.ts",
+		"test/bindle-job-host.test.ts",
+		"test/bindle-schedule-grants.test.ts",
+		"test/bindle-scheduler-host.test.ts",
+		"test/scheduler-wit-host.test.ts",
+		"test/bindle-topic-grants.test.ts",
+		"test/bindle-kv-async-component.test.ts",
+		"test/bindle-kv-timer.test.ts",
+		"test/fixtures/todo-api.ts",
+		"test/durable-messaging-host.test.ts",
+		"test/durable-messaging-startup-timer.test.ts",
+		"test/durable-messaging-operation-timer.test.ts",
+		"test/messaging-scope-start.test.ts",
+		"test/durable-topic-reducer-model.test.ts",
+		"test/durable-topic-journal.test.ts",
+		"test/atomic-topic-journal.test.ts",
+		"test/atomic-topic-port.test.ts",
+		"test/atomic-topic-snapshots.test.ts",
+		"test/durable-topic-portable.test.ts",
+		"test/durable-topic-journal-model.test.ts",
+		"test/durable-messaging-async-component.test.ts",
+		"test/durable-messaging-packaging.test.ts"
+	]
+}

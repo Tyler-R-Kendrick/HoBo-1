@@ -1,0 +1,19 @@
+{
+	"name": "@hobo/example-nod",
+	"version": "0.1.0",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../vitest.config.ts --exclude \".hobo/local-deployment-work/**\"",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here"
+	},
+	"dependencies": {
+		"@hobo/bindles": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.5"
+	}
+}

@@ -42,13 +42,26 @@ const bombadilCli = path.join(
 /** Playwright's Chromium, or the build its browsers directory holds. */
 const browser =
 	[
+		process.env.PLAYWRIGHT_CHROMIUM_PATH ?? "",
 		chromium.executablePath(),
 		...(() => {
 			const root = process.env.PLAYWRIGHT_BROWSERS_PATH;
 			if (root === undefined || !existsSync(root)) return [];
-			return readdirSync(root)
-				.filter((name) => /^chromium-\d+$/u.test(name))
-				.map((name) => path.join(root, name, "chrome-linux64/chrome"));
+			const names = readdirSync(root);
+			return [
+				...names
+					.filter((name) => /^chromium-\d+$/u.test(name))
+					.map((name) => path.join(root, name, "chrome-linux64/chrome")),
+				...names
+					.filter((name) => /^chromium_headless_shell-\d+$/u.test(name))
+					.map((name) =>
+						path.join(
+							root,
+							name,
+							"chrome-headless-shell-linux64/chrome-headless-shell",
+						),
+					),
+			];
 		})(),
 	].find((candidate) => existsSync(candidate)) ?? "";
 const runnable = browser !== "" && existsSync(bombadilCli);
@@ -139,7 +152,7 @@ async function exploreOnce(url: string, spec: string) {
 			said += chunk.toString();
 		});
 		const code = await new Promise<number | null>((resolve) =>
-			child.once("exit", resolve),
+			child.once("close", resolve),
 		);
 		const violated = [...said.matchAll(/^(\w+) was violated:\n(.*)$/gmu)].map(
 			(match) => ({ property: match[1] ?? "", why: match[2] ?? "" }),
@@ -150,19 +163,45 @@ async function exploreOnce(url: string, spec: string) {
 	}
 }
 
-/**
- * Bombadil explores `url` against `spec`. A run its browser driver could not
- * finish (it says "driver error", e.g. a screenshot the starved browser never
- * took) and that found no violation is run once more: that is the browser,
- * not the page; up to three runs in all. A violation is never retried.
- */
+function interrupted(run: Awaited<ReturnType<typeof exploreOnce>>) {
+	return (
+		run.violated.length === 0 &&
+		(/driver error/u.test(run.said) ||
+			(run.code === 1 &&
+				run.said.trim() ===
+					"Error: timed out waiting for response for Page.getFrameTree"))
+	);
+}
+
+it("distinguishes an interrupted frame query from a page violation", () => {
+	const timeout = {
+		code: 1,
+		said: "Error: timed out waiting for response for Page.getFrameTree\n",
+		violated: [],
+	};
+	expect(interrupted(timeout)).toBe(true);
+	expect(interrupted({ ...timeout, code: 0 })).toBe(false);
+	expect(interrupted({ ...timeout, code: null })).toBe(false);
+	expect(
+		interrupted({
+			...timeout,
+			said: "Error: timed out waiting for response for Page.navigate",
+		}),
+	).toBe(false);
+	expect(
+		interrupted({ ...timeout, said: timeout.said + "unexpected failure" }),
+	).toBe(false);
+	expect(
+		interrupted({
+			...timeout,
+			violated: [{ property: "safe", why: "exposed" }],
+		}),
+	).toBe(false);
+});
+
 async function explore(url: string, spec: string) {
 	let run = await exploreOnce(url, spec);
-	for (
-		let again = 1;
-		again < 3 && run.violated.length === 0 && /driver error/u.test(run.said);
-		again += 1
-	)
+	for (let again = 1; again < 3 && interrupted(run); again += 1)
 		run = await exploreOnce(url, spec);
 	return run;
 }
@@ -232,7 +271,7 @@ afterAll(async () => {
 describe.skipIf(!runnable)(
 	"EVAL browser pages under Bombadil: every reachable state satisfies the spec",
 	// Each case is one exploration of EXPLORE plus a browser start.
-	{ timeout: 90_000 },
+	{ timeout: 90_000, concurrent: true },
 	() => {
 		it.each([
 			["bare", "/github-app/"],
@@ -266,16 +305,19 @@ describe.skipIf(!runnable)(
 				// The CSP blocks the script, so nothing clears the code.
 				"nothing_left_in_the_address_bar",
 			],
-		])("the hand-off spec catches a page that %s", async (_name, route, property) => {
-			const run = await explore(
-				`${pages.origin}${route}`,
-				"github-app-handoff.spec.ts",
-			);
-			expect(
-				run.violated.map((violation) => violation.property),
-				run.said,
-			).toContain(property);
-		});
+		])(
+			"the hand-off spec catches a page that %s",
+			async (_name, route, property) => {
+				const run = await explore(
+					`${pages.origin}${route}`,
+					"github-app-handoff.spec.ts",
+				);
+				expect(
+					run.violated.map((violation) => violation.property),
+					run.said,
+				).toContain(property);
+			},
+		);
 
 		it("secret-capture page the HoBo MCP server serves", async () => {
 			const owner = createMcpOwnerChannel();

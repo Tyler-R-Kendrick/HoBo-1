@@ -270,28 +270,26 @@ describe("hobo ci setup", () => {
 		expect(same.exitCode).toBe(0);
 		expect(JSON.parse(same.stdout).data.unchanged).toBe(true);
 	});
-	it.each([
-		"0",
-		"-1",
-		"abc",
-		"9007199254740992",
-	])("rejects malformed installation ID %s before authenticating", async (id) => {
-		const { cli, home, requests } = await fixture();
-		const result = await cli.run(
-			[
-				"ci",
-				"enable",
-				"--relay",
-				"https://relay.example",
-				...consent,
-				`--installation-id=${id}`,
-				"--json",
-			],
-			{ cwd: home },
-		);
-		expect(result.exitCode).toBe(2);
-		expect(requests).toEqual([]);
-	});
+	it.each(["0", "-1", "abc", "9007199254740992"])(
+		"rejects malformed installation ID %s before authenticating",
+		async (id) => {
+			const { cli, home, requests } = await fixture();
+			const result = await cli.run(
+				[
+					"ci",
+					"enable",
+					"--relay",
+					"https://relay.example",
+					...consent,
+					`--installation-id=${id}`,
+					"--json",
+				],
+				{ cwd: home },
+			);
+			expect(result.exitCode).toBe(2);
+			expect(requests).toEqual([]);
+		},
+	);
 	it("executes the CLI-to-relay Pact without changing its headers or protobuf payload", async () => {
 		let calls = 0;
 		const send: typeof fetch = async (url, init) => {

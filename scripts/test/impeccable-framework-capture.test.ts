@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -16,6 +15,10 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import {
+	browserAvailable,
+	headlessChromiumOptions,
+} from "./support/playwright-browser.mts";
 
 interface CaptureCall {
 	method: string;
@@ -201,7 +204,7 @@ for (const scenario of [
 		timeout: 60000,
 	}, async (t) => {
 		const { chromium } = await import("playwright");
-		if (!existsSync(chromium.executablePath())) {
+		if (!(await browserAvailable())) {
 			t.skip("Playwright Chromium is not installed");
 			return;
 		}
@@ -281,7 +284,7 @@ for (const scenario of [
 			await once(app, "listening");
 			const address = app.address();
 			assert(address instanceof Object);
-			browser = await chromium.launch({ headless: true });
+			browser = await chromium.launch(headlessChromiumOptions());
 			const page = await browser.newPage();
 			const vendor = readFileSync(
 				resolve(scriptRoot, "modern-screenshot.umd.js"),

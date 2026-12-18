@@ -28,12 +28,7 @@ const BASE_TREE = "b".repeat(40);
 const HEAD = "c".repeat(40);
 const BASE = "d".repeat(40);
 /** Jobs the workflows run on merge groups as well as pull requests. */
-const BOTH_EVENTS = [
-	"pr_gate_validation",
-	"workspace_tests",
-	"scripts-tests",
-	"release-contract",
-];
+const BOTH_EVENTS = ["pr_gate_validation", "workspace_tests", "scripts-tests"];
 
 // Keys are made here, per run; none is stored in the repository.
 function attestor(expiresAt = "2026-12-01T00:00:00Z") {
@@ -171,7 +166,7 @@ describe("verifying an attestation", () => {
 	it("reports for an event only the jobs that ran for it", () => {
 		assert.deepEqual(
 			verify(signed, [signer.entry], { event: "merge_group", head: undefined }),
-			{ attested: true, jobs: ["release-contract"], attestor: signer.entry.id },
+			{ attested: false, reason: "the attestation covers no job" },
 		);
 		assert.deepEqual(verify(signed, [signer.entry], { event: "merge_group" }), {
 			attested: true,
@@ -322,9 +317,10 @@ describe("verifying an attestation", () => {
 			const verdict = verify(mismatched, [signer.entry], {
 				event: "merge_group",
 			});
-			assert.equal(verdict.attested, true);
-			if (verdict.attested)
-				assert.ok(!verdict.jobs.some((job) => GATE_JOBS.includes(job)));
+			assert.deepEqual(verdict, {
+				attested: false,
+				reason: "the attestation covers no job",
+			});
 		}
 	});
 

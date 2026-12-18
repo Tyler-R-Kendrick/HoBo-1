@@ -31,7 +31,9 @@ describe("release-hobo release-npm hosted runner contract", () => {
 		const relayStart = workflow.indexOf("\n  relay-release-npm:\n");
 		expect(relayStart).toBeGreaterThanOrEqual(0);
 		const relay = workflow.slice(relayStart, start);
-		expect(relay).toMatch(/\n {4}with:\n {6}github: ubuntu-latest\n/u);
+		expect(relay).toMatch(
+			/\n {4}with:\n(?: {6}#[^\n]*\n)* {6}github: ubuntu-latest\n/u,
+		);
 		expect(relay).not.toMatch(/os: linux/u);
 		expect(block).toMatch(/environment:\s*release/u);
 		// Keyless Sigstore signing needs the job's GitHub OIDC token.

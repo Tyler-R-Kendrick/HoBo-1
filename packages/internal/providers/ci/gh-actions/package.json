@@ -1,0 +1,200 @@
+{
+	"name": "@hobo/ci-gh-actions",
+	"version": "0.0.1",
+	"description": "HoBo CI GitHub Actions webhook relay and ephemeral runner providers",
+	"license": "MIT",
+	"type": "module",
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"LICENSE",
+		"dist",
+		"templates",
+		"src/bootstrap.ts",
+		"schema"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./arc-runner-caches": {
+			"types": "./dist/arc-runner-caches.d.ts",
+			"default": "./dist/arc-runner-caches.js"
+		},
+		"./client": {
+			"types": "./dist/client.d.ts",
+			"default": "./dist/client.js"
+		},
+		"./owner-login": {
+			"types": "./dist/relay-owner-login-protocol.d.ts",
+			"default": "./dist/relay-owner-login-protocol.js"
+		},
+		"./project-config": {
+			"types": "./dist/project-config.d.ts",
+			"default": "./dist/project-config.js"
+		},
+		"./reviewed-queue": {
+			"types": "./dist/reviewed-queue.d.ts",
+			"default": "./dist/reviewed-queue.js"
+		},
+		"./runner-integrations": {
+			"types": "./dist/runner-integrations.d.ts",
+			"default": "./dist/runner-integrations.js"
+		},
+		"./cli-serve": {
+			"types": "./dist/cli-serve-entry.d.ts",
+			"default": "./dist/cli-serve-entry.js"
+		},
+		"./node-http": {
+			"types": "./dist/node-http.d.ts",
+			"default": "./dist/node-http.js"
+		},
+		"./runner-host": {
+			"types": "./dist/runner-host.d.ts",
+			"default": "./dist/runner-host.js"
+		},
+		"./machine-worker": {
+			"types": "./dist/machine-worker/index.d.ts",
+			"default": "./dist/machine-worker/index.js"
+		},
+		"./machine-worker/testing": {
+			"types": "./dist/machine-worker/testing.d.ts",
+			"default": "./dist/machine-worker/testing.js"
+		},
+		"./machine-worker/macos": {
+			"types": "./dist/machine-worker/macos/index.d.ts",
+			"default": "./dist/machine-worker/macos/index.js"
+		},
+		"./relay-cache": {
+			"types": "./dist/relay-cache/index.d.ts",
+			"default": "./dist/relay-cache/index.js"
+		},
+		"./relay-checks": {
+			"types": "./dist/relay-checks/index.d.ts",
+			"default": "./dist/relay-checks/index.js"
+		},
+		"./schema/ci-project.schema.json": "./schema/ci-project.schema.json",
+		"./schema/ci-project-providers.schema.json": "./schema/ci-project-providers.schema.json",
+		"./read-api": {
+			"types": "./dist/read-api.d.ts",
+			"default": "./dist/read-api.js"
+		},
+		"./schema/read-api.openapi.json": "./schema/read-api.openapi.json",
+		"./domain": {
+			"types": "./dist/domain/index.d.ts",
+			"default": "./dist/domain/index.js"
+		},
+		"./host": {
+			"types": "./dist/host/index.d.ts",
+			"default": "./dist/host/index.js"
+		},
+		"./provider-usage": {
+			"types": "./dist/provider-usage/index.d.ts",
+			"default": "./dist/provider-usage/index.js"
+		},
+		"./runner-financial-catalog": {
+			"types": "./dist/runner-financial-catalog.d.ts",
+			"default": "./dist/runner-financial-catalog.js"
+		},
+		"./provider-allocation": {
+			"types": "./dist/provider-allocation.d.ts",
+			"default": "./dist/provider-allocation.js"
+		},
+		"./provider-contracts": {
+			"types": "./dist/provider-contracts.d.ts",
+			"default": "./dist/provider-contracts.js"
+		},
+		"./runner-order-catalog": {
+			"types": "./dist/runner-order-catalog.d.ts",
+			"default": "./dist/runner-order-catalog.js"
+		},
+		"./runner-order-testing": {
+			"types": "./dist/runner-order-testing.d.ts",
+			"default": "./dist/runner-order-testing.js"
+		},
+		"./runner-tiers": {
+			"types": "./dist/runner-tiers.d.ts",
+			"default": "./dist/runner-tiers.js"
+		},
+		"./runner-usage": {
+			"types": "./dist/runner-usage.d.ts",
+			"default": "./dist/runner-usage.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.domain-tests.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run",
+		"test:deep": "vitest run --config vitest.deep.config.ts",
+		"start": "node dist/main.js",
+		"test:act": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/act-harness.ts",
+		"act:install": "node scripts/act-install.ts",
+		"test:acceptance": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/acceptance.ts",
+		"test:pact": "vitest run contracts/local-runner.pact.test.ts contracts/local-github.pact.test.ts",
+		"test:pact:broker": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/pact-broker.ts",
+		"pact:can-deploy": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/pact-broker.ts --gate",
+		"pact:up": "docker compose --project-name hobo-ci-pact -f contracts/compose.pact.yml up --detach --wait",
+		"deploy:check": "node scripts/check-deployment.ts",
+		"ops": "node dist/ops.js",
+		"project": "node dist/project-cli.js",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"pretest:acceptance": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"schema:generate": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/project-schema.ts",
+		"schema:check": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/project-schema.ts --check",
+		"release:build": "node scripts/build-controller-release.mts"
+	},
+	"dependencies": {
+		"@alchemy.run/domain": "2.0.0-beta.88",
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*",
+		"@hobo/economics-broker": "workspace:*",
+		"@hobo/ci-core": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@hobo/fleet-agent": "workspace:*",
+		"@hobo/fleet-nats": "workspace:*",
+		"@hobo/redaction": "workspace:*",
+		"@hobo/data-eventstore-sqlite": "workspace:*",
+		"@modelcontextprotocol/sdk": "1.30.0",
+		"effect": "4.2.1",
+		"yaml": "2.9.0",
+		"zod": "^4.1.13",
+		"@hobo/secrets-locators": "workspace:*",
+		"@hobo/ci-runner-catalog": "workspace:*",
+		"@hobo/economics-pricing": "workspace:*"
+	},
+	"peerDependencies": {
+		"@alchemy.run/rivet": "2.0.0-beta.88",
+		"rivetkit": "3.1.3"
+	},
+	"peerDependenciesMeta": {
+		"@alchemy.run/rivet": {
+			"optional": true
+		},
+		"rivetkit": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@alchemy.run/rivet": "2.0.0-beta.88",
+		"@effect/platform-node": "4.2.1",
+		"@hobo/ci-cf": "workspace:*",
+		"@hobo/ci-dagger": "workspace:*",
+		"@hobo/data-kv": "workspace:*",
+		"@hobo/redaction-test-harness": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@pact-foundation/pact": "17.1.4",
+		"@types/pg": "8.23.1",
+		"esbuild": "0.28.2",
+		"fast-check": "^4.9.0",
+		"pg": "8.22.0",
+		"rivetkit": "3.1.3",
+		"selfsigned": "^5.5.0",
+		"testcontainers": "11.8.1"
+	}
+}

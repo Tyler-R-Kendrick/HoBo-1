@@ -19,7 +19,7 @@ import { parseRoundTripReport } from "@hobo/manifest-round-trip";
 |---|---|
 | `data-models/round_trip_report.proto` | The wire record of a decomposition report. |
 | `data-models/round_trip_report.cue` | The constraint set — the closed outcome vocabulary, non-emptiness, and a non-empty check list. |
-| `src/index.ts` | `parseRoundTripReport`, the parse boundary, plus the canonical form and its digest. |
+| `src/index.ts` | `parseRoundTripReport`, the parse boundary, which reads only own fields, plus the canonical form, built on null-prototype objects, and its digest. |
 | `contracts/pacts/selection-candidate-codec.pact.json` | The one boundary the decomposition actually cut, verified by replay. |
 | `test/` | Single-owner identity, upstream parity, the cross-manifest round trip, the `ResourceIntent` question, and the boundary's refusals. |
 
@@ -28,7 +28,7 @@ import { parseRoundTripReport } from "@hobo/manifest-round-trip";
 `@hobo/control-plane` is a layer-3 application package. An edge to it from here is an
 `outward-dependency` and the boundary gate refuses it. So cloud's committed
 fixtures and its pinned digests are read as **data** — the JSON out of
-`packages/core/control-plane/test/fixtures/`, the digest constants out of the text of cloud's
+`packages/internal/core/control-plane/test/fixtures/`, the digest constants out of the text of cloud's
 own test files.
 
 Reading is also the stronger choice. `HELLO_BINDLE_PLAN_HASH` is transcribed
@@ -67,7 +67,7 @@ were deleted rather than kept in sync, and the suite asserts they are gone.
 `test/upstream-parity.test.ts`.
 
 `ResourceIntent` and the placement vocabulary moved into
-`@hobo/manifest-declaration`, and `packages/core/control-plane/src/plan-types.ts` re-exports
+`@hobo/manifest-declaration`, and `packages/internal/core/control-plane/src/plan-types.ts` re-exports
 them. Nothing is left to drift.
 
 `ResourcePlan` and `DeploymentPlan` did **not** move. The re-export is blocked,

@@ -1,0 +1,19 @@
+syntax = "proto3";
+package hobo.management;
+
+message HostLease {
+  string tenant = 1;
+  string host = 2;
+  string principal = 3;
+  double generation = 4;
+  double expires_ms = 5;
+}
+message HostSample {
+  string architecture = 1;
+  string runtime = 2;
+  bool private_ingress = 3;
+  bool writable = 4;
+  uint32 cpu_slots = 5;
+  uint32 memory_mi_b = 6;
+  uint32 disk_mi_b = 7;
+}

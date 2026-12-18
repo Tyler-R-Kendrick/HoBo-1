@@ -54,8 +54,8 @@ export function lexComments(
 				return end;
 			}
 			if (text[index] === "\\") {
-				const prefix = "\\" + "#".repeat(hashes);
-				if (cue && text.startsWith(prefix + "(", index)) {
+				const prefix = `\\${"#".repeat(hashes)}`;
+				if (cue && text.startsWith(`${prefix}(`, index)) {
 					index = scan(index + prefix.length + 1, true);
 					continue;
 				}

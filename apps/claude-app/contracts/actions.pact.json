@@ -1,0 +1,350 @@
+{
+	"consumer": {
+		"name": "HoBo Claude app"
+	},
+	"provider": {
+		"name": "HoBo MCP tools"
+	},
+	"interactions": [
+		{
+			"type": "Synchronous/Messages",
+			"description": "Call the local monitor once after the person confirms",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"result": {
+									"content": [
+										{
+											"type": "text",
+											"text": "No drift found."
+										}
+									]
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "done",
+								"text": "No drift found."
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report the local monitor not running without trying elsewhere",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"error": {
+									"code": "server_not_connected",
+									"message": "Not running"
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "unavailable",
+								"code": "server_not_connected",
+								"text": "Not running"
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report a tool failure without calling again",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"error": {
+									"code": "tool_error",
+									"message": "Bindle shop is not deployed"
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "failed",
+								"code": "tool_error",
+								"text": "Bindle shop is not deployed"
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Never retry a write whose outcome is unknown, even when the error is retryable",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"error": {
+									"code": "server_unavailable",
+									"message": "Timed out",
+									"retryable": true
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "failed",
+								"code": "server_unavailable",
+								"text": "Timed out"
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report that the person declined the call in the Claude app",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"error": {
+									"code": "cancelled",
+									"message": "Declined"
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "declined",
+								"code": "cancelled",
+								"text": "Declined"
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Show a structured answer as JSON text",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"action": {
+							"id": "check-drift",
+							"tool": "drift",
+							"title": "Check drift",
+							"summary": "Compare the deployed Bindle with its declared state.",
+							"input": {
+								"bindle": "shop"
+							}
+						},
+						"answers": [
+							{
+								"result": {
+									"payload": {
+										"drifted": 0
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"calls": [
+								{
+									"server": "host:hobo-monitor",
+									"tool": "drift",
+									"input": {
+										"bindle": "shop"
+									}
+								}
+							],
+							"outcome": {
+								"actionId": "check-drift",
+								"tool": "drift",
+								"server": "host:hobo-monitor",
+								"state": "done",
+								"text": "{\n  \"drifted\": 0\n}"
+							}
+						}
+					}
+				}
+			]
+		}
+	]
+}

@@ -409,6 +409,23 @@ describe("polling, per RFC 8628 §3.5", () => {
 		expect(time.slept[0]).toBe(5000);
 	});
 
+	it.each([0, -1, 0.001])(
+		"waits the default five seconds when the issuer asks for an interval of %s",
+		async (interval) => {
+			const time = clock();
+			await runDeviceCodeGrant({
+				config: CONFIG,
+				fetchImpl: issuer({
+					authorization: { json: { ...AUTHORIZATION, interval } },
+					tokens: [{ json: { access_token: "at" } }],
+				}).impl,
+				sleep: time.sleep,
+				now: time.now,
+			} as never).catch(() => undefined);
+			expect(time.slept[0]).toBe(5000);
+		},
+	);
+
 	it("honours a longer interval the issuer asked for", async () => {
 		const time = clock();
 		await runDeviceCodeGrant({

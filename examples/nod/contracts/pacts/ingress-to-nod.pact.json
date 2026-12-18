@@ -1,0 +1,23 @@
+{
+	"consumer": { "name": "NodIngress" },
+	"provider": { "name": "NodServer" },
+	"interactions": [
+		{
+			"description": "Nod challenges an anonymous session probe without redirecting",
+			"request": {
+				"method": "GET",
+				"path": "/api/session",
+				"headers": { "accept": "application/json" }
+			},
+			"response": {
+				"status": 401,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": { "error": "Enter your server authentication token." }
+			}
+		}
+	],
+	"metadata": { "pactSpecification": { "version": "3.0.0" } }
+}

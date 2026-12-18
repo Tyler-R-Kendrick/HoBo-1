@@ -2,19 +2,13 @@
 // module and Camps from a delivery module, parsed once with the generated
 // cd_topology schemas, then resolved by `camp list`, `pipeline apply` and
 // `agent token`.
-//
-// The parse runs in-process on the data-models fixtures (a @hobo/yards Yard
-// in JSON form, a runner-fleet Camp record). The repository's real Yard and
-// delivery modules load in the BUILT binary (a child process per command):
-// they load through tsx and @hobo/yards, whose module state is process-wide,
-// and this file shares its worker with the rest of the suite.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CampManagement } from "@hobo/cd-core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
 	loadTopologyFiles,
 	mergeTopologyReaders,
@@ -31,10 +25,11 @@ const RELAY_DELIVERY = join(REPO, "apps/relay/deploy/delivery.ts");
 const RELEASE_DELIVERY = join(REPO, "deploy/release/train.delivery.ts");
 const RUNNER_FLEET = join(
 	REPO,
-	"packages/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
+	"packages/internal/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
 );
 
 const homes: string[] = [];
+let processCache: string;
 afterEach(async () => {
 	for (const home of homes.splice(0))
 		await rm(home, { recursive: true, force: true });
@@ -59,19 +54,20 @@ function deploy(
 	argv: readonly string[],
 	env: Readonly<Record<string, string>> = {},
 ): Promise<Envelope> {
+	const childEnv: NodeJS.ProcessEnv = {
+		PATH: process.env.PATH ?? "",
+		HOME: home,
+		HOBO_HOME: home,
+		NODE_NO_WARNINGS: "1",
+	};
+	if (!process.env.NODE_V8_COVERAGE) childEnv.NODE_COMPILE_CACHE = processCache;
 	return new Promise((resolve, reject) => {
 		const child = spawn(
 			process.execPath,
 			[BIN, "deploy", ...argv, "--cwd", home, "--json"],
 			{
 				cwd: REPO,
-				env: {
-					PATH: process.env.PATH ?? "",
-					HOME: home,
-					HOBO_HOME: home,
-					NODE_NO_WARNINGS: "1",
-					...env,
-				},
+				env: { ...childEnv, ...env },
 				stdio: ["ignore", "pipe", "pipe"],
 			},
 		);
@@ -148,22 +144,22 @@ describe("topology files (parse once with the generated schemas)", () => {
 		expect(box?.management).toBe(CampManagement.MANAGED);
 	});
 
-	it.each([
-		undefined,
-		" \t",
-	])("refuses an undeclared environment on a Camp and on a nested Yard Camp (%j)", (envType) => {
-		const options = { stationId: "local", source: "topology.ts" };
-		const camps = [{ ...fixture("runner-camp.json"), envType }];
-		const yard = { ...RELAY, camps: [{ kind: "camp", id: "prod", envType }] };
-		expect(parseTopologyExports({ camps }, options)).toMatchObject({
-			ok: false,
-			code: "cd-topology-invalid",
-		});
-		expect(parseTopologyExports({ default: yard }, options)).toMatchObject({
-			ok: false,
-			code: "cd-topology-invalid",
-		});
-	});
+	it.each([undefined, " \t"])(
+		"refuses an undeclared environment on a Camp and on a nested Yard Camp (%j)",
+		(envType) => {
+			const options = { stationId: "local", source: "topology.ts" };
+			const camps = [{ ...fixture("runner-camp.json"), envType }];
+			const yard = { ...RELAY, camps: [{ kind: "camp", id: "prod", envType }] };
+			expect(parseTopologyExports({ camps }, options)).toMatchObject({
+				ok: false,
+				code: "cd-topology-invalid",
+			});
+			expect(parseTopologyExports({ default: yard }, options)).toMatchObject({
+				ok: false,
+				code: "cd-topology-invalid",
+			});
+		},
+	);
 
 	it("keeps a Camp's CD identity when its physical Yard changes", () => {
 		const parsed = parseTopologyExports(
@@ -237,29 +233,27 @@ describe("topology files (parse once with the generated schemas)", () => {
 		if (!parsed.ok) expect(parsed.code).toBe("cd-topology-invalid");
 	});
 
-	it.each([
-		"",
-		" old-yard/release ",
-		"old-yard/\nrelease",
-		"x".repeat(513),
-	])("refuses an invalid stable identity: %s", (logicalId) => {
-		const parsed = parseTopologyExports(
-			{
-				camps: [
-					{
-						campId: "new-yard/release",
-						logicalId,
-						yardId: "new-yard",
-						provider: "example",
-						envType: "production",
-					},
-				],
-			},
-			{ stationId: "local", source: "bad.ts" },
-		);
-		expect(parsed.ok).toBe(false);
-		if (!parsed.ok) expect(parsed.code).toBe("cd-topology-invalid");
-	});
+	it.each(["", " old-yard/release ", "old-yard/\nrelease", "x".repeat(513)])(
+		"refuses an invalid stable identity: %s",
+		(logicalId) => {
+			const parsed = parseTopologyExports(
+				{
+					camps: [
+						{
+							campId: "new-yard/release",
+							logicalId,
+							yardId: "new-yard",
+							provider: "example",
+							envType: "production",
+						},
+					],
+				},
+				{ stationId: "local", source: "bad.ts" },
+			);
+			expect(parsed.ok).toBe(false);
+			if (!parsed.ok) expect(parsed.code).toBe("cd-topology-invalid");
+		},
+	);
 
 	it("refuses a malformed Camp record", () => {
 		const parsed = parseTopologyExports(
@@ -351,6 +345,11 @@ describe.skipIf(!existsSync(BIN))(
 	"hobo deploy resolves repo-declared Camps (built binary)",
 	{ timeout: 120_000 },
 	() => {
+		beforeAll(async () => {
+			processCache = await mkdtemp(join(tmpdir(), "cd-topology-compile-"));
+		});
+		afterAll(async () => rm(processCache, { recursive: true, force: true }));
+
 		it("camp list preserves both release Camp identities across the CLI boundary", async () => {
 			const home = await freshHome();
 			const listed = await deploy(home, [

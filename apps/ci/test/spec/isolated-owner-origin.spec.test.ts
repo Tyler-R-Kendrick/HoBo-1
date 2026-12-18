@@ -1,6 +1,6 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -24,6 +24,7 @@ import {
 } from "../../src/isolated-owner-fetch.js";
 import { OWNER_PROXY_CONNECTION_LIMIT } from "../../src/isolated-owner-origin.js";
 import { OWNER_RUN_FD, ownerRequest } from "../../src/isolated-owner-wire.js";
+import { writeLoopbackCertificate } from "../support/loopback-certificate.js";
 
 const marker = "fixture-private-origin-value";
 const address = z.object({ port: z.number().int().positive().max(65535) });
@@ -62,20 +63,23 @@ it.each([
 	`http://fixture:${marker}@127.0.0.1:8080`,
 	`http://fixture@127.0.0.1:8080`,
 	`http://:${marker}@127.0.0.1:8080`,
-])("refuses an authenticated HTTP proxy before starting a child", async (proxy) => {
-	const launch = vi.fn();
-	const send = createIsolatedOwnerFetch(
-		{ HTTPS_PROXY: proxy, NO_PROXY: "*" },
-		launch,
-	);
-	const failure = await send("https://fixture.invalid/", {
-		method: "POST",
-		body: marker,
-	}).catch((error) => error);
-	expect(failure).toBeInstanceOf(PrivateOwnerRequestError);
-	expect(String(failure)).not.toContain(marker);
-	expect(launch).not.toHaveBeenCalled();
-});
+])(
+	"refuses an authenticated HTTP proxy before starting a child",
+	async (proxy) => {
+		const launch = vi.fn();
+		const send = createIsolatedOwnerFetch(
+			{ HTTPS_PROXY: proxy, NO_PROXY: "*" },
+			launch,
+		);
+		const failure = await send("https://fixture.invalid/", {
+			method: "POST",
+			body: marker,
+		}).catch((error) => error);
+		expect(failure).toBeInstanceOf(PrivateOwnerRequestError);
+		expect(String(failure)).not.toContain(marker);
+		expect(launch).not.toHaveBeenCalled();
+	},
+);
 
 it("revalidates proxy credentials in the child before connecting", async () => {
 	let connects = 0;
@@ -214,30 +218,7 @@ it("keeps opted-in loopback HTTP redirects on their original origin", async () =
 
 it("contains credentials across redirects and permits same-origin HTTPS", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "hobo-owner-origin-"));
-	const key = join(dir, "key.pem");
-	const cert = join(dir, "cert.pem");
-	execFileSync(
-		"openssl",
-		[
-			"req",
-			"-x509",
-			"-newkey",
-			"rsa:2048",
-			"-nodes",
-			"-days",
-			"1",
-			"-subj",
-			"/CN=localhost",
-			"-addext",
-			"subjectAltName=IP:127.0.0.1",
-			"-keyout",
-			key,
-			"-out",
-			cert,
-		],
-		{ stdio: "ignore" },
-	);
-	const tls = { key: readFileSync(key), cert: readFileSync(cert) };
+	const { cert, tls } = await writeLoopbackCertificate(dir);
 	let crossOriginRequests = 0;
 	let plaintextRequests = 0;
 	const crossOrigin = createHttpsServer(tls, (_request, response) => {

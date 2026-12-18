@@ -49,7 +49,7 @@ it("HOB-23: a job name with quotes, pipes and regex characters never makes the m
 			"bash",
 			[
 				"-c",
-				`node --import tsx scripts/ci/pick-job.mts pick --matcher local --now-ms ${NOW} < "$1"`,
+				`node scripts/ci/pick-job.mts pick --matcher local --now-ms ${NOW} < "$1"`,
 				"bash",
 				file,
 			],

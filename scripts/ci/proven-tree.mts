@@ -21,10 +21,19 @@ const DESCENDANT_IDENTITY = {
 };
 
 export function provenTreeBase(
-	input: Readonly<{ proven: string; tree: string; base: string; git: Git }>,
+	input: Readonly<{
+		proven: string;
+		tree: string;
+		base: string;
+		git: Git;
+		verifyOnly?: boolean;
+	}>,
 ): ProvenTreeBase {
 	const { proven, tree, base, git } = input;
-	const fallBack = (reason: string): ProvenTreeBase => ({ base, reason });
+	const fallBack = (reason: string): ProvenTreeBase => ({
+		base: input.verifyOnly ? "" : base,
+		reason,
+	});
 	if (!SHA.test(proven) || !SHA.test(tree))
 		return fallBack("no proven tree was named");
 	if (!SHA.test(base)) return fallBack("the merge group base is not known");
@@ -38,6 +47,23 @@ export function provenTreeBase(
 		return fallBack("the proven commit's tree is not the recorded tree");
 	if (git(["merge-base", "--is-ancestor", `${proven}^1`, base]) === undefined)
 		return fallBack("the proven commit's base is not in the merge group base");
+	if (input.verifyOnly) {
+		const changed = (from: string) =>
+			git(["diff", "--name-only", "--no-renames", "-z", from, "HEAD"]);
+		const groupDelta = changed(base);
+		const provenDelta = changed(proven);
+		if (groupDelta === undefined || provenDelta === undefined)
+			return fallBack("the group and proven tree deltas could not be compared");
+		const groupPaths = new Set(groupDelta.split("\0").filter(Boolean));
+		if (
+			provenDelta
+				.split("\0")
+				.filter(Boolean)
+				.some((path) => !groupPaths.has(path))
+		)
+			return fallBack("the proven tree would widen the merge group diff");
+		return { base: proven, reason: "verified without changing the checkout" };
+	}
 	const headTree = git(["rev-parse", "HEAD^{tree}"]);
 	const head = git(["rev-parse", "HEAD"]);
 	if (headTree === undefined || head === undefined)
@@ -97,6 +123,7 @@ export function main(argv: readonly string[], git: Git = runGit): string {
 		tree: argument(argv, "tree"),
 		base: argument(argv, "base"),
 		git,
+		verifyOnly: argv.includes("--verify-only"),
 	});
 	console.error(`proven-tree base ${chosen.base || "none"}: ${chosen.reason}`);
 	return chosen.base;

@@ -12,7 +12,7 @@ const repoRoot = path.resolve(skillRoot, "../../..");
 const reviewLoop = path.join(skillRoot, "workflows/cross-agent/review-loop.mts");
 
 function runRl(root: string, args: string[]) {
-  const result = spawnSync(process.execPath, ["--import", "tsx", reviewLoop, "--root", root, ...args], { cwd: repoRoot, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [reviewLoop, "--root", root, ...args], { cwd: repoRoot, encoding: "utf8" });
   return { code: result.status, json: result.stdout ? JSON.parse(result.stdout) : {}, stdout: result.stdout + result.stderr };
 }
 

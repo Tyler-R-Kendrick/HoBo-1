@@ -11,9 +11,9 @@ const temporaryRoots: string[] = [];
 
 afterEach(async () => {
 	await Promise.all(
-		temporaryRoots.splice(0).map((root) =>
-			rm(root, { recursive: true, force: true }),
-		),
+		temporaryRoots
+			.splice(0)
+			.map((root) => rm(root, { recursive: true, force: true })),
 	);
 });
 
@@ -30,7 +30,11 @@ describe("browser WIT runtime cache", () => {
 			const sourceDigest = digest(new TextEncoder().encode("guest source"));
 			const buildDigest = digest(new TextEncoder().encode("build inputs"));
 			const componentDigest = digest(new Uint8Array([0, 97, 115, 109]));
-			const toolchain = { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" };
+			const toolchain = {
+				jco: "1.24.3",
+				componentizeJs: "0.21.0",
+				esbuild: "0.25.0",
+			};
 			await Promise.all(
 				Object.entries(assets).map(([name, bytes]) =>
 					writeFile(path.join(root, name), bytes),
@@ -48,18 +52,34 @@ describe("browser WIT runtime cache", () => {
 					toolchain,
 					assets: Object.keys(assets),
 					assetDigests: Object.fromEntries(
-						Object.entries(assets).map(([name, bytes]) => [name, digest(bytes)]),
+						Object.entries(assets).map(([name, bytes]) => [
+							name,
+							digest(bytes),
+						]),
 					),
 				}),
 			);
 
-			expect(await reuseVerifiedRuntime(root, { sourceDigest, buildDigest, toolchain })).toBe(
-				componentDigest,
-			);
+			expect(
+				await reuseVerifiedRuntime(root, {
+					sourceDigest,
+					buildDigest,
+					toolchain,
+				}),
+			).toBe(componentDigest);
 			const original = await readFile(path.join(root, tamperedAsset));
-			await writeFile(path.join(root, tamperedAsset), Buffer.concat([original, Buffer.from([0])]));
+			await writeFile(
+				path.join(root, tamperedAsset),
+				Buffer.concat([original, Buffer.from([0])]),
+			);
 
-			expect(await reuseVerifiedRuntime(root, { sourceDigest, buildDigest, toolchain })).toBeNull();
+			expect(
+				await reuseVerifiedRuntime(root, {
+					sourceDigest,
+					buildDigest,
+					toolchain,
+				}),
+			).toBeNull();
 		},
 	);
 
@@ -70,7 +90,11 @@ describe("browser WIT runtime cache", () => {
 		const station = new TextEncoder().encode("export const ready = true;");
 		const sourceDigest = digest(new TextEncoder().encode("guest source"));
 		const buildDigest = digest(new TextEncoder().encode("wit A"));
-		const toolchain = { jco: "1.24.3", componentizeJs: "0.21.0", esbuild: "0.25.0" };
+		const toolchain = {
+			jco: "1.24.3",
+			componentizeJs: "0.21.0",
+			esbuild: "0.25.0",
+		};
 		await writeFile(path.join(root, "station.js"), station);
 		await writeFile(
 			path.join(root, "manifest.json"),

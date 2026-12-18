@@ -1,0 +1,29 @@
+{
+	"consumer": {
+		"name": "@hobo/cli"
+	},
+	"provider": {
+		"name": "@hobo-labs/core"
+	},
+	"interactions": [
+		{
+			"description": "Load the root entry point",
+			"request": {
+				"method": "GET",
+				"path": "@hobo-labs/core"
+			},
+			"response": {
+				"status": 200,
+				"body": {
+					"package_name": "@hobo-labs/core",
+					"symbol": "createContainer"
+				}
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "2.0.0"
+		}
+	}
+}

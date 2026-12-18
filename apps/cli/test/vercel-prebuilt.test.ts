@@ -1,3 +1,12 @@
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type {
 	VercelClient,
 	VercelProjectDeployment,
@@ -340,6 +349,41 @@ describe("the CLI's environment", () => {
 });
 
 describe("the staging checkout's Vercel output", () => {
+	it("is staged by one delivery at a time, so a concurrent one cannot remove the bundle mid-build", async () => {
+		const checkout = mkdtempSync(path.join(tmpdir(), "hobo-stage-"));
+		mkdirSync(path.join(checkout, "deploy"));
+		const file = path.join(checkout, "deploy", "secret-store.binding.json");
+		const built: string[] = [];
+		const stage = (text: string) => {
+			const run: VercelBuildRunner = async (args) => {
+				if (args[0] === "build") {
+					await new Promise((resolve) => setTimeout(resolve, 20));
+					built.push(existsSync(file) ? readFileSync(file, "utf8") : "missing");
+				}
+				return { code: 0, stdout: "", stderr: "" };
+			};
+			return stageVercelBuild({
+				run,
+				client: fakeClient({ deployments: [staged()] }).client,
+				project: "hobo-ci",
+				cwd: checkout,
+				head: SHA,
+				freightId: FREIGHT,
+				sha: SHA,
+				emit: () => {},
+				bundle: { file, text },
+				removeOutput: () => {},
+			});
+		};
+		try {
+			await Promise.all([stage("first"), stage("second")]);
+			expect(built.sort()).toEqual(["first", "second"]);
+			expect(existsSync(file)).toBe(false);
+		} finally {
+			rmSync(checkout, { recursive: true, force: true });
+		}
+	});
+
 	it("is removed before and after staging, whatever the outcome", async () => {
 		for (const exitCodes of [{}, { build: 1 }]) {
 			const removed: string[] = [];

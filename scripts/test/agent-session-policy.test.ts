@@ -8,16 +8,17 @@ import { fileURLToPath } from "node:url";
 
 import { secretPolicyRefusal } from "../agent/secret-policy.mts";
 import {
+	bannedToolchainIn,
 	broadTestSweepIn,
 	broadTestSweepRefusal,
 	gitLedger,
-	MAX_OPEN_PULL_REQUESTS_PER_SESSION,
 	OWNER_SUBMISSION_REFUSAL,
 	PULL_REQUEST_LEDGER,
 	type PullRequestRecord,
 	type SessionContext,
 	sessionPolicyRefusal,
 	stopsOwnerSubmissionHolder,
+	TOOLCHAIN_REFUSALS,
 	workstreamOf,
 } from "../agent/session-policy.mts";
 
@@ -83,7 +84,7 @@ describe("refusing to stop the process that holds an owner submission", () => {
 			"pkill -9 -f apps/cli/src/bin/hobo-mcp.ts",
 			"killall node",
 			"pkill node",
-			"sudo pkill -f tsx",
+			"sudo pkill -f node",
 			"kill $(pgrep -f hobo-mcp)",
 			"pgrep -f hobo-mcp | xargs kill -9",
 			"git status && pkill -f mcp-owner-page",
@@ -118,7 +119,7 @@ describe("refusing to stop the process that holds an owner submission", () => {
 	});
 });
 
-describe("refusing pull requests beyond one per workstream", () => {
+describe("recording pull requests without a session limit", () => {
 	it("names a session by its branch without the last suffix", () => {
 		assert.equal(
 			workstreamOf("claude/kind-ritchie-pcw0jk-grounding"),
@@ -131,7 +132,7 @@ describe("refusing pull requests beyond one per workstream", () => {
 		assert.equal(workstreamOf("main"), "main");
 	});
 
-	it(`allows ${MAX_OPEN_PULL_REQUESTS_PER_SESSION} open pull requests per session and refuses the next`, () => {
+	it("records every MCP pull request in a multi-layer stack", () => {
 		const context = memoryContext();
 		const heads = ["grounding", "ci", "docs", "hooks"].map(
 			(suffix) => `claude/kind-ritchie-pcw0jk-${suffix}`,
@@ -144,14 +145,17 @@ describe("refusing pull requests beyond one per workstream", () => {
 				() => context,
 			),
 		);
-		assert.deepEqual(answers.slice(0, 3), [undefined, undefined, undefined]);
-		assert.match(answers[3] ?? "", /one PR per workstream/u);
-		assert.match(answers[3] ?? "", /CLAUDE\.md/u);
-		assert.match(answers[3] ?? "", /kind-ritchie-pcw0jk-grounding/u);
-		assert.equal(context.records.length, 3);
+		assert.deepEqual(
+			answers,
+			heads.map(() => undefined),
+		);
+		assert.deepEqual(
+			context.records.map((record) => record.head),
+			heads,
+		);
 	});
 
-	it("refuses gh pr create and gh api pulls POST once the session is full", () => {
+	it("allows gh pr create and gh api pulls POST beyond three layers", () => {
 		const context = memoryContext("claude/kind-ritchie-pcw0jk-fourth");
 		for (const suffix of ["a", "b", "c"])
 			context.records.push({
@@ -165,11 +169,8 @@ describe("refusing pull requests beyond one per workstream", () => {
 			"gh api repos/o/r/pulls -f title=t -f head=claude/kind-ritchie-pcw0jk-seventh -f base=main",
 			"gh api --method POST /repos/o/r/pulls --field=head=claude/kind-ritchie-pcw0jk-eighth",
 		])
-			assert.match(
-				bash(command, context) ?? "",
-				/one PR per workstream/u,
-				command,
-			);
+			assert.equal(bash(command, context), undefined, command);
+		assert.equal(context.records.length, 8);
 	});
 
 	it("allows reading pull requests, other sessions, and the same head again", () => {
@@ -193,7 +194,7 @@ describe("refusing pull requests beyond one per workstream", () => {
 		const repo = mkdtempSync(join(tmpdir(), "hobo-session-policy-"));
 		scratch.push(repo);
 		git(repo, ["init", "--quiet", "--initial-branch=main"]);
-		for (const suffix of ["a", "b", "c", "d"]) {
+		for (const suffix of ["a", "b", "c", "d", "e"]) {
 			const result = spawnSync(
 				process.execPath,
 				["--experimental-strip-types", hook, "--format=claude"],
@@ -208,7 +209,7 @@ describe("refusing pull requests beyond one per workstream", () => {
 					}),
 				},
 			);
-			assert.equal(result.status, suffix === "d" ? 2 : 0, result.stderr);
+			assert.equal(result.status, 0, result.stderr);
 		}
 		const kill = spawnSync(
 			process.execPath,
@@ -313,18 +314,18 @@ describe("refusing broad full-repo test sweeps by default", () => {
 		for (const command of [
 			"pnpm --filter @hobo/ci-core test",
 			"pnpm --filter @hobo/iac-alchemy exec vitest run test/ci-fleet-domain.test.ts",
-			"pnpm --prefix packages/ci/core test",
-			"pnpm -C packages/ci/core test",
-			"pnpm exec turbo run test --filter=./packages/ci/core",
+			"pnpm --prefix packages/internal/ci/core test",
+			"pnpm -C packages/internal/ci/core test",
+			"pnpm exec turbo run test --filter=./packages/internal/ci/core",
 			"pnpm exec turbo run test --affected",
 			"pnpm run test:changed",
 			"pnpm run test:affected",
-			"pnpm run test:file packages/providers/iac/alchemy/test/ci-fleet-domain.test.ts",
+			"pnpm run test:file packages/internal/providers/iac/alchemy/test/ci-fleet-domain.test.ts",
 			"pnpm run test:name 'fleet'",
 			"pnpm run agent:check -- --staged",
 			"pnpm exec vitest run test/relevant-check-policy.test.ts",
 			"vitest run -t 'broad'",
-			"node --import tsx --test scripts/test/agent-session-policy.test.ts",
+			"node --test scripts/test/agent-session-policy.test.ts",
 			"HOBO_ALLOW_BROAD_TESTS=1 pnpm run test:all",
 			"rg 'test:unit' AGENTS.md",
 			"git commit -m 'stop running pnpm test:all'",
@@ -364,6 +365,52 @@ describe("refusing broad full-repo test sweeps by default", () => {
 				assert.equal(result.status, 2);
 				assert.match(result.stderr, /Refusing broad test sweep/u);
 			}
+		}
+	});
+});
+
+describe("refusing toolchains HoBo replaced", () => {
+	it("refuses running TypeScript through tsx and Cloudflare through wrangler", () => {
+		for (const [command, banned] of [
+			["tsx scripts/ci/route-runner.mts", "tsx"],
+			["npx tsx scripts/ci/route-runner.mts", "tsx"],
+			["pnpm --filter @hobo/cli exec tsx src/main.ts", "tsx"],
+			["pnpm dlx tsx a.ts", "tsx"],
+			["node --import tsx --test scripts/test/a.test.ts", "tsx"],
+			["node --import=tsx a.ts", "tsx"],
+			["node -r tsx/cjs a.ts", "tsx"],
+			["NODE_OPTIONS=--import=tsx node a.ts", "tsx"],
+			['NODE_OPTIONS="--import tsx" node a.ts', "tsx"],
+			["mise exec -- tsx a.ts", "tsx"],
+			["cd apps/cli && node --import tsx a.ts", "tsx"],
+			["wrangler deploy", "wrangler"],
+			["npx wrangler dev", "wrangler"],
+			["pnpm exec wrangler deploy", "wrangler"],
+		] as const) {
+			assert.equal(bannedToolchainIn(command), banned, command);
+			assert.equal(
+				bash(command, memoryContext()),
+				TOOLCHAIN_REFUSALS[banned],
+				command,
+			);
+		}
+	});
+
+	it("allows native type stripping, searches, .tsx files and heredoc text", () => {
+		for (const command of [
+			"node --experimental-strip-types --test scripts/test/a.test.ts",
+			"rg -- '--import tsx' package.json",
+			"grep -E 'jsx|tsx|wrangler' docs/a.md",
+			'git log --grep="a|tsx"',
+			"git grep -n wrangler",
+			"pnpm --filter @hobo/ui exec vitest run src/view.tsx",
+			"echo done | grep wrangler",
+			"cf deploy",
+			"pnpm run test:scripts",
+			"cat > note.md <<'EOF'\nnever run tsx a.ts\nEOF",
+		]) {
+			assert.equal(bannedToolchainIn(command), undefined, command);
+			assert.equal(bash(command, memoryContext()), undefined, command);
 		}
 	});
 });

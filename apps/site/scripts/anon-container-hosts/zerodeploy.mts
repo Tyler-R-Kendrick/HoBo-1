@@ -1,12 +1,12 @@
-import { type JsonObject } from "../../src/lib/json-inspect.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { JsonObject } from "../../src/lib/json-inspect.js";
 
 import {
-	AnonContainerHostError,
 	type AnonContainerDeployInput,
+	AnonContainerHostError,
 	type AnonContainerHostResult,
 } from "./types.mts";
 
@@ -85,8 +85,7 @@ export async function provisionZerodeployDrop(
 	try {
 		// SAFETY: assertion required at this I/O boundary.
 		parsed = JSON.parse(text) as JsonObject;
-	} catch {
-	}
+	} catch {}
 	if (!response.ok) {
 		throw new AnonContainerHostError(
 			"zerodeploy",
@@ -96,10 +95,14 @@ export async function provisionZerodeployDrop(
 	}
 	// SAFETY: nested `data` object is a JSON bag from the Drop response.
 	const data =
-		parsed.data && Object.prototype.toString.call(parsed.data) === "[object Object]"
+		parsed.data &&
+		Object.prototype.toString.call(parsed.data) === "[object Object]"
 			? (parsed.data as JsonObject)
 			: parsed;
-	const url = Object.prototype.toString.call(data.url) === "[object String]" ? data.url : "";
+	const url =
+		Object.prototype.toString.call(data.url) === "[object String]"
+			? data.url
+			: "";
 	if (!url) {
 		throw new AnonContainerHostError(
 			"zerodeploy",
@@ -107,7 +110,9 @@ export async function provisionZerodeployDrop(
 		);
 	}
 	const claimToken =
-		Object.prototype.toString.call(data.claim_token) === "[object String]" ? data.claim_token : "";
+		Object.prototype.toString.call(data.claim_token) === "[object String]"
+			? data.claim_token
+			: "";
 	// SAFETY: assertion required at this I/O boundary.
 	const next = (parsed.next_steps ?? data.next_steps) as
 		| { claim?: { url?: string } }
@@ -117,12 +122,15 @@ export async function provisionZerodeployDrop(
 		host: "zerodeploy",
 		url,
 		claimUrl:
-			(Object.prototype.toString.call(next?.claim?.url) === "[object String]" && next.claim.url) ||
+			(Object.prototype.toString.call(next?.claim?.url) === "[object String]" &&
+				next.claim.url) ||
 			(claimToken
 				? `https://dashboard.zerodeploy.dev/drop-claim?token=${claimToken}`
 				: undefined),
 		expiresAt:
-			Object.prototype.toString.call(data.expires_at) === "[object String]" ? data.expires_at : undefined,
+			Object.prototype.toString.call(data.expires_at) === "[object String]"
+				? data.expires_at
+				: undefined,
 		kind: "node-source",
 		anonymous: true,
 		temporary: true,

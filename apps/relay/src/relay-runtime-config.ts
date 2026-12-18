@@ -1,18 +1,3 @@
-/**
- * The hosted relay's runtime configuration, loaded from the config service
- * (ADR-0179, phase 3). Not wired into `entry.ts` yet: a later phase does that.
- *
- * - `infisical`: the relay signs in to Infisical with its Vercel OIDC token
- *   (OIDC Auth, no secret zero) and lists one folder: the config document
- *   (`HOBO_CI_CONFIG_JSON`) and every secret arrive in one request.
- * - `env`: the same keys from the process environment, for local runs and
- *   tests. Both give the same `RelayRuntimeConfig`.
- *
- * Parse, don't validate: the entries cross `parseRelayRuntimeConfig` once and
- * become the derived `RelayRuntimeConfig`; the loader keeps it in memory for a
- * TTL, and a failed refresh keeps the last good copy.
- */
-
 import { readFileSync } from "node:fs";
 import {
 	createInfisicalClient,
@@ -20,112 +5,34 @@ import {
 	type JwtSource,
 	oidcAuth,
 	type ParsedInfisicalBinding,
-	parseInfisicalBinding,
 } from "@hobo/secrets-infisical";
 import { getVercelOidcToken } from "@vercel/oidc";
-import { z } from "zod";
 import {
-	RELAY_DERIVED_KEYS,
-	withDerivedRelayKeys,
-} from "./relay-derived-keys.js";
+	type BitwardenBinding,
+	parseBitwardenBinding,
+} from "./bitwarden-binding.js";
+import { bitwardenSource, type WorkloadJwt } from "./bitwarden-runtime.js";
 import {
-	RELAY_RUNTIME_CONFIG_KEYS,
-	RelayRuntimeConfigSchema,
-} from "./relay-runtime-config-schema.js";
+	BUNDLED_STORE_BINDING_FILE,
+	type BundledStoreCoordinates,
+	parseBundledStoreCoordinates,
+	parseRelayRuntimeConfig,
+	type RelayRuntimeConfig,
+	RelayRuntimeConfigError,
+} from "./preflight.js";
+import { RELAY_RUNTIME_CONFIG_KEYS } from "./relay-runtime-config-schema.js";
 
-declare const relayConfigBrand: unique symbol;
-
-// domain-view: the parsed, branded form of RelayRuntimeConfig in
-// data-models/relay_runtime_config.proto, keyed by its JSON names (the
-// environment variable names the relay's composition reads).
-export type RelayRuntimeConfig = Readonly<
-	z.infer<typeof RelayRuntimeConfigSchema>
-> & { readonly [relayConfigBrand]: "RelayRuntimeConfig" };
-
-export type RelayConfigGaps = Readonly<{
-	missing: readonly string[];
-	invalid: readonly string[];
-}>;
-
-/** Raised when entries do not form a valid configuration. Names keys, never values. */
-export class RelayRuntimeConfigError extends Error {
-	readonly keys: readonly string[];
-	readonly gaps: RelayConfigGaps | undefined;
-	constructor(
-		message: string,
-		keys: readonly string[] = [],
-		gaps?: RelayConfigGaps,
-	) {
-		super(keys.length ? `${message}: ${keys.join(", ")}` : message);
-		this.name = "RelayRuntimeConfigError";
-		this.keys = Object.freeze([...keys]);
-		this.gaps =
-			gaps === undefined
-				? undefined
-				: Object.freeze({
-						missing: Object.freeze([...gaps.missing]),
-						invalid: Object.freeze([...gaps.invalid]),
-					});
-	}
-}
-
-const KNOWN = new Set(RELAY_RUNTIME_CONFIG_KEYS);
-const DERIVED: ReadonlySet<string> = new Set(RELAY_DERIVED_KEYS);
-
-function configGaps(
-	keys: readonly string[],
-	present: Readonly<Record<string, string>>,
-): RelayConfigGaps {
-	const named = keys.filter((key) => KNOWN.has(key));
-	return {
-		missing: named.filter(
-			(key) => !Object.hasOwn(present, key) && !DERIVED.has(key),
-		),
-		invalid: named.filter((key) => Object.hasOwn(present, key)),
-	};
-}
-
-export function parseRelayRuntimeConfig(
-	entries: Readonly<Record<string, string>>,
-): RelayRuntimeConfig {
-	// An empty entry reads as unset, as an empty environment variable does.
-	const present = Object.fromEntries(
-		Object.entries(entries).filter(([, value]) => value !== ""),
-	);
-	const unknown = Object.keys(present).filter((key) => !KNOWN.has(key));
-	if (unknown.length)
-		throw new RelayRuntimeConfigError(
-			"the config service holds entries the relay does not use",
-			unknown.sort(),
-		);
-	// The session key, the Sandbox proxy token key and CRON_SECRET are derived
-	// from the App private key unless the store holds them
-	// (relay-derived-keys.ts).
-	const parsed = RelayRuntimeConfigSchema.safeParse(
-		withDerivedRelayKeys(present),
-	);
-	if (!parsed.success) {
-		// Zod's issues can quote input; report the keys only.
-		const keys = [
-			...new Set(
-				parsed.error.issues.map((issue) =>
-					issue.path.length ? String(issue.path[0]) : "(document)",
-				),
-			),
-		].sort();
-		throw new RelayRuntimeConfigError(
-			"invalid relay configuration",
-			keys,
-			configGaps(keys, present),
-		);
-	}
-	// SAFETY: the schema above accepted exactly these entries.
-	return Object.freeze(parsed.data) as RelayRuntimeConfig;
-}
-
+export {
+	type BundledStoreCoordinates,
+	parseBundledStoreCoordinates,
+	parseRelayRuntimeConfig,
+	type RelayConfigGaps,
+	type RelayRuntimeConfig,
+	RelayRuntimeConfigError,
+} from "./preflight.js";
 /** Where the relay's entries come from. `read` returns every entry, values included. */
 export type RelayConfigSource = Readonly<{
-	kind: "infisical" | "env";
+	kind: "infisical" | "env" | "bitwarden-oidc";
 	read(): Promise<Readonly<Record<string, string>>>;
 	binding?: ParsedInfisicalBinding;
 }>;
@@ -170,75 +77,29 @@ export function infisicalRelayConfigSource(
  */
 export const vercelOidcJwtSource: JwtSource = () => getVercelOidcToken();
 
-const BUNDLED_STORE_BINDING_FILE = "deploy/secret-store.binding.json";
-
 // public-contract: the store coordinates HoBo bundles into the production build from the owner's store session; never committed.
 export const BUNDLED_STORE_BINDING_URL = new URL(
 	`../${BUNDLED_STORE_BINDING_FILE}`,
 	import.meta.url,
 );
 
-const BundledBindingSchema = z
-	.object({
-		kind: z.string(),
-		endpoint: z.string(),
-		projectId: z.string(),
-		environment: z.string(),
-		secretPath: z.string(),
-		relayIdentityId: z.string(),
-	})
-	.passthrough();
-
-export type BundledStoreCoordinates = Readonly<{
-	binding: ParsedInfisicalBinding;
-	identityId: string;
-}>;
-
-export function parseBundledStoreCoordinates(
-	text: string,
-): BundledStoreCoordinates | undefined {
-	let json: unknown;
-	try {
-		json = JSON.parse(text);
-	} catch {
-		throw new RelayRuntimeConfigError("invalid bundled store binding");
-	}
-	const record = BundledBindingSchema.safeParse(json);
-	if (!record.success)
-		throw new RelayRuntimeConfigError("invalid bundled store binding", [
-			BUNDLED_STORE_BINDING_FILE,
-		]);
-	if (
-		record.data.kind !== "infisical-cloud-attach" &&
-		record.data.kind !== "infisical-self-hosted"
-	)
-		return undefined;
-	try {
-		const binding = parseInfisicalBinding({
-			siteUrl: record.data.endpoint,
-			projectId: record.data.projectId,
-			environment: record.data.environment,
-			secretPath: record.data.secretPath,
-		});
-		const identityId = record.data.relayIdentityId;
-		// Validated by the same parser OIDC Auth uses; throws on a bad id.
-		oidcAuth({ identityId, jwt: vercelOidcJwtSource });
-		return Object.freeze({ binding, identityId });
-	} catch {
-		throw new RelayRuntimeConfigError("invalid bundled store binding", [
-			BUNDLED_STORE_BINDING_FILE,
-		]);
-	}
-}
-
-function readBundledStoreCoordinates(): BundledStoreCoordinates | undefined {
+function readBundledStoreCoordinates():
+	| BundledStoreCoordinates
+	| BitwardenBinding
+	| undefined {
 	let text: string;
 	try {
 		text = readFileSync(BUNDLED_STORE_BINDING_URL, "utf8");
 	} catch {
 		return undefined;
 	}
-	return parseBundledStoreCoordinates(text);
+	try {
+		return parseBitwardenBinding(text) ?? parseBundledStoreCoordinates(text);
+	} catch {
+		throw new RelayRuntimeConfigError("invalid bundled store binding", [
+			BUNDLED_STORE_BINDING_FILE,
+		]);
+	}
 }
 
 function bundledRelayConfigSource(
@@ -265,20 +126,39 @@ export function relayConfigSourceFromEnv(
 	options: Readonly<{
 		jwt?: JwtSource;
 		fetch?: typeof fetch;
-		bundled?: () => BundledStoreCoordinates | undefined;
+		workloadJwt?: WorkloadJwt;
+		bundled?: () => BundledStoreCoordinates | BitwardenBinding | undefined;
 	}> = {},
 ): RelayConfigSource {
 	const declared = env.HOBO_CI_CONFIG_SERVICE;
-	if (declared === "env") return envRelayConfigSource(env);
+	const hosted =
+		env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
+	const bundled =
+		hosted || declared === "infisical" || declared === "bitwarden-oidc"
+			? (options.bundled ?? readBundledStoreCoordinates)()
+			: undefined;
+	if (bundled && "kind" in bundled) {
+		if (
+			(declared !== undefined && declared !== "bitwarden-oidc") ||
+			env.VERCEL_ENV !== bundled.environment ||
+			(env.VERCEL_PROJECT_ID !== undefined &&
+				env.VERCEL_PROJECT_ID !== bundled.vercelProjectId)
+		)
+			throw new RelayRuntimeConfigError(
+				"Workload binding does not match this deployment",
+			);
+		return bitwardenSource(bundled, options);
+	}
+	if (declared === "env" && env.VERCEL_ENV !== "production")
+		return envRelayConfigSource(env);
 	if (declared !== undefined && declared !== "infisical")
-		throw new RelayRuntimeConfigError("unknown config service", [
-			"HOBO_CI_CONFIG_SERVICE",
-		]);
+		throw new RelayRuntimeConfigError(
+			"unsupported config service for this environment",
+			["HOBO_CI_CONFIG_SERVICE"],
+		);
 	if (declared === undefined && env.VERCEL_ENV !== "production")
 		return envRelayConfigSource(env);
-	const bundled = (options.bundled ?? readBundledStoreCoordinates)();
 	if (bundled !== undefined) return bundledRelayConfigSource(bundled, options);
-	if (declared === undefined) return envRelayConfigSource(env);
 	throw new RelayRuntimeConfigError(
 		"no store binding is bundled with this deployment; HoBo bundles it into a prebuilt build from the owner's store session",
 		[BUNDLED_STORE_BINDING_FILE],
@@ -306,6 +186,7 @@ export function createRelayRuntimeConfigLoader(
 		onRefreshFailed?: (error: Error) => void;
 	}>,
 ): RelayRuntimeConfigLoader {
+	const scoped = options.source.kind === "bitwarden-oidc";
 	const ttlMs = options.ttlMs ?? 60_000;
 	const now = options.now ?? Date.now;
 	let cached: { config: RelayRuntimeConfig; readAt: number } | undefined;
@@ -315,7 +196,7 @@ export function createRelayRuntimeConfigLoader(
 		const readAt = now();
 		try {
 			const config = parseRelayRuntimeConfig(await options.source.read());
-			cached = { config, readAt };
+			if (!scoped) cached = { config, readAt };
 			return config;
 		} catch (error) {
 			if (!cached) throw error;

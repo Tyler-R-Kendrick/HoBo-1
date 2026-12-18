@@ -1,0 +1,70 @@
+{
+	"name": "@hobo/testing-conformance",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./runtime-port": {
+			"types": "./dist/suites/runtime-port/index.d.ts",
+			"default": "./dist/suites/runtime-port/index.js"
+		},
+		"./component-host": {
+			"types": "./dist/suites/component-host/index.d.ts",
+			"default": "./dist/suites/component-host/index.js"
+		},
+		"./anonymous": {
+			"types": "./dist/suites/anonymous/index.d.ts",
+			"default": "./dist/suites/anonymous/index.js"
+		},
+		"./live": {
+			"types": "./dist/live/index.d.ts",
+			"default": "./dist/live/index.js"
+		},
+		"./provider-lifecycle": {
+			"types": "./dist/provider-lifecycle.d.ts",
+			"default": "./dist/provider-lifecycle.js"
+		}
+	},
+	"bin": {
+		"hobo-conformance-live": "./dist/live/cli.js"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/claims": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/manifest-trust": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/cloud-kafka": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*",
+		"@hobo/redaction-test-harness": "workspace:*",
+		"@hobo/runtime-dapr": "workspace:*",
+		"@types/node": "^22.15.3"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"build-corpus": "node --import ../../../../scripts/lib/ts-loader.mts src/corpus/record.ts",
+		"conformance:live": "node --import ../../../../scripts/lib/ts-loader.mts src/live/cli.ts",
+		"test": "vitest run",
+		"test:deep": "vitest run --config vitest.deep.config.ts",
+		"test:contract:consumer": "vitest run contracts/consumer"
+	}
+}

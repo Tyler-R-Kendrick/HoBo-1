@@ -1,8 +1,8 @@
-import type { BrowserRuntimeDescriptor } from "./guest-source.js";
 import {
-	parseBrowserRuntimeManifest,
 	type BrowserRuntimeManifest,
+	parseBrowserRuntimeManifest,
 } from "../runtime-manifest.js";
+import type { BrowserRuntimeDescriptor } from "./guest-source.js";
 
 export { parseBrowserRuntimeManifest } from "../runtime-manifest.js";
 
@@ -16,6 +16,7 @@ export interface BrowserWitStationHost {
 }
 
 export interface BrowserWitStationInput {
+	readonly expectedSourceDigest?: string;
 	readonly assetBaseUrl: string;
 	readonly exampleId: string;
 	readonly title: string;
@@ -23,6 +24,7 @@ export interface BrowserWitStationInput {
 	readonly stationId: string;
 	readonly targetLabel: string;
 	readonly runtime: BrowserRuntimeDescriptor;
+	readonly restored?: readonly { text: string; completed: boolean }[];
 }
 
 export async function browserWitRuntimeAvailable(
@@ -31,10 +33,14 @@ export async function browserWitRuntimeAvailable(
 ): Promise<boolean> {
 	const manifestUrl = new URL(
 		`${assetBaseUrl.replace(/\/$/u, "")}/manifest.json`,
-		globalThis.document === undefined ? "https://example.invalid/" : document.baseURI,
+		globalThis.document === undefined
+			? "https://example.invalid/"
+			: document.baseURI,
 	);
 	try {
-		const response = await fetchImpl(manifestUrl, { credentials: "same-origin" });
+		const response = await fetchImpl(manifestUrl, {
+			credentials: "same-origin",
+		});
 		return response.ok;
 	} catch {
 		return false;
@@ -48,13 +54,22 @@ export async function createBrowserWitStationHost(
 		`${input.assetBaseUrl.replace(/\/$/u, "")}/manifest.json`,
 		document.baseURI,
 	);
-	const response = await fetch(manifestUrl, { credentials: "same-origin" });
+	const response = await fetch(manifestUrl, {
+		credentials: "same-origin",
+		redirect: "error",
+		signal: AbortSignal.timeout(30000),
+	});
 	if (!response.ok) {
 		throw new Error(
 			`Browser WIT runtime manifest unavailable (${response.status})`,
 		);
 	}
 	const manifest = parseBrowserRuntimeManifest(await response.json());
+	if (
+		input.expectedSourceDigest !== undefined &&
+		manifest.sourceDigest !== input.expectedSourceDigest
+	)
+		throw new Error("Browser trial source changed");
 	const entryBytes = await fetchVerifiedAsset(
 		manifest.entryModule,
 		manifest,
@@ -92,7 +107,10 @@ export async function createBrowserWitStationHost(
 export function buildBrowserWitStationHtml(
 	input: Omit<BrowserWitStationInput, "assetBaseUrl"> & {
 		readonly entryModuleSource: string;
-		readonly wasmAssets: readonly { readonly name: string; readonly base64: string }[];
+		readonly wasmAssets: readonly {
+			readonly name: string;
+			readonly base64: string;
+		}[];
 		readonly manifest: BrowserRuntimeManifest;
 	},
 ): string {
@@ -103,6 +121,7 @@ export function buildBrowserWitStationHtml(
 		stationId: input.stationId,
 		targetLabel: input.targetLabel,
 		runtime: input.runtime,
+		restored: input.restored,
 		componentDigest: input.manifest.componentDigest,
 		entryModuleSource: input.entryModuleSource,
 		wasmAssets: input.wasmAssets,
@@ -115,56 +134,204 @@ export function buildBrowserWitStationHtml(
   <meta name="referrer" content="no-referrer">
   <title>${escapeHtml(input.title)} · ${escapeHtml(input.targetLabel)}</title>
   <style>
-    :root{color-scheme:dark;font:15px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;background:#0b1012;color:#e8eddf}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:clamp(1rem,4vw,2.5rem);background:radial-gradient(circle at top right,#20382d 0,transparent 42%),#0b1012}main{max-width:44rem;margin:auto;border:1px solid #405047;border-radius:18px;background:#111819;padding:clamp(1rem,4vw,2rem);box-shadow:0 20px 70px #0009}.top{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}.badge{border:1px solid #6ea97e;border-radius:999px;padding:.25rem .65rem;color:#a7e2b4;background:#173122}h1{font-family:ui-rounded,system-ui,sans-serif;font-size:clamp(1.4rem,6vw,2.4rem);margin:1.25rem 0 .25rem}small{color:#9eaaa3}.controls{display:flex;gap:.65rem;flex-wrap:wrap;margin:1.5rem 0}input,button{font:inherit;border-radius:9px;min-height:44px}input{flex:1;min-width:10rem;border:1px solid #526259;background:#080d0e;color:inherit;padding:.65rem .8rem}button{border:1px solid #bada88;background:#bada88;color:#132014;padding:.65rem 1rem;font-weight:700;cursor:pointer}button.secondary{background:transparent;color:#dce9d7}button:disabled{opacity:.55;cursor:wait}output{display:block;border:1px solid #35423c;border-radius:12px;background:#080d0e;padding:1rem;min-height:7rem;white-space:pre-wrap;overflow-wrap:anywhere}.error{color:#ffaaa0}.proof{margin-top:1rem;color:#84928b;font-size:.75rem;overflow-wrap:anywhere}.panels{display:grid;gap:1rem;margin:1.25rem 0}.panel{border:1px solid #35423c;border-radius:12px;padding:.85rem}.panel h2{margin:0 0 .65rem;font:700 .95rem/1.2 ui-rounded,system-ui,sans-serif}.panel .row{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem}.hidden{display:none}
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    * { box-sizing: border-box }
+    body { margin: 0; color: CanvasText; background: Canvas }
+    main { margin: auto; max-width: 38rem; padding: 1rem }
+    h1 { margin: 0 0 .8rem; font-size: 1.15rem }
+    .controls, .row { display: flex; gap: .5rem; flex-wrap: wrap }
+    input, button { font: inherit; color: inherit; border: 2px solid; border-radius: .5rem; padding: .55rem .85rem; min-height: 44px }
+    input { min-width: 7rem; flex: 1 1 45%; background: Canvas }
+    button { font-weight: 700; background: CanvasText; color: Canvas; cursor: pointer }
+    button.secondary { color: CanvasText; background: Canvas }
+    button:disabled { opacity: .6; cursor: default }
+    .controls input[type=search] { flex-basis: 100% }
+    #result.total { font-size: 2.5rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums }
+    #result :is(ol, ul) { margin: .5rem 0; padding-inline-start: 1.6rem }
+    #result ul { list-style: none; padding: 0 }
+    #result ul li { display: flex; align-items: center; justify-content: space-between; gap: .5rem }
+    #result li { padding-block: .35rem; border-top: 1px solid GrayText }
+    #result li button { font-size: .9rem; padding-inline: .55rem }
+    #result { display: block; margin-top: .9rem; overflow-wrap: anywhere; white-space: pre-wrap }
+    #result label { display: flex; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer }
+    #result input { flex: none; min-width: 0; min-height: 0; width: 1.25rem; height: 1.25rem; accent-color: CanvasText }
+    input:checked + span { text-decoration: line-through }
+    #result.greeting { font-weight: 700; font-size: 1.4rem }
+    details { margin-top: 1rem; overflow-wrap: anywhere; font-size: .85rem }
+    summary { cursor: pointer; padding: .5rem 0 }
+    pre { white-space: pre-wrap }
+    .hidden { display: none }
   </style>
 </head>
 <body>
   <main>
-    <div class="top"><span class="badge">Live · ${escapeHtml(input.targetLabel)}</span><small id="status">booting WIT component…</small></div>
     <h1 id="title"></h1>
-    <small id="station"></small>
     <div class="controls" id="controls"></div>
-    <output id="result" aria-live="polite">Starting Environment Station…</output>
-    <div class="proof" id="proof"></div>
+    <div id="result" role="status">Starting the app…</div>
+    <details>
+      <summary>Technical details</summary>
+      <div>${escapeHtml(input.targetLabel)} · <span id="status">Starting…</span></div>
+      <div id="station"></div>
+      <div id="proof"></div>
+      <pre id="response"></pre>
+    </details>
   </main>
   <script type="module">
     const config = ${config};
     const status = document.querySelector("#status");
     const controls = document.querySelector("#controls");
     const result = document.querySelector("#result");
-    document.querySelector("#title").textContent = config.title;
+    document.querySelector("#title").textContent = config.ui === "todos" ? "My to-do list" : config.title;
     document.querySelector("#station").textContent = config.stationId;
     document.querySelector("#proof").textContent = "verified WIT runtime · component provenance " + config.componentDigest;
 
     function route(action) {
       return config.runtime.routes.find((candidate) => candidate.action === action);
     }
-    function button(label, action, body) {
+    function control(label, run, parent = controls) {
       const element = document.createElement("button");
       element.textContent = label;
-      element.addEventListener("click", () => call(action, body ? body() : undefined));
-      controls.append(element);
+      element.addEventListener("click", run);
+      parent.append(element);
       return element;
     }
-    function input(placeholder) {
+    function button(label, action, body) {
+      return control(label, () => call(action, body ? body() : undefined));
+    }
+    function input(placeholder, type = "text") {
       const element = document.createElement("input");
+      element.type = type;
+      element.autocomplete = "off";
+      element.spellcheck = false;
       element.placeholder = placeholder;
       element.setAttribute("aria-label", placeholder);
+      element.addEventListener("keydown", (event) => {
+        if (type === "text" && event.key === "Enter" && !event.isComposing) controls.querySelector("button")?.click();
+      });
       controls.append(element);
       return element;
     }
-	    function show(response) {
-      result.classList.toggle("error", response.status >= 400);
-      result.textContent = JSON.stringify(response.body, null, 2);
-	    }
-	    let component;
-    function allButtons() {
-      return document.querySelectorAll("button");
+    let subtract, reset, search, next;
+    let serving = "";
+    function showItems(items) {
+      const notes = config.ui === "notes";
+      const query = search?.value.trim().toLowerCase();
+      const rows = query ? items.filter(item => item.text.toLowerCase().includes(query)) : items;
+      result.replaceChildren();
+      if (notes) {
+        if (!rows.length) result.textContent = items.length ? "No matching notes." : "Add your first note above.";
+      } else {
+        next.disabled = items.length === 0;
+        if (serving) {
+          const current = document.createElement("strong");
+          current.textContent = "Now serving " + serving;
+          result.append(current);
+        }
+        const waiting = document.createElement("div");
+        waiting.textContent = items.length ? items.length + " waiting" : "No one is waiting.";
+        result.append(waiting);
+      }
+      if (!rows.length) return;
+      const list = document.createElement(notes ? "ul" : "ol");
+      for (const item of rows) {
+        const row = document.createElement("li");
+        const text = document.createElement("span");
+        text.textContent = notes ? item.text : item.message;
+        row.append(text);
+        if (notes) {
+          const remove = control("Remove", async () => {
+            const removed = await call("delete", { id: item.id });
+            if (removed?.status !== 200) return;
+            await call("list");
+            search.focus({ preventScroll: true });
+          }, row);
+          remove.className = "secondary";
+          remove.setAttribute("aria-label", "Remove " + item.text);
+        }
+        list.append(row);
+      }
+      result.append(list);
     }
+    async function mountList() {
+      const notes = config.ui === "notes";
+      const field = input(notes ? "New note" : "Nickname");
+      field.maxLength = notes ? 240 : 48;
+      control(notes ? "Add note" : "Join line", async () => {
+        const value = field.value.trim();
+        if (!value) return field.focus();
+        const added = notes ? await call("create", { text: value }) : await call("enqueue", { message: value });
+        if (!added || added.status >= 400) return;
+        field.value = "";
+        if (notes) search.value = "";
+        await call("list");
+        field.focus();
+      });
+      if (notes) {
+        search = input("Search notes", "search");
+        search.addEventListener("input", () => call("list"));
+      } else {
+        next = control("Call next", async () => {
+          const called = await call("drain");
+          if (called?.status !== 200) return;
+          serving = called.body.item?.message ?? "";
+          await call("list");
+          if (next.disabled) field.focus();
+        });
+        next.className = "secondary";
+      }
+      await call("list", undefined, true);
+    }
+    function show(response) {
+      const raw = JSON.stringify(response.body, null, 2);
+      document.querySelector("#response").textContent = raw;
+      if (response.status >= 400) {
+        result.textContent = "That didn’t work. Try again.";
+      } else if (config.ui === "counter") {
+        const count = response.body.count;
+        result.className = "total";
+        result.textContent = "Total " + count;
+        subtract.disabled = reset.disabled = count === 0;
+      } else if (config.ui === "notes" || config.ui === "queue") {
+        if (response.body.items) showItems(response.body.items);
+      } else if (config.ui === "hello") {
+        result.className = "greeting";
+        result.textContent = response.body.greeting;
+      } else if (config.ui === "todos") {
+        if (!response.body.items) return;
+        const focused = result.querySelector('input:focus')?.dataset.taskId;
+        result.replaceChildren();
+        if (!response.body.items.length) result.textContent = "Add your first task above.";
+        for (const item of response.body.items) {
+          const row = document.createElement("label");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.dataset.taskId = String(item.id);
+          box.checked = item.completed;
+          box.addEventListener("change", async () => {
+            const updated = await call("toggle", { id: item.id });
+            if (updated?.status === 200) {box.checked = updated.body.completed;await persist();}
+          });
+          const text = document.createElement("span");
+          text.textContent = item.text;
+          row.append(box, text);
+          result.append(row);
+          if (focused === box.dataset.taskId) box.focus({ preventScroll: true });
+        }
+      } else {
+        result.textContent = raw;
+      }
+    }
+    async function persist(){
+     const list=await call("list",undefined,true);
+     if(config.restored)parent.postMessage({source:"hobo-tasks",stationId:config.stationId,tasks:list.body.items},"*");
+    }
+    let component;
     async function call(action, body, required = false) {
       const match = route(action);
-      if (!match) return null;
-      allButtons().forEach((item) => { item.disabled = true; });
+      if (!match) {
+        if (required) throw new Error("Missing app action");
+        return null;
+      }
       try {
         const response = component.invoke({
           exampleId: config.exampleId,
@@ -174,14 +341,13 @@ export function buildBrowserWitStationHtml(
 		  bodyJson: JSON.stringify(body ?? {}),
 		});
         const parsed = { status: response.status, body: JSON.parse(response.bodyJson) };
-		show(parsed);
+        if (required && parsed.status >= 400) throw new Error("The app could not start");
+        show(parsed);
         return parsed;
       } catch (error) {
         show({ status: 500, body: { error: error instanceof Error ? error.message : String(error) } });
 		if (required) throw error;
         return null;
-      } finally {
-        allButtons().forEach((item) => { item.disabled = false; });
       }
     }
     async function mountSaasUi() {
@@ -264,26 +430,44 @@ export function buildBrowserWitStationHtml(
 	      await component.$init;
       if (typeof component.invoke !== "function") throw new Error("WIT invoke export missing");
       if (config.ui === "counter") {
-        button("Increment", "increment", () => ({ by: 1 }));
-        const reset = button("Reset", "reset"); reset.classList.add("secondary");
+        button("Add one", "increment", () => ({ by: 1 }));
+        subtract = button("Subtract one", "increment", () => ({ by: -1 }));
+        reset = button("Clear total", "reset");
+        subtract.className = reset.className = "secondary";
 		await call("read", undefined, true);
       } else if (config.ui === "hello") {
         const name = input("Optional name");
         button("Greet", "greet", () => ({ name: name.value }));
         await call("greet", {}, true);
-      } else if (config.ui === "notes" || config.ui === "todos") {
-        const text = input(config.ui === "todos" ? "New task" : "New note");
-        button("Add", "create", () => ({ text: text.value, completed: false }));
-        if (config.ui === "todos") button("Toggle first", "toggle", () => ({ id: "1" }));
-		else button("Delete first", "delete", () => ({ id: "1" }));
-		await call("list", undefined, true);
+      } else if (config.ui === "todos") {
+        for(const task of config.restored ?? [])await call("create",task,true);
+        const text = input("New task");
+        text.maxLength=160;
+        const saved=document.createElement("small");
+        controls.after(saved);
+        addEventListener("message",e=>{
+         if(e.source!==parent||e.data?.stationId!==config.stationId)return;
+         if(e.data.status==="saved")saved.textContent=e.data.detail;
+        });
+        const add = document.createElement("button");
+        add.textContent = "Add task";
+        add.addEventListener("click", async () => {
+          if (!text.value.trim()) return text.focus();
+          const added = await call("create", { text: text.value.trim(), completed: false });
+          if (added?.status === 201) {
+            text.value = "";
+            await persist();
+            text.focus();
+          }
+        });
+        controls.append(add);
+        await call("list", undefined, true);
+      } else if (config.ui === "notes" || config.ui === "queue") {
+        await mountList();
       } else if (config.ui === "saas") {
         await mountSaasUi();
       } else {
-        const message = input("Queue message");
-        button("Enqueue", "enqueue", () => ({ message: message.value }));
-        const drain = button("Drain", "drain"); drain.classList.add("secondary");
-		await call(route("list") ? "list" : "read", undefined, true);
+        throw new Error("Unsupported app");
       }
       status.textContent = "component ready";
       parent.postMessage({ source: "hobo-browser-station", stationId: config.stationId, status: "ready" }, "*");
@@ -305,9 +489,13 @@ type BrowserWitStationHtmlConfig = {
 	readonly stationId: string;
 	readonly targetLabel: string;
 	readonly runtime: BrowserRuntimeDescriptor;
+	readonly restored?: readonly { text: string; completed: boolean }[];
 	readonly componentDigest: string;
 	readonly entryModuleSource: string;
-	readonly wasmAssets: readonly { readonly name: string; readonly base64: string }[];
+	readonly wasmAssets: readonly {
+		readonly name: string;
+		readonly base64: string;
+	}[];
 };
 
 function safeJson(value: BrowserWitStationHtmlConfig): string {
@@ -325,7 +513,9 @@ function escapeHtml(value: string): string {
 function encodeBase64(bytes: Uint8Array): string {
 	const chunks: string[] = [];
 	for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-		chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 0x8000)));
+		chunks.push(
+			String.fromCharCode(...bytes.subarray(offset, offset + 0x8000)),
+		);
 	}
 	return btoa(chunks.join(""));
 }
@@ -336,10 +526,14 @@ async function fetchVerifiedAsset(
 	manifestUrl: URL,
 ): Promise<Uint8Array> {
 	const response = await fetch(new URL(name, manifestUrl), {
+		redirect: "error",
+		signal: AbortSignal.timeout(60000),
 		credentials: "same-origin",
 	});
 	if (!response.ok) {
-		throw new Error(`Browser WIT asset ${name} unavailable (${response.status})`);
+		throw new Error(
+			`Browser WIT asset ${name} unavailable (${response.status})`,
+		);
 	}
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	const digest = `sha256:${hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))}`;
@@ -351,4 +545,39 @@ async function fetchVerifiedAsset(
 
 function hex(bytes: Uint8Array): string {
 	return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function waitForStation(
+	frame: HTMLIFrameElement,
+	stationId: string,
+	url: string,
+): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const timeout = window.setTimeout(
+			() => done(new Error(`station bootstrap timed out: ${stationId}`)),
+			20_000,
+		);
+		const receive = (event: MessageEvent) => {
+			if (
+				event.source !== frame.contentWindow ||
+				event.data?.source !== "hobo-browser-station" ||
+				event.data?.stationId !== stationId
+			) {
+				return;
+			}
+			done(
+				event.data.status === "ready"
+					? undefined
+					: new Error(event.data.message ?? `station failed: ${stationId}`),
+			);
+		};
+		function done(error?: Error) {
+			window.clearTimeout(timeout);
+			window.removeEventListener("message", receive);
+			if (error) reject(error);
+			else resolve();
+		}
+		window.addEventListener("message", receive);
+		frame.src = url;
+	});
 }

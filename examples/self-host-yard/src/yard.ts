@@ -1,8 +1,8 @@
 import { mkdirSync } from "node:fs";
 
 import { camp } from "@hobo/camps";
-import type { HoboCli, YardRuntime } from "@hobo/commands";
 import { createComposedHoboCli, createDefaultYardRuntime } from "@hobo/cli";
+import type { HoboCli, YardRuntime } from "@hobo/commands";
 import type { RuntimeLocalEventStore } from "@hobo/runtime-local";
 import { type Yard, yard } from "@hobo/yards/catalog";
 
@@ -67,7 +67,7 @@ export function selfHostTopology(runtime: YardRuntime, dataDir: string): Yard {
 		provider: providerId,
 		camps: [
 			camp("prod", {
-		envType: "production",
+				envType: "production",
 				runtimeRequirements: ["runtime-local", "event-store:sqlite"],
 				labels: { "hobo.dev/event-store-data-dir": dataDir },
 			}),

@@ -80,3 +80,11 @@ message VercelPlanRequest {
   string body = 3;    // the JSON body, as sent; empty for a GET
   string when = 4;    // whether the request is always sent, or on what condition
 }
+
+message CdVercelRevision {
+  string team_id = 1;
+  string project_id = 2;
+  string deployment_id = 3;
+  string sha = 4;
+  string previous_deployment_id = 5;
+}

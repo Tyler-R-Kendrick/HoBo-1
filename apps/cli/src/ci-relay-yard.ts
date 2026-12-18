@@ -22,19 +22,21 @@
 // passes the same name and value screen a `--set` does.
 
 import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
 	refusedEnvKeyReason,
 	refusedEnvValueReason,
 } from "@hobo/cloud-vercel/vercel-env-policy";
-import { isYard, type Yard } from "@hobo/yards";
+import { isYard, type Yard } from "@hobo-labs/platform-sdk/orchestration";
 import {
 	isJsonArray,
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
 } from "./json.js";
+import { typeCheckTypeScriptModule } from "./typescript-module-import.js";
 
 // Where a relay project keeps its Yard: outside `src/`, so the build the
 // platform runs does not compile it.
@@ -107,6 +109,38 @@ function refuse(code: string, message: string): never {
 	throw new RelayPlacementRefusal(code, message);
 }
 
+async function importYardModule(absolute: string): Promise<object> {
+	const url = pathToFileURL(absolute).href;
+	if (!/\.m?ts$/u.test(absolute)) return import(url);
+	const directory = new URL(".", url).href;
+	const hooks = registerHooks({
+		resolve(specifier, context, next) {
+			if (
+				!context.parentURL?.startsWith(directory) ||
+				!specifier.startsWith(".") ||
+				!/\.m?js$/u.test(specifier)
+			)
+				return next(specifier, context);
+			try {
+				return next(specifier, context);
+			} catch (error) {
+				if (
+					!(error instanceof Error) ||
+					!("code" in error) ||
+					error.code !== "ERR_MODULE_NOT_FOUND"
+				)
+					throw error;
+				return next(specifier.replace(/\.(m?)js$/u, ".$1ts"), context);
+			}
+		},
+	});
+	try {
+		return await import(url);
+	} finally {
+		hooks.deregister();
+	}
+}
+
 export async function loadRelayJoinedYards(
 	projectDir: string,
 	relay: Yard,
@@ -115,7 +149,8 @@ export async function loadRelayJoinedYards(
 	for (const candidate of RELAY_YARD_SOURCE_CANDIDATES) {
 		const absolute = path.join(projectDir, candidate);
 		if (!existsSync(absolute)) continue;
-		const module: object = await import(pathToFileURL(absolute).href);
+		if (/\.m?ts$/u.test(absolute)) await typeCheckTypeScriptModule(absolute);
+		const module = await importYardModule(absolute);
 		const declared = Object.entries(module).find(
 			([name]) => name === junctionModuleExportName,
 		)?.[1];
@@ -144,13 +179,14 @@ export async function loadRelayYard(
 	for (const candidate of RELAY_YARD_SOURCE_CANDIDATES) {
 		const absolute = path.join(projectDir, candidate);
 		if (!existsSync(absolute)) continue;
+		if (/\.m?ts$/u.test(absolute)) await typeCheckTypeScriptModule(absolute);
 		let module: object;
 		try {
-			module = await import(pathToFileURL(absolute).href);
+			module = await importYardModule(absolute);
 		} catch {
 			return refuse(
 				"HOBO_CI_DEPLOY_YARD_UNREADABLE",
-				`${candidate} could not be imported. Run hobo ci deploy under a TypeScript-aware loader (node --import tsx) or build it first.`,
+				`${candidate} could not be imported. Use only TypeScript that Node's type stripping runs (no enums, namespaces or parameter properties), or build it first.`,
 			);
 		}
 		const exported = Object.entries(module).find(

@@ -8,14 +8,15 @@ import {
 	foldRegistryStream,
 	registerProviderFact,
 	registryCatalogProjection,
+	resourceDefinitionRevisionFacts,
 } from "@hobo/control-plane";
-import type { JsonValue, PrincipalRef } from "@hobo/core";
 import {
 	parseProviderManifest,
 	providerFromManifest,
 	resolveAuthFlows,
 	toPricingCatalog,
 } from "@hobo/manifest-provider";
+import type { JsonValue, PrincipalRef } from "@hobo-labs/core";
 
 import { REGISTRY_STREAM } from "./add-command.js";
 import { isJsonObject, isJsonString } from "./json.js";
@@ -66,7 +67,7 @@ export async function runRegistryAdd(
 			message:
 				"hobo registry add needs a provider manifest: `hobo registry add <manifest.yaml>`.",
 			remediation: [
-				"Write a hobo.provider-manifest/v1 document (see packages/manifest/provider/README.md).",
+				"Write a hobo.provider-manifest/v1 document (see packages/internal/manifest/provider/README.md).",
 			],
 			data: { command: "registry add" },
 		};
@@ -188,8 +189,24 @@ export async function runRegistryAdd(
 		.manifestIndexDigest;
 	const registrationChanged =
 		installed && storedRow?.manifestIndexDigest !== newDigest;
+	const revisions = resourceDefinitionRevisionFacts(
+		base,
+		fold.installed.get(provider.id) ?? [],
+	);
+	if (revisions.incompatible.length > 0) {
+		return {
+			ok: false,
+			status: "conflict",
+			code: "HOBO_REGISTRY_ADD_CONFLICT",
+			message: `hobo registry add: incompatible changes to ${revisions.incompatible.join(", ")}.`,
+			remediation: [
+				"Preserve the existing definition contract or register a new provider definition alongside it.",
+			],
+			data,
+		};
+	}
 	const refreshFacts = [
-		...(registrationChanged ? [registered] : []),
+		...(registrationChanged ? [...revisions.facts, registered] : []),
 		...catalogFacts,
 	];
 	const pricingCatalog = {
@@ -256,7 +273,7 @@ export async function runRegistryAdd(
 
 	await runtime.store.append(
 		REGISTRY_STREAM,
-		[registered, ...catalogFacts],
+		[...revisions.facts, registered, ...catalogFacts],
 		append,
 	);
 	await runtime.registry.refresh?.();

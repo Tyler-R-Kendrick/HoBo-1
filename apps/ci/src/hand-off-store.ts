@@ -1,4 +1,4 @@
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import { storeLabel } from "./ceremony-settings.js";
 import { type OwnerChannel, ownerCaptureLine } from "./owner-channel.js";

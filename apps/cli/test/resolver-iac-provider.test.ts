@@ -635,34 +635,37 @@ describe("resolver-backed IacProvider: refresh", () => {
 		[5, "a number"],
 		["purgeOnDelete", "a string"],
 		[["purgeOnDelete", "purgeOnDelete"], "a repeated name"],
-	])("refuses, as a typed refusal, a registry outside core whose resolver lists %o (%s) as its directives", async (directives: JsonValue, _why: string) => {
-		const store = await storeWithPlan([
-			steeredNode({ title: "sessions", purgeOnDelete: true }),
-		]);
-		const resolver = Object.assign(steeredResolver([]), { directives });
-		const driver = createResolverBackedIacProvider({
-			store,
-			// A structural registry, not createResolverRegistry, so nothing
-			// checked the resolver on the way in.
-			registry: { get: () => resolver, list: () => [resolver] },
-			transport: unreachableTransport,
-			credentialRef: CREDENTIAL_REF,
-		});
+	])(
+		"refuses, as a typed refusal, a registry outside core whose resolver lists %o (%s) as its directives",
+		async (directives: JsonValue, _why: string) => {
+			const store = await storeWithPlan([
+				steeredNode({ title: "sessions", purgeOnDelete: true }),
+			]);
+			const resolver = Object.assign(steeredResolver([]), { directives });
+			const driver = createResolverBackedIacProvider({
+				store,
+				// A structural registry, not createResolverRegistry, so nothing
+				// checked the resolver on the way in.
+				registry: { get: () => resolver, list: () => [resolver] },
+				transport: unreachableTransport,
+				credentialRef: CREDENTIAL_REF,
+			});
 
-		for (const call of [
-			driver.preview(program("sessions", "preview")),
-			driver.refresh(program("sessions")),
-		]) {
-			const refusal = await call.then(
-				() => undefined,
-				(error: Error) => error,
-			);
-			expect(refusal).toBeInstanceOf(ResolverError);
-			expect(refusal instanceof ResolverError ? refusal.code : "").toBe(
-				"RESOLVER_PRODUCT_UNSUPPORTED",
-			);
-		}
-	});
+			for (const call of [
+				driver.preview(program("sessions", "preview")),
+				driver.refresh(program("sessions")),
+			]) {
+				const refusal = await call.then(
+					() => undefined,
+					(error: Error) => error,
+				);
+				expect(refusal).toBeInstanceOf(ResolverError);
+				expect(refusal instanceof ResolverError ? refusal.code : "").toBe(
+					"RESOLVER_PRODUCT_UNSUPPORTED",
+				);
+			}
+		},
+	);
 
 	// hobo.resolver.drift.notCompared lists the directives the comparison left
 	// out: only those declared AND unreported, never the resolver's whole list,
@@ -902,48 +905,47 @@ describe("selectIacProvider: the Vercel resolver lane's team", () => {
 		expect([org.length, both.length]).toEqual([1, 1]);
 	});
 
-	it.each([
-		"acme-slug",
-		"team_",
-		" team_ ",
-	])("refuses a non-canonical %j VERCEL_TEAM_ID before any request", async (teamId) => {
-		const vercel = fakeVercel();
-		const store = await storeWithPlan([]);
+	it.each(["acme-slug", "team_", " team_ "])(
+		"refuses a non-canonical %j VERCEL_TEAM_ID before any request",
+		async (teamId) => {
+			const vercel = fakeVercel();
+			const store = await storeWithPlan([]);
 
-		expect(() =>
-			selectIacProvider({
-				store,
-				providers: [],
-				env: {
-					VERCEL_TOKEN: FAKE_TOKEN,
-					VERCEL_TEAM_ID: teamId,
-				},
-				resolverTransport: vercel.transport,
-			}),
-		).toThrow(/^VERCEL_TEAM_ID must be the canonical team id/u);
-		expect(vercel.urls).toEqual([]);
-	});
+			expect(() =>
+				selectIacProvider({
+					store,
+					providers: [],
+					env: {
+						VERCEL_TOKEN: FAKE_TOKEN,
+						VERCEL_TEAM_ID: teamId,
+					},
+					resolverTransport: vercel.transport,
+				}),
+			).toThrow(/^VERCEL_TEAM_ID must be the canonical team id/u);
+			expect(vercel.urls).toEqual([]);
+		},
+	);
 
-	it.each([
-		"team_",
-		" team_ ",
-	])("refuses a bare %j VERCEL_ORG_ID before any request", async (orgId) => {
-		const vercel = fakeVercel();
-		const store = await storeWithPlan([]);
+	it.each(["team_", " team_ "])(
+		"refuses a bare %j VERCEL_ORG_ID before any request",
+		async (orgId) => {
+			const vercel = fakeVercel();
+			const store = await storeWithPlan([]);
 
-		expect(() =>
-			selectIacProvider({
-				store,
-				providers: [],
-				env: {
-					VERCEL_TOKEN: FAKE_TOKEN,
-					VERCEL_ORG_ID: orgId,
-				},
-				resolverTransport: vercel.transport,
-			}),
-		).toThrow(/^VERCEL_ORG_ID is "team_" with no id after it/u);
-		expect(vercel.urls).toEqual([]);
-	});
+			expect(() =>
+				selectIacProvider({
+					store,
+					providers: [],
+					env: {
+						VERCEL_TOKEN: FAKE_TOKEN,
+						VERCEL_ORG_ID: orgId,
+					},
+					resolverTransport: vercel.transport,
+				}),
+			).toThrow(/^VERCEL_ORG_ID is "team_" with no id after it/u);
+			expect(vercel.urls).toEqual([]);
+		},
+	);
 
 	it("takes a VERCEL_ORG_ID that is not a team_ id (a personal account) as no team", async () => {
 		const requests = await reconcileWith({ VERCEL_ORG_ID: "u_abc" });
@@ -1015,12 +1017,15 @@ describe("selectIacProvider: the Vercel resolver lane's team", () => {
 			{ VERCEL_TEAM_ID: " ", VERCEL_ORG_ID: "u_abc" },
 		],
 		["unset, VERCEL_ORG_ID TEAM_X (case matters)", { VERCEL_ORG_ID: "TEAM_x" }],
-	])("with VERCEL_TEAM_ID %s, stays in the token's own scope", async (_case, team) => {
-		const requests = await reconcileWith(team);
+	])(
+		"with VERCEL_TEAM_ID %s, stays in the token's own scope",
+		async (_case, team) => {
+			const requests = await reconcileWith(team);
 
-		expect(requests).toHaveLength(1);
-		for (const request of requests) expect(request).not.toContain("?");
-	});
+			expect(requests).toHaveLength(1);
+			for (const request of requests) expect(request).not.toContain("?");
+		},
+	);
 });
 
 function stubPulumiAdapter(): PulumiAutomationAdapter {

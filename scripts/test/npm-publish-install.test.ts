@@ -45,7 +45,7 @@ async function command(
 	});
 }
 
-it("installs a packed SDK package and resolves its original workspace import", async () => {
+it("resolves the public SDK without overwriting private app workspaces", async () => {
 	const root = await mkdtemp(join(tmpdir(), "hobo-npm-pack-"));
 	const npmCache = join(root, "npm-cache");
 	const core = join(root, "core");
@@ -77,7 +77,7 @@ it("installs a packed SDK package and resolves its original workspace import", a
 		);
 		await writeFile(
 			join(bindles, "index.js"),
-			'export { value } from "@hobo/core";\n',
+			'export { value } from "@hobo-labs/core";\n',
 		);
 		await writeFile(
 			join(consumer, "package.json"),
@@ -113,17 +113,21 @@ it("installs a packed SDK package and resolves its original workspace import", a
 					},
 					{
 						workspace: "@hobo/bindles",
-						public: "@hobo-labs/bindles",
+						public: "@hobo-labs/sdk",
 						file: bindlesFile,
 					},
 				],
 			}),
 		);
+		const internal = join(overlay, "node_modules/@hobo/core");
+		await mkdir(internal, { recursive: true });
+		await writeFile(join(internal, "marker"), "private");
 		installSdkTarballsIntoApp(overlay, artifacts);
+		assert.equal(await readFile(join(internal, "marker"), "utf8"), "private");
 		const overlayResult = await command(overlay, "node", [
 			"--input-type=module",
 			"-e",
-			'import { value } from "@hobo-labs/bindles"; console.log(value)',
+			'import { value } from "@hobo-labs/sdk"; console.log(value)',
 		]);
 		assert.equal(overlayResult.trim(), "42");
 		const server = createServer((request, response) => {
@@ -175,7 +179,7 @@ it("installs a packed SDK package and resolves its original workspace import", a
 			const result = await command(consumer, "node", [
 				"--input-type=module",
 				"-e",
-				'import { value } from "@hobo-labs/bindles"; console.log(value)',
+				'import { value } from "@hobo-labs/sdk"; console.log(value)',
 			]);
 			assert.equal(result.trim(), "42");
 		} finally {

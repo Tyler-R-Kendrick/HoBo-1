@@ -1,0 +1,132 @@
+{
+  "supported": 13,
+  "total": 15,
+  "definitions": [
+    {
+      "name": "GithubPagesPublishMode",
+      "file": "provider_github.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "GithubPagesDeleteAction",
+      "file": "provider_github.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "GithubPagesRefusalReason",
+      "file": "provider_github.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Sha256Digest",
+      "file": "provider_github.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "GitSha",
+      "file": "provider_github.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "Owner",
+      "file": "provider_github.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "Repo",
+      "file": "provider_github.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "SitePath",
+      "file": "provider_github.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "StaticSiteFile",
+      "file": "provider_github.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "StaticSiteTree",
+      "file": "provider_github.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "GithubPagesSiteDesired",
+      "file": "provider_github.cue",
+      "line": 42,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:50:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:54:2"
+        }
+      ]
+    },
+    {
+      "name": "GithubPagesSiteOutputs",
+      "file": "provider_github.cue",
+      "line": 60,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "field-reference",
+          "at": "provider_github.cue:70:22"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:73:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:77:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:80:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:83:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_github.cue:97:2"
+        }
+      ]
+    },
+    {
+      "name": "GithubReleaseId",
+      "file": "provider_github.cue",
+      "line": 110,
+      "supported": true
+    },
+    {
+      "name": "GithubReleaseAsset",
+      "file": "provider_github.cue",
+      "line": 112,
+      "supported": true
+    },
+    {
+      "name": "GithubReleasePin",
+      "file": "provider_github.cue",
+      "line": 125,
+      "supported": true
+    }
+  ]
+}

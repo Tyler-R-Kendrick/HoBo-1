@@ -1,0 +1,41 @@
+syntax = "proto3";
+package hobo.cd;
+
+message InstallationWindowRecord {
+  string app = 1;
+  string release_id = 2;
+  string member_key = 3;
+  string channel = 4;
+  string platform = 5;
+  string revision = 6;
+  string cohort = 7;
+  string target_id = 8;
+  string step_id = 9;
+  string window_start = 10;
+  string window_end = 11;
+}
+
+message InstallationReportRecord {
+  string metric = 1;
+  string unit = 2;
+  string source = 3;
+  string revision = 4;
+  string consent = 5;
+  uint32 numerator = 6;
+  uint32 denominator = 7;
+  uint32 contributors = 8;
+  string observed_at = 9;
+}
+
+message InstallationObservedRecord {
+  string window_ref = 1;
+  string scoped_id = 2;
+  InstallationReportRecord report = 3;
+}
+
+message InstallationClosedRecord {
+  string window_ref = 1;
+  string reason = 2;
+  string closed_at = 3;
+  repeated InstallationReportRecord audit = 4;
+}

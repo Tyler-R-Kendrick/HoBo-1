@@ -1,0 +1,109 @@
+{
+  "supported": 9,
+  "total": 13,
+  "definitions": [
+    {
+      "name": "SecretRefLocator",
+      "file": "provider_neon.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "BareHostname",
+      "file": "provider_neon.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "NeonDatabaseStatus",
+      "file": "provider_neon.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "NeonClaimState",
+      "file": "provider_neon.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "NeonDatabaseRecord",
+      "file": "provider_neon.cue",
+      "line": 27,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_neon.cue:38:2"
+        }
+      ]
+    },
+    {
+      "name": "NeonNonSecretEndpoint",
+      "file": "provider_neon.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "NeonReceiptEndpoints",
+      "file": "provider_neon.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "NeonClaimAction",
+      "file": "provider_neon.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "NeonClaimPlan",
+      "file": "provider_neon.cue",
+      "line": 64,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_neon.cue:75:2"
+        }
+      ]
+    },
+    {
+      "name": "NeonClaimSummary",
+      "file": "provider_neon.cue",
+      "line": 80,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_neon.cue:90:2"
+        }
+      ]
+    },
+    {
+      "name": "NeonUnclaimedLimits",
+      "file": "provider_neon.cue",
+      "line": 98,
+      "supported": true
+    },
+    {
+      "name": "NeonProvisionReceipt",
+      "file": "provider_neon.cue",
+      "line": 106,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_neon.cue:90:2",
+          "via": "#NeonClaimSummary"
+        }
+      ]
+    },
+    {
+      "name": "NeonProviderFact",
+      "file": "provider_neon.cue",
+      "line": 131,
+      "supported": true
+    }
+  ]
+}

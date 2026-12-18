@@ -164,7 +164,12 @@ describe("hobo login — no issuer configured (offline default)", () => {
 		// SAFETY: assertion required at this I/O or test boundary.
 		const data = result.data as JsonObject;
 		expect(data.authMethod).toBe("fixture");
-		expect(data.token).toBe(createFixtureSession().token);
+		expect(data.token).toBeUndefined();
+		expect(JSON.stringify(result)).not.toContain(createFixtureSession().token);
+		expect(
+			JSON.parse(readFileSync(path.join(home, "profile.json"), "utf8")).session
+				.token,
+		).toBe(createFixtureSession().token);
 		expect(data.tenant).toBe("hobo-dev");
 	});
 });
@@ -192,7 +197,7 @@ describe("hobo login — device-code grant (issuer configured)", () => {
 		const data = result.data as JsonObject;
 		expect(data.authMethod).toBe("device-code");
 		expect(data.issuer).toBe(ISSUER);
-		expect(data.token).toBe(jwt);
+		expect(JSON.stringify(data)).not.toContain(jwt);
 		expect(data.tenant).toBe("acme");
 		expect(data.principal).toEqual({ kind: "user", id: "user:tyler" });
 		// The user was told where to approve the device.

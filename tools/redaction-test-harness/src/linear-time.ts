@@ -363,19 +363,28 @@ function doublingRatios(points: readonly GrowthPoint[]): number[] {
  * stayed under LINEAR_GROWTH_LIMIT × `minMs`.
  */
 export function grewLinearly(growth: Growth, minMs = 100): boolean {
+	return growthBreach(growth, minMs) === undefined;
+}
+
+export function growthBreach(growth: Growth, minMs = 100): string | undefined {
 	if (!growth.calibrated) {
-		return growth.largeMs < LINEAR_GROWTH_LIMIT * minMs;
+		const bound = LINEAR_GROWTH_LIMIT * minMs;
+		return growth.largeMs < bound
+			? undefined
+			: `${growth.largeMs.toFixed(1)} ms at the largest size of an operation too cheap to calibrate, at or over ${bound} ms`;
 	}
-	if (growth.ratio >= LINEAR_GROWTH_LIMIT) return false;
+	if (growth.ratio >= LINEAR_GROWTH_LIMIT)
+		return `${growth.ratio.toFixed(1)}x overall, at or over ${LINEAR_GROWTH_LIMIT}x`;
 	if (
 		Number.isFinite(growth.logLogSlope) &&
 		growth.logLogSlope > LINEAR_LOG_SLOPE_LIMIT
 	)
-		return false;
+		return `log-log slope ${growth.logLogSlope.toFixed(2)}, over ${LINEAR_LOG_SLOPE_LIMIT}`;
 	for (const step of doublingRatios(growth.points)) {
-		if (step >= LINEAR_DOUBLING_LIMIT) return false;
+		if (step >= LINEAR_DOUBLING_LIMIT)
+			return `${step.toFixed(1)}x on one doubling, at or over ${LINEAR_DOUBLING_LIMIT}x`;
 	}
-	return true;
+	return undefined;
 }
 
 /** A text of `length` characters: `unit` repeated, after an optional prefix. */

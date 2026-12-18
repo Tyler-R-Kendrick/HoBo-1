@@ -4,7 +4,6 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -13,22 +12,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { bundleConnectivitySdk } from "../release/bundle-connectivity-sdk.mts";
+import { distributionNames, distributions } from "../release/distributions.mts";
 import { loadNpmScopeMap } from "../release/npm-publish-scope.mts";
 import {
 	findPackageDir,
 	orderedSdkTarballPaths,
-	prepareSdkPackageManifest,
 	releaseSdkTurboBuildArgv,
 	runBoundedSdkTasks,
-	runCliSdkBundleSync,
 	SDK_PACKAGES,
-	sdkPackageWorkerLimit,
+	sdkReleaseVersion,
 	stageSdkArtifactsDir,
 	verifyStagedSdkArtifacts,
 } from "../release/stage-sdk-artifacts.mts";
 
 describe("stage-sdk-artifacts", () => {
+	it("uses an installable npm version for local stages and preserves release versions", () => {
+		expect(sdkReleaseVersion({})).toBe("0.0.0-dev");
+		expect(sdkReleaseVersion({ HOBO_RELEASE_VERSION: "pr-123" })).toBe(
+			"0.0.0-pr.123",
+		);
+		expect(sdkReleaseVersion({ HOBO_RELEASE_SEMVER: "1.2.3" })).toBe("1.2.3");
+	});
 	it("packs starter gitignore templates", { timeout: 60_000 }, () => {
 		const cache = mkdtempSync(join(tmpdir(), "hobo-patterns-pack-cache-"));
 		try {
@@ -68,123 +72,6 @@ describe("stage-sdk-artifacts", () => {
 			rmSync(cache, { recursive: true, force: true });
 		}
 	});
-	it("orders each staged runtime workspace dependency before its consumer", () => {
-		const map = loadNpmScopeMap();
-		const names: readonly string[] = SDK_PACKAGES;
-		const stagedNames = names.map((name) => map.packages[name]);
-		for (const [index, name] of names.entries()) {
-			const manifest = JSON.parse(
-				readFileSync(join(findPackageDir(name), "package.json"), "utf8"),
-			);
-			const staged = prepareSdkPackageManifest(manifest, map, "1.0.0");
-			expect(manifest.name).toBe(name);
-			expect(manifest.private).not.toBe(true);
-			expect(staged.name).toBe(stagedNames[index]);
-			for (const field of [
-				"dependencies",
-				"optionalDependencies",
-				"peerDependencies",
-			] as const) {
-				for (const [dependency, range] of Object.entries(staged[field] ?? {})) {
-					expect(dependency.startsWith("@hobo/")).toBe(false);
-					if (!dependency.startsWith("@hobo-labs/")) continue;
-					expect(range).toBe("1.0.0");
-					expect(stagedNames.indexOf(dependency)).toBeGreaterThanOrEqual(0);
-					expect(stagedNames.indexOf(dependency)).toBeLessThan(index);
-				}
-			}
-		}
-	});
-
-	it("keeps private Yard inventories and hosting adapters out of published dependencies", () => {
-		const map = loadNpmScopeMap();
-		const stage = (name: string) =>
-			prepareSdkPackageManifest(
-				JSON.parse(
-					readFileSync(join(findPackageDir(name), "package.json"), "utf8"),
-				),
-				map,
-				"1.0.0",
-			);
-		const station = stage("@hobo/stations");
-		expect(station).toHaveProperty(
-			["exports", "./yard", "default"],
-			"./dist/yard.js",
-		);
-		expect(station.dependencies).not.toHaveProperty("@hobo/yards");
-		expect(station.dependencies).not.toHaveProperty("@hobo/camps");
-		expect(station.dependencies).not.toHaveProperty(
-			"@hobo-labs/economics-broker",
-		);
-		expect(station.peerDependencies ?? {}).not.toHaveProperty("alchemy");
-		const adapter = stage("@hobo/iac-alchemy");
-		expect(adapter).toHaveProperty(["exports", "./yard"], {
-			types: "./dist/yard.d.ts",
-			default: "./dist/yard.js",
-		});
-		expect(adapter.dependencies).toHaveProperty(
-			["@hobo-labs/stations"],
-			"1.0.0",
-		);
-		const connectivity = stage("@hobo/fleet-connectivity");
-		for (const provider of [
-			"aws",
-			"cloudflare",
-			"lakebed",
-			"netlify",
-			"vercel",
-		]) {
-			expect(connectivity.dependencies).not.toHaveProperty(
-				`@hobo/cloud-${provider}`,
-			);
-			expect(map.packages[`@hobo/cloud-${provider}`]).toBeUndefined();
-		}
-		expect(connectivity).toHaveProperty(
-			["imports", "#cloud-netlify/traffic-routing", "default"],
-			"./dist/ports/cloud-netlify/traffic-routing-offerings.js",
-		);
-	});
-
-	it("bundles every connectivity port module from its provider's sources", () => {
-		const root = mkdtempSync(join(tmpdir(), "hobo-connectivity-bundle-"));
-		try {
-			const builtPackageDir = (name: string) => {
-				const source = join(findPackageDir(name), "src");
-				const dist = join(root, "providers", name, "dist");
-				mkdirSync(dist, { recursive: true });
-				for (const file of readdirSync(source)) {
-					if (!file.endsWith(".ts") || file.endsWith(".d.ts")) continue;
-					const stem = file.slice(0, -".ts".length);
-					const text = readFileSync(join(source, file), "utf8");
-					writeFileSync(join(dist, `${stem}.js`), text);
-					writeFileSync(join(dist, `${stem}.d.ts`), text);
-				}
-				return join(root, "providers", name);
-			};
-			const staged = join(root, "staged");
-			bundleConnectivitySdk(staged, builtPackageDir);
-			const ports = join(staged, "dist", "ports");
-			for (const port of readdirSync(ports)) {
-				const directory = join(ports, port);
-				for (const file of readdirSync(directory)) {
-					if (!file.endsWith(".js")) continue;
-					const text = readFileSync(join(directory, file), "utf8");
-					for (const match of text.matchAll(
-						/^(?:import|export)\s+(?!type\b)[^;]*?from\s+"(?<specifier>\.\/[^"]+)"/gm,
-					)) {
-						const specifier = String(match.groups?.specifier);
-						expect(
-							existsSync(join(directory, specifier)),
-							`${port}/${file} imports ${specifier}`,
-						).toBe(true);
-					}
-				}
-			}
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-	});
-
 	it("shares Broker delivery parsing with the Station without a Broker dependency", async () => {
 		const station = JSON.parse(
 			readFileSync(
@@ -229,152 +116,6 @@ describe("stage-sdk-artifacts", () => {
 			);
 	});
 
-	it("stages the financial dependency graph in dependency order", () => {
-		const root = join(import.meta.dirname, "..", "..");
-		const map = loadNpmScopeMap();
-		const names: readonly string[] = SDK_PACKAGES;
-		for (const directory of [
-			"packages/economics/pricing",
-			"packages/fleet/core",
-			"packages/economics/backend-routing",
-			"packages/data/core",
-			"packages/providers/policy/cedar",
-			"packages/providers/policy/opa",
-			"packages/economics/broker",
-			"packages/economics/dispatcher",
-		]) {
-			const manifest = JSON.parse(
-				readFileSync(join(root, directory, "package.json"), "utf8"),
-			);
-			const index = names.indexOf(manifest.name);
-			expect(index).toBeGreaterThanOrEqual(0);
-			expect(manifest.private).not.toBe(true);
-			expect(manifest.files).toContain("LICENSE");
-			expect(readFileSync(join(root, directory, "LICENSE"), "utf8")).toContain(
-				"MIT License",
-			);
-			const staged = prepareSdkPackageManifest(manifest, map, "1.0.0");
-			for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-				if (!dependency.startsWith("@hobo/")) continue;
-				expect(staged.dependencies?.[map.packages[dependency] ?? ""]).toBe(
-					"1.0.0",
-				);
-				expect(staged.dependencies?.[dependency]).toBeUndefined();
-				expect(names.indexOf(dependency)).toBeGreaterThanOrEqual(0);
-				expect(names.indexOf(dependency)).toBeLessThan(index);
-			}
-		}
-	});
-
-	it("stages the Alchemy and Rivet SDK packages with public dependencies", () => {
-		const root = join(import.meta.dirname, "..", "..");
-		const map = loadNpmScopeMap();
-		for (const [name, directory, published] of [
-			["@hobo/data-sqlite", "packages/data/sqlite", "@hobo-labs/data-sqlite"],
-			[
-				"@hobo/runtime-rivet",
-				"packages/providers/runtime/rivet",
-				"@hobo-labs/runtime-rivet",
-			],
-			[
-				"@hobo/iac-alchemy",
-				"packages/providers/iac/alchemy",
-				"@hobo-labs/iac-alchemy",
-			],
-			[
-				"@hobo/iac-alchemy-rivet",
-				"packages/providers/iac/alchemy-rivet",
-				"@hobo-labs/iac-alchemy-rivet",
-			],
-		] as const) {
-			const manifest = JSON.parse(
-				readFileSync(join(root, directory, "package.json"), "utf8"),
-			);
-			expect(manifest.name).toBe(name);
-			expect(manifest.private).not.toBe(true);
-			expect(manifest.files).toContain("LICENSE");
-			expect(readFileSync(join(root, directory, "LICENSE"), "utf8")).toContain(
-				"MIT License",
-			);
-			expect(SDK_PACKAGES).toContain(name);
-			const staged = prepareSdkPackageManifest(manifest, map, "1.0.0");
-			expect(staged.name).toBe(published);
-			for (const dependency of Object.keys(manifest.dependencies ?? {}))
-				if (dependency.startsWith("@hobo/")) {
-					const owner =
-						name === "@hobo/iac-alchemy" && dependency === "@hobo/yards"
-							? "@hobo/stations"
-							: dependency;
-					expect(map.packages[owner]).toBeDefined();
-					expect(staged.dependencies?.[map.packages[owner] ?? ""]).toBe(
-						"1.0.0",
-					);
-					expect(staged.dependencies?.[dependency]).toBeUndefined();
-				}
-		}
-	});
-
-	it("rewrites package imports before the pack worker runs", () => {
-		const dir = mkdtempSync(join(tmpdir(), "hobo-sdk-pack-scope-"));
-		try {
-			const bin = join(dir, "bin");
-			const pkg = join(dir, "pkg");
-			const out = join(dir, "out");
-			mkdirSync(bin);
-			mkdirSync(join(pkg, "dist"), { recursive: true });
-			mkdirSync(join(out, ".staging"), { recursive: true });
-			writeFileSync(
-				join(pkg, "package.json"),
-				'{"name":"fixture","version":"1.0.0"}',
-			);
-			writeFileSync(join(pkg, "dist", "index.js"), 'import "@hobo/core";');
-			writeFileSync(
-				join(bin, "npm"),
-				'#!/bin/sh\ngrep -q "@hobo-labs/core" dist/index.js || exit 8\nprintf content > "$3/fixture.tgz"\nprintf \'[{"filename":"fixture.tgz"}]\'\n',
-			);
-			chmodSync(join(bin, "npm"), 0o755);
-			const staged = [
-				{
-					workspaceName: "@hobo/core",
-					pkgDir: pkg,
-					staged: { name: "fixture", version: "1.0.0" },
-				},
-			];
-			const result = spawnSync(
-				process.execPath,
-				[
-					"--experimental-strip-types",
-					"--no-warnings",
-					join(import.meta.dirname, "../release/stage-sdk-artifacts.mts"),
-					"--pack-all",
-					out,
-					JSON.stringify(staged),
-				],
-				{
-					env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
-					encoding: "utf8",
-				},
-			);
-			expect(result.status, result.stderr).toBe(0);
-			expect(existsSync(join(out, "fixture.tgz"))).toBe(true);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-	it("runs package lifecycle scripts serially", () => {
-		expect(sdkPackageWorkerLimit([{ scripts: { build: "build" } }, {}])).toBe(
-			4,
-		);
-		for (const hook of [
-			"prepack",
-			"prepare",
-			"postpack",
-			"preprepare",
-			"postprepare",
-		])
-			expect(sdkPackageWorkerLimit([{ scripts: { [hook]: "run" } }])).toBe(1);
-	});
-
 	it("preserves input order while running tasks in parallel", async () => {
 		const starts: number[] = [];
 		const result = await runBoundedSdkTasks(4, 2, async (index) => {
@@ -407,7 +148,7 @@ describe("stage-sdk-artifacts", () => {
 		expect(drained).toBe(true);
 	});
 
-	it("rejects duplicate worker tarball names before publishing either", () => {
+	it("rejects duplicate tarballs in a batch larger than the Linux argument limit before publishing either", () => {
 		const dir = mkdtempSync(join(tmpdir(), "hobo-sdk-pack-collision-"));
 		try {
 			const bin = join(dir, "bin");
@@ -423,13 +164,17 @@ describe("stage-sdk-artifacts", () => {
 			);
 			writeFileSync(
 				join(bin, "npm"),
-				'#!/bin/sh\nprintf content > "$3/fixture.tgz"\nprintf \'[{"filename":"fixture.tgz"}]\'\n',
+				'#!/bin/sh\nprintf content > "$4/fixture.tgz"\nprintf \'[{"filename":"fixture.tgz"}]\'\n',
 			);
 			chmodSync(join(bin, "npm"), 0o755);
 			const staged = ["@hobo/core", "@hobo/policy"].map((workspaceName) => ({
 				workspaceName,
 				pkgDir: pkg,
-				staged: { name: "fixture", version: "1.0.0" },
+				staged: {
+					name: "fixture",
+					version: "1.0.0",
+					description: "x".repeat(65536),
+				},
 			}));
 			const result = spawnSync(
 				process.execPath,
@@ -439,9 +184,9 @@ describe("stage-sdk-artifacts", () => {
 					join(import.meta.dirname, "../release/stage-sdk-artifacts.mts"),
 					"--pack-all",
 					out,
-					JSON.stringify(staged),
 				],
 				{
+					input: JSON.stringify(staged),
 					env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
 					encoding: "utf8",
 				},
@@ -486,9 +231,9 @@ describe("stage-sdk-artifacts", () => {
 					join(import.meta.dirname, "../release/stage-sdk-artifacts.mts"),
 					"--pack-all",
 					out,
-					JSON.stringify(staged),
 				],
 				{
+					input: JSON.stringify(staged),
 					env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
 					encoding: "utf8",
 				},
@@ -534,12 +279,14 @@ describe("stage-sdk-artifacts", () => {
 		const map = loadNpmScopeMap();
 		const outDir = mkdtempSync(join(tmpdir(), "hobo-sdk-order-"));
 		try {
-			const packages = SDK_PACKAGES.map((workspace) => {
-				const file = `${map.packages[workspace]!.replace("@", "").replace("/", "-")}-0.0.0-alpha.2.tgz`;
+			const packages = distributionNames.map((workspace) => {
+				const publicName = map.packages[workspace];
+				if (!publicName) throw new Error(`no public npm name for ${workspace}`);
+				const file = `${publicName.replace("@", "").replace("/", "-")}-0.0.0-alpha.2.tgz`;
 				writeFileSync(join(outDir, file), "fake", "utf8");
 				return {
 					workspace,
-					public: map.packages[workspace]!,
+					public: publicName,
 					file,
 				};
 			});
@@ -577,76 +324,64 @@ describe("stage-sdk-artifacts", () => {
 			SDK_PACKAGES.indexOf("@hobo/contracts"),
 		);
 	});
-	it("prepares only the explicit bundled dependencies and rejects unknown workspace packages", () => {
-		const fullMap = loadNpmScopeMap();
-		const map = {
-			...fullMap,
-			packages: Object.fromEntries(
-				SDK_PACKAGES.map((name) => [name, fullMap.packages[name]!]),
-			),
-		};
-		const runtime = JSON.parse(
-			readFileSync(join("packages/runtime/core/package.json"), "utf8"),
-		);
-		const sqlite = JSON.parse(
-			readFileSync(
-				join("packages/data/eventstore-sqlite/package.json"),
-				"utf8",
-			),
-		);
-		const stagedRuntime = prepareSdkPackageManifest(
-			runtime,
-			map,
-			"0.0.0-proof.1",
-		);
-		const stagedSqlite = prepareSdkPackageManifest(
-			sqlite,
-			map,
-			"0.0.0-proof.1",
-		);
-		expect(
-			stagedRuntime.dependencies?.["ts-autocode-grounding"],
-		).toBeUndefined();
-		expect(stagedRuntime.dependencies?.typescript).toBe("^5.9.3");
-		expect(
-			stagedSqlite.dependencies?.["@hobo/economics-backend-routing"],
-		).toBeUndefined();
-		expect(stagedSqlite.dependencies?.["@hobo-labs/core"]).toBe(
-			"0.0.0-proof.1",
-		);
-		expect(stagedSqlite.dependencies?.["@hobo/core"]).toBeUndefined();
-		const cli = JSON.parse(
-			readFileSync(join("packages/core/commands/package.json"), "utf8"),
-		);
-		const stagedCli = prepareSdkPackageManifest(cli, map, "0.0.0-proof.1");
-		expect(stagedCli.dependencies?.["@hobo-labs/core"]).toBe("0.0.0-proof.1");
-		expect(stagedCli.dependencies?.["@hobo-labs/secrets-locators"]).toBe(
-			"0.0.0-proof.1",
-		);
-		expect(stagedCli.dependencies?.["@hobo/core"]).toBeUndefined();
-		expect(stagedCli.dependencies?.["@hobo/cd-core"]).toBeUndefined();
-		expect(() =>
-			prepareSdkPackageManifest(
-				{
-					...cli,
-					dependencies: {
-						...cli.dependencies,
-						"@hobo/unpublished-proof": "workspace:*",
-					},
-				},
-				map,
-				"0.0.0-proof.1",
-			),
-		).toThrow(/unexpected direct dependencies/);
-	});
-	it("propagates CLI bundle subprocess failures", () => {
-		const root = mkdtempSync(join(tmpdir(), "hobo-cli-runner-failure-"));
-		try {
-			expect(() => runCliSdkBundleSync(root, join(root, "out"))).toThrow(
-				/CLI SDK bundle failed/,
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
+	it("ships one ordered, versioned package per app and facade", () => {
+		const scope = loadNpmScopeMap();
+		expect(Object.keys(scope.packages)).toEqual(distributionNames);
+		expect(distributions.map((d) => d.name)).toEqual([
+			"core",
+			"sdk",
+			"engine",
+			"platform-sdk",
+			"cli",
+			"ci",
+			"cd",
+			"relay",
+			"mcp",
+		]);
+		for (const d of distributions) {
+			expect(scope.packages[d.workspace]).toBe("@hobo-labs/" + d.name);
+			expect(d.entries["."]).toBe(d.workspace);
 		}
+	});
+	it("maps each library export to a matching source directory and build output", () => {
+		for (const name of ["core", "sdk", "platform-sdk", "engine"]) {
+			const root = join(import.meta.dirname, "../../packages", name);
+			const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+			expect(pkg.name).toBe("@hobo-labs/" + name);
+			expect(pkg.private).toBe(true);
+			for (const sub of Object.keys(pkg.exports)) {
+				if (sub === "./package.json") continue;
+				const entry = join(sub, "index");
+				expect(existsSync(join(root, entry + ".ts")), name + "/" + entry).toBe(
+					true,
+				);
+				const expected = {
+					types: "./dist/" + entry + ".d.ts",
+					default: "./dist/" + entry + ".js",
+				};
+				if (name === "platform-sdk" && sub === ".") {
+					expect(existsSync(join(root, "browser.ts"))).toBe(true);
+					const browser = {
+						types: "./dist/browser.d.ts",
+						default: "./dist/browser.js",
+					};
+					expect(pkg.exports[sub]).toEqual({ browser, ...expected });
+				} else expect(pkg.exports[sub]).toEqual(expected);
+			}
+		}
+	});
+	it("separates framework adapters, execution runtimes, and policy implementations", () => {
+		const [core, sdk, engine, platform] = distributions;
+		expect(core.entries).not.toHaveProperty("./adapters/hono");
+		for (const name of ["hono", "react", "wasp", "convex"]) {
+			expect(Object.keys(sdk.entries)).toContain("./adapters/" + name);
+			expect(Object.keys(sdk.entries)).not.toContain("./" + name);
+		}
+		for (const name of ["local", "wasm", "kubernetes", "oci", "rivet"])
+			expect(Object.keys(platform.entries)).toContain("./runtimes/" + name);
+		expect(engine.entries["./policy/opa"]).toBe("@hobo/policy-opa");
+		expect(engine.entries["./policy/cedar"]).toBe("@hobo/policy-cedar");
+		expect(engine.entries["./calculator"]).toBe("@hobo/economics-calculator");
+		expect(engine.entries["./pricing"]).toBe("@hobo/economics-pricing");
 	});
 });

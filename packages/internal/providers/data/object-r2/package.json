@@ -1,0 +1,30 @@
+{
+	"name": "@hobo/data-object-r2",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Bounded, conditional R2 object operations shared by storage adapters.",
+	"type": "module",
+	"files": ["LICENSE", "dist"],
+	"publishConfig": { "access": "public" },
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/"
+	},
+	"dependencies": {
+		"@hobo/aws-sigv4": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	}
+}

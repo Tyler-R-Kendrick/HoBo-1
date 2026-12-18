@@ -1,0 +1,39 @@
+{
+	"name": "@hobo/runtime-local",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/data-eventstore-sqlite": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/testing-conformance": "workspace:*",
+		"@types/node": ">=24.0.0"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types test/ensure-built.mts",
+		"pretest:unit": "node --experimental-strip-types test/ensure-built.mts",
+		"test": "vitest run && node --experimental-transform-types --import @hobo/testing-contract-harness/ts-source-loader --test contracts/consumer/*.test.ts contracts/provider/*.test.ts",
+		"test:unit": "vitest run",
+		"test:contract:consumer": "node --experimental-transform-types --import @hobo/testing-contract-harness/ts-source-loader --test contracts/consumer/*.test.ts",
+		"test:contract:provider": "node --experimental-transform-types --import @hobo/testing-contract-harness/ts-source-loader --test contracts/provider/*.test.ts"
+	}
+}

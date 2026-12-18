@@ -1,0 +1,11 @@
+{
+	"extends": "../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": [
+		"test/iac-target-routing.test.ts",
+		"test/iac-unpriced-routing.test.ts"
+	]
+}

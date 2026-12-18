@@ -1,6 +1,6 @@
 ---
 name: design-md
-description: Always verify visual, UI, TUI, and dashboard changes against implemented tokens with contrast, rendered-surface, and impeccable checks; never create design documents.
+description: Always verify visual, UI, TUI, and dashboard changes against implemented tokens with contrast, rendered-surface, and impeccable checks. Keep design documents in authorized external tools.
 ---
 
 # Visual quality
@@ -25,9 +25,9 @@ files or use `@google/design.md`.
 `test/visual-tokens.test.ts` proves real-site discovery, contract-wide
 fail-closed behavior, and `DESIGN.md`/contract routing to `design:lint`.
 Rendered-surface requirements live beside their owning packages and are enforced
-by `packages/core/mcp/test/secret-capture-design-lint.test.ts`,
-`packages/ui/connect/test/connect-ui-design-lint.test.ts`, and
-`packages/observability/status-page/test/status-page-design-lint.test.ts`.
+by `apps/mcp/test/secret-capture-design-lint.test.ts`,
+`packages/internal/ui/connect/test/connect-ui-design-lint.test.ts`, and
+`packages/internal/observability/status-page/test/status-page-design-lint.test.ts`.
 
 ## Required checks
 

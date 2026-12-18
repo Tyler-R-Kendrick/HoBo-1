@@ -1,20 +1,39 @@
 /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion -- SAFETY: Yard fixtures are partial records cast once to the type under test. */
+import { createSecretKey, randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import { create, toJson } from "@bufbuild/protobuf";
 import {
 	type CampId,
 	CampManagement,
 	type CampTopology,
+	CD_EVENTS,
+	CD_STREAMS,
 	type CdContext,
 	type FeedResponse,
 	type ReconcileObservationRecord,
+	type ReconcilerId,
+	ReleaseRecordedRecordSchema,
+	ReleaseRecordSchema,
 } from "@hobo/cd-core";
+import { sha256Digest } from "@hobo/cd-core/artifacts";
+import { releaseId } from "@hobo/cd-core/freight";
+import {
+	createPlanGeneration,
+	inspectReleasePlan,
+} from "@hobo/cd-core/promotion";
+import { createReleaseOperations } from "@hobo/cd-core/reconcile";
+import { asCamp } from "@hobo/cd-core/rollout";
+import { parseReleaseActionResponse } from "@hobo/cd-core/service";
+import { type JsonObject, parseFenceToken } from "@hobo/core";
 import { describe, expect, it } from "vitest";
-
 import { composeCdHost, HOST_PASS_SUCCEEDED } from "../src/cd-host.js";
+import type { CdReleaseOperators } from "../src/cd-operators.js";
 import { openCdRuntime } from "../src/cd-runtime.js";
+import { startCdServer } from "../src/cd-serve.js";
+import { openCdStore } from "../src/cd-store.js";
 
 function yard(name: string, camps: { id: string; envType: string }[]) {
 	return {
@@ -114,6 +133,10 @@ describe("composeCdHost", () => {
 			});
 			const signal = AbortSignal.timeout(5_000);
 			expect((await host.handle(get("/healthz"), signal)).status).toBe(200);
+			expect(host.handleOperatorAction).toBeUndefined();
+			expect((await host.handle(get("/v1/cd/releases"), signal)).status).toBe(
+				401,
+			);
 			const beforePass = await host.handle(get("/readyz"), signal);
 			expect(beforePass.status).toBe(503);
 			await host.pass();
@@ -787,5 +810,409 @@ describe("composeCdHost", () => {
 			nowMs = base + 60_000;
 			expect((await host.handle(get("/readyz"), signal)).status).toBe(200);
 		});
+	});
+});
+
+const hash = (value: string) => sha256Digest(new TextEncoder().encode(value));
+const tenant = "north";
+const app = "checkout";
+const proof = hash("approved");
+const version = "2.4.0";
+const at = Date.UTC(2026, 10, 17);
+const expiresAt = at + 60000;
+const release = create(ReleaseRecordSchema, {
+	v: 1,
+	app,
+	version,
+	members: [
+		{
+			key: "web",
+			type: "static",
+			os: "portable",
+			arch: "universal",
+			entry: "index.html",
+			subject: { case: "content", value: hash("home") },
+		},
+	],
+});
+const id = releaseId(release);
+
+function reviewedPlan(ctx: CdContext) {
+	const action = {
+		type: "static",
+		os: "portable",
+		arch: "universal",
+		subject: "content",
+		mediaType: "application/zip",
+		runtime: "browser",
+		approvalScope: "production",
+		recovery: "restore",
+		operation: "deploy",
+		assurance: "identical-bytes",
+		unit: "assignments",
+		percentages: [100],
+	} as const;
+	const stepOrder = Array.from({ length: 10 }, (_, i) => `publish-${i}`);
+	const checked = inspectReleasePlan(
+		{
+			release,
+			generation: 0,
+			expiresAt,
+			currency: "USD",
+			ceilingMinor: 500,
+			stepOrder,
+			assignments: stepOrder.map((stepId) => {
+				const target = {
+					app,
+					campId: "east/shop",
+					account: "team-a",
+					project: "front",
+					provider: "host",
+					environment: "production",
+					resourceId: stepId,
+				};
+				return {
+					target,
+					operation: action.operation,
+					runtime: action.runtime,
+					mediaType: action.mediaType,
+					approvalScope: action.approvalScope,
+					recovery: action.recovery,
+					assurance: action.assurance,
+					exposure: { unit: action.unit, percent: 100 },
+					stepId,
+					memberKey: "web",
+					predecessorId: "2.3.0",
+					stateVersion: "7",
+					dependencyIds: [],
+					costMinor: 45,
+					configDigest: proof,
+					secretVersionDigests: [hash("secret-version")],
+					evidenceDigests: [proof],
+					policyVersion: proof,
+					compatibilityDigest: proof,
+					probe: {
+						tenant,
+						target,
+						revision: "cap-1",
+						observedAt: at,
+						expiresAt,
+						actions: [action],
+					},
+				};
+			}),
+		},
+		ctx,
+	);
+	if (!checked.ok) throw new Error(JSON.stringify(checked.reasons));
+	return checked.value;
+}
+
+async function recordPlan(
+	runtime: TestRuntime,
+	plan: ReturnType<typeof reviewedPlan>,
+) {
+	const record = create(ReleaseRecordedRecordSchema, {
+		releaseId: id,
+		release,
+		recordedAt: new Date(at).toISOString(),
+		recordedBy: "reviewer",
+		bindings: [
+			{ key: "web", freightId: hash("freight"), evidenceRefs: [proof] },
+		],
+	});
+	await runtime.store.append(
+		CD_STREAMS.release(hash(JSON.stringify([tenant, app, version]))),
+		[
+			{
+				type: CD_EVENTS.ReleaseRecorded,
+				data: toJson(ReleaseRecordedRecordSchema, record),
+			},
+		],
+		{ expectedSeq: 0, tenant, actor: runtime.ctx.principal },
+	);
+	const accepted = await createPlanGeneration(runtime.store, tenant, app).claim(
+		plan,
+		runtime.ctx,
+	);
+	expect(accepted.accepted).toBe(true);
+}
+
+describe("scoped release operators", () => {
+	it("reopens ten reviewed operation receipts and suppresses duplicates through the authenticated listener", async () => {
+		const home = await mkdtemp(join(tmpdir(), "hobo-cd-operator-"));
+		const writes: string[] = [];
+		const reviews: string[] = [];
+		let revoked = false;
+		let switchDuringReview = false;
+		let signalPartial: ((signal: AbortSignal) => void) | undefined;
+		const intent = {
+			app,
+			v: 1,
+			reason: "publish reviewed application",
+			expectedVersion: 7,
+		};
+		const boot = async (seed: boolean) => {
+			const opened = await openCdRuntime({
+				env: { HOBO_TENANT: tenant },
+				cwd: home,
+				home,
+				simulate: true,
+				now: () => at,
+				openStore: (_, clock) =>
+					openCdStore(
+						{ backend: "sqlite", path: join(home, "operators.sqlite") },
+						clock,
+					),
+			});
+			if (!opened.ok) throw new Error(JSON.stringify(opened.reasons));
+			const runtime = opened.value;
+			const plan = reviewedPlan(runtime.ctx);
+			if (seed) await recordPlan(runtime, plan);
+			const operators: CdReleaseOperators = {
+				cutover: {
+					administer: async () => ({ ok: false, reason: "RELEASE_HOLD" }),
+					admitted: async (command, ctx) =>
+						command.subject.tenant === ctx.tenant &&
+						command.subject.planDigest === plan.planDigest,
+				},
+				reprice: async () => ({
+					planDigest: plan.planDigest,
+					costMinor: plan.projectedMinor,
+					ceilingMinor: plan.ceilingMinor,
+					currency: plan.currency,
+					reviewedCurrency: plan.currency,
+				}),
+				cursorKey: createSecretKey(randomBytes(32)),
+				async authenticate({ kind, value }, signal) {
+					if (
+						kind !== "bearer" ||
+						revoked ||
+						![
+							"Bearer operator",
+							"Bearer partial",
+							"Bearer foreign",
+							"Bearer unknown",
+							"Bearer hidden",
+						].includes(value)
+					)
+						return;
+					if (value === "Bearer partial") signalPartial?.(signal);
+					return {
+						audience: "cd-operator",
+						kind,
+						tenant: value === "Bearer foreign" ? "south" : tenant,
+						principal: {
+							kind: value === "Bearer unknown" ? "system" : "user",
+							id: "reviewed-executor",
+						},
+						apps: value === "Bearer hidden" ? ["other"] : [app],
+					};
+				},
+				bind({ store }) {
+					const journal = createReleaseOperations(store, {
+						tenant,
+						holds: async () => true,
+						authorize: async () => true,
+					});
+					return {
+						role: async (_, scope) =>
+							scope.verb === "propose" ? "proposal-agent" : "executor",
+						current: async (request) => {
+							const step =
+								plan.assignments.find(
+									(s) => s.targetId === request.subjectId,
+								) ?? plan.assignments[0];
+							if (!step) return;
+							return {
+								app,
+								tenant,
+								version: 7,
+								generation: plan.generation,
+								subjectId: request.subjectId,
+								stepId: step.stepId,
+								operation: step.operation,
+								targetId: step.targetId,
+								planDigest: plan.planDigest,
+								expiresAt,
+								state: "ready",
+							};
+						},
+						authorize: async () => {
+							if (switchDuringReview) revoked = true;
+							return { allowed: true, reason: "AUTHORIZED" };
+						},
+						providerEvidence: async () => ({ status: "unknown" }),
+						sources: { inspect: async () => ({ ok: true, value: [proof] }) },
+						releases: {
+							adopt: async () => {
+								throw new Error("Unexpected adoption");
+							},
+						},
+						decisions: {
+							review: async (command, ctx) => {
+								reviews.push(ctx.principal.id);
+								return { ok: true, value: [command.requestDigest] };
+							},
+						},
+						controller: {
+							dispatch: async (command, ctx) => {
+								const { stepId, targetId } = command.subject;
+								const effect = await journal.perform(
+									{
+										plan,
+										stepId,
+										targetId,
+										action: "deploy",
+										requestDigest: proof,
+										idempotencyKey: command.operationId,
+									},
+									{
+										reconcilerId: "controller" as ReconcilerId,
+										campId: asCamp("east/shop"),
+										holderId: "worker",
+										fence: parseFenceToken("1"),
+										expiresAtMs: expiresAt,
+									},
+									{
+										idempotent: false,
+										observe: async () => ({ status: "unknown" }),
+										send: async (ref) => {
+											expect(ref.operationId).toBe(command.operationId);
+											writes.push(stepId);
+											return proof;
+										},
+									},
+									ctx,
+								);
+								if (!effect.ok) throw new Error("Operation refused");
+								return { ok: true, value: [proof] };
+							},
+						},
+					};
+				},
+			};
+			const server = await startCdServer({
+				runtime,
+				host: "127.0.0.1",
+				port: 0,
+				log: () => {},
+				operators,
+			});
+			const url = `${server.url}/v1/cd/`;
+			const read = (path: string, who = "operator") =>
+				fetch(url + path, { headers: { authorization: `Bearer ${who}` } });
+			const post = async (verb: string, body: JsonObject, who = "operator") => {
+				const result = await fetch(`${url}actions/${verb}`, {
+					method: "POST",
+					headers: {
+						authorization: `Bearer ${who}`,
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({ ...body, verb }),
+				});
+				return {
+					status: result.status,
+					value: parseReleaseActionResponse(await result.json()),
+				};
+			};
+			const execute = () =>
+				Promise.all(
+					plan.assignments.map((step) =>
+						post("execute", {
+							...intent,
+							subjectId: step.targetId,
+							idempotencyKey: step.stepId,
+							params: { planDigest: plan.planDigest },
+						}),
+					),
+				);
+			return { server, url, read, post, execute, plan };
+		};
+		let host: Awaited<ReturnType<typeof boot>> | undefined;
+		try {
+			host = await boot(true);
+			const { post, read, plan, url } = host;
+			const inspect = {
+				v: 1,
+				app,
+				subjectId: "registry",
+				params: { subscription: "stable" },
+			};
+			expect((await fetch(`${url}releases`)).status).toBe(401);
+			for (const role of ["foreign", "unknown", "feed"]) {
+				expect((await post("inspect-source", inspect, role)).status).toBe(401);
+				expect((await read(`releases/${id}`, role)).status).toBe(401);
+			}
+			expect((await read(`releases/${id}`, "hidden")).status).toBe(404);
+			expect((await post("inspect-source", inspect, "hidden")).status).toBe(
+				403,
+			);
+			expect((await read(`releases/${id}`)).status).toBe(200);
+			expect(await post("inspect-source", inspect)).toMatchObject({
+				status: 200,
+				value: { reason: "INSPECTED" },
+			});
+			const proposal = {
+				...intent,
+				subjectId: id,
+				idempotencyKey: "propose",
+				params: { targetId: plan.assignments[0]?.targetId ?? "" },
+			};
+			expect((await post("propose", proposal)).status).toBe(202);
+			expect(reviews).toEqual(["reviewed-executor"]);
+			switchDuringReview = true;
+			expect(
+				await post("propose", { ...proposal, idempotencyKey: "revoke" }),
+			).toMatchObject({ status: 403, value: { reason: "REVOKED" } });
+			expect(reviews).toHaveLength(1);
+			switchDuringReview = false;
+			revoked = false;
+			const partial = new Promise<AbortSignal>((resolve) => {
+				signalPartial = resolve;
+			});
+			const req = httpRequest(`${url}actions/execute`, {
+				method: "POST",
+				headers: {
+					authorization: "Bearer partial",
+					"content-type": "application/json",
+					"content-length": "100",
+				},
+			});
+			req.on("error", () => {});
+			req.write("{");
+			const partialSignal = await partial;
+			const aborted = new Promise<void>((resolve) =>
+				partialSignal.addEventListener("abort", () => resolve(), {
+					once: true,
+				}),
+			);
+			const executing = host.execute();
+			req.destroy();
+			await aborted;
+			const results = await executing;
+			expect(results.map((r) => [r.status, r.value?.reason])).toEqual(
+				Array(10).fill([202, "ACCEPTED"]),
+			);
+			expect(new Set(results.map((r) => r.value?.operationId)).size).toBe(10);
+			expect(writes).toHaveLength(10);
+			await host.server.close();
+			host = await boot(false);
+			expect(await host.execute()).toEqual(results);
+			for (const result of results) {
+				const response = await host.read(
+					`operations/${result.value?.operationId}`,
+				);
+				expect(response.status).toBe(200);
+				expect(await response.json()).toMatchObject({
+					ok: true,
+					value: { state: "accepted", evidenceDigest: proof },
+				});
+			}
+			expect(writes).toHaveLength(10);
+		} finally {
+			await host?.server.close();
+			await rm(home, { recursive: true, force: true });
+		}
 	});
 });

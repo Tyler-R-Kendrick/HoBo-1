@@ -1,0 +1,84 @@
+{
+  "supported": 13,
+  "total": 13,
+  "definitions": [
+    {
+      "name": "ManagementEnvelope",
+      "file": "management.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "StationOccupancyView",
+      "file": "management.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "RailView",
+      "file": "management.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "ConnectionPublicView",
+      "file": "management.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "MeteringView",
+      "file": "management.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "ConnectorActivityView",
+      "file": "management.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "DeploymentViewProjectionView",
+      "file": "management.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "CredentialAuditProjectionView",
+      "file": "management.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "DoctorView",
+      "file": "management.cue",
+      "line": 74,
+      "supported": true
+    },
+    {
+      "name": "YardProjectionSnapshot",
+      "file": "management.cue",
+      "line": 80,
+      "supported": true
+    },
+    {
+      "name": "OperationName",
+      "file": "operations.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HostSample",
+      "file": "operations.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "HostLease",
+      "file": "operations.cue",
+      "line": 13,
+      "supported": true
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+	"name": "@hobo/data-postgres",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo provider-neutral PostgreSQL authoring surface: the postgres.database() capability requirement builder for data.postgres/v1, the structured feature/guarantee vocabulary a Postgres product advertises, a declarative conformance suite that proves the advertised subset with injected executors, and the migration.postgres.pg-dump/v1 plus migration.postgres.logical-copy/v1 profiles with pure argv builders that keep credentials off the command line.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/economics-backend-routing": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
+		"@types/node": "^22.15.29",
+		"@types/pg": "8.23.1",
+		"pg": "8.22.0",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+	}
+}

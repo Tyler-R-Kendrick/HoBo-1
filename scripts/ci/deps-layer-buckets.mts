@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 export const DEPS_LAYER_BUCKET_COUNT = 64;
 export const DEPS_LAYER_DOCKERFILE_PATH =
-	"packages/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile";
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile";
 
 const begin =
 	"# BEGIN GENERATED DEPS BUCKET LAYERS: scripts/ci/deps-layer-buckets.mts";

@@ -1,12 +1,15 @@
+import { spawnSync } from "node:child_process";
 import {
 	constants,
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -31,7 +34,7 @@ import {
 	ownerWriteGuard,
 } from "../../../src/owner-write-guard.js";
 import { copiedSession, startFakeInfisical } from "./fake-infisical-api.js";
-import { fakeNeon, fakeVercel, fakeVercelCli } from "./fake-providers.js";
+import { fakeNeon, stagedCdFixture } from "./fake-providers.js";
 import { startTlsWorld } from "./tls-world.js";
 
 export type ExplorerEnvironment = Readonly<{
@@ -62,7 +65,54 @@ const UNSYNCED_GUARD: OwnerWriteGuardPlatform = {
 	noFollow: constants.O_NOFOLLOW,
 	sync: () => undefined,
 };
-const SCRATCH = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+function ownerWriteGuardAcceptsChain(directory: string): boolean {
+	const uid = process.getuid?.();
+	let current = realpathSync(directory);
+	const rootOwner = lstatSync(path.parse(current).root).uid;
+	for (;;) {
+		const info = lstatSync(current);
+		if (
+			!info.isDirectory() ||
+			(uid !== undefined &&
+				info.uid !== uid &&
+				info.uid !== 0 &&
+				info.uid !== rootOwner) ||
+			((info.mode & 0o022) !== 0 && (info.mode & 0o1000) === 0)
+		)
+			return false;
+		const parent = path.dirname(current);
+		if (parent === current) return true;
+		current = parent;
+	}
+}
+
+function runsScriptsFrom(directory: string): boolean {
+	const probe = mkdtempSync(path.join(directory, "hobo-explore-exec-"));
+	try {
+		const script = path.join(probe, "probe");
+		writeFileSync(script, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+		return spawnSync(script).status === 0;
+	} finally {
+		rmSync(probe, { recursive: true, force: true });
+	}
+}
+
+function scratchRootForTheExplorer(): string {
+	const candidates = ["/dev/shm", tmpdir(), homedir()].filter((candidate) =>
+		existsSync(candidate),
+	);
+	const accepted = candidates.find(
+		(candidate) =>
+			ownerWriteGuardAcceptsChain(candidate) && runsScriptsFrom(candidate),
+	);
+	if (accepted === undefined)
+		throw new Error(
+			`ceremony explorer: no usable scratch root among ${candidates.join(", ")}; each needs every ancestor owned by this user or root and not group- or world-writable unless sticky, and must let the fake Vercel CLI run (not mounted noexec)`,
+		);
+	return accepted;
+}
+
+const SCRATCH = scratchRootForTheExplorer();
 const REPO = fileURLToPath(new URL("../../../../../", import.meta.url));
 const LIVE_HOST = {
 	roots: { listChanged: true },
@@ -112,26 +162,15 @@ export async function runSchedule(
 ) {
 	const api = await startFakeInfisical("org-1");
 	api.seedJournalFleet();
-	const vercelCli = fakeVercelCli(
-		mkdtempSync(path.join(SCRATCH, "hobo-explore-vercel-")),
-		path.join(
-			REPO,
-			"packages",
-			"providers",
-			"cd",
-			"vercel",
-			"deploy",
-			"secret-store.binding.json",
-		),
-	);
-	const vercel = fakeVercel(vercelCli.staged);
+	const config = mkdtempSync(path.join(SCRATCH, "hobo-explore-"));
+	const { vercel, args, cli } = stagedCdFixture(config);
 	const neon = fakeNeon();
 	const world = await startTlsWorld({
 		"app.infisical.com": api.handle,
 		"api.vercel.com": vercel.handle,
 		"neon.new": neon.handle,
 	});
-	const config = mkdtempSync(path.join(SCRATCH, "hobo-explore-"));
+
 	for (const where of new Set([REPO, process.cwd()])) {
 		const locator = secretStoreLocatorPath(where, { XDG_CONFIG_HOME: config });
 		mkdirSync(path.dirname(locator), { recursive: true, mode: 0o700 });
@@ -147,7 +186,7 @@ export async function runSchedule(
 		XDG_CONFIG_HOME: config,
 		XDG_STATE_HOME: config,
 		CLAUDE_CODE_REMOTE: "true",
-		HOBO_VERCEL_CLI: vercelCli.cli,
+		HOBO_VERCEL_CLI: cli,
 		GITHUB_HEAD_REF: process.env.GITHUB_HEAD_REF || "hobo-explore",
 		HTTPS_PROXY: world.proxyUrl,
 		HTTP_PROXY: world.proxyUrl,
@@ -317,7 +356,7 @@ export async function runSchedule(
 		for (let step = 0; step < 16; step += 1) {
 			let settled = false;
 			const pending = call("cd", {
-				args: ["up", "--hand-off"],
+				args,
 				cwd: REPO,
 			}).then((ran) => {
 				settled = true;

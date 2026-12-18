@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Service host and read API"
-description: "The tick loop, health, readiness and /v1/cd/. Assembled from the Runbook section of packages/cd/core/src/service/README.md."
+description: "The tick loop, health, readiness and /v1/cd/. Assembled from the Runbook section of packages/internal/cd/core/src/service/README.md."
 tags: [hobo, cd, runbook, service]
 ---
 
 # HoBo.CD runbook: Service host and read API
 
-The tick loop, health, readiness and /v1/cd/. This page is assembled from the **Runbook** section of `packages/cd/core/src/service/README.md`,
+The tick loop, health, readiness and /v1/cd/. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/service/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

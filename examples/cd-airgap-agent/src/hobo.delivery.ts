@@ -29,7 +29,10 @@ import {
 } from "@hobo/cd-core";
 
 /** Every host CD or the agent may reach. Nothing else is routable. */
-export const YARD_HOSTS = Object.freeze(["registry.plant.internal", "station.plant.internal"] as const);
+export const YARD_HOSTS = Object.freeze([
+	"registry.plant.internal",
+	"station.plant.internal",
+] as const);
 
 export const STATION_FEED = "https://station.plant.internal/v1/cd/";
 export const BINDLE = "factory/plc-gateway";
@@ -61,13 +64,18 @@ export const source = create(FreightSourceRecordSchema, {
 
 export const plantCamps = create(CampSetRecordSchema, {
 	name: "plant-floor",
-	selector: create(SelectorRecordSchema, { labels: { site: "plant-7", zone: "ot" } }),
+	selector: create(SelectorRecordSchema, {
+		labels: { site: "plant-7", zone: "ot" },
+	}),
 });
 
 /** The Station's Rail `delivery` object: two separate approvers, no auto-accept (R14, I24). */
 export const railDelivery = create(RailDeliveryRecordSchema, {
 	campSets: ["plant-floor"],
-	enrollment: create(RailEnrollmentRecordSchema, { separateApprovers: true, autoAcceptScopes: [] }),
+	enrollment: create(RailEnrollmentRecordSchema, {
+		separateApprovers: true,
+		autoAcceptScopes: [],
+	}),
 	maxFanoutCamps: 50,
 });
 
@@ -104,4 +112,9 @@ export const pipeline = create(PipelineRecordSchema, {
 	],
 });
 
-export const delivery = { sources: [source], publishers: [], windows: [], pipelines: [pipeline] };
+export const delivery = {
+	sources: [source],
+	publishers: [],
+	windows: [],
+	pipelines: [pipeline],
+};

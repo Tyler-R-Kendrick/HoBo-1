@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type StubInfisical,
 	startStubInfisical,
-} from "../../../packages/providers/secrets/claim-adapters/test/support/stub-infisical.js";
+} from "../../../packages/internal/providers/secrets/claim-adapters/test/support/stub-infisical.js";
 import {
 	loadSecretStoreBinding,
 	ownerSecretStoreBindingStore,
@@ -264,7 +264,7 @@ describe("provision → claim open → claim finalize → deploy inputs", () => 
 		const cwd = await tempDir("hobo-secret-store-");
 		const fixture = fileURLToPath(
 			new URL(
-				"../../../packages/providers/secrets/claim-adapters/data-models/fixtures/valid/self-hosted-infisical-binding.json",
+				"../../../packages/internal/providers/secrets/claim-adapters/data-models/fixtures/valid/self-hosted-infisical-binding.json",
 				import.meta.url,
 			),
 		);

@@ -20,24 +20,29 @@ capabilities:
 
 billing:
   currency: USD
-  version: "2026.11.11"
-  effectiveFrom: 2026-11-11T00:00:00Z
+  version: "2026.12.08"
+  effectiveFrom: 2026-12-08T00:00:00Z
   source:
-    url: https://vercel.com/docs/queues
-    checkedAt: 2026-11-11
-    note: UNVERIFIED; pricing not re-checked. About 8 messages a job.
+    url: https://vercel.com/docs/pricing/regional-pricing/iad1
+    checkedAt: 2026-12-08
+    note: UNVERIFIED for deployed usage. Published iad1 price is per metered Queue API operation.
   billables:
-    - id: messages
+    - id: api-operations
       category: service
-      unit: message
+      unit: operation
   products:
     - id: queues
       kind: service
-      billables: [messages]
+      billables: [api-operations]
       plans:
         - id: pay-as-you-go
           charges:
-            - id: messages
+            - id: api-operations
               external:
                 model: x-unverified-vercel-queues
-                params: { messagesPerJob: "8" }
+        - id: iad1-reference
+          charges:
+            - id: api-operations
+              metered:
+                billable: api-operations
+                package: { per: 1000000, amount: "0.60" }

@@ -23,7 +23,8 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CANONICAL_VERBS, parseArgv } from "@hobo/commands/argv";
-import { isAmbientCredentialKey } from "@hobo/control-plane";
+import { isAmbientCredentialKey } from "@hobo/control-plane/ambient-credential";
+import { OPENSESAME_CREDENTIALS } from "@hobo/mcp/handshake";
 import {
 	CHILD_MARKER,
 	exitCodeOf,
@@ -34,10 +35,8 @@ import {
 	runProxied,
 	SURROGATE_PATTERN,
 } from "@hobo/secrets-opensesame";
-
 import type { DefaultYardRuntimeOptions } from "./compose.js";
 import { parseJsonValue } from "./json.js";
-import { OPENSESAME_CREDENTIALS } from "./mcp-handshake.js";
 import type { PulumiAutomationAdapter } from "./pulumi-iac-provider.js";
 import { nodeOptionsForRun } from "./relaunch-node-options.js";
 

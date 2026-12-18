@@ -1,27 +1,27 @@
 import assert from "node:assert/strict";
 import { createRequire, syncBuiltinESMExports } from "node:module";
-import { Before, Given, Then, When } from "@cucumber/cucumber";
 import { create } from "@bufbuild/protobuf";
+import { Before, Given, Then, When } from "@cucumber/cucumber";
 import {
-	type RelayJobMessage,
 	RelayJobAnswerSchema,
-} from "../../../../packages/ci/core/src/index.js";
+	type RelayJobMessage,
+} from "../../../../packages/internal/ci/core/src/index.js";
 import {
 	createRelayAnswerer,
 	RELAY_CONFIG_PATH,
 	type RelayAnswerer,
 	type RelayTurn,
-} from "../../../../packages/providers/ci/gh-actions/src/relay-answer/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/relay-answer/index.js";
 import {
 	createRelayTurn,
 	type RelayTurnPeer,
-} from "../../../../packages/providers/ci/gh-actions/src/relay-turn.js";
-import { testJitConfig } from "../../../../packages/providers/ci/gh-actions/src/runner-protocol/port.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/relay-turn.js";
+import { testJitConfig } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-protocol/port.js";
 import {
 	GithubSimulator,
 	SimulatedRunnerService,
 	simulatorTransport,
-} from "../../../../packages/providers/ci/gh-actions/test/support/github-simulator/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/github-simulator/index.js";
 
 const ACCOUNT = "acct-parity";
 const RELAY_SCENARIOS = "@R01 or @R13 or @R16 or @X01 or @X03";
@@ -81,7 +81,11 @@ function turnOn(repository: string): void {
 	);
 }
 
-function queueRelay(repository: string, label: string, uses = TITLE_CHECK): void {
+function queueRelay(
+	repository: string,
+	label: string,
+	uses = TITLE_CHECK,
+): void {
 	const relay = world.sim.queueJob({
 		repository,
 		name: "title",
@@ -271,8 +275,9 @@ Then("the relay job ran on no runner and billed no minutes", () => {
 	assert.equal(
 		world.sim
 			.requests()
-			.filter((request) => request.area === "logs" || request.area === "billing")
-			.length,
+			.filter(
+				(request) => request.area === "logs" || request.area === "billing",
+			).length,
 		0,
 	);
 	assert.equal(job.outputs.size, 0);
@@ -293,8 +298,7 @@ Then("the second node completes the relay job exactly once", async () => {
 	assert.equal(
 		world.sim
 			.requests()
-			.filter((request) => request.path.endsWith("/generate-jitconfig"))
-			.length,
+			.filter((request) => request.path.endsWith("/generate-jitconfig")).length,
 		1,
 	);
 });

@@ -11,15 +11,15 @@ export const DEPS_LAYER_SCRIPT_IMPORT_PATHS = [
 	"scripts/lib/workspace-packages.mts",
 ] as const;
 export const DEPS_LAYOUT_RECIPE_PATHS = [
-	"packages/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile",
-	"packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
 	DEPS_LAYER_BUCKET_SCRIPT_PATH,
 ] as const;
 /** Bump version when a recipe edit changes image contents or paths (payload paths, install flags, rebuilt packages, or bucket assignment); otherwise update only recipeSha256. */
 export const DEPS_LAYOUT = {
 	version: 5,
 	recipeSha256:
-		"e863c824fb02bf497debc437c47f6cdb0078758a248d344bd81307963056fc77",
+		"c4b6cdd5a198bfea021b42f42c737d186d3c8345518710de69a1d5e00644a3ad",
 } as const;
 
 export type DepsKeyInputs = Readonly<{
@@ -47,12 +47,12 @@ function importerPath(value: string): string {
 
 export function listWorkspaceImporters(lockfile: string): string[] {
 	const lines = lockfile.split(/\r?\n/);
-	const start = lines.findIndex((line) => line === "importers:");
+	const start = lines.indexOf("importers:");
 	if (start === -1) throw new Error("pnpm-lock.yaml has no importers section");
 	const importers: string[] = [];
 	for (const line of lines.slice(start + 1)) {
 		if (line && !line.startsWith(" ")) break;
-		const match = line.match(/^  (?:'([^']+)'|"([^"]+)"|([^:\s][^:]*)):\s*$/);
+		const match = line.match(/^ {2}(?:'([^']+)'|"([^"]+)"|([^:\s][^:]*)):\s*$/);
 		const value = match?.[1] ?? match?.[2] ?? match?.[3];
 		if (value !== undefined) importers.push(importerPath(value));
 	}

@@ -124,7 +124,8 @@ export function tunnelCommand(
 				: {
 						command: "cloudflared",
 						args: ["tunnel", "--no-autoupdate", "--url", local],
-						urlPattern: /(https:\/\/[a-z0-9-]+\.trycloudflare\.com)/u,
+						urlPattern:
+							/(https:\/\/[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com)(?![\w./-])/u,
 					};
 		case "ngrok":
 			// The owner's ngrok agent, signed in with their own `ngrok config add-authtoken`.

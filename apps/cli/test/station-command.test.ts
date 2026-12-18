@@ -289,17 +289,17 @@ describe("rails", () => {
 		expect(String(result.message)).toContain("rail-doc.json");
 	});
 
-	it.each([
-		"approve",
-		"activate",
-	])("refuses to %s without a rail id", async (verb) => {
-		// Approving "whatever is latest" is exactly the kind of implicit
-		// selection an approval step exists to prevent.
-		const { dir } = await initialised();
-		const { result } = await run(["rails", verb], { hoboHome: dir });
-		expect(result.ok).toBe(false);
-		expect(String(result.message)).toContain(verb);
-	});
+	it.each(["approve", "activate"])(
+		"refuses to %s without a rail id",
+		async (verb) => {
+			// Approving "whatever is latest" is exactly the kind of implicit
+			// selection an approval step exists to prevent.
+			const { dir } = await initialised();
+			const { result } = await run(["rails", verb], { hoboHome: dir });
+			expect(result.ok).toBe(false);
+			expect(String(result.message)).toContain(verb);
+		},
+	);
 
 	it("says a rail id or hash is acceptable", async () => {
 		const { dir } = await initialised();
@@ -356,4 +356,24 @@ describe("home resolution", () => {
 		expect(result.ok).toBe(true);
 		expect(JSON.stringify(result.data)).toContain(dir);
 	});
+
+	it.each([
+		["empty", ""],
+		["blank", "   "],
+	])(
+		"treats an %s HOBO_HOME as unset and uses the injected home's .hobo",
+		async (_, value) => {
+			const user = home();
+			const command = createStationCommand({
+				env: { HOBO_HOME: value, HOME: user, USERPROFILE: user },
+				log: () => {},
+			});
+			const result = await command.run({
+				args: ["init"],
+				flags: { name: "edge" },
+			} as never);
+			expect(result.ok).toBe(true);
+			expect(JSON.stringify(result.data)).toContain(join(user, ".hobo"));
+		},
+	);
 });

@@ -310,8 +310,7 @@ async function fixture(
 					response.end("{}");
 					return;
 				}
-				native = {
-					...body,
+				native = Object.assign(Object.create(null), body, {
 					name: `projects/project-one/locations/us-central1/services/${nativeName}`,
 					uri: endpoint,
 					generation: "1",
@@ -319,7 +318,7 @@ async function fixture(
 					reconciling: false,
 					terminalCondition: { state: "CONDITION_SUCCEEDED" },
 					etag: "native-revision-1",
-				};
+				});
 				response.end(
 					JSON.stringify({
 						name: "projects/project-one/locations/us-central1/operations/create-one",
@@ -481,10 +480,13 @@ async function fixture(
 				rules: [{ backends, weightStrategy: "static" }],
 			},
 		}),
-		sourceRoute = parseRoutingPlan({
-			...parseJsonObject(JSON.stringify(targetRoute)),
-			planId: "route-source",
-		});
+		sourceRoute = parseRoutingPlan(
+			Object.assign(
+				Object.create(null),
+				parseJsonObject(JSON.stringify(targetRoute)),
+				{ planId: "route-source" },
+			),
+		);
 	const journal = createDurableHostingMutationJournal({
 		...context,
 		store,
@@ -556,48 +558,48 @@ async function fixture(
 	};
 }
 describe("signed financial evidence across native and manifest provider aliases", () => {
-	it.each([
-		"gcp",
-		"@hobo/cloud-gcp",
-	] as const)("runs actual signedreader/catalog/GCP resolver and routes the observed native endpoint for %s", async (alias) => {
-		const f = await fixture(alias),
-			prepare = f.phase(Action.PREPARE);
-		await f.provider.execute(prepare);
-		expect(f.writes()).toBe(1);
-		const native = f.native();
-		if (!native) throw new Error("native service missing");
-		const annotations = native.annotations;
-		expect(annotations).toMatchObject({
-			"hobo.dev/artifact": prepare.plan.targetPlanId,
-		});
-		const prepared = await f.provider.observe(prepare);
-		expect(prepared).toMatchObject({
-			ready: true,
-			destinationLiabilityFinalized: true,
-			healthyBackends: 1,
-		});
-		expect(prepared.destinationLiabilities?.[0]?.providerId).toBe(alias);
-		const shift = f.phase(Action.SHIFT);
-		await f.provider.execute(shift);
-		expect((await f.router.status(f.targetRoute.planId))?.active).toBe(true);
-		expect(f.router.select(f.targetRoute.planId, "request")?.endpoint).toBe(
-			"https://target-service-abc.a.run.app/",
-		);
-		expect((await f.provider.observe(shift)).ready).toBe(true);
-		const settled = await f.provider.observe(f.phase(Action.SETTLE));
-		expect(settled).toMatchObject({
-			ready: true,
-			usageFinal: true,
-			settledMicros: 0,
-			destinationLiabilityFinalized: true,
-		});
-		expect(
-			f.financialQueries.every(
-				(query) =>
-					query.providerId === "gcp" && query.providerAccountId === "account",
-			),
-		).toBe(true);
-	});
+	it.each(["gcp", "@hobo/cloud-gcp"] as const)(
+		"runs actual signedreader/catalog/GCP resolver and routes the observed native endpoint for %s",
+		async (alias) => {
+			const f = await fixture(alias),
+				prepare = f.phase(Action.PREPARE);
+			await f.provider.execute(prepare);
+			expect(f.writes()).toBe(1);
+			const native = f.native();
+			if (!native) throw new Error("native service missing");
+			const annotations = native.annotations;
+			expect(annotations).toMatchObject({
+				"hobo.dev/artifact": prepare.plan.targetPlanId,
+			});
+			const prepared = await f.provider.observe(prepare);
+			expect(prepared).toMatchObject({
+				ready: true,
+				destinationLiabilityFinalized: true,
+				healthyBackends: 1,
+			});
+			expect(prepared.destinationLiabilities?.[0]?.providerId).toBe(alias);
+			const shift = f.phase(Action.SHIFT);
+			await f.provider.execute(shift);
+			expect((await f.router.status(f.targetRoute.planId))?.active).toBe(true);
+			expect(f.router.select(f.targetRoute.planId, "request")?.endpoint).toBe(
+				"https://target-service-abc.a.run.app/",
+			);
+			expect((await f.provider.observe(shift)).ready).toBe(true);
+			const settled = await f.provider.observe(f.phase(Action.SETTLE));
+			expect(settled).toMatchObject({
+				ready: true,
+				usageFinal: true,
+				settledMicros: 0,
+				destinationLiabilityFinalized: true,
+			});
+			expect(
+				f.financialQueries.every(
+					(query) =>
+						query.providerId === "gcp" && query.providerAccountId === "account",
+				),
+			).toBe(true);
+		},
+	);
 	it("refuses a validly signed foreign billing account through the manifest alias before native effects", async () => {
 		const f = await fixture("@hobo/cloud-gcp", true);
 		await expect(f.provider.execute(f.phase(Action.PREPARE))).rejects.toThrow(

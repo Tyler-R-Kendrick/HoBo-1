@@ -30,6 +30,10 @@ describe("hobo add runner-github (execution-host catalog entry)", () => {
 		expect(result.status).toBe("installed");
 		expect(result.data.approved).toBe(true);
 		expect(result.data.ports).toEqual(["hobo:build-machine", "hobo:runner"]);
+		expect(result.data.terms).toEqual({
+			url: "https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features",
+			reviewedOn: "2026-07-27",
+		});
 
 		expect(runtime.registry.providers()).toContain("@hobo/runners-github");
 		expect(runtime.registry.held?.()).toEqual([]);

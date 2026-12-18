@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const root = join(import.meta.dirname, "..", "..");
 
 const PINNED_SHELL_SCRIPTS = [
-	"packages/providers/ci/gh-actions/deploy/ci-runner/build.sh",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh",
 ] as const;
 
 function bashSyntaxOk(path: string): boolean {

@@ -1,0 +1,49 @@
+package hobo:feature-flag@0.1.0;
+
+interface evaluation {
+  record attribute {
+    key: string,
+    value: string,
+  }
+
+  record evaluation-context {
+    targeting-key: option<string>,
+    attributes: list<attribute>,
+  }
+
+  record boolean-request {
+    fallback: bool,
+    context: evaluation-context,
+  }
+
+  record boolean-evaluation {
+    value: bool,
+    %variant: option<string>,
+    reason: option<string>,
+    error-code: option<string>,
+    revision: option<string>,
+  }
+
+  enum denial-code {
+    invalid-argument,
+    forbidden,
+    capacity-exhausted,
+    unavailable,
+  }
+
+  variant boolean-outcome {
+    evaluated(boolean-evaluation),
+    fallback(boolean-evaluation),
+    denied(denial-code),
+  }
+
+  evaluate-boolean: async func(input: boolean-request) -> boolean-outcome;
+}
+
+world feature-flag-guest {
+  import evaluation;
+}
+
+world feature-flag-provider {
+  export evaluation;
+}

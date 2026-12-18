@@ -5,15 +5,15 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "vitest run",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check --no-errors-on-unmatched .",
-		"rebalance": "node --import tsx src/bin/rebalance.ts",
-		"host-runner": "node --import tsx src/bin/host-runner.ts",
-		"local-gate": "node --import tsx src/bin/local-gate.ts"
+		"test": "vitest run --config ../../vitest.config.ts",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"rebalance": "node --import ../../scripts/lib/ts-loader.mts src/bin/rebalance.ts",
+		"host-runner": "node --import ../../scripts/lib/ts-loader.mts src/bin/host-runner.ts",
+		"local-gate": "node --import ../../scripts/lib/ts-loader.mts src/bin/local-gate.ts"
 	},
 	"dependencies": {
-		"@bufbuild/protobuf": "^2.12.1"
+		"@bufbuild/protobuf": "2.17.0"
 	},
 	"devDependencies": {
 		"@types/node": "^24.13.2"

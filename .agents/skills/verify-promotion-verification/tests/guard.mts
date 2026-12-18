@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const root=process.env.PROMOTION_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/cd/core');
+const root=process.env.PROMOTION_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/cd/core');
 const load=async (relative:string)=>import(pathToFileURL(path.join(root,relative)).href);
 const {harness}=await load('test/promotion/harness.ts');
 const {pipelineNode,resolvedFor}=await load('test/promotion/doubles.ts');

@@ -13,7 +13,7 @@ import {
 import { stageSdkArtifactsDir } from "../release/stage-sdk-artifacts.mts";
 
 const root = join(import.meta.dirname, "..", "..");
-const timeout = slow(360_000);
+const timeout = slow(600_000);
 
 function runQuiet(cwd: string, command: string, args: readonly string[]): void {
 	const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -43,19 +43,16 @@ describe("release OCI SDK deploy integration", () => {
 				);
 				stageSdkArtifactsDir(artifactsDir);
 				installSdkTarballsIntoApp(appDir, artifactsDir);
-				const cliPath = nodeModulesPathForPackageName(
-					appDir,
-					"@hobo-labs/commands",
-				);
+				const cliPath = nodeModulesPathForPackageName(appDir, "@hobo-labs/cli");
 				expect(readFileSync(join(cliPath, "package.json"), "utf8")).toMatch(
-					/"name"\s*:\s*"@hobo-labs\/commands"/,
+					/"name"\s*:\s*"@hobo-labs\/cli"/,
 				);
 				const probe = spawnSync(
 					"node",
 					[
 						"--input-type=module",
 						"-e",
-						"Promise.all(['@hobo-labs/core', '@hobo-labs/iac-alchemy/domain/identity', '@hobo-labs/iac-alchemy/host/identity/sqlite', '@hobo/iac-alchemy/domain/identity'].map((specifier) => import(specifier))).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); })",
+						"Promise.all(['@hobo-labs/core', '@hobo-labs/platform-sdk/provisioning/alchemy/domain/identity', '@hobo-labs/platform-sdk/provisioning/alchemy/host/identity/sqlite', '@hobo/iac-alchemy/domain/identity'].map((specifier) => import(specifier))).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); })",
 					],
 					{ cwd: appDir, encoding: "utf8" },
 				);

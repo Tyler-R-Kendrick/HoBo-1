@@ -3,14 +3,14 @@ import { formatGenerated } from "./format-generated.mjs";
 
 const workflow = await readFile(
 	new URL(
-		"../../../packages/providers/ci/gh-actions/templates/hobo-ci-host.yml",
+		"../../../packages/internal/providers/ci/gh-actions/templates/hobo-ci-host.yml",
 		import.meta.url,
 	),
 	"utf8",
 );
 const bootstrap = await readFile(
 	new URL(
-		"../../../packages/providers/ci/gh-actions/src/bootstrap.ts",
+		"../../../packages/internal/providers/ci/gh-actions/src/bootstrap.ts",
 		import.meta.url,
 	),
 	"utf8",

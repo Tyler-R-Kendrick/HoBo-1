@@ -34,6 +34,7 @@ export function ceremonyProcessEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	);
 	return {
 		...inherited,
+		HOBO_HOME: path.join(config, "hobo"),
 		XDG_STATE_HOME: path.join(config, "state"),
 		NODE_USE_ENV_PROXY: "1",
 		TURBO_CACHE: "local:rw",

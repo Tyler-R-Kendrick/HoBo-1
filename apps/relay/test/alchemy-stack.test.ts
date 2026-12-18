@@ -1,10 +1,10 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTrustedVault, type TrustedVault } from "@hobo/core";
 import { createSecretlessStackSecrets } from "@hobo/iac-alchemy/environments";
 import { createAlchemyTestHarness } from "@hobo/iac-alchemy/test-harness";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createRelayVercelClient } from "../deploy/alchemy-client.js";
 import {
 	RELAY_STACK,
@@ -105,6 +105,16 @@ const source = (_cwd: string, commit: string): PinnedGitSource => ({
 });
 
 describe("relay Alchemy stack", () => {
+	function isolatedAlchemyHome(): string {
+		const directory = mkdtempSync(join(tmpdir(), "relay-alchemy-"));
+		vi.stubEnv("ALCHEMY_HOME", join(directory, "alchemy"));
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+			rmSync(directory, { recursive: true, force: true });
+		});
+		return directory;
+	}
+
 	it("maps production stages to the production target and all others to preview", () => {
 		expect(relayTargetForStage("production")).toBe("production");
 		expect(relayTargetForStage("prod")).toBe("production");
@@ -117,7 +127,7 @@ describe("relay Alchemy stack", () => {
 		const harness = createAlchemyTestHarness({
 			providers: relayAlchemyProviders({
 				cwd: "/repository",
-				home: mkdtempSync(join(tmpdir(), "relay-alchemy-")),
+				home: isolatedAlchemyHome(),
 				open: opener({
 					cd: { HOBO_CD_VERCEL_TOKEN: TOKEN },
 					ci: { [BINDING_ENTRY]: bindingText(TEAM) },
@@ -157,6 +167,7 @@ describe("relay Alchemy stack", () => {
 		const harness = createAlchemyTestHarness({
 			providers: relayAlchemyProviders({
 				cwd: "/repository",
+				home: isolatedAlchemyHome(),
 				open: opener({
 					cd: { HOBO_CD_VERCEL_TOKEN: TOKEN },
 					ci: { [BINDING_ENTRY]: bindingText(TEAM) },
@@ -283,35 +294,42 @@ describe("relay Alchemy client", () => {
 });
 
 describe("relay Alchemy project", () => {
-	it("creates the relay project when Vercel does not have it", async () => {
-		const calls: string[] = [];
-		const client = createRelayVercelClient({
-			cwd: "/repository",
-			home: mkdtempSync(join(tmpdir(), "relay-alchemy-")),
-			credentials: async () => ({
-				token: TOKEN,
-				teamId: TEAM,
-				binding: bindingText(TEAM),
-			}),
-			fetch: (async (url: string | URL | Request, init?: RequestInit) => {
-				const target = new URL(String(url));
-				calls.push(`${init?.method ?? "GET"} ${target.pathname}`);
-				if (init?.method === "POST") {
-					expect(JSON.parse(String(init.body))).toEqual({ name: "hobo-ci" });
-					return Response.json({ id: "prj_created" });
-				}
-				return new Response("{}", { status: 404 });
-			}) as typeof fetch,
-		});
-		await expect(
-			client.upsertProject({
+	it.each([404, 403, 429, 503, 200])(
+		"only creates after a missing project (lookup %i)",
+		async (status) => {
+			const calls: string[] = [];
+			const client = createRelayVercelClient({
+				cwd: "/repository",
+				home: mkdtempSync(join(tmpdir(), "relay-alchemy-")),
+				credentials: async () => ({
+					token: TOKEN,
+					teamId: TEAM,
+					binding: bindingText(TEAM),
+				}),
+				fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+					const target = new URL(String(url));
+					calls.push(`${init?.method ?? "GET"} ${target.pathname}`);
+					if (init?.method === "POST") {
+						expect(JSON.parse(String(init.body))).toEqual({ name: "hobo-ci" });
+						return Response.json({ id: "prj_created" });
+					}
+					return new Response("{}", { status });
+				}) as typeof fetch,
+			});
+			const upsert = client.upsertProject({
 				name: "hobo-ci",
 				framework: "other",
 				regions: ["iad1"],
 				gitLink: "disabled",
 				authorizationHeader: `Bearer ${TOKEN}`,
-			}),
-		).resolves.toEqual({ projectId: "prj_created" });
-		expect(calls).toEqual(["GET /v9/projects/hobo-ci", "POST /v9/projects"]);
-	});
+			});
+			if (status !== 404) {
+				await expect(upsert).rejects.toThrow("Vercel project lookup");
+				expect(calls).toEqual(["GET /v9/projects/hobo-ci"]);
+				return;
+			}
+			await expect(upsert).resolves.toEqual({ projectId: "prj_created" });
+			expect(calls).toEqual(["GET /v9/projects/hobo-ci", "POST /v9/projects"]);
+		},
+	);
 });

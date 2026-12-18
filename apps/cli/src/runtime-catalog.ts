@@ -30,24 +30,18 @@ export type RuntimeInstallId = (typeof RUNTIME_INSTALL_IDS)[number];
 export function runtimeInstallIdToHost(
 	id: string,
 ): ComponentHostKind | undefined {
-	if (id === "runtime-local") return "local";
-	if (id === "runtime-wasm") return "wasm";
-	if (id === "runtime-oci") return "oci";
-	if (id === "runtime-cloud-native") return "cloud-native";
-	return undefined;
+	return COMPONENT_HOST_KINDS.find((host) => `runtime-${host}` === id);
 }
 
 export function hostToRuntimeInstallId(
 	host: ComponentHostKind,
 ): RuntimeInstallId {
-	if (host === "local") return "runtime-local";
-	if (host === "wasm") return "runtime-wasm";
-	if (host === "oci") return "runtime-oci";
-	if (host === "cloud-native") return "runtime-cloud-native";
-	throw new TypeError(`unknown component host: ${String(host)}`);
+	if (!COMPONENT_HOST_KINDS.includes(host))
+		throw new TypeError(`unknown component host: ${String(host)}`);
+	return `runtime-${host}`;
 }
 
-const RUNTIME_PORTS = [
+const SANDBOXED_RUNTIME_PORTS = [
 	"hobo:runtime-host",
 	"hobo:http-service",
 	"hobo:web-app",
@@ -55,39 +49,50 @@ const RUNTIME_PORTS = [
 	"*",
 ] as const;
 
-export function createLocalRuntimeCatalogEntry(): RegistrableProvider {
-	return createProviderFromPorts(RUNTIME_PROVIDER_IDS.local, [
+const RUNTIME_PORTS = {
+	local: [
 		"hobo:runtime-host",
 		"hobo:http-service",
 		"hobo:web-app",
 		"wasi:http",
-	]);
+	],
+	wasm: SANDBOXED_RUNTIME_PORTS,
+	oci: SANDBOXED_RUNTIME_PORTS,
+	"cloud-native": ["hobo:runtime-host", "*"],
+} as const satisfies Record<ComponentHostKind, readonly string[]>;
+
+export function createRuntimeCatalogEntry(
+	host: ComponentHostKind,
+): RegistrableProvider {
+	return createProviderFromPorts(
+		RUNTIME_PROVIDER_IDS[host],
+		RUNTIME_PORTS[host],
+	);
+}
+
+export function createLocalRuntimeCatalogEntry(): RegistrableProvider {
+	return createRuntimeCatalogEntry("local");
 }
 
 export function createWasmRuntimeCatalogEntry(): RegistrableProvider {
-	return createProviderFromPorts(RUNTIME_PROVIDER_IDS.wasm, [...RUNTIME_PORTS]);
+	return createRuntimeCatalogEntry("wasm");
 }
 
 export function createOciRuntimeCatalogEntry(): RegistrableProvider {
-	return createProviderFromPorts(RUNTIME_PROVIDER_IDS.oci, [...RUNTIME_PORTS]);
+	return createRuntimeCatalogEntry("oci");
 }
 
 export function createCloudNativeRuntimeCatalogEntry(): RegistrableProvider {
-	return createProviderFromPorts(RUNTIME_PROVIDER_IDS["cloud-native"], [
-		"hobo:runtime-host",
-		"*",
-	]);
+	return createRuntimeCatalogEntry("cloud-native");
 }
 
 export function createRuntimeInstallableFactory(
 	id: RuntimeInstallId,
 ): () => RegistrableProvider {
-	if (id === "runtime-local") return createLocalRuntimeCatalogEntry;
-	if (id === "runtime-wasm") return createWasmRuntimeCatalogEntry;
-	if (id === "runtime-oci") return createOciRuntimeCatalogEntry;
-	if (id === "runtime-cloud-native")
-		return createCloudNativeRuntimeCatalogEntry;
-	throw new TypeError(`unknown runtime install id: ${String(id)}`);
+	const host = runtimeInstallIdToHost(id);
+	if (host === undefined)
+		throw new TypeError(`unknown runtime install id: ${String(id)}`);
+	return () => createRuntimeCatalogEntry(host);
 }
 
 export function providerIdToHost(

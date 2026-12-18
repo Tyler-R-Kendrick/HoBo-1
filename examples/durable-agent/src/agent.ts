@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { agent, tokenCapability } from "@hobo/runtime-core";
+import { agent, tokenCapability, workflowName } from "@hobo/runtime-core";
 
 import {
 	type OrderCommand,
@@ -13,13 +13,7 @@ export const TOKEN_PROVIDER = "acme-cloud";
 export const TOKEN_SCOPE = "database:write";
 
 type JsonObject = { readonly [key: string]: JsonValue };
-type JsonValue =
-	| string
-	| number
-	| boolean
-	| null
-	| JsonValue[]
-	| JsonObject;
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 
 function isJsonObject(value: JsonValue): value is JsonObject {
 	return (
@@ -66,7 +60,9 @@ function parseWriteOrderInput(raw: JsonValue): WriteOrderInput {
 	}
 	const { orderId, tokenRef } = raw;
 	if (!isJsonString(orderId) || !isJsonString(tokenRef)) {
-		throw new TypeError("writeOrder input requires string orderId and tokenRef");
+		throw new TypeError(
+			"writeOrder input requires string orderId and tokenRef",
+		);
 	}
 	return { orderId, tokenRef };
 }
@@ -90,7 +86,7 @@ function parseWriteOrderResult(raw: JsonValue): WriteOrderResult {
  * token providers are refused with a typed `CapabilityDeniedError`.
  */
 export const opsAgent = agent<OrderCommand, OrderReceipt>({
-	name: "ops",
+	name: workflowName("ops"),
 	tools: [
 		{
 			name: "writeOrder",

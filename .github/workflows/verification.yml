@@ -1,0 +1,81 @@
+name: HoBo manual verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      verification:
+        description: Verification suite
+        type: choice
+        required: true
+        options:
+          - scripts-tests
+          - ci-guard
+          - ci-runner-image
+          - ci-deps-image
+          - site-typecheck
+          - cli-typecheck
+          - relay-typecheck
+          - state-machine-verification
+          - cd-mutation
+          - release-realize
+          - release-oci-live
+          - release-pages-browser-wit-smoke
+          - dev-cold-loop-gate
+          - fleet-enrollment-scorecard
+
+permissions:
+  contents: read
+
+jobs:
+  relay-verify:
+    if: github.ref == 'refs/heads/main'
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      os: linux
+
+  verify:
+    name: Verify ${{ inputs.verification }}
+    needs: [relay-verify]
+    if: ${{ !cancelled() && needs.relay-verify.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ${{ needs.relay-verify.outputs.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      VERIFICATION_SUITE: ${{ inputs.verification }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: $/.github/actions/install-sjq
+      - id: profile
+        run: bash scripts/ci/verification-profile.sh
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          tools: ${{ steps.profile.outputs.tools }}
+          install-toolchain: "false"
+      - if: steps.profile.outputs.java == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+      - if: steps.profile.outputs.install == 'true'
+        uses: $/.github/actions/deps-layer
+      - if: steps.profile.outputs.install == 'true'
+        uses: $/.github/actions/turbo-cache
+        with:
+          main-build: "true"
+          archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+      - name: Run selected verification
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          MISE_TASK: ${{ steps.profile.outputs.task }}
+          GH_TOKEN: ${{ github.token }}
+          GHCR_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run --skip-tools --output interleave "$MISE_TASK"

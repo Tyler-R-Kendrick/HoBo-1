@@ -1,0 +1,34 @@
+{
+	"name": "@hobo/app-scaffold",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"description": "Create offline projects from the HoBo starter catalog.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/cli-shell": "workspace:*",
+		"@hobo/patterns": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"typecheck": "tsrs --noEmit -p tsconfig.json"
+	}
+}

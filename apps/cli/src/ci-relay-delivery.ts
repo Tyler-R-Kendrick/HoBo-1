@@ -40,13 +40,7 @@ import { sourceAdapterFactories } from "@hobo/cd-source-adapters";
 // Yard-declared registry.
 
 import { randomUUID } from "node:crypto";
-import { create, toJson } from "@bufbuild/protobuf";
-import {
-	canonicalManifestHash,
-	type HoboManifest,
-	parseManifest,
-	serializeManifest,
-} from "@hobo/bindles";
+import { create } from "@bufbuild/protobuf";
 import {
 	ArtifactKind,
 	type CampId,
@@ -59,7 +53,6 @@ import {
 	HookPoint,
 	HookRecordSchema,
 	type PromotionRecord,
-	PromotionRecordSchema,
 	PromotionState,
 	type Realizer,
 	type ReasonRecord,
@@ -104,8 +97,14 @@ import {
 	capability,
 	createBoundedFetchTransport,
 	type HttpTransport,
-} from "@hobo/core";
-import type { Yard } from "@hobo/yards";
+} from "@hobo-labs/core";
+import type { Yard } from "@hobo-labs/platform-sdk/orchestration";
+import {
+	canonicalManifestHash,
+	type HoboManifest,
+	parseManifest,
+	serializeManifest,
+} from "@hobo-labs/sdk";
 import { type DeliveryModule, loadDeliveryFile } from "./cd-delivery-module.js";
 import { cdPrincipal, envCredentials } from "./cd-runtime.js";
 import { type CdStoreOpener, openCdStore } from "./cd-store.js";
@@ -195,6 +194,7 @@ export interface RelayRealization {
 }
 
 export type RelayDeliveryInput = Readonly<{
+	bitwardenProjection?: boolean;
 	/** The relay's project directory (holds `deploy/delivery.ts`). */
 	cwd: string;
 	env: Readonly<Record<string, string | undefined>>;
@@ -452,7 +452,7 @@ async function pinOf(
 		return undefined;
 	}
 	const text = (key: string) => {
-		const value = fields[key];
+		const value = Object.hasOwn(fields, key) ? fields[key] : undefined;
 		return isJsonString(value) && value !== "" ? value : undefined;
 	};
 	const repository = text("repository");
@@ -797,7 +797,11 @@ async function deliverWith(
 	);
 	const railCatalog = createJournalRailCatalog({ store });
 	const policyPack = createCdBaselinePack();
-	const joined = await loadRelayJoinedYards(input.cwd, input.yard);
+	const joined = await loadRelayJoinedYards(
+		input.cwd,
+		input.yard,
+		input.bitwardenProjection ? "bitwardenRelayJunction" : undefined,
+	);
 	const registry = createRegistryFromProviders([
 		relayYardRegistryProvider(input.yard),
 		...joined.map((yard) => relayYardRegistryProvider(yard, true)),
@@ -1322,9 +1326,4 @@ async function deliverWith(
 			};
 		await sleep(intervalMs);
 	}
-}
-
-/** A promotion record as canonical protobuf JSON (for result data). */
-export function promotionJson(promotion: PromotionRecord) {
-	return toJson(PromotionRecordSchema, promotion);
 }

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import path from "node:path";
 import process from "node:process";
 
 import { reachRemedy } from "../lib/base-ref.ts";
 import { sanitizeNodeOptions, withoutPackageManager } from "../lib/env.ts";
-import { runEngine, workingTreeContentIds } from "../lib/lint-cache.mts";
+import {
+	defaultLintCacheDir,
+	runEngine,
+	workingTreeContentIds,
+} from "../lib/lint-cache.mts";
 import { slopEngine } from "../lib/lint-engines.mts";
 
 const LINTABLE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
@@ -79,13 +82,21 @@ if (files.length === 0) {
 }
 
 const root = process.cwd();
-const run = await runEngine(slopEngine(root, oxlintBinary()), {
-	root,
-	candidates: files,
-	contentIds: await workingTreeContentIds(root),
-	cacheDir: path.join(root, "node_modules", ".cache", "hobo-lint"),
-	prune: false,
-});
+const contentIds = await workingTreeContentIds(root);
+const run = await runEngine(
+	{
+		...slopEngine([oxlintBinary()], [...contentIds.keys()]),
+		shards: 1,
+		batchSize: 8,
+	},
+	{
+		root,
+		candidates: files,
+		contentIds,
+		cacheDir: process.env.HOBO_LINT_CACHE_DIR ?? defaultLintCacheDir(root),
+		prune: false,
+	},
+);
 if (run.unexplained) cannotLint(run.unexplained.trim());
 if (run.output) process.stderr.write(run.output.slice(run.unexplained.length));
 if (run.failed) {

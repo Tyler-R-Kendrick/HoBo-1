@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hobo.providerplanning;
+
+message PlannedKeyValueResource {
+  string name = 1;
+  string port = 2;
+  string provider = 3;
+}

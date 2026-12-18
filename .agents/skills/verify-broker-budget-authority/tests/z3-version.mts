@@ -1,77 +1,46 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { ensureZ3, Z3_VERSION } from './lib/z3-guard.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pinnedZ3, runProofs, Z3_VERSION } from '../../../../scripts/checks/z3-proof.mts';
 
-const skillRoot = fileURLToPath(new URL('..', import.meta.url));
-const proofDir = path.join(skillRoot, 'proof');
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'hobo-z3-guard-'));
+const smt = pathToFileURL(
+	path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../scripts/checks/smt.mts'),
+).href;
 
-function fakeZ3(directory: string, version: string): string {
-	mkdirSync(directory, { recursive: true });
+function fakeZ3(version: string): string {
+	const file = path.join(scratch, `z3-${version}`);
 	writeFileSync(
-		path.join(directory, 'z3.py'),
-		`def get_version_string():\n    return "${version}"\n`,
+		file,
+		`#!/bin/sh\nwhile read -r line; do\n\tcase "$line" in\n\t*get-info*) echo '(:version "${version}")' ;;\n\t*hobo-z3-done*) echo hobo-z3-done ;;\n\tesac\ndone\n`,
 	);
-	return directory;
-}
-
-function baseEnv(fakePath: string): Record<string, string> {
-	const env: Record<string, string> = { ...process.env } as Record<string, string>;
-	delete env.BUDGET_Z3_PYTHONPATH;
-	env.PYTHONPATH = fakePath;
-	return env;
+	chmodSync(file, 0o755);
+	return file;
 }
 
 try {
-	const matching = fakeZ3(path.join(scratch, 'matching'), Z3_VERSION);
-	let installs = 0;
-	const matchedEnv = ensureZ3(baseEnv(matching), {
-		proofDir,
-		scratchDir: path.join(scratch, 'unused'),
-		install() {
-			installs += 1;
-		},
-	});
-	assert.equal(installs, 0);
-	assert.equal(matchedEnv.PYTHONPATH, matching);
+	await assert.rejects(pinnedZ3(fakeZ3('0.0.0')), /expected Z3 4\.15\.4, got 0\.0\.0/);
+	await assert.rejects(pinnedZ3(path.join(scratch, 'missing-z3')), /expected Z3 4\.15\.4/);
 
-	const wrong = fakeZ3(path.join(scratch, 'wrong'), '0.0.0');
-	const replacementScratch = path.join(scratch, 'replacement');
-	const replacedEnv = ensureZ3(baseEnv(wrong), {
-		proofDir,
-		scratchDir: replacementScratch,
-		install(target) {
-			installs += 1;
-			fakeZ3(target, Z3_VERSION);
-		},
-	});
-	assert.equal(installs, 1);
-	assert.equal(replacedEnv.PYTHONPATH, path.join(replacementScratch, 'python'));
-	const afterReplacement = spawnSync(
-		'python3',
-		['-c', 'import z3; print(z3.get_version_string())'],
-		{ env: replacedEnv, encoding: 'utf8' },
-	);
-	assert.equal(afterReplacement.status, 0);
-	assert.equal(afterReplacement.stdout.trim(), Z3_VERSION);
-
-	const failedScratch = path.join(scratch, 'failed');
-	assert.throws(
-		() =>
-			ensureZ3(baseEnv(wrong), {
-				proofDir,
-				scratchDir: failedScratch,
-				install(target) {
-					fakeZ3(target, '0.0.1');
-				},
-			}),
-		/expected Z3 4\.15\.4/,
-	);
-	console.log('Z3 version guard replaced a wrong import and failed closed after a bad replacement');
+	const z3 = await pinnedZ3();
+	try {
+		assert.equal(await z3.version(), Z3_VERSION);
+		const proof = path.join(scratch, 'batch_proof.mts');
+		writeFileSync(
+			proof,
+			`import { Int, Solver, gt, print, unsat } from ${JSON.stringify(smt)};\nexport default async function proof() {\n\tconst x = Int('x');\n\tconst s = new Solver();\n\ts.add(gt(x, 1), gt(1, x));\n\tprint((await s.check()) === unsat ? 'PASS batch' : 'FAIL batch');\n}\n`,
+		);
+		const batched = await runProofs([{ proof }, { proof }], {}, z3);
+		assert.deepEqual(batched.map((result) => [result.status, result.stdout]), [
+			[0, 'PASS batch\n'],
+			[0, 'PASS batch\n'],
+		]);
+	} finally {
+		z3.close();
+	}
+	console.log('Z3 version guard rejected a wrong and a missing solver and ran a batch on the pinned one');
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }

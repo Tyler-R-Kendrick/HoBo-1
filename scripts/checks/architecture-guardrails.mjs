@@ -191,9 +191,10 @@ export async function checkArchitectureGuardrails({
 	files,
 } = {}) {
 	const normalizedFiles = unique((files ?? []).map(normalizePath));
-	const packageRoots = implementationPackageRoots(normalizedFiles).filter(
+	const candidateRoots = implementationPackageRoots(normalizedFiles).filter(
 		(packageRoot) => isWorkspacePackageRoot(root, packageRoot),
 	);
+	const packageRoots = [];
 	const problems = foreignLockfileProblems(normalizedFiles);
 	const { baseline, problems: baselineProblems } = guardrailBaseline(root);
 	problems.push(...baselineProblems);
@@ -206,8 +207,10 @@ export async function checkArchitectureGuardrails({
 		packageRoot,
 	});
 
-	for (const packageRoot of packageRoots) {
+	for (const packageRoot of candidateRoots) {
 		const evidence = await collectEvidence(root, packageRoot);
+		if (evidence.isDependencyOnlyTool) continue;
+		packageRoots.push(packageRoot);
 		for (const check of checksFor(packageRoot)) {
 			const passes = check.passes(evidence);
 			if (passes && isBaselined(check.code, packageRoot)) {
@@ -324,6 +327,14 @@ async function collectEvidence(root, packageRoot) {
 	const files = existsSync(absolutePackageRoot)
 		? await listFiles(absolutePackageRoot, absolutePackageRoot)
 		: [];
+	const isDependencyOnlyTool =
+		packageRoot.startsWith("tools/") &&
+		files
+			.filter((file) => !DOC_ONLY_EXTENSIONS.has(path.extname(file)))
+			.join() === "package.json" &&
+		isDependencyOnlyToolManifest(
+			await readFile(path.join(absolutePackageRoot, "package.json"), "utf8"),
+		);
 	const sourceTokens = [];
 	const dataModelNames = [];
 	const typeScriptSources = [];
@@ -421,6 +432,7 @@ async function collectEvidence(root, packageRoot) {
 		);
 
 	return {
+		isDependencyOnlyTool,
 		hasImplementationFiles: files.some((file) =>
 			isImplementationFile(normalizePath(file)),
 		),
@@ -453,6 +465,22 @@ async function collectEvidence(root, packageRoot) {
 			protoTypes,
 		),
 	};
+}
+
+function isDependencyOnlyToolManifest(contents) {
+	const manifest = JSON.parse(contents);
+	const keys = new Set([
+		"name",
+		"license",
+		"private",
+		"type",
+		"devDependencies",
+	]);
+	return (
+		manifest.private === true &&
+		Object.keys(manifest.devDependencies ?? {}).length > 0 &&
+		Object.keys(manifest).every((key) => keys.has(key))
+	);
 }
 
 const LITERAL_KINDS = new Set([
@@ -801,10 +829,13 @@ function git(args) {
 
 function implementationPackageRoot(file) {
 	const parts = normalizePath(file).split("/");
-	const depth =
-		parts[0] === "packages" && parts[1] === PROVIDERS_FAMILY
-			? PRODUCTION_PACKAGE_DEPTH.get(parts[0]) + 1
-			: PRODUCTION_PACKAGE_DEPTH.get(parts[0]);
+	let depth = PRODUCTION_PACKAGE_DEPTH.get(parts[0]);
+	if (parts[0] === "packages") {
+		if (parts[1] === "internal") depth = parts[2] === PROVIDERS_FAMILY ? 5 : 4;
+		else if (["core", "sdk", "platform-sdk", "engine"].includes(parts[1]))
+			depth = 2;
+		else if (parts[1] === PROVIDERS_FAMILY) depth = 4;
+	}
 	if (depth === undefined) return undefined;
 	return parts.length > depth ? parts.slice(0, depth).join("/") : undefined;
 }

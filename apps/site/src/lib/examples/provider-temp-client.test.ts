@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+	assertProviderTempApiReady,
 	PROVIDER_TEMP_API_MISSING,
 	PROVIDER_TEMP_API_VERSION,
-	assertProviderTempApiReady,
 	provisionProviderTempStation,
 	sameOriginProviderTempApiBase,
 } from "./provider-temp-client.js";
@@ -18,11 +18,12 @@ describe("provider-temp-client", () => {
 	});
 
 	it("fails closed when health returns HTML (stale/static site)", async () => {
-		const fetchImpl = vi.fn(async () =>
-			new Response("<!DOCTYPE html><html>", {
-				status: 404,
-				headers: { "content-type": "text/html" },
-			}),
+		const fetchImpl = vi.fn(
+			async () =>
+				new Response("<!DOCTYPE html><html>", {
+					status: 404,
+					headers: { "content-type": "text/html" },
+				}),
 		);
 		await expect(
 			assertProviderTempApiReady({

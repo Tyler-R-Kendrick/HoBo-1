@@ -1,0 +1,156 @@
+{
+  "supported": 25,
+  "total": 25,
+  "definitions": [
+    {
+      "name": "Amount",
+      "file": "calculator.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Name",
+      "file": "calculator.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "MeterUsage",
+      "file": "calculator.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "RateBand",
+      "file": "calculator.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "MeterRate",
+      "file": "calculator.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Adjustment",
+      "file": "calculator.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Grant",
+      "file": "calculator.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "PurchaseStage",
+      "file": "calculator.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "Bundle",
+      "file": "calculator.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "ProviderOffer",
+      "file": "calculator.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "ComparisonRequest",
+      "file": "calculator.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "MarketSample",
+      "file": "calculator.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "MarketFrame",
+      "file": "calculator.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "MarketScenario",
+      "file": "calculator.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "Measurement",
+      "file": "calculator.cue",
+      "line": 71,
+      "supported": true
+    },
+    {
+      "name": "Predicate",
+      "file": "calculator.cue",
+      "line": 80,
+      "supported": true
+    },
+    {
+      "name": "Valuation",
+      "file": "calculator.cue",
+      "line": 85,
+      "supported": true
+    },
+    {
+      "name": "Posting",
+      "file": "calculator.cue",
+      "line": 97,
+      "supported": true
+    },
+    {
+      "name": "CommercialRule",
+      "file": "calculator.cue",
+      "line": 105,
+      "supported": true
+    },
+    {
+      "name": "Decision",
+      "file": "calculator.cue",
+      "line": 116,
+      "supported": true
+    },
+    {
+      "name": "CommercialPlan",
+      "file": "calculator.cue",
+      "line": 120,
+      "supported": true
+    },
+    {
+      "name": "CommercialRequest",
+      "file": "calculator.cue",
+      "line": 128,
+      "supported": true
+    },
+    {
+      "name": "PlacementTerms",
+      "file": "calculator.cue",
+      "line": 141,
+      "supported": true
+    },
+    {
+      "name": "PlacementModel",
+      "file": "calculator.cue",
+      "line": 165,
+      "supported": true
+    },
+    {
+      "name": "PlacementComparison",
+      "file": "calculator.cue",
+      "line": 175,
+      "supported": true
+    }
+  ]
+}

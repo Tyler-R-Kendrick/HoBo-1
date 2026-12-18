@@ -1,0 +1,360 @@
+[
+	{
+		"id": "case-01",
+		"size": "small",
+		"merge": "f97e2f20e16047d1e9840f72f0c545bbda331e4f",
+		"ours": "1ce7ba9254ce6d5a40f3f05bd1ef89bb8cf2ea4b",
+		"theirs": "5ea73d894a9149b8c3c1317225edb1744f0e5d92",
+		"paths": [
+			"packages/internal/economics/routing/model/frontier.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-02",
+		"size": "small",
+		"merge": "77a255e45175652b3354c8da42ea413afe13f261",
+		"ours": "85bd838c5135ddd58a8296e25fef847048fa5dad",
+		"theirs": "80a5890cedbfdf4eee757c3254d1e5d132eb5e6c",
+		"paths": [
+			"packages/engine/model/mailbox.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-03",
+		"size": "small",
+		"merge": "f61b726d6cd8b8912446c6c676a7d8dd53c714c3",
+		"ours": "b38c6b5c3d33dc11293e59431fdc90a310812a55",
+		"theirs": "7fcb189aa9c11c93f2672729ca3c39db82fdd628",
+		"paths": [
+			"docs/ci/lanes.md"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-04",
+		"size": "small",
+		"merge": "dd3a3f0e5f6d08953352d071428fa223e61a8443",
+		"ours": "c1dd7b06a616c2488dbc5d1715ef69fe3f85000e",
+		"theirs": "4bf7a0e2320e38e404348aa2a54e7d75a72b4e9b",
+		"paths": [
+			"packages/internal/providers/iac/alchemy/model/stream-version.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-05",
+		"size": "small",
+		"merge": "db5b8d73408311d9c0e59653c12c4955fb99cf15",
+		"ours": "c54191bc4b3e12b5ff93acd73a7e23fd22c42174",
+		"theirs": "5c2186be6b1a25f553d589a8d4308f3a8ce11a84",
+		"paths": [
+			"scripts/ci/route-runner.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-06",
+		"size": "small",
+		"merge": "87b7eab1624f20e4a351b694b76fc06af49a4542",
+		"ours": "164c9472a322566daf47d19d2842bf1346a0543c",
+		"theirs": "e41cf12680bd7fe1faa35335075c0be143a2fa78",
+		"paths": [
+			"packages/providers/cloud/aws-yard/README.md"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-07",
+		"size": "small",
+		"merge": "e8918ac9eeb0e913e80f165e540ac21a0cdf74e9",
+		"ours": "22cc7f3c5f86e459efe9a73f53b606b867b8e464",
+		"theirs": "20c20dec4a3bd46d78ef4d5d91e0c11687ed02c5",
+		"paths": [
+			"packages/engine/model/DispatchCoverage.smt2",
+			"packages/engine/model/invoice-dispatch.mts"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-08",
+		"size": "small",
+		"merge": "ff8f2a5549691f74f44ff1273df2d07addc76fbe",
+		"ours": "1c5506a100ff8a8d15da0a796f0d94906a7596ec",
+		"theirs": "437d4f2f70d87c72c1c8ed7a608ceec442e62005",
+		"paths": [
+			"packages/providers/cloud/cloudflare-yard/test/cloudflare-r2-queue-financial.test.ts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-09",
+		"size": "small",
+		"merge": "9f0a5f95de494750903887ce4346a92bae86cdca",
+		"ours": "50228fc20a79e3a1aded6a6e912a58ff4c9bbb2d",
+		"theirs": "4b7d9fb270a03c210601d8571684bb3d3781455c",
+		"paths": [
+			"scripts/test/test-selection.test.ts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-10",
+		"size": "small",
+		"merge": "46fee96c4b8d09a6ed0ad3cc6c53932aaed9b391",
+		"ours": "f13fe3d8cdb22072d24b59ba8e94db6572f6b22c",
+		"theirs": "a71ec31948cab80d634fccdc227b28931e250f6b",
+		"paths": [
+			"packages/internal/providers/iac/alchemy/model/station-key.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-11",
+		"size": "medium",
+		"merge": "d62e469d3809ca729b6975c61f107bd8d97acb62",
+		"ours": "8263749a6786847af6b7a17fc7a685abcc91f168",
+		"theirs": "1d9400a575b808228acfb4e255a58a349b42103f",
+		"paths": [
+			"scripts/ci/lanes/pricing-models.sh",
+			"scripts/test/pricing-workflow-model-trigger.test.ts"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-12",
+		"size": "medium",
+		"merge": "297d8eaa39400643b538c4115681cef60e90b990",
+		"ours": "b0663063a68f268ad500b2d996efb84fd4c9face",
+		"theirs": "6c2c22ef523ae0d6aa3285cf7c1959b8da79da59",
+		"paths": [
+			"examples/nod/test/nod.test.ts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-13",
+		"size": "medium",
+		"merge": "8d950e43b83085720bc732e5feecd72d2862159e",
+		"ours": "73459111017ff2b8f14d6aa493d5adb59b603062",
+		"theirs": "9ec921a3d8f0f2154e19d7d5e8f77944cd2bbefe",
+		"paths": [
+			"apps/site/scripts/apps-verify-dist.mts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-14",
+		"size": "medium",
+		"merge": "3be376c46d8447f281dba7ca9d0220a09e966ec2",
+		"ours": "3b0646f777116256049e44dbe064fe73c738d793",
+		"theirs": "769ff596357ee1546003c3207e460e66f087c814",
+		"paths": [
+			"apps/cli/CD.md",
+			"apps/cli/src/cd-runtime.ts"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-15",
+		"size": "medium",
+		"merge": "4ca302c6f47cee796e3ef39de3d7a3ebf6fc735c",
+		"ours": "a5f43a9cbf82e74818a87281c629d331cac363cc",
+		"theirs": "f5139d2218c62c1d3140ca145ad93a6fe6d114d8",
+		"paths": [
+			"packages/internal/providers/iac/alchemy/README.md",
+			"packages/internal/providers/iac/alchemy/model/station-version.mts"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-16",
+		"size": "medium",
+		"merge": "0cc2d426aaa13b3fb89e14155f1060c9662f397a",
+		"ours": "19963b4293f5a98f6fb661b8f31d18cdb0557c41",
+		"theirs": "6731c88d243adf9e39bbd95e1574ae3680b489e2",
+		"paths": [
+			"apps/site/README.md"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-17",
+		"size": "medium",
+		"merge": "b0663063a68f268ad500b2d996efb84fd4c9face",
+		"ours": "52b5bd1a725b69745ee7a3440d7761383c4fa93a",
+		"theirs": "a0084c1a575db6d96e55b3881a11169164b2834a",
+		"paths": [
+			"examples/nod/README.md"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-18",
+		"size": "medium",
+		"merge": "462731b920d5d2d5c3be333411fd676fade4d946",
+		"ours": "91580e9431df16fd35b8885b218a0326ac445ec2",
+		"theirs": "816527a9f4fe846b7461a4327a850b05d9d9e742",
+		"paths": [
+			"packages/core/kernel/README.md",
+			"packages/core/kernel/package.json"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-19",
+		"size": "medium",
+		"merge": "2c0eefa339a2fda78d9ee7e6d1418c46164694b1",
+		"ours": "9114d86023f8b46a04777c9cb4fc40a165ea421b",
+		"theirs": "88902787ceaf6d629b6dbb71706b34bd096d850e",
+		"paths": [
+			"scripts/test/lint-actions-runner.test.ts"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-20",
+		"size": "medium",
+		"merge": "d6477780481675199facfc06143468fe2b2de7a3",
+		"ours": "d0f80efce143ed38aaec497f1cf794e9c1a32950",
+		"theirs": "008569fa0f8f77c79531dd4586e53fa07b5f7038",
+		"paths": [
+			"packages/internal/providers/iac/alchemy/model/station-port.mts"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-21",
+		"size": "large",
+		"merge": "40384b5bbb6a7aaf5eae80c1a9a457238f57dc4f",
+		"ours": "ee2dcf96f285924c0b7eafcb582982315e9bd08e",
+		"theirs": "133b6916e27513429231101d80259996e31b2166",
+		"paths": [
+			"docs/ci/lanes.md",
+			"docs/development/agent-tooling.md"
+		],
+		"regions": 2
+	},
+	{
+		"id": "case-22",
+		"size": "large",
+		"merge": "9f974d0ee2d5ac844622c483013ec6b7d17e9b15",
+		"ours": "0731af0d705204a22a7f0c19040235694b8cc425",
+		"theirs": "133b6916e27513429231101d80259996e31b2166",
+		"paths": [
+			"docs/reference/state-machines.md"
+		],
+		"regions": 1
+	},
+	{
+		"id": "case-23",
+		"size": "large",
+		"merge": "6080b12f615b8033a5685bd3cf193de046aa9cd9",
+		"ours": "d519ed8e2b137a3e17122f55aade9218340447fa",
+		"theirs": "66ec45f7537fa158e1ccbaa62e0d925b7cde582d",
+		"paths": [
+			"packages/providers/iac/alchemy/src/bindle.ts",
+			"packages/providers/iac/alchemy/tsconfig.capability-tests.json",
+			"packages/runtime/core/src/bindle-resource-grants.ts",
+			"packages/runtime/core/tsconfig.test.json"
+		],
+		"regions": 6
+	},
+	{
+		"id": "case-24",
+		"size": "large",
+		"merge": "465b5340e475281fa8fbc5ba38c7e39020b244c7",
+		"ours": "4a2704d5f50f0d32dedb0d835c37838960fe2e38",
+		"theirs": "0907d7983c5785fa23121ab362716df9bea0dfdf",
+		"paths": [
+			".agents/skills/verify-yard-json-constraints/SKILL.md",
+			".agents/skills/verify-yard-request-validation/SKILL.md",
+			".agents/skills/verify-yard-request-wire/SKILL.md"
+		],
+		"regions": 3
+	},
+	{
+		"id": "case-25",
+		"size": "large",
+		"merge": "f07996d499b18e7e458f0644d4eae00c2098d9a2",
+		"ours": "a33ddc42689a3c8e8d6b8fa954083a07a09f7b5f",
+		"theirs": "7353ca6c1566be5283682339471d6b365204ad52",
+		"paths": [
+			"packages/core/camps/package.json",
+			"packages/core/camps/test/camp-authoring.test.ts",
+			"packages/economics/broker/package.json",
+			"packages/economics/broker/test/yard-generation-residency.test.ts",
+			"packages/providers/ci/gh-actions/test/ci-store-contract.test.ts",
+			"packages/runtime/componentize/package.json",
+			"packages/runtime/core/package.json"
+		],
+		"regions": 7
+	},
+	{
+		"id": "case-26",
+		"size": "large",
+		"merge": "e484ff238816adcc76147f9ac17c615f4d639cf2",
+		"ours": "8324c94099da37aea859d5889a0169e56d4acdc7",
+		"theirs": "8beb96b21d3df1fb1fd90e44443f3a0f62c5a559",
+		"paths": [
+			"packages/internal/economics/calculator/README.md",
+			"packages/internal/economics/calculator/model/check-book.mts",
+			"packages/internal/economics/calculator/model/check-charges.mts"
+		],
+		"regions": 4
+	},
+	{
+		"id": "case-27",
+		"size": "large",
+		"merge": "33e907423595b9f5c2c8227de784c0a2b9c25139",
+		"ours": "663f302e83c7f195d4140a322038d9e1b06458bf",
+		"theirs": "6a7387b4577fa0c91da05ded9ebfc167f27d47c1",
+		"paths": [
+			"scripts/ci/dependent-tests.mts",
+			"scripts/test/dependent-tests.test.ts"
+		],
+		"regions": 4
+	},
+	{
+		"id": "case-28",
+		"size": "large",
+		"merge": "4190101397a17e54db5f17b9d809fa8dc77a94ea",
+		"ours": "b5898dd5b824887a0ed2f65fc0160bcade5577b1",
+		"theirs": "d9da148fd546fb201a8e964fd826e6b24cb9dc9f",
+		"paths": [
+			".agents/skills/verify-ci-impact-gate/SKILL.md",
+			".agents/skills/verify-ci-impact-gate/proof/duration.py",
+			"scripts/test/release-freight-realize.test.ts"
+		],
+		"regions": 3
+	},
+	{
+		"id": "case-29",
+		"size": "large",
+		"merge": "28b1a01c7234020e29069052935da3a37eecdfdf",
+		"ours": "7b23078a7effddc6203c179e20fc16a9951e66e1",
+		"theirs": "49b57cb62c90b15ff3543a4efdf01596bcc13264",
+		"paths": [
+			"packages/providers/cloud/cloudflare-yard/README.md",
+			"scripts/ci/lanes/pricing-models.json",
+			"scripts/ci/lanes/pricing-models.sh",
+			"scripts/test/pricing-workflow-model-trigger.test.ts"
+		],
+		"regions": 4
+	},
+	{
+		"id": "case-30",
+		"size": "large",
+		"merge": "f0e50660ff3a7bf0883356387f525e182e4c66c3",
+		"ours": "e3ece8548a06b9aefbb8a5752a3f91b86c0cc32b",
+		"theirs": "5b079a5a91b8a21062e52dbeaf1744ecda012d43",
+		"paths": [
+			"packages/runtime/wit/src/generated/scheduler-guest/interfaces/hobo-scheduler-scheduler.d.ts",
+			"packages/runtime/wit/src/generated/scheduler-provider/interfaces/hobo-scheduler-scheduler.d.ts",
+			"packages/runtime/wit/src/generated/sdk/interfaces/hobo-scheduler-scheduler.d.ts",
+			"scripts/ci/lanes/pricing-models.json"
+		],
+		"regions": 7
+	}
+]

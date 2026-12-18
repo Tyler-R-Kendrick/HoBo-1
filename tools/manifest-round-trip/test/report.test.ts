@@ -14,7 +14,7 @@ const CHECKED_TYPE = "shape";
 const CHECK = {
 	[CHECKED_TYPE]: "ResourceIntent",
 	owner: "@hobo/manifest-declaration",
-	upstream: "packages/core/control-plane/src/plan-types.ts",
+	upstream: "packages/internal/core/control-plane/src/plan-types.ts",
 	outcome: "single-declaration",
 	detail: "plan-types.ts re-exports it; nothing is declared twice",
 };

@@ -23,19 +23,6 @@ export type AnonStationProvision = {
 	readonly providerId: string;
 };
 
-export type AnonOpenSaasShip = {
-	readonly ok: true;
-	readonly exampleId: string;
-	readonly clientUrl: string;
-	readonly serverUrl: string;
-	readonly claimUrl: string;
-	readonly expiresAt: string;
-	readonly anonymous: true;
-	readonly temporary: true;
-	readonly hostKind: "same-origin-agent";
-	readonly providerId: string;
-};
-
 export type AnonHostError = {
 	readonly ok: false;
 	readonly error: string;
@@ -81,9 +68,7 @@ export async function provisionAnonStationViaSameOrigin(input: {
 }): Promise<AnonStationProvision> {
 	const pageUrl = input.pageUrl ?? currentLocationHref();
 	if (!pageUrl) {
-		throw new Error(
-			"Anon same-origin station needs a page URL (astro dev).",
-		);
+		throw new Error("Anon same-origin station needs a page URL (astro dev).");
 	}
 	const base = sameOriginAnonApiBase(pageUrl, input.basePath ?? "/HoBo/");
 	const fetchImpl = input.fetchImpl ?? fetch;
@@ -122,81 +107,21 @@ export async function provisionAnonStationViaSameOrigin(input: {
 			`Anon host returned non-HTTP stationUrl (${url}) for ${input.providerId}`,
 		);
 	}
-	if (!isJsonString(body.claimUrl) || !isJsonString(body.stationId) || !isJsonString(body.expiresAt)) {
-		throw new Error("Anon host response missing claimUrl");
+	if (
+		!isJsonString(body.claimUrl) ||
+		body.stationId !== input.stationId ||
+		(body.providerId !== undefined && body.providerId !== input.providerId) ||
+		!isJsonString(body.expiresAt)
+	) {
+		throw new Error(
+			"Missing or mismatched station details. Deploy this station again.",
+		);
 	}
 	return {
 		ok: true,
 		stationId: body.stationId,
 		stationUrl: url,
 		endpointUrl: url,
-		claimUrl: body.claimUrl,
-		expiresAt: body.expiresAt,
-		anonymous: true,
-		temporary: true,
-		hostKind: "same-origin-agent",
-		providerId: input.providerId,
-	};
-}
-
-export async function shipOpenSaasViaSameOriginAnon(input: {
-	readonly providerId: AnonProviderId;
-	readonly stationId: string;
-	readonly pageUrl?: string | URL;
-	readonly basePath?: string;
-	readonly fetchImpl?: typeof fetch;
-}): Promise<AnonOpenSaasShip> {
-	const pageUrl = input.pageUrl ?? currentLocationHref();
-	if (!pageUrl) {
-		throw new Error("OpenSaaS same-origin ship needs a page URL (astro dev).");
-	}
-	const base = sameOriginAnonApiBase(pageUrl, input.basePath ?? "/HoBo/");
-	const fetchImpl = input.fetchImpl ?? fetch;
-	let response: Response;
-	try {
-		response = await fetchImpl(`${base}/${input.providerId}/opensaas`, {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ stationId: input.stationId }),
-			signal: AbortSignal.timeout(180_000),
-		});
-	} catch (error) {
-		throw new Error(
-			`OpenSaaS same-origin ship unreachable at ${base}/${input.providerId}/opensaas (${error instanceof Error ? error.message : String(error)}).`,
-		);
-	}
-	const body: JsonValue = await response.json();
-	if (!response.ok || !isJsonObject(body) || body.ok !== true) {
-		const fail = isJsonObject(body) ? body : {};
-		throw new Error(
-			(isJsonString(fail.remediation) ? fail.remediation : undefined) ??
-				(isJsonString(fail.error) ? fail.error : undefined) ??
-				`OpenSaaS same-origin HTTP ${response.status}`,
-		);
-	}
-	if (!isJsonString(body.clientUrl) || isBlobUrl(body.clientUrl)) {
-		throw new Error(
-			`OpenSaaS same-origin returned blob: clientUrl for ${input.providerId}`,
-		);
-	}
-	if (!isHttpStationUrl(body.clientUrl)) {
-		throw new Error(
-			`OpenSaaS same-origin returned non-HTTP clientUrl (${body.clientUrl})`,
-		);
-	}
-	if (
-		!isJsonString(body.claimUrl) ||
-		!isJsonString(body.serverUrl) ||
-		!isJsonString(body.expiresAt) ||
-		!isJsonString(body.exampleId)
-	) {
-		throw new Error("OpenSaaS same-origin response missing claimUrl/serverUrl");
-	}
-	return {
-		ok: true,
-		exampleId: body.exampleId,
-		clientUrl: body.clientUrl,
-		serverUrl: body.serverUrl,
 		claimUrl: body.claimUrl,
 		expiresAt: body.expiresAt,
 		anonymous: true,

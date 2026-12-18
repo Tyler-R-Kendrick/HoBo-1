@@ -144,17 +144,18 @@ describe("RunReport v1 fields against the parser", () => {
 		expect(() => parseAiBddRunReport(bytes)).toThrow();
 	});
 
-	it.each(
-		IGNORED,
-	)("a report without %s is refused for that missing field alone", (path) => {
-		const issues = issuesOf(bytesOf(removeAt(fixtureDoc("passed"), path)));
-		const field = new RegExp(
-			`^${path.split("[]").map(escapeRe).join("\\[\\d+\\]")}: required by RunReport v1$`,
-			"u",
-		);
-		expect(issues.length).toBeGreaterThan(0);
-		expect(issues.filter((issue) => !field.test(issue))).toEqual([]);
-	});
+	it.each(IGNORED)(
+		"a report without %s is refused for that missing field alone",
+		(path) => {
+			const issues = issuesOf(bytesOf(removeAt(fixtureDoc("passed"), path)));
+			const field = new RegExp(
+				`^${path.split("[]").map(escapeRe).join("\\[\\d+\\]")}: required by RunReport v1$`,
+				"u",
+			);
+			expect(issues.length).toBeGreaterThan(0);
+			expect(issues.filter((issue) => !field.test(issue))).toEqual([]);
+		},
+	);
 
 	it.each(IGNORED)("another value for %s yields the same evidence", (path) => {
 		const { reportDigest: whole, ...expected } = parseAiBddRunReport(

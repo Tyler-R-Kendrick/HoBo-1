@@ -34,7 +34,7 @@ Detected scope: docs, automation
 > pnpm install --frozen-lockfile --config.confirmModulesPurge=false
 
 Scope: all 713 workspace projects
- WARN  There are cyclic workspace dependencies: /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/contract-harness, /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/contracts, /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/core
+ WARN  There are cyclic workspace dependencies: /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/contract-harness, /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/contracts, /home/codex/.herdr/worktrees/hobo/hobo-devx/packages/internal/core
 Lockfile is up to date, resolution step is skipped
 Already up to date
  WARN  Failed to create bin at /home/codex/.herdr/worktrees/hobo/hobo-devx/node_modules/.pnpm/@bytecodealliance+wizer@10.0.0/node_modules/@bytecodealliance/wizer/node_modules/.bin/wizer-win32-x64. ENOENT: no such file or directory, open '/home/codex/.herdr/worktrees/hobo/hobo-devx/node_modules/.pnpm/@bytecodealliance+wizer@10.0.0/node_modules/@bytecodealliance/wizer-win32-x64/wizer'

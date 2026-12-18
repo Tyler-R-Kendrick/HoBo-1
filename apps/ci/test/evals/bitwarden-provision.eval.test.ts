@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createTrustedVault } from "@hobo/core";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import { describe, expect, it } from "vitest";
@@ -342,43 +342,43 @@ describe("EVAL Bitwarden sign-in: from the environment's API key to the run's va
 		expect(prompts).toBe(0);
 	});
 
-	it.each([
-		"stored",
-		"captured",
-	])("reports a provider outage after using a %s API key", async (source) => {
-		const vault = createTrustedVault();
-		if (source === "stored") {
-			vault.put("BW_CLIENTID", API_KEY.clientId);
-			vault.put("BW_CLIENTSECRET", API_KEY.clientSecret);
-		}
-		let calls = 0;
-		const refusal = await ensureBitwardenSignIn({
-			family: "cd",
-			vault,
-			env:
-				source === "captured"
-					? { BITWARDEN_SERVER_URL: VAULTWARDEN_ORIGIN }
-					: {},
-			locator: { read: async () => ({}), write: async () => undefined },
-			fetch: async () => {
-				calls += 1;
-				return new Response(null, { status: 503 });
-			},
-			emit: () => undefined,
-			silent: true,
-			handOff: true,
-			owner: {
-				openUrl: async () => undefined,
-				captureSecret: async ({ name }) =>
-					name === "BW_CLIENTID" ? API_KEY.clientId : API_KEY.clientSecret,
-				holds: () => true,
-				canConfirm: () => true,
-				confirm: async () => true,
-			},
-		});
-		expect(refusal?.code).toBe("HOBO_CD_BITWARDEN_API");
-		expect(calls).toBe(1);
-	});
+	it.each(["stored", "captured"])(
+		"reports a provider outage after using a %s API key",
+		async (source) => {
+			const vault = createTrustedVault();
+			if (source === "stored") {
+				vault.put("BW_CLIENTID", API_KEY.clientId);
+				vault.put("BW_CLIENTSECRET", API_KEY.clientSecret);
+			}
+			let calls = 0;
+			const refusal = await ensureBitwardenSignIn({
+				family: "cd",
+				vault,
+				env:
+					source === "captured"
+						? { BITWARDEN_SERVER_URL: VAULTWARDEN_ORIGIN }
+						: {},
+				locator: { read: async () => ({}), write: async () => undefined },
+				fetch: async () => {
+					calls += 1;
+					return new Response(null, { status: 503 });
+				},
+				emit: () => undefined,
+				silent: true,
+				handOff: true,
+				owner: {
+					openUrl: async () => undefined,
+					captureSecret: async ({ name }) =>
+						name === "BW_CLIENTID" ? API_KEY.clientId : API_KEY.clientSecret,
+					holds: () => true,
+					canConfirm: () => true,
+					confirm: async () => true,
+				},
+			});
+			expect(refusal?.code).toBe("HOBO_CD_BITWARDEN_API");
+			expect(calls).toBe(1);
+		},
+	);
 
 	it("does not poll or emit credential instructions during a proxy outage", async () => {
 		const lines: string[] = [];
@@ -542,62 +542,62 @@ describe("EVAL Bitwarden sign-in: from the environment's API key to the run's va
 		expect(uncertain).toBe(true);
 	});
 
-	it.each([
-		"server-error",
-		"unreadable-body",
-	])("marks a possibly applied mutation with %s as uncertain", async (failure) => {
-		const server = fakeBitwarden();
-		const vault = createTrustedVault();
-		vault.put("BW_CLIENTID", API_KEY.clientId);
-		vault.put("BW_CLIENTSECRET", API_KEY.clientSecret);
-		let uncertain = false;
-		const refusal = await ensureBitwardenSignIn({
-			family: "cd",
-			vault,
-			env: {},
-			locator: {
-				read: async () => ({}),
-				write: async () => undefined,
-				runStoreWrite: async (action) => action(),
-				markUncertainWrite: () => {
-					uncertain = true;
+	it.each(["server-error", "unreadable-body"])(
+		"marks a possibly applied mutation with %s as uncertain",
+		async (failure) => {
+			const server = fakeBitwarden();
+			const vault = createTrustedVault();
+			vault.put("BW_CLIENTID", API_KEY.clientId);
+			vault.put("BW_CLIENTSECRET", API_KEY.clientSecret);
+			let uncertain = false;
+			const refusal = await ensureBitwardenSignIn({
+				family: "cd",
+				vault,
+				env: {},
+				locator: {
+					read: async () => ({}),
+					write: async () => undefined,
+					runStoreWrite: async (action) => action(),
+					markUncertainWrite: () => {
+						uncertain = true;
+					},
 				},
-			},
-			fetch: async (input, init) => {
-				const response = await server.fetch(input, init);
-				if (
-					init?.method !== "POST" ||
-					!new URL(String(input)).pathname.endsWith("/projects")
-				)
-					return response;
-				return failure === "server-error"
-					? new Response(null, { status: 500 })
-					: new Response(
-							new ReadableStream({
-								start(controller) {
-									controller.error(new Error("unreadable"));
-								},
-							}),
-						);
-			},
-			emit: () => undefined,
-			silent: true,
-			handOff: true,
-			owner: {
-				openUrl: async () => undefined,
-				captureSecret: async () => undefined,
-				holds: () => false,
-				canConfirm: () => true,
-				confirm: async () => true,
-			},
-			sleep: async () => undefined,
-			timeoutMs: 60_000,
-		});
-		expect(refusal?.code).toBe("HOBO_CD_STORE_OPERATION_UNCERTAIN");
-		expect(server.projects).toHaveLength(1);
-		expect(uncertain).toBe(true);
-		expect(server.tokens).toHaveLength(0);
-	});
+				fetch: async (input, init) => {
+					const response = await server.fetch(input, init);
+					if (
+						init?.method !== "POST" ||
+						!new URL(String(input)).pathname.endsWith("/projects")
+					)
+						return response;
+					return failure === "server-error"
+						? new Response(null, { status: 500 })
+						: new Response(
+								new ReadableStream({
+									start(controller) {
+										controller.error(new Error("unreadable"));
+									},
+								}),
+							);
+				},
+				emit: () => undefined,
+				silent: true,
+				handOff: true,
+				owner: {
+					openUrl: async () => undefined,
+					captureSecret: async () => undefined,
+					holds: () => false,
+					canConfirm: () => true,
+					confirm: async () => true,
+				},
+				sleep: async () => undefined,
+				timeoutMs: 60_000,
+			});
+			expect(refusal?.code).toBe("HOBO_CD_STORE_OPERATION_UNCERTAIN");
+			expect(server.projects).toHaveLength(1);
+			expect(uncertain).toBe(true);
+			expect(server.tokens).toHaveLength(0);
+		},
+	);
 
 	it("lets the owner choose among organizations in the private session", async () => {
 		const server = fakeBitwarden({ organizations: 2 });

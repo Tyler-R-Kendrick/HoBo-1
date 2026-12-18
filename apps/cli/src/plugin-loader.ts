@@ -10,7 +10,7 @@ import {
 	PluginManifestParseError,
 	type PluginPackageManifest,
 	parsePluginPackageJson,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import { registerInstallable } from "./add-command.js";
 import {
 	isJsonObject,
@@ -122,15 +122,16 @@ function parseRegistrableProvider(
 			) {
 				return invalidProvider(packageName, declaration);
 			}
-			const published: Record<string, string> = {};
+			const publishedEntries: [string, string][] = [];
 			for (const [documentPath, document] of Object.entries(
 				manifest.published,
 			)) {
 				if (!isJsonString(document)) {
 					return invalidProvider(packageName, declaration);
 				}
-				published[documentPath] = document;
+				publishedEntries.push([documentPath, document]);
 			}
+			const published = Object.fromEntries(publishedEntries);
 			return {
 				providerId: manifest.providerId,
 				published,
@@ -146,7 +147,9 @@ function providerFactoryFrom(
 	declaration: PluginExtensionDeclaration,
 	moduleExports: JsonObject,
 ) {
-	const candidate = moduleExports[declaration.export];
+	const candidate = Object.hasOwn(moduleExports, declaration.export)
+		? moduleExports[declaration.export]
+		: undefined;
 	if (!(candidate instanceof Function)) {
 		throw new PluginLoadError(
 			"HOBO_PLUGIN_EXPORT_MISSING",
@@ -228,13 +231,9 @@ function resolvePluginPackage(specifier: string) {
 			for (;;) {
 				const candidate = path.join(dir, "package.json");
 				try {
-					const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
-						name?: string;
-					};
-					if (parsed.name === specifier) {
-						packageJsonPath = candidate;
-						break;
-					}
+					const packageJson = JSON.parse(readFileSync(candidate, "utf8"));
+					if (packageJson.name === specifier)
+						return { packageDir: dir, packageJson };
 				} catch {}
 				const parent = path.dirname(dir);
 				if (parent === dir) {

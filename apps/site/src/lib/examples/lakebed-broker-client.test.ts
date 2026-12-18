@@ -8,7 +8,10 @@ import {
 describe("lakebed broker client", () => {
 	it("builds same-origin lakebed-temp base", () => {
 		expect(
-			sameOriginLakebedTempApiBase("http://127.0.0.1:4321/HoBo/examples/", "/HoBo/"),
+			sameOriginLakebedTempApiBase(
+				"http://127.0.0.1:4321/HoBo/examples/",
+				"/HoBo/",
+			),
 		).toBe("http://127.0.0.1:4321/HoBo/api/lakebed-temp");
 	});
 
@@ -20,20 +23,21 @@ describe("lakebed broker client", () => {
 	});
 
 	it("provisions via mocked fetch and refuses credential leaks", async () => {
-		const fetchImpl = vi.fn(async () =>
-			new Response(
-				JSON.stringify({
-					ok: true,
-					stationId: "st-1",
-					stationUrl: "https://st1.lakebed.app",
-					claimUrl: "https://lakebed.dev/claim/st1",
-					expiresAt: new Date().toISOString(),
-					anonymous: true,
-					temporary: true,
-					providerId: "lakebed",
-				}),
-				{ status: 200 },
-			),
+		const fetchImpl = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						ok: true,
+						stationId: "st-1",
+						stationUrl: "https://st1.lakebed.app",
+						claimUrl: "https://lakebed.dev/claim/st1",
+						expiresAt: new Date().toISOString(),
+						anonymous: true,
+						temporary: true,
+						providerId: "lakebed",
+					}),
+					{ status: 200 },
+				),
 		);
 		const result = await provisionLakebedStationViaBroker({
 			stationId: "st-1",

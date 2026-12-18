@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,8 +9,10 @@ import { fileURLToPath } from "node:url";
 import {
 	type ElicitationRequest,
 	type ElicitationResult,
+	type Query,
 	query,
 	type SDKMessage,
+	type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -235,12 +237,19 @@ type Run = {
 	messages: SDKMessage[];
 	toolResult: string;
 	modelSaw: string;
+	toolAdvertised: boolean[];
 };
 
 const fieldsOf = (request: ElicitationRequest | undefined) =>
 	Object.keys(request?.requestedSchema?.properties ?? {});
 
 const CLIENT_ID = "user.7f3a9c10-4b2e-4d8a-9c1f-2e3d4c5b6a70";
+const ToolListTrace = z.object({
+	requests: z.number().int().nonnegative(),
+	responses: z.number().int().nonnegative(),
+	toolCount: z.number().int().nonnegative().nullable(),
+	errorCode: z.number().int().nullable(),
+});
 
 describe("the store form through a Claude Agent SDK host", () => {
 	let scratch: string;
@@ -253,9 +262,14 @@ describe("the store form through a Claude Agent SDK host", () => {
 		rmSync(scratch, { recursive: true, force: true });
 	});
 
-	async function run(answer: Answer): Promise<Run> {
+	async function run(
+		answer: Answer,
+		slowStartup = false,
+		readinessMs = 120_000,
+	): Promise<Run> {
 		const home = mkdtempSync(path.join(scratch, "home-"));
 		const project = path.join(home, "project");
+		const trace = path.join(home, "mcp-wire.json");
 		mkdirSync(project);
 		execFileSync("git", ["init", "-q", project]);
 		const model = fakeModel(project);
@@ -265,9 +279,88 @@ describe("the store form through a Claude Agent SDK host", () => {
 		const modelUrl = `http://127.0.0.1:${(model.server.address() as AddressInfo).port}`;
 		const forms: ElicitationRequest[] = [];
 		const messages: SDKMessage[] = [];
+		const started = Date.now();
+		const readiness = {
+			phase: "initializing",
+			status: "missing",
+			toolsAvailable: false,
+			toolPresent: false,
+			toolCount: 0,
+			qualifiedToolPresent: false,
+			suffixToolPresent: false,
+			upToolPresent: false,
+			captureToolPresent: false,
+			polls: 0,
+			deadlineExpired: false,
+		};
 		try {
+			const ready = Promise.withResolvers<Query>();
+			async function* readyPrompt(): AsyncGenerator<SDKUserMessage> {
+				const session = await ready.promise;
+				const deadline = Date.now() + readinessMs;
+				while (Date.now() < deadline) {
+					readiness.phase = "requesting-status";
+					let timer: ReturnType<typeof setTimeout> | undefined;
+					const statuses = await Promise.race([
+						session.mcpServerStatus(),
+						new Promise<never>((_, reject) => {
+							timer = setTimeout(
+								() => {
+									readiness.deadlineExpired = true;
+									reject(new Error("HoBo MCP readiness deadline expired"));
+								},
+								Math.max(0, deadline - Date.now()),
+							);
+						}),
+					]).finally(() => clearTimeout(timer));
+					const server = statuses.find((entry) => entry.name === "hobo");
+					readiness.phase = "waiting-for-tool";
+					readiness.status = server?.status ?? "missing";
+					readiness.toolsAvailable = server?.tools !== undefined;
+					readiness.toolCount = server?.tools?.length ?? 0;
+					readiness.qualifiedToolPresent = Boolean(
+						server?.tools?.some((tool) => tool.name === TOOL),
+					);
+					readiness.suffixToolPresent = Boolean(
+						server?.tools?.some((tool) =>
+							tool.name.endsWith("choose_secret_store"),
+						),
+					);
+					readiness.upToolPresent = Boolean(
+						server?.tools?.some((tool) => tool.name === "up"),
+					);
+					readiness.captureToolPresent = Boolean(
+						server?.tools?.some((tool) => tool.name === "capture_secret"),
+					);
+					readiness.toolPresent = Boolean(
+						server?.tools?.some((tool) => tool.name === "choose_secret_store"),
+					);
+					readiness.polls++;
+					if (server?.status === "connected" && readiness.toolPresent) {
+						readiness.phase = "prompt-sent";
+						yield {
+							type: "user",
+							message: {
+								role: "user",
+								content: "Connect the owner's secret store.",
+							},
+							parent_tool_use_id: null,
+							session_id: "",
+						};
+						return;
+					}
+					if (
+						server &&
+						["failed", "disabled", "needs-auth"].includes(server.status)
+					)
+						throw new Error(`HoBo MCP server is ${server.status}`);
+					await new Promise((resolve) => setTimeout(resolve, 200));
+				}
+				readiness.deadlineExpired = true;
+				throw new Error("HoBo MCP readiness deadline expired");
+			}
 			const session = query({
-				prompt: "Connect the owner's secret store.",
+				prompt: readyPrompt(),
 				options: {
 					cwd: project,
 					env: hostEnv(home, modelUrl),
@@ -279,9 +372,10 @@ describe("the store form through a Claude Agent SDK host", () => {
 							command: "bash",
 							args: [
 								"-c",
-								'cd "$1" && exec node --import tsx apps/cli/src/bin/hobo-mcp.ts',
+								`${slowStartup ? "sleep 2; " : ""}cd "$1" && exec node --experimental-strip-types apps/cli/test/support/mcp-tool-list-wire.mts "$2"`,
 								"hobo-mcp",
 								REPO_ROOT,
+								trace,
 							],
 							env: {
 								...hostEnv(home, modelUrl),
@@ -296,7 +390,24 @@ describe("the store form through a Claude Agent SDK host", () => {
 					},
 				},
 			});
+			ready.resolve(session);
 			for await (const message of session) messages.push(message);
+		} catch (error) {
+			if (readiness.phase !== "prompt-sent") {
+				let wire: z.infer<typeof ToolListTrace> | null = null;
+				try {
+					const parsed = ToolListTrace.safeParse(
+						JSON.parse(readFileSync(trace, "utf8")),
+					);
+					if (parsed.success) wire = parsed.data;
+				} catch {
+					wire = null;
+				}
+				throw new Error(
+					`MCP readiness: ${JSON.stringify({ ...readiness, elapsedMs: Date.now() - started, wire })}`,
+				);
+			}
+			throw error;
 		} finally {
 			await new Promise<void>((resolve) => model.server.close(() => resolve()));
 		}
@@ -306,23 +417,44 @@ describe("the store form through a Claude Agent SDK host", () => {
 			messages,
 			toolResult: JSON.stringify(answered?.content ?? null),
 			modelSaw: model.bodies.join("\n"),
+			toolAdvertised: model.requests.map((request) =>
+				Boolean(request.tools?.some((tool) => tool.name === TOOL)),
+			),
 		};
 	}
 
 	it("shows the owner the store picker and each sign-in form, and hands the agent only a status", async () => {
-		const { forms, messages, toolResult, modelSaw } = await run((request) => {
-			const fields = fieldsOf(request);
-			if (fields.includes("store"))
-				return { action: "accept", content: { store: "bitwarden" } };
-			if (fields.includes("BITWARDEN_SERVER_URL"))
-				return { action: "accept", content: {} };
-			if (JSON.stringify(request.requestedSchema).includes("client_id"))
-				return { action: "accept", content: { value: CLIENT_ID } };
-			return { action: "decline" };
-		});
+		const { forms, messages, toolResult, modelSaw, toolAdvertised } = await run(
+			(request) => {
+				const fields = fieldsOf(request);
+				if (fields.includes("store"))
+					return { action: "accept", content: { store: "bitwarden" } };
+				if (fields.includes("BITWARDEN_SERVER_URL"))
+					return { action: "accept", content: {} };
+				if (JSON.stringify(request.requestedSchema).includes("client_id"))
+					return { action: "accept", content: { value: CLIENT_ID } };
+				return { action: "decline" };
+			},
+			true,
+		);
 
 		const [picker, server, clientId, clientSecret] = forms;
-		expect(forms.length).toBeGreaterThanOrEqual(4);
+		expect(
+			forms.length,
+			JSON.stringify({
+				toolAdvertised,
+				messages: messages.map((message) => ({
+					type: message.type,
+					subtype: "subtype" in message ? message.subtype : undefined,
+					mcp:
+						message.type === "system" && message.subtype === "init"
+							? message.mcp_servers
+									.filter((server) => server.name === "hobo")
+									.map((server) => server.status)
+							: undefined,
+				})),
+			}),
+		).toBeGreaterThanOrEqual(4);
 		expect(new Set(forms.map((form) => form.serverName))).toEqual(
 			new Set(["hobo"]),
 		);
@@ -352,4 +484,10 @@ describe("the store form through a Claude Agent SDK host", () => {
 		expect(fieldsOf(forms[0])).toEqual(["store"]);
 		expect(toolResult).toContain("cancel");
 	}, 240_000);
+
+	it("reports a bounded readiness deadline when the MCP server is slow", async () => {
+		await expect(run(() => ({ action: "cancel" }), true, 500)).rejects.toThrow(
+			'"deadlineExpired":true',
+		);
+	}, 30_000);
 });

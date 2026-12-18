@@ -44,19 +44,59 @@ type CoreApi = {
 	BudgetPolicyError: new (...args: string[]) => Error;
 };
 
+await import(
+	["@hobo-labs", "platform-sdk", "storage", "sqlite", "install"].join("/")
+);
+
+const sdk = await import(["@hobo-labs", "sdk"].join("/"));
+const primitives = await import(["@hobo-labs", "sdk", "primitives"].join("/"));
+assert.equal(primitives.bindle, sdk.bindle);
+for (const key of ["bindle", "camp", "junction", "station", "yard"])
+	assert.ok(primitives[key] instanceof Function, key);
+for (const adapter of ["hono", "wasp", "convex"])
+	await import(["@hobo-labs", "sdk", "adapters", adapter].join("/"));
+const { reactEntrypoint } = await import(
+	["@hobo-labs", "sdk", "adapters", "react"].join("/")
+);
+const { createElement } = await import(["react"].join(""));
+const handle = reactEntrypoint((request: Request) =>
+	createElement("p", null, new URL(request.url).pathname),
+)();
+const response = await handle(new Request("https://example.test/home"));
+assert.match(response.headers.get("content-type"), /^text\/html/u);
+assert.equal(await response.text(), "<p>/home</p>");
+for (const key of [
+	"cli",
+	"ci",
+	"cd",
+	"mcp",
+	"relay",
+	"sdk/runtime",
+	"sdk/testing",
+	"engine/policy/cedar",
+	"engine/policy/opa",
+	"platform-sdk/testing",
+])
+	await import(["@hobo-labs", key].join("/"));
+await assert.rejects(import(["@hobo-labs", "sdk", "hono"].join("/")), {
+	code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
+});
 const core: CoreApi = await import(["@hobo-labs", "core"].join("/"));
-const cli: CliApi = await import(["@hobo-labs", "commands"].join("/"));
+const cli: CliApi = await import(["@hobo-labs", "cli", "commands"].join("/"));
 const argv: ArgvApi = await import(
-	["@hobo-labs", "commands", "argv"].join("/")
+	["@hobo-labs", "cli", "commands", "argv"].join("/")
 );
 
 const workspace = process.argv[2];
 if (!workspace) throw new Error("Workspace path is required");
 const baseline: CliApi = await import(
-	pathToFileURL(join(workspace, "packages/core/commands/dist/index.js")).href
+	pathToFileURL(
+		join(workspace, "packages/internal/core/commands/dist/index.js"),
+	).href
 );
 const baselineArgv: ArgvApi = await import(
-	pathToFileURL(join(workspace, "packages/core/commands/dist/argv.js")).href
+	pathToFileURL(join(workspace, "packages/internal/core/commands/dist/argv.js"))
+		.href
 );
 const {
 	writeFixtureProject,
@@ -64,7 +104,7 @@ const {
 	writeFixtureProject(root: string): Promise<void>;
 } = await import(
 	pathToFileURL(
-		join(workspace, "packages/core/commands/dist/codegen/fixture.js"),
+		join(workspace, "packages/internal/core/codegen/dist/fixture.js"),
 	).href
 );
 

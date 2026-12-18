@@ -51,7 +51,24 @@ describe("doctor agent-tooling (AX)", () => {
 
 	it("allows slow local MCP servers to initialize", () => {
 		const config = readFileSync(path.join(root, ".codex/config.toml"), "utf8");
-		expect(config.match(/startup_timeout_sec = 30/g)).toHaveLength(4);
+		expect(config.match(/startup_timeout_sec = 30/g)).toHaveLength(2);
+	});
+
+	it("loads the whole AGENTS.md in Codex and Gemini", () => {
+		const codex = readFileSync(path.join(root, ".codex/config.toml"), "utf8");
+		const budget = Number(
+			/^project_doc_max_bytes = (\d+)$/mu.exec(codex)?.[1] ?? 0,
+		);
+		const agents = readFileSync(path.join(root, "AGENTS.md"));
+		expect(budget).toBeGreaterThanOrEqual(agents.byteLength);
+		const gemini = z
+			.object({ context: z.object({ fileName: z.array(z.string()) }) })
+			.parse(
+				JSON.parse(
+					readFileSync(path.join(root, ".gemini/settings.json"), "utf8"),
+				),
+			);
+		expect(gemini.context.fileName).toContain("AGENTS.md");
 	});
 
 	it("registers the HoBo server for each supported agent", () => {
@@ -71,7 +88,7 @@ describe("doctor agent-tooling (AX)", () => {
 			JSON.parse(readFileSync(path.join(root, ".mcp.json"), "utf8")),
 		);
 		const claudeLaunch =
-			'root=$(git rev-parse --show-toplevel) || exit 1; cd "$root" || exit 1; exec node --import tsx apps/cli/src/bin/hobo-mcp.ts';
+			'root=$(git rev-parse --show-toplevel) || exit 1; cd "$root" || exit 1; exec node --import ./scripts/lib/ts-loader.mts apps/cli/src/bin/hobo-mcp.ts';
 		expect(claude.mcpServers.hobo).toEqual({
 			command: "bash",
 			args: ["-c", claudeLaunch],
@@ -131,7 +148,7 @@ describe("doctor agent-tooling (AX)", () => {
 			expect(launched.stdout.trim().split("\n")).toEqual([
 				directory,
 				"--import",
-				"tsx",
+				"./scripts/lib/ts-loader.mts",
 				"apps/cli/src/bin/hobo-mcp.ts",
 			]);
 			const inner = path.join(nested, "independent");

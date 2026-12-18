@@ -5,20 +5,22 @@ import { join } from "node:path";
 
 function parseArgs(argv: string[]) {
 	const labelIdx = argv.indexOf("--label");
-	if (labelIdx < 0 || !argv[labelIdx + 1]) {
+	const label = labelIdx < 0 ? undefined : argv[labelIdx + 1];
+	if (!label) {
 		throw new Error(
 			"usage: run-job-command-report.mts --label <name> -- <command> [args...]",
 		);
 	}
 	const dash = argv.indexOf("--");
-	if (dash < 0 || dash >= argv.length - 1) {
+	const command = dash < 0 ? undefined : argv[dash + 1];
+	if (command === undefined) {
 		throw new Error(
 			"usage: run-job-command-report.mts --label <name> -- <command> [args...]",
 		);
 	}
 	return {
-		label: argv[labelIdx + 1]!,
-		command: argv[dash + 1]!,
+		label,
+		command,
 		commandArgs: argv.slice(dash + 2),
 	};
 }

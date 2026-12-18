@@ -1,5 +1,5 @@
 {
-	"$schema": "https://raw.githubusercontent.com/Hobo-Labs/HoBo/main/packages/providers/ci/gh-actions/schema/ci-project.schema.json",
+	"$schema": "https://raw.githubusercontent.com/Hobo-Labs/HoBo/main/packages/internal/providers/ci/gh-actions/schema/ci-project.schema.json",
 	"defaultEnvironment": "ci",
 	"runnerRouting": {
 		"pin": "auto",
@@ -50,7 +50,8 @@
 			}
 		],
 		"mergeGroup": {
-			"reusePrFabric": true
+			"reusePrFabric": true,
+			"minPoolHealth": "healthy"
 		},
 		"selfUpdate": {
 			"enabled": true,

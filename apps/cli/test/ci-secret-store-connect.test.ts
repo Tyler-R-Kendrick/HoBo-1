@@ -54,6 +54,7 @@ function input(
 		interactive: false,
 		prompt: async () => "",
 		now: () => 1_700_000_000_000,
+		sleep: async () => {},
 		bindingStore: ownerStoreStandIn(cwd),
 		credentials: githubAppInstallation,
 		...(fetch !== undefined ? { fetch } : undefined),

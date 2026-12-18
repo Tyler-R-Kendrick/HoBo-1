@@ -24,11 +24,11 @@ import {
 import { depsContextPaths } from "../lib/deps-key.mts";
 
 const WORKER_STORAGE_FS =
-	"packages/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts";
+	"packages/internal/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts";
 const STORAGE_ADMISSION =
-	"packages/providers/ci/gh-actions/src/isolated-worker/storage-admission.ts";
+	"packages/internal/providers/ci/gh-actions/src/isolated-worker/storage-admission.ts";
 const HOST_CAPACITY =
-	"packages/providers/ci/gh-actions/src/isolated-worker/host-capacity.ts";
+	"packages/internal/providers/ci/gh-actions/src/isolated-worker/host-capacity.ts";
 const MOUNT_TEST = "scripts/test/ci-deps-image-mount.test.ts";
 
 function importSpecifiers(source: string): readonly string[] {
@@ -36,19 +36,23 @@ function importSpecifiers(source: string): readonly string[] {
 		...source.matchAll(
 			/^import\s+(?:type\s+)?[\s\w{},*]*\s+from\s+["']([^"']+)["']/gm,
 		),
-	].map((match) => match[1]!);
+	].map((match) => {
+		const specifier = match[1];
+		assert.ok(specifier, `import without specifier: ${match[0]}`);
+		return specifier;
+	});
 }
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 const dockerfile = read(
-	"packages/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/Dockerfile",
 );
 const build = read(
-	"packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
 );
 const toolchainBuild = read(
-	"packages/providers/ci/gh-actions/deploy/ci-runner/build.sh",
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh",
 );
 
 function includes(text: string, expected: string): void {
@@ -386,7 +390,7 @@ describe("CI deps image build contract", () => {
 		assert.ok(promote > mount);
 		includes(build, "scripts/test/ci-deps-image-mount.test.ts");
 		includes(build, "--import ./scripts/lib/ts-source-resolve.mts");
-		assert.doesNotMatch(build, /--import tsx/);
+		assert.doesNotMatch(build, /(?<![.\w])tsx\b/);
 		includes(build, "--no-promote");
 	});
 
@@ -473,7 +477,7 @@ describe("CI deps image build contract", () => {
 });
 
 describe("CI deps workflow contract", () => {
-	const workflow = read(".github/workflows/hobo-ci.yml");
+	const workflow = read("scripts/test/fixtures/legacy-hobo-fabric.yml");
 	const lane = read("scripts/ci/lanes/ci-deps-image.sh");
 	const scopeScript = read("scripts/ci/lanes/ci-deps-image.scope.sh");
 	const laneJson = read("scripts/ci/lanes/ci-deps-image.json");
@@ -511,7 +515,7 @@ describe("CI deps workflow contract", () => {
 		includes(lane, "set -euo pipefail");
 		includes(
 			lane,
-			"HOBO_CI_DEPS_VALIDATE_ONLY=1 \\\n    bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
+			"HOBO_CI_DEPS_VALIDATE_ONLY=1 \\\n    bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
 		);
 		assert.deepEqual(laneDefinition.privileged?.permissions, {
 			contents: "read",
@@ -530,7 +534,7 @@ describe("CI deps workflow contract", () => {
 		includes(lane, 'key="$(node --no-warnings scripts/ci/deps-key.mts)"');
 		includes(
 			lane,
-			"bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
+			"bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh --no-promote",
 		);
 		includes(
 			lane,
@@ -567,9 +571,10 @@ describe("CI deps workflow contract", () => {
 		assert.ok(runLanes > login);
 	});
 
-	it("runs as its own lane on pull requests only, and never promotes there", () => {
-		assert.deepEqual(laneDefinition.events, ["pull_request"]);
-		for (const event of ["merge_group", "push", "workflow_dispatch"])
+	it("runs from manual verification and never promotes", () => {
+		assert.deepEqual(laneDefinition.events, ["workflow_dispatch"]);
+		assert.equal(scopeRun({ EVENT_NAME: "workflow_dispatch" }).status, 0);
+		for (const event of ["merge_group", "push"])
 			assert.equal(scopeRun({ EVENT_NAME: event }).status, 78, event);
 		assert.equal(scopeRun({ EVENT_NAME: "pull_request" }).status, 0);
 		assert.equal(laneDefinition.turbo, false);
@@ -577,10 +582,7 @@ describe("CI deps workflow contract", () => {
 		assert.deepEqual(relayRequest(laneDefinition.needs.docker), {
 			github: "ubuntu-latest",
 		});
-		includes(
-			bucketJob,
-			"      relay-github: ${{ matrix.bucket.relay.github || '' }}\n",
-		);
+		assert.ok(!bucketJob.includes("relay-github:"));
 		includes(laneJob, `    runs-on: ${relayRunsOn("relay-lane")}\n`);
 		assert.ok(!workflow.includes("box_runner"));
 		assert.ok(!workflow.includes("ROUTE_DOCKER_RUNNER"));
@@ -676,7 +678,7 @@ describe("CI deps workflow contract", () => {
 		includes(plan, "HOBO_CI_DEPS_MOUNT_CONTRACT: '1'");
 		for (const block of [lane, plan]) {
 			includes(block, mountCommand);
-			assert.doesNotMatch(block, /--import tsx/);
+			assert.doesNotMatch(block, /(?<![.\w])tsx\b/);
 		}
 	});
 
@@ -953,9 +955,135 @@ describe("CI deps mount probe contract", () => {
 describe("CI deps publisher contract", () => {
 	const workflow = read(".github/workflows/ci-deps-publish.yml");
 	const publish = read(
-		"packages/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh",
+		"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh",
 	);
 
+	function publishOn(scenario: string) {
+		return spawnSync(
+			"bash",
+			[
+				"-c",
+				`
+node() {
+  case "$*" in
+    *deps-key.mts*) echo test-key ;;
+    *deps-build-headroom-defaults.mts*) echo "210000 25984552141" ;;
+    *wait-deps-build-window.mts*) return 0 ;;
+    *) command node "$@" ;;
+  esac
+}
+df() {
+  echo 'IFree Avail'
+  case "$SCENARIO" in
+    bytes) echo '900000 109' ;;
+    inodes) echo '12 94000000000' ;;
+    *) echo '900000 94000000000' ;;
+  esac
+}
+sudo() {
+  case "$1" in
+    rm) echo cleanup >&2 ;;
+    test) [[ "$SCENARIO" != empty ]] ;;
+    cat) if [[ "$SCENARIO" == malformed ]]; then echo '{'; else echo '{"features":{"other":true},"debug":true}'; fi ;;
+    tee) cat >&2 ;;
+    systemctl) echo restart >&2; restarted=1 ;;
+    *) return 2 ;;
+  esac
+}
+docker() {
+  case "$1" in
+    login) cat >/dev/null ;;
+    manifest) [[ "$SCENARIO" == remote ]] ;;
+    image) [[ "$SCENARIO" == local ]] ;;
+    info)
+      if [[ "$SCENARIO" == ready || ( "$restarted" == 1 && "$SCENARIO" != stuck ) ]]; then
+        echo '[["driver-type","io.containerd.snapshotter.v1"]]'
+      else
+        echo '[]'
+      fi ;;
+    tag|push) echo "$1" >&2 ;;
+    *) return 2 ;;
+  esac
+}
+timeout() { while [[ "$1" == -* ]]; do shift; done; shift; "$@"; }
+sleep() { echo wait >&2; }
+bash() { echo build >&2; echo exported > "$HOBO_CI_DEPS_BUILDCACHE_EXPORTED_FILE"; }
+restarted=0
+source "$0"
+`,
+				join(
+					root,
+					"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh",
+				),
+			],
+			{
+				encoding: "utf8",
+				timeout: 5000,
+				env: {
+					PATH: process.env.PATH,
+					SCENARIO: scenario,
+					GITHUB_REPOSITORY: "test/repo",
+					GITHUB_ACTOR: "test",
+					GHCR_TOKEN: "fixture",
+					RUNNER_ENVIRONMENT:
+						scenario === "self-hosted" ? scenario : "github-hosted",
+				},
+			},
+		);
+	}
+
+	it("switches only a cold hosted publisher to containerd before building", () => {
+		for (const scenario of ["classic", "empty"]) {
+			const result = publishOn(scenario);
+			assert.equal(result.status, 0, result.stderr);
+			const [config, ...steps] = result.stderr.trim().split("\n");
+			assert.deepEqual(
+				JSON.parse(config ?? ""),
+				scenario === "classic"
+					? {
+							features: { other: true, "containerd-snapshotter": true },
+							debug: true,
+						}
+					: { features: { "containerd-snapshotter": true } },
+			);
+			assert.deepEqual(steps, ["restart", "build", "tag", "push"]);
+		}
+	});
+
+	it("leaves cache hits, active containerd and self-hosted daemons alone", () => {
+		for (const scenario of ["remote", "local", "ready", "self-hosted"]) {
+			const result = publishOn(scenario);
+			assert.equal(result.status, 0, result.stderr);
+			assert.equal(
+				result.stderr,
+				scenario === "remote"
+					? ""
+					: scenario === "local"
+						? "tag\npush\n"
+						: "build\ntag\npush\n",
+			);
+		}
+	});
+
+	it("refuses to build if Docker config is invalid or the driver never switches", () => {
+		for (const scenario of ["malformed", "stuck"]) {
+			const result = publishOn(scenario);
+			assert.equal(result.status, 1, result.stderr);
+			assert.doesNotMatch(result.stderr, /^(build|tag|push)$/mu);
+			if (scenario === "malformed")
+				assert.doesNotMatch(result.stderr, /^restart$/mu);
+			else assert.match(result.stderr, /containerd image store/u);
+		}
+	});
+
+	it("only frees hosted tools if disk or inode headroom is low", () => {
+		for (const name of ["bytes", "inodes"]) {
+			const result = publishOn(name);
+			assert.equal(result.status, 0, result.stderr);
+			assert.match(result.stderr, /^cleanup\n/);
+		}
+		assert.doesNotMatch(publishOn("classic").stderr, /cleanup/);
+	});
 	it("frees hosted runner disk before building, and only on GitHub-hosted runners", () => {
 		const hosted = publish.indexOf(
 			'if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then',
@@ -1022,7 +1150,7 @@ describe("CI deps publisher contract", () => {
 			"process.env.HOBO_CI_DEPS_BUILD_WAIT_MS ?? 300_000",
 		);
 		const build = publish.indexOf(
-			"bash packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
+			"bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
 		);
 		const tag = publish.indexOf('docker tag "$source" "$image"');
 		const push = publish.indexOf("docker push");

@@ -27,35 +27,6 @@ afterEach(async () => {
 });
 
 describe("bare-metal yard e2e", () => {
-	it("hobo yard init writes the default bare-metal config", async () => {
-		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-home-"));
-		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
-
-		const cli = createComposedHoboCli();
-		const init = await cli.run(
-			["yard", "init", "--home", hoboHome, "--port", "4100", "--json"],
-			{ cwd: hoboHome },
-		);
-		const envelope = JSON.parse(init.stdout) as {
-			ok: boolean;
-			code: string;
-			data: { config: { name: string; defaultPort: number; kind: string } };
-		};
-		expect(envelope.ok).toBe(true);
-		expect(envelope.code).toBe("HOBO_YARD_INIT");
-		expect(envelope.data.config.kind).toBe("bare-metal");
-		expect(envelope.data.config.name).toBe("local");
-		expect(envelope.data.config.defaultPort).toBe(4100);
-
-		expect(
-			(envelope.data.config as { componentHost?: string }).componentHost,
-		).toMatch(/^(local|wasm|oci|cloud-native)$/);
-
-		const loaded = loadBareMetalYardConfig(hoboHome);
-		expect(loaded?.providerId).toBe("local");
-		expect(loaded?.defaultPort).toBe(4100);
-	});
-
 	it("composes a real Camp/Yard from the hello-bindle definition", async () => {
 		const definition = await loadBindleDefinition(helloBindleDir);
 		expect(definition).not.toBeNull();

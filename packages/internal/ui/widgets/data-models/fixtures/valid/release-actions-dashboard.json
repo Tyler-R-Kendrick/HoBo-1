@@ -1,0 +1,15 @@
+{
+	"title": "Release control",
+	"widgets": [
+		{ "id": "releases", "kind": "table", "title": "Deployments", "source": "monitoring-releases", "span": 2 }
+	],
+	"actions": [
+		{
+			"id": "check-drift",
+			"tool": "drift",
+			"title": "Check drift",
+			"summary": "Compare the deployed Bindle with its declared state. Nothing is changed.",
+			"input": { "camp": "prod", "verbose": true, "limit": 20 }
+		}
+	]
+}

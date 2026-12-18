@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BindleDefinition } from "@hobo/bindles";
-import { bindleScope, descriptorFromHandle } from "@hobo/bindles/topology";
-import { camp } from "@hobo/camps";
 import type { YardRuntime } from "@hobo/commands";
-import { type Yard, yard } from "@hobo/yards/catalog";
+import { ensureHoboHome } from "@hobo/core/hobo-home";
+import type { BindleDefinition } from "@hobo-labs/sdk";
+import { camp } from "@hobo-labs/sdk/primitives/camps";
+import { type Yard, yard } from "@hobo-labs/sdk/primitives/yards";
+import { bindleScope, descriptorFromHandle } from "@hobo-labs/sdk/topology";
 import { createDefaultYardRuntime } from "./compose.js";
 import { defaultHoboHome } from "./hobo-home.js";
 import {
@@ -15,10 +16,7 @@ import {
 	type JsonValue,
 	parseJsonValue,
 } from "./json.js";
-import {
-	BARE_METAL_PROVIDER_ID,
-	createBareMetalProvider,
-} from "./local-provider.js";
+import { BARE_METAL_PROVIDER_ID } from "./local-provider.js";
 
 // public-contract: yard document schema id persisted under HOBO_HOME.
 export const BARE_METAL_YARD_SCHEMA = "hobo.yard/v1" as const;
@@ -35,7 +33,6 @@ export const COMPONENT_HOST_KINDS = [
 	"cloud-native",
 ] as const;
 export type ComponentHostKind = (typeof COMPONENT_HOST_KINDS)[number];
-// public-contract: default component-host kind when `--host` is not given.
 export const DEFAULT_COMPONENT_HOST: ComponentHostKind = "local";
 export function normalizeComponentHostKind(
 	raw: JsonValue | undefined,
@@ -168,11 +165,11 @@ export function initBareMetalYard(
 	const configPath = yardConfigPath(hoboHome);
 	if (existsSync(configPath) && options.force !== true) {
 		throw new Error(
-			`local Yard already configured at ${configPath} — first-run already happened. Run \`hobo yard status\` or pass --force to overwrite`,
+			`local Yard already configured at ${configPath}. Run \`hobo doctor\` to inspect local hosting.`,
 		);
 	}
 	const config = scaffoldBareMetalYardConfig(options);
-	mkdirSync(hoboHome, { recursive: true });
+	ensureHoboHome(hoboHome);
 	mkdirSync(config.dataDir, { recursive: true });
 	writeFileSync(configPath, `${JSON.stringify(config, null, "\t")}\n`, "utf8");
 	return { config, configPath };
@@ -198,7 +195,7 @@ export function openBareMetalYard(
 	if (config === null) {
 		if (options.autoInit === false) {
 			throw new Error(
-				`no local Yard at ${yardConfigPath(hoboHome)}; run \`hobo yard init\``,
+				`no local Yard at ${yardConfigPath(hoboHome)}; run \`hobo up\``,
 			);
 		}
 		config = initBareMetalYard({ hoboHome }).config;
@@ -261,8 +258,4 @@ export function composeBareMetalTopology(
 			dataDir: options.dataDir,
 		},
 	});
-}
-
-export function bareMetalProvider() {
-	return createBareMetalProvider();
 }

@@ -5,7 +5,7 @@ import { toJsonString } from "@bufbuild/protobuf";
 import { DesiredCiPolicySchema, defineCiPolicy } from "@hobo/ci-core";
 import { githubCiProviders } from "@hobo/ci-gh-actions/provider-contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { resolveCiServePlan } from "../src/ci-serve.js";
+import { resolveCiServePlan, startCiServe } from "../src/ci-serve.js";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -112,4 +112,37 @@ describe("hobo ci serve remote mode", () => {
 			}),
 		).rejects.toThrow(/does not match environment production relayOrigin/);
 	});
+
+	it.each([
+		{ allowInsecure: true },
+		{ allowInsecure: true, origin: "https://ci.example.com" },
+	])(
+		"refuses to serve a non-loopback bind with generated credentials (%o)",
+		async (options) => {
+			const cwd = await projectRoot();
+			const home = await mkdtemp(join(tmpdir(), "hobo-ci-serve-home-"));
+			directories.push(home);
+			let started = false;
+			await expect(
+				startCiServe({
+					cwd,
+					options: {
+						environment: "production",
+						host: "0.0.0.0",
+						port: "9876",
+						home,
+						...options,
+					},
+					env: {},
+					git,
+					openStore: async () => undefined,
+					startRelay: async () => {
+						started = true;
+						throw new Error("relay started");
+					},
+				}),
+			).rejects.toThrow(/remote bind requires GitHub App credentials/);
+			expect(started).toBe(false);
+		},
+	);
 });

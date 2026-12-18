@@ -1,0 +1,96 @@
+---
+import "../../styles/trail/appearance.css";
+import type {AppListing} from "../../_generated/cue/data_models/types";
+import Base from "../../layouts/Base.astro";
+import {appDirectory} from "../../lib/examples/directory-source";
+import {href} from "../../lib/url";
+export async function getStaticPaths() {
+	const {directory,sourceDigest}=await appDirectory();
+	return directory.apps.map(app=>({params:{id:app.id},props:{app,sourceDigest}}));
+}
+interface Props {app:AppListing;sourceDigest:string}
+const {app,sourceDigest}=Astro.props;
+const source = `https://github.com/${app.repository}/tree/${app.revision}${app.mode==="browser"?`/examples/try-site/apps/${app.id}`:""}`;
+---
+<Base localFont title={`${app.title} · HoBo apps`} description={app.outcome}>
+	<article class="container app">
+		<a href={href("/apps/")}>← All apps</a>
+		<h1>{app.title}</h1>
+		<p class="lead">{app.outcome}</p>
+		<div class="columns">
+			<section>
+				<h2>{app.mode==="browser"?"Try in this tab":"Check the requirements"}</h2>
+				<p>{app.prerequisite}</p>
+				<p>{app.custody}</p>
+				{app.mode==="browser"?(
+					<div data-listing={JSON.stringify(app)} data-source-digest={sourceDigest}>
+						<button class="btn btn-primary" type="button" disabled aria-controls="trial">Start {app.title}</button>
+						<p role="status"></p>
+						<iframe id="trial" title={app.title} sandbox="allow-scripts" hidden></iframe>
+						<noscript>Enable JavaScript to check availability and run the trial.</noscript>
+					</div>
+				):(
+					<>
+						<p><strong>Reference only.</strong> HoBo hasn’t verified a deployable Bindle for this version. Managed hosting is unavailable here.</p>
+						<a class="btn btn-primary" href={source}>Review the {app.title} source</a>
+						<p>This page can’t start a server or open a private installation.</p>
+						<a href={href("/apps/?trial=yes")}>Try an account-free browser example</a>
+					</>
+				)}
+			</section>
+			<aside>
+				<h2>Your first run</h2>
+				<ol>{app.steps.map(step=><li>{step}</li>)}</ol>
+				{app.firstRun&&<blockquote>{app.firstRun.firstTask}</blockquote>}
+				{app.mode==="browser"&&<p>Reset and close to discard your work.</p>}
+				{app.firstRun?.details?.map(({ title, text }) =>
+					<details>
+						<summary>{title}</summary>
+						<p>{text}</p>
+					</details>
+				)}
+				<details>
+					<summary>Version and technical details</summary>
+					<p><a href={source}>{app.repository} · {app.revision.slice(0,9)}</a></p>
+					{app.mode==="browser"?(
+						<>
+							<p>{app.check?`Last browser test on ${app.check.checked}.`:"No verified browser run for this version."}</p>
+							<p>The sample runs in a sandboxed frame on this device. No credentials or backup service are needed. We haven’t measured minimum memory or processor requirements.</p>
+							{app.check&&<p>Browser checks · Startup {app.check.started?"passed":"failed"}, first use {app.check.firstUse?"passed":"failed"}, reset {app.check.cleared?"passed":"failed"}.</p>}
+						</>
+					):<p>The link identifies the upstream app version. Check how to back up your data before you remove the app.</p>}
+					{app.check&&<p>Tested app digest <code>{app.check.digest}</code></p>}
+					{app.recipes.length>0&&<>
+						<p>These recipes match the app’s building blocks. They still need deployment tests.</p>
+						<ul>{app.recipes.map(recipe=><li><code>{recipe}</code></li>)}</ul>
+					</>}
+				</details>
+			</aside>
+		</div>
+	</article>
+</Base>
+<script>
+	if (document.querySelector("[data-listing]")) {
+		const { connectTrial } = await import("../../lib/examples/directory-trial");
+		connectTrial();
+	}
+</script>
+<style>
+	.app{max-width:67rem;padding-block:clamp(1.5rem,4vw,4rem) 5rem}
+	h1,h2{font-family:var(--font-display);font-weight:400}
+	h1{font-size:clamp(2.6rem,6vw,5.2rem);margin:1rem 0 0;line-height:1.1}
+	.lead{font-size:1.25rem;margin:.6rem 0 1.8rem}
+	.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(1.6rem,5vw,5rem);border-top:3px solid var(--ink);padding-top:1.5rem}
+	h2{margin:0;font-size:1.8rem}
+	p,li{color:var(--text-mute)}
+	ol,ul{padding-left:1.2rem}
+	li+li{margin-top:.6rem}
+	blockquote{font:400 1.32rem/1.35 var(--font-display);margin:1.25rem 0;border-left:.25rem solid var(--spark);padding-left:1rem}
+	summary{cursor:pointer;font-weight:650;padding-block:.8rem}
+	details{border-top:1px solid var(--border-strong);overflow-wrap:anywhere}
+	.app a:not(.btn){text-decoration:underline;text-underline-offset:.17em}
+	code{font-size:.8rem}
+	iframe{border:2px solid var(--ink);border-radius:.65rem;width:100%;height:22rem;padding:.4rem}
+	button[aria-disabled="true"]{opacity:.75}
+	@media(max-width:760px){.columns{grid-template-columns:minmax(0,1fr)}}
+</style>

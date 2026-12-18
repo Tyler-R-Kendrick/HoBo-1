@@ -1,0 +1,80 @@
+{
+	"name": "@hobo-labs/engine",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Evaluate policy, compare hosting offers and price workloads.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./policy": {
+			"types": "./dist/policy/index.d.ts",
+			"default": "./dist/policy/index.js"
+		},
+		"./policy/cedar": {
+			"types": "./dist/policy/cedar/index.d.ts",
+			"default": "./dist/policy/cedar/index.js"
+		},
+		"./policy/opa": {
+			"types": "./dist/policy/opa/index.d.ts",
+			"default": "./dist/policy/opa/index.js"
+		},
+		"./pricing/sync": {
+			"types": "./dist/pricing/sync/index.d.ts",
+			"default": "./dist/pricing/sync/index.js"
+		},
+		"./pricing/allocation": {
+			"types": "./dist/pricing/allocation/index.d.ts",
+			"default": "./dist/pricing/allocation/index.js"
+		},
+		"./pricing": {
+			"types": "./dist/pricing/index.d.ts",
+			"default": "./dist/pricing/index.js"
+		},
+		"./contracts": {
+			"types": "./dist/contracts/index.d.ts",
+			"default": "./dist/contracts/index.js"
+		},
+		"./matching": {
+			"types": "./dist/matching/index.d.ts",
+			"default": "./dist/matching/index.js"
+		},
+		"./matching/broker": {
+			"types": "./dist/matching/broker/index.d.ts",
+			"default": "./dist/matching/broker/index.js"
+		},
+		"./matching/routing": {
+			"types": "./dist/matching/routing/index.d.ts",
+			"default": "./dist/matching/routing/index.js"
+		},
+		"./package.json": "./package.json",
+		"./calculator": {
+			"types": "./dist/calculator/index.d.ts",
+			"default": "./dist/calculator/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts test/"
+	},
+	"dependencies": {
+		"@hobo/contracts": "workspace:*",
+		"@hobo/economics-backend-routing": "workspace:*",
+		"@hobo/economics-broker": "workspace:*",
+		"@hobo/economics-calculator": "workspace:*",
+		"@hobo/economics-dispatcher": "workspace:*",
+		"@hobo/economics-pricing": "workspace:*",
+		"@hobo/policy": "workspace:*",
+		"@hobo/policy-cedar": "workspace:*",
+		"@hobo/policy-opa": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	}
+}

@@ -326,23 +326,26 @@ describe("a directive that is not a boolean, through the resolver-backed IacProv
 	it.each([
 		[{ forceDelete: "true" }, "forceDelete"],
 		[{ restoreScheduled: "true" }, "restoreScheduled"],
-	] as const)("%o is refused by preview, apply and destroy, before any call", async (parameters, name) => {
-		const account = scheduledAccount();
-		const store = await storeWith(
-			secretNode({ description: "payment provider key", ...parameters }),
-		);
-		const driver = driverFor(store, account);
-
-		for (const call of [
-			driver.preview(program("preview")),
-			driver.apply(program("apply")),
-			driver.destroy(program("destroy")),
-		]) {
-			await expect(call).rejects.toThrow(
-				`${AWS_SECRETS_MANAGER_PRODUCT_ID}: desired.${name} must be a boolean (true or false)`,
+	] as const)(
+		"%o is refused by preview, apply and destroy, before any call",
+		async (parameters, name) => {
+			const account = scheduledAccount();
+			const store = await storeWith(
+				secretNode({ description: "payment provider key", ...parameters }),
 			);
-		}
-		expect(account.targets).toEqual([]);
-		expect(account.state.deletedDate).toBe(DELETED_DATE_SECONDS);
-	});
+			const driver = driverFor(store, account);
+
+			for (const call of [
+				driver.preview(program("preview")),
+				driver.apply(program("apply")),
+				driver.destroy(program("destroy")),
+			]) {
+				await expect(call).rejects.toThrow(
+					`${AWS_SECRETS_MANAGER_PRODUCT_ID}: desired.${name} must be a boolean (true or false)`,
+				);
+			}
+			expect(account.targets).toEqual([]);
+			expect(account.state.deletedDate).toBe(DELETED_DATE_SECONDS);
+		},
+	);
 });

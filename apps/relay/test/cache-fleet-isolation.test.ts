@@ -242,5 +242,21 @@ describe("the failure classes a cache call ends in", () => {
 		expect(classifyCacheFailure(new Error("connection refused"))).toBe(
 			Health.UNREACHABLE,
 		);
+		for (const message of [
+			"deadline exceeded",
+			"Timeout exceeded after 5000ms",
+			"getaddrinfo ENOTFOUND auth.cache.example",
+			"connect ETIMEDOUT 10.0.0.1:6379",
+		])
+			expect(classifyCacheFailure(new Error(message))).toBe(Health.UNREACHABLE);
+		expect(
+			classifyCacheFailure(new Error("the author of this row is unknown")),
+		).toBe(Health.UNREACHABLE);
+		expect(classifyCacheFailure(new Error("LIMIT_EXCEEDED"))).toBe(
+			Health.QUOTA_EXHAUSTED,
+		);
+		expect(classifyCacheFailure(new Error("authentication failed"))).toBe(
+			Health.AUTH,
+		);
 	});
 });

@@ -1,0 +1,12 @@
+{
+	"schemaVersion": "hobo.try-example/v1",
+	"appPolicy": {},
+	"deploymentPolicy": {},
+	"topology": {
+		"junction": {
+			"id": "junction:tally",
+			"yardIds": ["yard:browser-wasm"]
+		},
+		"allowedYardIds": ["yard:browser-wasm"]
+	}
+}

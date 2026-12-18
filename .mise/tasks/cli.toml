@@ -1,0 +1,5 @@
+["cli:typecheck"]
+run = "turbo run typecheck --filter=@hobo/cli"
+
+["cli:check"]
+run = "turbo run typecheck test --filter=@hobo/cli"

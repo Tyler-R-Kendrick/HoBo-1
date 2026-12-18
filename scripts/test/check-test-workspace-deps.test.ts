@@ -99,7 +99,7 @@ function cli(dir: string, args: readonly string[], ci?: string) {
 		process.execPath,
 		[
 			"--import",
-			"tsx",
+			join(root, "scripts/lib/ts-loader.mts"),
 			join(root, "scripts/checks/test-workspace-deps.mts"),
 			"--root",
 			dir,
@@ -868,7 +868,7 @@ describe("checkTestWorkspaceDeps", () => {
 		);
 	});
 
-	it("refuses a submodule inside a submodule, naming its path", () => {
+	it("refuses a submodule inside a submodule, naming its path, also from inside a git hook", () => {
 		within(
 			{
 				...base,
@@ -914,14 +914,22 @@ describe("checkTestWorkspaceDeps", () => {
 					"--cacheinfo",
 					`160000,${git(sub, "rev-parse", "HEAD")},external/sub`,
 				);
-				assert.deepEqual(
+				const nested = [
+					"external/sub/vendor/nested: a submodule inside the submodule external/sub, which this check does not model",
+				];
+				const unmodelled = () =>
 					scanTestWorkspaceDeps(dir).unmodelled.map(
 						(item) => `${item.file}: ${item.reason}`,
-					),
-					[
-						"external/sub/vendor/nested: a submodule inside the submodule external/sub, which this check does not model",
-					],
-				);
+					);
+				assert.deepEqual(unmodelled(), nested);
+				const hookIndex = process.env.GIT_INDEX_FILE;
+				process.env.GIT_INDEX_FILE = join(dir, ".git/index");
+				try {
+					assert.deepEqual(unmodelled(), nested);
+				} finally {
+					if (hookIndex === undefined) delete process.env.GIT_INDEX_FILE;
+					else process.env.GIT_INDEX_FILE = hookIndex;
+				}
 			},
 		);
 	});
@@ -987,35 +995,6 @@ describe("checkTestWorkspaceDeps", () => {
 						`packages/app/src/run.ts: reaches @s/lib at run time through a path it assembles ("*/packages/lib/dist/cli.js"), which this check cannot follow; declare what it needs in ${REGISTRY}`,
 					],
 				);
-			},
-		);
-	});
-
-	it("tracks tsx module imports from a computed workspace root", () => {
-		const paths = `${JOIN}const dir = join(repositoryRoot(), "packages", "lib");\n`;
-		within(
-			grouped({
-				"packages/app/test/catalog.test.ts": `${paths}import { tsImport as load } from "tsx/esm/api";\nload(pathToFileURL(join(dir, entry)).href, import.meta.url);`,
-				"packages/app/test/namespaced.test.ts": `${paths}import * as api from "tsx/esm/api";\napi.tsImport(entry, import.meta.url);`,
-				"packages/app/test/lazy.test.ts": `${paths}const { tsImport: load } = await import("tsx/esm/api");\nload(entry, import.meta.url);`,
-				"packages/app/test/unrelated.test.ts": `${paths}import { tsImport } from "./local.js";\ntsImport(entry);`,
-				"packages/app/test/literal.test.ts":
-					'import { tsImport } from "tsx/esm/api";\nawait tsImport("@s/lib", import.meta.url);',
-			}),
-			(dir) => {
-				assert.deepEqual(
-					unmodelledIn(dir),
-					["catalog", "lazy", "namespaced"].map((name) =>
-						reaching(
-							`packages/app/test/${name}.test.ts`,
-							"@s/lib",
-							"*/packages/lib",
-						),
-					),
-				);
-				assert.deepEqual(found(dir), [
-					"packages/app/test/literal.test.ts [test] -> @s/lib",
-				]);
 			},
 		);
 	});
@@ -1905,7 +1884,7 @@ describe("checkTestWorkspaceDeps", () => {
 						process.execPath,
 						[
 							"--import",
-							"tsx",
+							join(root, "scripts/lib/ts-loader.mts"),
 							join(root, "scripts/checks/test-workspace-deps.mts"),
 							"--root",
 							dir,

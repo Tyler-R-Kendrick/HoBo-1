@@ -1,8 +1,8 @@
 ---
+import { href } from "../lib/url";
+import { groupsOf, nav, sections } from "../nav";
 import BoIdle from "./BoIdle.astro";
 import Logo from "./Logo.astro";
-import { groupsOf, nav, sections } from "../nav";
-import { href } from "../lib/url";
 
 const year = new Date().getFullYear();
 ---
@@ -23,7 +23,7 @@ const year = new Date().getFullYear();
 				<p>
 					<a
 						class="footer-github"
-						href="https://github.com/Tyler-R-Kendrick/HoBo"
+						href="https://github.com/Hobo-Labs/HoBo"
 						target="_blank"
 						rel="noopener"
 					>
@@ -58,7 +58,7 @@ const year = new Date().getFullYear();
 			</span>
 			<span>
 				Homeward bound since the design phase · © {year} Tyler Kendrick ·
-				<a href="https://github.com/Tyler-R-Kendrick/HoBo/blob/main/LICENSE" target="_blank" rel="noopener">MIT licensed</a> ·
+				<a href="https://github.com/Hobo-Labs/HoBo/blob/main/LICENSE" target="_blank" rel="noopener">MIT licensed</a> ·
 				<a href={href("/legal/")}>Legal</a>
 			</span>
 			<span class="footer-trademark">

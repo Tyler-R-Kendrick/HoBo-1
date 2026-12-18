@@ -12,23 +12,23 @@ import "strconv"
 
 #CheckResult: {
 	check_id!: string & !=""
-	command!: [...string]
+	command!:  [...string]
 	// -1: never started (a required check did not pass); status is then skipped.
 	exit_code!: int
 	status!:    #CheckStatus
-	evidence?: {[string]: string}
+	evidence?:  {[string]: string}
 }
 
 #ComponentArtifact: {
 	digest_sha256!: #DigestSha256
-	byte_length!: int & >=0
-	media_type!: string & !=""
+	byte_length!:   int & >=0
+	media_type!:    string & !=""
 }
 
 #SignatureEvidence: {
-	verified!: bool
-	signer_identity!: string
-	provenance_tier!: string
+	verified!:                 bool
+	signer_identity!:          string
+	provenance_tier!:          string
 	conformance_report_digest: #DigestSha256 | ""
 }
 
@@ -38,26 +38,28 @@ import "strconv"
 // leaves out a check's `status` would satisfy the `status: "passed"` a passed
 // record asks for. Every field parseStageGateRecord requires is marked.
 #StageGateRecord: {
-	gate_id!: "s0" | "release"
-	status!: #RecordStatus
+	gate_id!:     "s0" | "release"
+	status!:      #RecordStatus
 	repo_commit!: string
-	ci_run_url?: string & =~"^https://" | ""
-	started_at!: #IsoTimestamp
+	ci_run_url?:  string & =~"^https://" | ""
+	started_at!:  #IsoTimestamp
 	finished_at!: #IsoTimestamp
-	checks!: [...#CheckResult]
-	artifact!: #ComponentArtifact
-	signature!: #SignatureEvidence
+	checks!:      [...#CheckResult]
+	artifact!:    #ComponentArtifact
+	signature!:   #SignatureEvidence
 
 	// A field a conditional block gives a value is marked `!` there too: a
 	// regular field unified with a required one satisfies the requirement.
 	if status == "passed" {
-		checks!: [...#CheckResult & {status!: "passed"}]
+		checks!: [#CheckResult & {status!: "passed"}, ...#CheckResult & {status!: "passed"}]
 	}
+
 	// S0 attests a built, signed component.
 	if gate_id == "s0" && status == "passed" {
-		signature!: verified!: true
+		signature!: verified!:     true
 		artifact!: digest_sha256!: #DigestSha256
 	}
+
 	// The release gate attests a replay (ADR-0172): its three checks in order;
 	// the replay's evidence of a replay-only run that replayed a scenario; and
 	// evidence-intact naming the same run and report the replay judged.
@@ -88,8 +90,8 @@ import "strconv"
 		]
 		// Each count is read as strconv.Atoi reads it, as record-constraints.ts
 		// does: decimal digits (a leading zero allowed) within int64.
-		_total: strconv.Atoi(checks[1].evidence.scenarios_total) & >0
-		_replayed: strconv.Atoi(checks[1].evidence.scenarios_passed) + strconv.Atoi(checks[1].evidence.scenarios_healed)
+		_total:    strconv.Atoi(checks[1].evidence.scenarios_total) & >0 & <=9223372036854775807
+		_replayed: (strconv.Atoi(checks[1].evidence.scenarios_passed) & <=9223372036854775807) + (strconv.Atoi(checks[1].evidence.scenarios_healed) & <=9223372036854775807)
 		_replayed: >0
 	}
 	if finished_at != "" && started_at != "" {

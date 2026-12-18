@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Promotion"
-description: "Promotion saga, previews, Trails sequencing and rollback. Assembled from the Runbook section of packages/cd/core/src/promotion/README.md."
+description: "Promotion saga, previews, Trails sequencing and rollback. Assembled from the Runbook section of packages/internal/cd/core/src/promotion/README.md."
 tags: [hobo, cd, runbook, promotion]
 ---
 
 # HoBo.CD runbook: Promotion
 
-Promotion saga, previews, Trails sequencing and rollback. This page is assembled from the **Runbook** section of `packages/cd/core/src/promotion/README.md`,
+Promotion saga, previews, Trails sequencing and rollback. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/promotion/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

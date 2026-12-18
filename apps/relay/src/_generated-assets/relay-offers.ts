@@ -224,11 +224,11 @@ export const RELAY_OFFER_CATALOGS = [
 		providerId: "vercel-blob",
 		profiles: ["kv.ephemeral-state/v1"],
 		catalogHash:
-			"sha256:6695ddf72b801fe4eabbf583110f5d793424fb0512b226a36a837c8943f901f3",
+			"sha256:9f3a268c236fc4ee04b3d316b6b4fd50bf43516e44427896b9722aed7ef6e8ad",
 		catalog: {
 			schema: "hobo.pricing.catalog/v1",
 			catalogHash:
-				"sha256:6695ddf72b801fe4eabbf583110f5d793424fb0512b226a36a837c8943f901f3",
+				"sha256:9f3a268c236fc4ee04b3d316b6b4fd50bf43516e44427896b9722aed7ef6e8ad",
 			products: [
 				{
 					id: "vercel-blob/blob-private",
@@ -251,10 +251,10 @@ export const RELAY_OFFER_CATALOGS = [
 			],
 			rateCards: [
 				{
-					id: "vercel-blob/blob-private/pay-as-you-go@2026.11.11",
-					version: "2026.11.11",
+					id: "vercel-blob/blob-private/pay-as-you-go@2026.12.08",
+					version: "2026.12.08",
 					currency: "USD",
-					effective: { start: "2026-11-11T00:00:00Z" },
+					effective: { start: "2026-12-08T00:00:00Z" },
 					charges: [
 						{
 							base: {
@@ -288,21 +288,39 @@ export const RELAY_OFFER_CATALOGS = [
 		providerId: "vercel-queues",
 		profiles: ["lifecycle.lease-driver/v1"],
 		catalogHash:
-			"sha256:db400ce1878d75bc6e4ae716a53c298da3fe9780fe43572c1022f47dc12f16aa",
+			"sha256:7c0ad297921525f9f6b5310a81e6455f4319dba493878137686a33b34af91741",
 		catalog: {
 			schema: "hobo.pricing.catalog/v1",
 			catalogHash:
-				"sha256:db400ce1878d75bc6e4ae716a53c298da3fe9780fe43572c1022f47dc12f16aa",
+				"sha256:7c0ad297921525f9f6b5310a81e6455f4319dba493878137686a33b34af91741",
 			products: [
 				{
 					id: "vercel-queues/queues",
 					providerId: "vercel-queues",
 					meters: [
 						{
-							dimension: "messages",
-							unit: "message",
+							dimension: "api-operations",
+							unit: "operation",
 							aggregation: "sum",
 							rounding: { scope: "period", multiple: "1", mode: "ceil" },
+						},
+					],
+				},
+			],
+			rateCards: [
+				{
+					id: "vercel-queues/queues/iad1-reference@2026.12.08",
+					version: "2026.12.08",
+					currency: "USD",
+					effective: { start: "2026-12-08T00:00:00Z" },
+					charges: [
+						{
+							base: { id: "api-operations", invoiceBehavior: "separate-line" },
+							usage: {
+								dimension: "api-operations",
+								timing: "arrears",
+								perUnit: { decimal: "0.0000006", currency: "USD" },
+							},
 						},
 					],
 				},
@@ -405,9 +423,9 @@ export const RELAY_CACHE_OFFER_DEFAULTS = [
 		backend: "blob",
 		tier: "payg",
 		plan: "pay-as-you-go",
-		rateCardId: "vercel-blob/blob-private/pay-as-you-go@2026.11.11",
+		rateCardId: "vercel-blob/blob-private/pay-as-you-go@2026.12.08",
 		catalogHash:
-			"sha256:6695ddf72b801fe4eabbf583110f5d793424fb0512b226a36a837c8943f901f3",
+			"sha256:9f3a268c236fc4ee04b3d316b6b4fd50bf43516e44427896b9722aed7ef6e8ad",
 		allowances: [
 			{
 				unit: "simple-operations",
@@ -424,8 +442,8 @@ export const RELAY_CACHE_OFFER_DEFAULTS = [
 		],
 		evidence: {
 			source:
-				"https://vercel.com/docs/vercel-blob/usage-and-pricing (offers/vercel-blob.provider.yaml; UNVERIFIED for this store; Pro rates via @hobo/data-vercel-blob.)",
-			observedAt: "2026-11-11",
+				"https://vercel.com/docs/pricing/regional-pricing/iad1 (offers/vercel-blob.provider.yaml; UNVERIFIED for the deployed store. Published iad1 operation rates; Pro credits are shared.)",
+			observedAt: "2026-12-08",
 		},
 	},
 ] as const;
@@ -437,14 +455,14 @@ export const RELAY_LIFECYCLE_OFFERS = [
 		availableFrom: "2026-11-11",
 		rateCardId: "",
 		catalogHash:
-			"sha256:db400ce1878d75bc6e4ae716a53c298da3fe9780fe43572c1022f47dc12f16aa",
+			"sha256:7c0ad297921525f9f6b5310a81e6455f4319dba493878137686a33b34af91741",
 		microsPerUnit: null,
 		unit: "",
 		unrated: "PRICING_MODEL_UNSUPPORTED",
 		evidence: {
 			source:
-				"https://vercel.com/docs/queues (offers/vercel-queues.provider.yaml; UNVERIFIED; pricing not re-checked. About 8 messages a job.)",
-			observedAt: "2026-11-11",
+				"https://vercel.com/docs/pricing/regional-pricing/iad1 (offers/vercel-queues.provider.yaml; UNVERIFIED for deployed usage. Published iad1 price is per metered Queue API operation.)",
+			observedAt: "2026-12-08",
 		},
 	},
 	{

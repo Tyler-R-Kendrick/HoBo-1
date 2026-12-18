@@ -21,9 +21,37 @@ import {
 	isReleaseOciLayerNoise,
 	type RepoTree,
 	releaseInputGitTree,
+	releaseOciShard,
 } from "../release/release-oci-affected.mts";
 
 const root = join(import.meta.dirname, "..", "..");
+
+describe("release OCI shards", () => {
+	it("partitions every image subset and keeps the selected candidate dependencies together", () => {
+		const ids = loadReleaseOciManifest(root).images.map(({ id }) => id);
+		const chain = ["hobo-sdk", "hobo-cli", "hobo-mcp"];
+		for (let mask = 0; mask < 2 ** ids.length; mask++) {
+			const selected = ids.filter((_, index) => (mask & (1 << index)) !== 0);
+			for (const count of [1, 2, 3, 4]) {
+				const shards = Array.from({ length: count }, (_, index) =>
+					releaseOciShard(selected, index, count),
+				);
+				expect(shards.flat().sort()).toEqual([...selected].sort());
+				const selectedChain = chain.filter((id) => selected.includes(id));
+				if (selectedChain.length > 0) {
+					const containing = shards.filter((shard) =>
+						shard.some((id) => selectedChain.includes(id)),
+					);
+					expect(containing).toHaveLength(1);
+					expect(containing[0]?.filter((id) => chain.includes(id))).toEqual(
+						selectedChain,
+					);
+					if (count > 1) expect(shards.at(-1)).toEqual(selectedChain);
+				}
+			}
+		}
+	});
+});
 
 const LOCKFILE = `lockfileVersion: '9.0'
 
@@ -40,11 +68,11 @@ importers:
 
   external/ts-autocode/packages/grounding: {}
 
-  packages/core/kernel:
+  packages/internal/core/kernel:
     dependencies:
       ts-autocode-grounding:
         specifier: workspace:*
-        version: link:../../../external/ts-autocode/packages/grounding
+        version: link:../../../../external/ts-autocode/packages/grounding
       zod:
         specifier: ^4
         version: 4.4.3
@@ -59,7 +87,7 @@ importers:
     dependencies:
       '@hobo/core':
         specifier: workspace:*
-        version: link:../../packages/core/kernel
+        version: link:../../packages/internal/core/kernel
       ink:
         specifier: ^6
         version: 6.0.0(react@19.0.0)
@@ -164,12 +192,12 @@ const BASE = {
 	"deploy/release/oci-images.json": json(MANIFEST),
 	"mise.lock": "node 24\n",
 	"deploy/release/images/hobo-runtime/Dockerfile": "FROM scratch\n",
-	"packages/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
 		"FROM debian\n",
-	"packages/core/kernel/package.json": pkg("@hobo/core"),
-	"packages/core/kernel/src/index.ts": "export {};\n",
-	"packages/core/kernel/test/index.test.ts": "it();\n",
-	"packages/core/kernel/README.md": "# core\n",
+	"packages/internal/core/kernel/package.json": pkg("@hobo/core"),
+	"packages/internal/core/kernel/src/index.ts": "export {};\n",
+	"packages/internal/core/kernel/test/index.test.ts": "it();\n",
+	"packages/internal/core/kernel/README.md": "# core\n",
 	"apps/cli/package.json": pkg("@hobo/cli"),
 	"apps/cli/src/index.ts": "export {};\n",
 	"tools/schema-tools/package.json": pkg("@hobo/schema-tools"),
@@ -251,13 +279,13 @@ describe("affected release OCI images", () => {
 		).toEqual([]);
 		expect(
 			affected({
-				"packages/providers/ci/gh-actions/deploy/ci-runner/README.md":
+				"packages/internal/providers/ci/gh-actions/deploy/ci-runner/README.md":
 					"# docs\n",
 			}),
 		).toEqual([]);
 		expect(
 			affected({
-				"packages/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
+				"packages/internal/providers/ci/gh-actions/deploy/ci-runner/Dockerfile":
 					"FROM debian:trixie\n",
 			}),
 		).toEqual([]);
@@ -272,12 +300,12 @@ describe("affected release OCI images", () => {
 		).toEqual([]);
 		expect(
 			isReleaseOciLayerNoise(
-				"packages/providers/ci/gh-actions/deploy/ci-runner/README.md",
+				"packages/internal/providers/ci/gh-actions/deploy/ci-runner/README.md",
 			),
 		).toBe(true);
 		expect(isReleaseOciLayerNoise("scripts/ci/deps-layer.mts")).toBe(true);
 		expect(
-			isReleaseOciLayerNoise("scripts/release/rewrite-sdk-specifiers.mts"),
+			isReleaseOciLayerNoise("scripts/release/bundle-distribution.mts"),
 		).toBe(false);
 		expect(
 			isReleaseOciLayerNoise("scripts/release/npm-publish-scope.mts"),
@@ -331,6 +359,16 @@ describe("affected release OCI images", () => {
 				}),
 			),
 		).toThrow("is not a pnpm-lock.yaml importer");
+		for (const name of ["@hobo-labs/cli", "@other/sdk", "@hobo-labs/unknown"]) {
+			expect(() =>
+				imageInputs(
+					tree({
+						...head,
+						"scripts/release/sdk-package-list.mts": `export const SDK_PACKAGES = ["${name}"] as const;`,
+					}),
+				),
+			).toThrow("invalid or duplicate SDK package");
+		}
 	});
 
 	it("invalidates the SDK image when a packaging transform changes", () => {
@@ -341,12 +379,12 @@ describe("affected release OCI images", () => {
 		const base = {
 			...BASE,
 			"deploy/release/oci-images.json": json(manifest),
-			"scripts/release/rewrite-sdk-specifiers.mts": "old rewrite\n",
+			"scripts/release/bundle-distribution.mts": "old rewrite\n",
 			"scripts/release/npm-publish-scope.mts": "old scope\n",
 		};
 		expect(
 			affected(
-				{ "scripts/release/rewrite-sdk-specifiers.mts": "new rewrite\n" },
+				{ "scripts/release/bundle-distribution.mts": "new rewrite\n" },
 				undefined,
 				base,
 			),
@@ -362,10 +400,12 @@ describe("affected release OCI images", () => {
 
 	it("ignores package files that are not Turbo build inputs", () => {
 		expect(
-			affected({ "packages/core/kernel/test/index.test.ts": "it(1);\n" }),
+			affected({
+				"packages/internal/core/kernel/test/index.test.ts": "it(1);\n",
+			}),
 		).toEqual([]);
 		expect(
-			affected({ "packages/core/kernel/README.md": "# changed\n" }),
+			affected({ "packages/internal/core/kernel/README.md": "# changed\n" }),
 		).toEqual([]);
 	});
 
@@ -463,6 +503,8 @@ describe("affected release OCI images", () => {
 		"mise.lock",
 		"deploy/release/images/hobo-runtime/Dockerfile",
 		"scripts/release/build-release-oci-image.mts",
+		"scripts/release/assemble-release-image.mts",
+		"scripts/release/oci-assemble.mts",
 		"scripts/lib/release-oci-disk-guard.mts",
 		"scripts/lib/runner-job-disk-prune.mts",
 		"scripts/ci/runner-job-disk-prune.mts",
@@ -515,16 +557,12 @@ describe("affected release OCI images", () => {
 			).map(({ id }) => id);
 		for (const path of [
 			"scripts/release/sdk-package-list.mts",
+			"scripts/release/distributions.mts",
 			"scripts/release/verify-cli-sdk-artifacts.mts",
 			"scripts/release/cli-sdk-acceptance-child.mts",
 			"scripts/release/financial-sdk-acceptance-child.mts",
+			"scripts/release/iac-sdk-acceptance-child.mts",
 			"scripts/release/fixtures/financial-sdk-scenario.json",
-			"scripts/release/bundle-cli-sdk.mts",
-			"scripts/release/bundle-cli-declarations.mts",
-			"scripts/release/run-cli-sdk-bundle.mts",
-			"scripts/release/bundle-sqlite-sdk.mts",
-			"scripts/release/bundle-connectivity-sdk.mts",
-			"scripts/release/bundle-station-yard-sdk.mts",
 			"scripts/ci/vendor-runtime-grounding.mts",
 			"scripts/release/npm-publish-scope.mts",
 			"deploy/release/npm-scope-map.json",
@@ -584,9 +622,9 @@ describe("affected release OCI images", () => {
 		expect(isBuildInput("lib/a.ts", ["src/**"])).toBe(false);
 	});
 
-	it("keeps the media workspace in the scoped release input tree", () => {
+	it("keeps the site workspace in the scoped release input tree", () => {
 		expect(
-			releaseInputGitTree("HEAD", root).files.has("media/package.json"),
+			releaseInputGitTree("HEAD", root).files.has("apps/site/package.json"),
 		).toBe(true);
 	});
 
@@ -670,5 +708,47 @@ describe("release input trees in a partial clone", () => {
 			clearReleaseOciGitTreeCache();
 			rmSync(scratch, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("release contract partition", () => {
+	const chain = ["hobo-sdk", "hobo-cli", "hobo-mcp"];
+	const all = [
+		...chain,
+		"hobo-site",
+		"hobo-codegen",
+		"hobo-wasm-toolchain",
+		"hobo-ci-serve",
+	];
+
+	it("covers every selected contract exactly once and builds the candidate chain on one worker", () => {
+		for (let mask = 0; mask < 2 ** all.length; mask++) {
+			const selected = all.filter((_, i) => mask & (1 << i));
+			for (let count = 1; count <= 16; count++) {
+				const partitions = Array.from({ length: count }, (_, index) =>
+					releaseOciShard(selected, index, count),
+				);
+				expect(partitions.flat().sort()).toEqual([...selected].sort());
+				const owners = partitions.filter((ids) =>
+					ids.some((id) => chain.includes(id)),
+				);
+				expect(owners).toHaveLength(
+					selected.some((id) => chain.includes(id)) ? 1 : 0,
+				);
+				expect(owners.flat().filter((id) => chain.includes(id))).toEqual(
+					chain.filter((id) => selected.includes(id)),
+				);
+			}
+		}
+	});
+	it("rejects invalid shard coordinates", () => {
+		for (const [index, count] of [
+			[-1, 2],
+			[2, 2],
+			[0, 0],
+			[0.5, 2],
+			[0, NaN],
+		] as const)
+			expect(() => releaseOciShard(all, index, count)).toThrow();
 	});
 });

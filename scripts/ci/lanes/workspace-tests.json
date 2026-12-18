@@ -13,7 +13,6 @@
     "install": true,
     "browser": true,
     "java": false,
-    "python": false,
     "docker": false,
     "tools_all": false
   },

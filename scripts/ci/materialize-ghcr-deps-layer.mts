@@ -14,6 +14,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	type Stats,
 	symlinkSync,
 	unlinkSync,
 	writeSync,
@@ -21,7 +22,7 @@ import {
 import { access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { finished } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { createGunzip, createZstdDecompress } from "node:zlib";
@@ -478,7 +479,7 @@ function rejectSymlinkedAncestor(payload: string, relative: string): void {
 	let current = payload;
 	for (let index = 0; index < parts.length - 1; index += 1) {
 		current = join(current, parts[index] ?? "");
-		let stat;
+		let stat: Stats;
 		try {
 			stat = lstatSync(current);
 		} catch (error) {
@@ -853,7 +854,7 @@ function readDescriptors(
 	document: JsonObject,
 	key: "manifests" | "layers",
 ): Descriptor[] {
-	const list = document[key];
+	const list = Object.hasOwn(document, key) ? document[key] : undefined;
 	if (!isArray(list)) return [];
 	const descriptors: Descriptor[] = [];
 	for (const entry of list) {
@@ -1143,7 +1144,7 @@ function splitImage(ref: string): ImageRefParts {
 	return { repositoryPath: name.slice(0, colon), tag: name.slice(colon + 1) };
 }
 
-async function materializeFromRegistry(input: {
+type RegistryMaterializeInput = {
 	ref: string;
 	payloadDir: string;
 	actor: string;
@@ -1155,8 +1156,33 @@ async function materializeFromRegistry(input: {
 	maxBytes: number;
 	onPayloadReset: () => void;
 	progress?: MaterializeProgress | undefined;
-}): Promise<void> {
-	const signal = AbortSignal.timeout(Math.max(1, input.deadline - Date.now()));
+};
+
+async function materializeFromRegistry(
+	input: RegistryMaterializeInput,
+): Promise<void> {
+	const deadline = new AbortController();
+	const timer = setTimeout(
+		() =>
+			deadline.abort(
+				new DOMException(
+					"The operation was aborted due to timeout",
+					"TimeoutError",
+				),
+			),
+		Math.max(1, input.deadline - Date.now()),
+	);
+	try {
+		await materializeBeforeDeadline(input, deadline.signal);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function materializeBeforeDeadline(
+	input: RegistryMaterializeInput,
+	signal: AbortSignal,
+): Promise<void> {
 	const fetchImpl: typeof fetch = (url, init) =>
 		reportingUnreachable(() => input.fetchImpl(url, init));
 	const { repositoryPath, tag } = splitImage(input.ref);

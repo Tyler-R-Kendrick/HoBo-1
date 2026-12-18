@@ -547,7 +547,7 @@ describe("designer consensus CLI", () => {
 		try {
 			const file = path.join(root, "relevance.json");
 			writeFileSync(file, JSON.stringify({
-				changedPaths: ["packages/testing/core/README.md", "packages/testing/core/data-models/test_harness.cue"],
+				changedPaths: ["packages/internal/testing/core/README.md", "packages/internal/testing/core/data-models/test_harness.cue"],
 				exemption: { code: "no-visual-design-change", justification: "The package contract and documentation add no visual interface." },
 			}));
 			const result = run(root, ["--mode", "relevance", "--input", file]);
@@ -560,7 +560,7 @@ describe("designer consensus CLI", () => {
 	it("derives nonzero council relevance from a public boundary path", () => {
 		const root = seedRepo();
 		try {
-			const file = proposal(root, { changedPaths: ["packages/core/contracts/data-models/boundary.proto"] });
+			const file = proposal(root, { changedPaths: ["packages/internal/core/contracts/data-models/boundary.proto"] });
 			const state = init(root, file);
 			for (const persona of COUNCIL_PERSONAS) assert.ok(state.personas[persona].currentInvestment > 0, persona);
 		} finally { rmSync(root, { recursive: true, force: true }); }

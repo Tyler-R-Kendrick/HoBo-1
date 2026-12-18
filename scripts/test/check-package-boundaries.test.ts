@@ -19,10 +19,31 @@ type BoundaryRun = {
 	readonly report: Report;
 };
 
+let boundaryRun: BoundaryRun | undefined;
+
 function run(): BoundaryRun {
+	boundaryRun ??= scan();
+	return boundaryRun;
+}
+
+function scan(): BoundaryRun {
 	const result = spawnSync(
 		process.execPath,
-		["--import", "tsx", join(root, "scripts/checks/package-boundaries.mts")],
+		[
+			"--import",
+			join(root, "scripts/lib/ts-loader.mts"),
+			"--input-type=module",
+			"--eval",
+			`import { registerHooks } from "node:module";
+			registerHooks({
+				load(url, context, next) {
+					if (url.includes("/packages/internal/core/kernel/dist/"))
+						throw new Error("Boundary checks must run before kernel compilation");
+					return next(url, context);
+				}
+			});
+			await import("./scripts/checks/package-boundaries.mts");`,
+		],
 		{ cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
 	);
 	const line = result.stdout
@@ -33,6 +54,16 @@ function run(): BoundaryRun {
 }
 
 describe("check-package-boundaries", () => {
+	it("includes provider SDKs in the graph", () => {
+		assert.ok(
+			run().report.edges.some(
+				(edge) =>
+					edge.from_path === "packages/internal/providers/iac/pulumi" &&
+					edge.to_path === "@pulumi/pulumi",
+			),
+		);
+	});
+
 	it("does not read an import quoted inside a string literal as a dependency", () => {
 		const { status, report } = run();
 		const has = (from: string, to: string): boolean =>
@@ -41,11 +72,17 @@ describe("check-package-boundaries", () => {
 			);
 
 		assert.ok(
-			has("packages/providers/secrets/openbao", "packages/identity/core"),
+			has(
+				"packages/internal/providers/secrets/openbao",
+				"packages/internal/identity/core",
+			),
 			"the real adapter-openbao -> identity edge went missing",
 		);
 		assert.ok(
-			!has("packages/identity/core", "packages/providers/secrets/openbao"),
+			!has(
+				"packages/internal/identity/core",
+				"packages/internal/providers/secrets/openbao",
+			),
 			"a quoted import in a remediation message was counted as a dependency",
 		);
 		assert.deepEqual(report.violations, []);
@@ -55,9 +92,12 @@ describe("check-package-boundaries", () => {
 	it("still finds ordinary imports, so the fix did not blind the scan", () => {
 		const { report } = run();
 		for (const [from, to] of [
-			["packages/core/yards", "packages/core/kernel"],
-			["packages/core/camps", "packages/core/bindles"],
-			["packages/providers/cloud/defaults", "packages/providers/cloud/azure"],
+			["packages/internal/core/yards", "packages/internal/core/kernel"],
+			["packages/internal/core/camps", "packages/internal/core/bindles"],
+			[
+				"packages/internal/providers/cloud/defaults",
+				"packages/internal/providers/cloud/azure",
+			],
 		] as const) {
 			assert.ok(
 				report.edges.some(
@@ -77,8 +117,8 @@ describe("dev-only contract-harness edge", () => {
 		assert.ok(
 			report.edges.some(
 				(edge) =>
-					edge.from_path === "packages/providers/packs/framework" &&
-					edge.to_path === "packages/testing/contract-harness",
+					edge.from_path === "packages/internal/providers/packs/framework" &&
+					edge.to_path === "packages/internal/testing/contract-harness",
 			),
 			"pack-framework -> contract-harness is missing from the graph, so a clean run proves nothing about the dev exemption",
 		);

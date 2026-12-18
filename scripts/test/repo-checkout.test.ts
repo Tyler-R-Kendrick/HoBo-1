@@ -368,7 +368,7 @@ describe("hobo-checkout sparse recovery", () => {
 			"utf8",
 		);
 		const step =
-			/    - name: Initialize sparse cone before root files\n[\s\S]*?      run: \|\n((?:        .*\n)+)/u.exec(
+			/ {4}- name: Initialize sparse cone before root files\n[\s\S]*? {6}run: \|\n((?: {8}.*\n)+)/u.exec(
 				action,
 			);
 		if (!step?.[1]) throw new Error("sparse initialization step is missing");

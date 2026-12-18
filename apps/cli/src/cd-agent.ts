@@ -59,7 +59,7 @@ async function runnerHostRealizer(
 		return refusal(
 			"runner-host-config-invalid",
 			`${configFile}: ${error instanceof Error ? error.message : String(error)}`,
-			`${CD_RUNNER_HOST_ENV} must name a readable JSON agent config (packages/providers/ci/gh-actions/deploy/runner-fleet/README.md).`,
+			`${CD_RUNNER_HOST_ENV} must name a readable JSON agent config (packages/internal/providers/ci/gh-actions/deploy/runner-fleet/README.md).`,
 		);
 	}
 	const parsed = parseRunnerHostAgentConfig(raw);

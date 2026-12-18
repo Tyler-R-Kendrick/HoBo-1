@@ -1,0 +1,10 @@
+{
+	"test/codegen-app-compilation.test.ts": 0.77,
+	"test/codegen-tree-safety.test.ts": 1.59,
+	"test/generated-runtime-execution.test.ts": 5.36,
+	"test/typescript-codegen-diagnostics.test.ts": 1.49,
+	"test/typescript-project-codegen-ambient-and-aliases.test.ts": 11.63,
+	"test/typescript-project-codegen-overlays-and-assets.test.ts": 21.36,
+	"test/typescript-project-codegen-packaged-execution.test.ts": 15.52,
+	"test/typescript-project-codegen.test.ts": 18.13
+}

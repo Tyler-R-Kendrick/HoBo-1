@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Telemetry and alerts"
-description: "Metrics, DORA, alert rules and SLOs. Assembled from the Runbook section of packages/cd/core/src/telemetry/README.md."
+description: "Metrics, DORA, alert rules and SLOs. Assembled from the Runbook section of packages/internal/cd/core/src/telemetry/README.md."
 tags: [hobo, cd, runbook, telemetry]
 ---
 
 # HoBo.CD runbook: Telemetry and alerts
 
-Metrics, DORA, alert rules and SLOs. This page is assembled from the **Runbook** section of `packages/cd/core/src/telemetry/README.md`,
+Metrics, DORA, alert rules and SLOs. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/telemetry/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 
@@ -32,8 +32,7 @@ symptom index is [index.md](./index.md).
   grace period; check the replacement Camp's verification. The source is
   kept until the replacement qualifies (I21).
 - **`CdInformNoncompliantRatioHigh` / `CdShadowDivergence`.** The candidate
-  Rail will not qualify under R12. Read the compliance heatmap (yard-world)
-  for the failing controls, fix the Rail or acknowledge the expected
+  Rail will not qualify under R12. Identify the failing controls in the verification results, fix the Rail or acknowledge the expected
   divergence in its node's `VerificationSpec`.
 - **`CdCredentialExpiring`.** An agent's SVID is not refreshing; check the
   agent's clock and its reach to the Station feed.

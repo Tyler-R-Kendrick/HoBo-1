@@ -31,8 +31,8 @@ package hobo
 	planDigest:        =~"^sha256:[a-f0-9]{64}$"
 	issuedAtMs:        int & >=0 & <=9007199254740991
 	expiresAtMs:       int & >issuedAtMs & <=9007199254740991
-	lifecycles?: [...#HostingFinancialLifecycleEvidence]
-	liabilities?: [...#HostingFinancialLiabilityEvidence]
+	lifecycles?:       [...#HostingFinancialLifecycleEvidence]
+	liabilities?:      [...#HostingFinancialLiabilityEvidence]
 }
 #HostingFinancialEvidenceAttestation: {
 	claims:    #HostingFinancialEvidenceClaims

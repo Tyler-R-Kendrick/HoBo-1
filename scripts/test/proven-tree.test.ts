@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
+	checkpointBinding,
+	checkpointPolicyMatches,
+	verifiedCheckpointLanes,
+} from "../ci/lane-checkpoints.mts";
+import {
 	decideProvenTreeDelta,
 	type FetchJson,
+	independentSettingsBase,
 	PR_FABRIC_REUSE_SETTING,
 	type ProvenTreeReads,
 	type PullRequestRun,
@@ -15,7 +28,8 @@ import {
 	provenTreeReads,
 	UNREAD_RUNS_REASON,
 } from "../ci/pr-fabric-reuse.mts";
-import { type Git, provenTreeBase } from "../ci/proven-tree.mts";
+import { type Git, provenTreeBase, runGit } from "../ci/proven-tree.mts";
+import { gitEnvironment } from "../lib/pins-git-core.ts";
 
 const repo = "Hobo-Labs/HoBo";
 const base = "b".repeat(40);
@@ -80,7 +94,533 @@ const reason = async (over: Partial<ProvenTreeReads>, extra = {}) => {
 	return decision.reason;
 };
 
+it("keeps active policy, unknown paths, mode changes and incomplete Git evidence out of checkpoint reuse", () => {
+	const doc = "scripts/ci/README.md";
+	const model = "scripts/ci/lanes/pricing-models.sh";
+	const row = (path: string, mode = "100755", target = mode) =>
+		`:${mode} ${target} ${base} ${prHead} M\0${path}\0`;
+	const spec = (events: string[]) =>
+		JSON.stringify({ id: "pricing-models", events });
+	const manual = spec(["workflow_dispatch"]);
+	const eligible = (diff: string | undefined, config?: string) =>
+		checkpointPolicyMatches(
+			(args) => (args[0] === "diff" ? diff : config),
+			base,
+			prHead,
+		);
+	assert.ok(eligible(""));
+	assert.ok(eligible(row(doc, "100644")));
+	for (const path of [
+		".github/actions/provider-setup/action.yml",
+		".github/actions/provider-cache/action.yml",
+		"scripts/ci/provider-push.mts",
+	]) {
+		const diff = row(path, "100644");
+		const allowed = `${base}:.github/workflows/aws-emulator.yml`;
+		assert.ok(eligible(diff, allowed));
+		assert.equal(eligible(diff), false);
+		assert.equal(
+			eligible(diff, `${allowed}\n${base}:.github/workflows/hobo-ci.yml`),
+			false,
+		);
+		assert.equal(eligible(row(path, "100755")), false);
+		assert.equal(
+			eligible(
+				row(path, "100644") + row("scripts/ci/lanes/workspace-tests.sh"),
+				allowed,
+			),
+			false,
+		);
+	}
+	assert.ok(eligible(row(model) + row(doc, "100644"), manual));
+	for (const change of [
+		undefined,
+		row(model).slice(0, -1),
+		row(model, "120000"),
+		row(model, "100755", "100644"),
+		row(doc),
+		row(`${model}\n`),
+		row(".github/workflows/hobo-ci.yml"),
+		row(model) + row("scripts/ci/lanes/pricing-models.json", "100644"),
+		row("scripts/ci/lanes/workspace-tests.sh"),
+		row("scripts/ci/ci-lanes.mts", "100644"),
+	])
+		assert.equal(eligible(change, manual), false);
+	for (const config of [
+		undefined,
+		"{",
+		spec([]),
+		spec(["merge_group"]),
+		spec(["workflow_dispatch", "pull_request"]),
+	])
+		assert.equal(eligible(row(model), config), false);
+});
+
+for (const workspaceCoverage of ["all", "narrower"] as const) {
+	it(`checks ${workspaceCoverage} PR coverage through the checkpoint CLI on real trees`, (context) => {
+		const directory = mkdtempSync(join(tmpdir(), "hobo-checkpoint-git-"));
+		context.after(() => rmSync(directory, { recursive: true, force: true }));
+		const git = (...args: string[]) =>
+			execFileSync("git", args, {
+				cwd: directory,
+				env: gitEnvironment(),
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "pipe"],
+			}).trim();
+		const commit = (message: string) =>
+			git(
+				"-c",
+				"user.name=Fixture",
+				"-c",
+				"user.email=fixture@example.invalid",
+				"-c",
+				"core.hooksPath=/dev/null",
+				"commit",
+				"--no-gpg-sign",
+				"-qm",
+				message,
+			);
+		git("init", "-qb", "main");
+		const manual = join(directory, "scripts/ci/lanes/pricing-models.sh");
+		mkdirSync(join(directory, "scripts/ci/lanes"), { recursive: true });
+		writeFileSync(manual, "exit 0\n", { mode: 0o755 });
+		writeFileSync(
+			join(directory, "scripts/ci/lanes/pricing-models.json"),
+			JSON.stringify({ id: "pricing-models", events: ["workflow_dispatch"] }),
+		);
+		writeFileSync(join(directory, "scripts/ci/README.md"), "before");
+		writeFileSync(join(directory, "base.txt"), "base");
+		writeFileSync(
+			join(directory, "pnpm-workspace.yaml"),
+			"packages:\n  - 'apps/*'\n  - 'vendor/*'\n",
+		);
+		if (workspaceCoverage === "narrower") {
+			mkdirSync(join(directory, "vendor/fixture"), { recursive: true });
+			writeFileSync(
+				join(directory, "vendor/fixture/package.json"),
+				'{"name":"vendor-fixture"}',
+			);
+		}
+		writeFileSync(
+			join(directory, "pnpm-lock.yaml"),
+			"lockfileVersion: '9.0'\n",
+		);
+		git("add", ".");
+		commit("base");
+		const mergeBase = git("rev-parse", "HEAD");
+		git("update-ref", "refs/remotes/origin/main", mergeBase);
+		git("checkout", "-qb", "pr");
+		if (workspaceCoverage === "all") {
+			writeFileSync(manual, "echo changed\n");
+			writeFileSync(join(directory, "scripts/ci/README.md"), "after");
+		}
+		writeFileSync(
+			join(
+				directory,
+				workspaceCoverage === "all"
+					? "change.txt"
+					: "vendor/fixture/change.txt",
+			),
+			"tested",
+		);
+		if (workspaceCoverage === "all")
+			writeFileSync(
+				join(directory, "pnpm-lock.yaml"),
+				"lockfileVersion: '9.0'\nsettings: {}\n",
+			);
+		git("add", ".");
+		commit("change");
+		git("checkout", "-q", "main");
+		git(
+			"-c",
+			"user.name=Fixture",
+			"-c",
+			"user.email=fixture@example.invalid",
+			"-c",
+			"core.hooksPath=/dev/null",
+			"merge",
+			"--no-ff",
+			"--no-gpg-sign",
+			"--no-edit",
+			"pr",
+		);
+		const testedCommit = git("rev-parse", "HEAD");
+		const testedTree = git("rev-parse", "HEAD^{tree}");
+		const lane = "scripts-tests:0/1";
+		const workspace = "workspace-tests:0/1";
+		const release = Array.from(
+			{ length: 4 },
+			(_, index) => `release-integration:${index}/4`,
+		);
+		const gate = "pr-gate-validation";
+		const plan = [lane, workspace, ...release, gate].join(",");
+		const env = {
+			...gitEnvironment(),
+			RUNNER_ENVIRONMENT: "github-hosted",
+			ImageOS: "ubuntu24",
+			ImageVersion: "fixture",
+			GITHUB_SHA: testedCommit,
+		};
+		const cli = (args: string[], moreEnv: NodeJS.ProcessEnv = {}) =>
+			execFileSync(
+				process.execPath,
+				[
+					new URL("../ci/lane-checkpoints.mts", import.meta.url).pathname,
+					...args,
+				],
+				{
+					cwd: directory,
+					env: { ...env, ...moreEnv },
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "pipe"],
+				},
+			).trim();
+		const results = join(directory, "results.json");
+		writeFileSync(
+			results,
+			JSON.stringify(
+				[lane, workspace, ...release].map((id) => ({ id, status: "passed" })),
+			),
+		);
+		const name = cli(["record", results, plan]);
+		const relay = {
+			RUNNER_ENVIRONMENT: "self-hosted",
+			ImageVersion: "",
+			ImageOS: "",
+		};
+		const relayName = cli(["record", results, plan], relay);
+		assert.match(name, /^pr-fabric-lanes-v2-/u);
+		assert.match(name, /-1104$/u);
+		const nativeAffected = { HOBO_TURBO_USE_AFFECTED: "1" };
+		const affectedName = cli(["record", results, plan], nativeAffected);
+		assert.match(affectedName, /-1104$/u);
+		writeFileSync(
+			results,
+			JSON.stringify(
+				[lane, workspace, ...release.slice(1)].map((id) => ({
+					id,
+					status: "passed",
+				})),
+			),
+		);
+		const partial = cli(["record", results, plan]);
+		assert.match(partial, /-1100$/u);
+		git("checkout", "-q", "--detach", "pr");
+		assert.notEqual(git("rev-parse", "HEAD"), testedCommit);
+		assert.equal(git("rev-parse", "HEAD^{tree}"), testedTree);
+		const evidence = {
+			PROVEN_LANE_CHECKPOINT: name,
+			PROVEN_PR_TREE: testedTree,
+			PROVEN_PR_BASE: testedCommit,
+			CI_BASE: mergeBase,
+		};
+		const mandatory = workspaceCoverage === "all" ? [gate] : [workspace, gate];
+		assert.equal(cli(["verify", plan], evidence), mandatory.join(","));
+		const workflow = new URL("../ci/workflow.mts", import.meta.url).href;
+		const beforeInstall = (event: string, version: string) =>
+			execFileSync(
+				process.execPath,
+				[
+					"--input-type=module",
+					"--eval",
+					`import {remainingLanes} from ${JSON.stringify(workflow)}; process.stdout.write(remainingLanes(process.argv[1],process.argv[2],process.argv[3]));`,
+					event,
+					mergeBase,
+					plan,
+				],
+				{
+					cwd: directory,
+					env: { ...env, ...evidence, CI_BASE: "", ImageVersion: version },
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "pipe"],
+				},
+			);
+		assert.equal(
+			beforeInstall("merge_group", env.ImageVersion),
+			mandatory.join(","),
+		);
+		assert.equal(beforeInstall("pull_request", env.ImageVersion), plan);
+		assert.equal(beforeInstall("merge_group", "different"), plan);
+
+		if (
+			process.platform === "linux" &&
+			existsSync("/var/lib/dpkg/status") &&
+			existsSync("/etc/os-release")
+		) {
+			assert.match(relayName, /-1104$/u);
+			assert.notEqual(relayName, name);
+			const receipt = { ...evidence, PROVEN_LANE_CHECKPOINT: relayName };
+			assert.equal(cli(["verify", plan], receipt), plan);
+			assert.equal(
+				cli(["verify", plan], { ...receipt, ...relay }),
+				mandatory.join(","),
+			);
+		}
+		assert.equal(
+			cli(["verify", plan], {
+				...evidence,
+				...nativeAffected,
+				PROVEN_LANE_CHECKPOINT: affectedName,
+			}),
+			[workspace, gate].join(","),
+		);
+		assert.equal(
+			cli(["verify", plan], { ...evidence, PROVEN_LANE_CHECKPOINT: partial }),
+			[...mandatory.slice(0, -1), ...release, gate].join(","),
+		);
+		assert.equal(
+			cli(["verify", plan], {
+				...evidence,
+				PROVEN_LANE_CHECKPOINT: name
+					.replace("lanes-v2-", "lanes-v1-")
+					.slice(0, -1),
+			}),
+			[...mandatory.slice(0, -1), ...release, gate].join(","),
+		);
+		assert.equal(
+			cli(["verify", plan], {
+				...evidence,
+				PROVEN_LANE_CHECKPOINT: name.slice(0, -1),
+			}),
+			plan,
+		);
+		assert.equal(
+			cli(["verify", plan], { ...evidence, ImageVersion: "other" }),
+			plan,
+		);
+		const baseTree = git("rev-parse", `${mergeBase}^{tree}`);
+		const unrelatedBase = git(
+			"-c",
+			"user.name=Fixture",
+			"-c",
+			"user.email=fixture@example.invalid",
+			"commit-tree",
+			"--no-gpg-sign",
+			baseTree,
+			"-p",
+			mergeBase,
+			"-m",
+			"same tree, separate lineage",
+		);
+		assert.equal(
+			cli(["verify", plan], { ...evidence, CI_BASE: unrelatedBase }),
+			plan,
+		);
+		writeFileSync(join(directory, "change.txt"), "untested");
+		git("add", "change.txt");
+		commit("group adds another change");
+		assert.equal(cli(["verify", plan], evidence), plan);
+	});
+}
+
+it("credits only impact when a separate provider setting advanced main and reconstruction matches", async (context) => {
+	const before = process.cwd();
+	const directory = mkdtempSync(join(tmpdir(), "hobo-settings-"));
+	context.after(() => {
+		process.chdir(before);
+		rmSync(directory, { recursive: true, force: true });
+	});
+	process.chdir(directory);
+	const git = (...args: string[]) =>
+		execFileSync("git", args, {
+			encoding: "utf8",
+			env: gitEnvironment(),
+		}).trim();
+	const commit = (path: string, contents: string) => {
+		writeFileSync(path, contents);
+		git("add", path);
+		git(
+			"-c",
+			"user.name=Fixture",
+			"-c",
+			"user.email=fixture@example.invalid",
+			"commit",
+			"--no-gpg-sign",
+			"-qm",
+			"settings",
+		);
+		return git("rev-parse", "HEAD");
+	};
+	git("init", "-qb", "main");
+	const cf = "packages/internal/providers/cloud/cloudflare-yard";
+	const other = "packages/internal/providers/cd/gitops";
+	for (const dir of [cf, other]) mkdirSync(dir, { recursive: true });
+	const config = `${cf}/vitest.config.ts`;
+	const guide = `${other}/README.md`;
+	commit(
+		"pnpm-workspace.yaml",
+		readFileSync(join(before, "pnpm-workspace.yaml"), "utf8"),
+	);
+	commit(`${cf}/package.json`, JSON.stringify({ name: "fixture" }));
+	commit(config, "old");
+	commit(`${cf}/README.md`, "old");
+	const parent = commit(guide, "old");
+	const pr = commit(config, "proposed");
+	const recorded = git("rev-parse", "HEAD^{tree}");
+	git("switch", "-qc", "queue", parent);
+	const advance = commit(guide, "next");
+	git("update-ref", "refs/remotes/origin/main", advance);
+	commit(config, "proposed");
+	const current = git("rev-parse", "HEAD^{tree}");
+	const env = {
+		RUNNER_ENVIRONMENT: "github-hosted",
+		ImageOS: "ubuntu24",
+		ImageVersion: "one",
+	};
+	const name = [
+		"pr-fabric-lanes-v3",
+		pr,
+		checkpointBinding(parent, pr, recorded, env),
+		"01011",
+	].join("-");
+	const decision = await decideProvenTreeDelta({
+		...input,
+		ref: ref.replace(base, advance),
+		baseSha: advance,
+		checkedOutTree: current,
+		allowIndependentSettings: true,
+		reads: reads({
+			artifacts: async () => [
+				{ name: prFabricTestedArtifactName(pr, recorded) },
+				{ name },
+			],
+			commit: async () => ({
+				commit: { tree: { sha: recorded } },
+				parents: [{ sha: parent }, { sha: prHead }],
+			}),
+			contains: async (a, b) => a === parent && b === advance,
+		}),
+	});
+	assert.equal(decision.laneCheckpoint, name);
+	const gate = "pr-gate-validation";
+	const planned = [gate, "workspace-tests:0/1", "release-integration:0/1"];
+	const check = (runtime: NodeJS.ProcessEnv) =>
+		verifiedCheckpointLanes({
+			name,
+			proven: pr,
+			tree: recorded,
+			base: advance,
+			planned,
+			env: runtime,
+			git: runGit,
+			settingsBase: independentSettingsBase,
+			workspaceCovered: () => true,
+		});
+	assert.deepEqual(check(env), [gate]);
+	assert.deepEqual(check({ ...env, ImageVersion: "two" }), []);
+	assert.deepEqual(check({ ...env, HOBO_TURBO_USE_AFFECTED: "1" }), []);
+	assert.equal(git("write-tree"), current);
+	commit(config, "different bytes");
+	assert.deepEqual(check(env), []);
+	commit("unrelated.txt", "other");
+	assert.deepEqual(check(env), []);
+	git("switch", "-qc", "overlap", parent);
+	const overlap = commit(`${cf}/README.md`, "next");
+	commit(config, "proposed");
+	assert.equal(
+		independentSettingsBase(overlap, git("rev-parse", "HEAD^{tree}"), recorded),
+		undefined,
+	);
+});
+
 describe("the proven-tree delta decision", () => {
+	it("only supplies a live checkpoint bound to the tested commit", async () => {
+		const digest = "e".repeat(64);
+		const checkpoint = `pr-fabric-lanes-v2-${proven}-${digest}-1314`;
+		const decision = await decideProvenTreeDelta({
+			...input,
+			reads: reads({
+				artifacts: async () => [
+					{ name: prFabricTestedArtifactName(proven, tree) },
+					{ name: `pr-fabric-lanes-v1-${base}-${digest}-131` },
+					{ name: `pr-fabric-lanes-v1-${proven}-${digest}-111`, expired: true },
+					{ name: checkpoint },
+				],
+			}),
+		});
+		assert.equal(decision.laneCheckpoint, checkpoint);
+	});
+	it("falls back to an older verified checkpoint if the newer run has ambiguous receipts", async () => {
+		const prefix = `pr-fabric-lanes-v1-${proven}-${"e".repeat(64)}`;
+		const verifiedName = prFabricTestedArtifactName(proven, tree);
+		const unambiguous = { name: `${prefix}-131` };
+		const ambiguous = { name: `${prefix}-111` };
+		const decision = await decideProvenTreeDelta({
+			...input,
+			reads: reads({
+				runs: async () => [greenRun({ id: 55 }), greenRun({ id: 40 })],
+				artifacts: async (runId) => [
+					{ name: verifiedName },
+					unambiguous,
+					...(runId === 55 ? [ambiguous] : []),
+				],
+			}),
+		});
+		assert.equal(decision.runId, 40);
+		assert.equal(decision.laneCheckpoint, unambiguous.name);
+	});
+	it("checks an older matching receipt without looking up the newer different tree", async () => {
+		const otherTree = "d".repeat(40);
+		const otherCommit = "2".repeat(40);
+		const checkpoint = `pr-fabric-lanes-v2-${proven}-${"e".repeat(64)}-1114`;
+		const consulted: string[] = [];
+		const decision = await decideProvenTreeDelta({
+			...input,
+			checkedOutTree: tree,
+			reads: reads({
+				runs: async () => [greenRun({ id: 55 }), greenRun({ id: 40 })],
+				artifacts: async (runId) =>
+					runId === 55
+						? [{ name: prFabricTestedArtifactName(otherCommit, otherTree) }]
+						: [
+								{ name: prFabricTestedArtifactName(proven, tree) },
+								{ name: checkpoint },
+							],
+				commit: async (sha) => {
+					consulted.push(sha);
+					return {
+						commit: { tree: { sha: tree } },
+						parents: [{ sha: base }, { sha: prHead }],
+					};
+				},
+			}),
+		});
+		assert.deepEqual(consulted, [proven]);
+		assert.equal(decision.laneCheckpoint, checkpoint);
+	});
+	it("observes foreign trees without granting coverage or fetching their commits", async () => {
+		const checkpoint = `pr-fabric-lanes-v3-${proven}-${"e".repeat(64)}-04111`;
+		for (const { receipts, expected } of [
+			{ receipts: [{ name: checkpoint }], expected: 1 },
+			{ receipts: [{ name: checkpoint, expired: true }], expected: 0 },
+			{ receipts: [{ name: checkpoint }, { name: checkpoint }], expected: 0 },
+		]) {
+			const decision = await decideProvenTreeDelta({
+				...input,
+				checkedOutTree: "d".repeat(40),
+				reads: reads({
+					artifacts: async () => [
+						{ name: prFabricTestedArtifactName(proven, tree) },
+						...receipts,
+					],
+					commit: async () => assert.fail("unmatched tree fetched"),
+				}),
+			});
+			assert.deepEqual(decision, {
+				proven: false,
+				reason: `checkpoint shadow: different trees=1, workspace receipts on different trees=${expected}, matching trees with different bases=0`,
+			});
+		}
+	});
+	it("rejects a matching checkout tested against a different queue base", async () => {
+		const decision = await decideProvenTreeDelta({
+			...input,
+			checkedOutTree: tree,
+			reads: reads(),
+		});
+		assert.equal(decision.proven, false);
+		assert.match(decision.reason, /matching trees with different bases=1/u);
+	});
 	it("names the tested merge commit of the newest green run for the current head", async () => {
 		const decision = await decideProvenTreeDelta({
 			...input,
@@ -221,6 +761,20 @@ describe("the proven-tree delta decision", () => {
 			await reason({ contains: async () => undefined }),
 			"the ancestry of the tested base could not be read",
 		);
+	});
+	it("reuses a matching tested base without an ancestry request", async () => {
+		const decision = await decideProvenTreeDelta({
+			...input,
+			checkedOutTree: tree,
+			reads: reads({
+				commit: async () => ({
+					commit: { tree: { sha: tree } },
+					parents: [{ sha: base }, { sha: prHead }],
+				}),
+				contains: async () => assert.fail("matching commits need no compare"),
+			}),
+		});
+		assert.equal(decision.testedBase, base);
 	});
 
 	it("refuses before any read outside a readable merge-queue entry", async () => {
@@ -385,6 +939,45 @@ function fakeGit(over: Readonly<Record<string, string | undefined>> = {}) {
 }
 
 describe("the proven-tree checkout", () => {
+	it("verifies a base without creating a commit or changing the checkout", () => {
+		const groupDiff = `diff --name-only --no-renames -z ${base} HEAD`;
+		const provenDiff = `diff --name-only --no-renames -z ${proven} HEAD`;
+		const { git, calls } = fakeGit({
+			[groupDiff]: "a.ts\0b.ts\0",
+			[provenDiff]: "b.ts\0",
+		});
+		assert.equal(
+			provenTreeBase({ proven, tree, base, git, verifyOnly: true }).base,
+			proven,
+		);
+		assert.deepEqual(calls, [
+			`cat-file -e ${proven}^{commit}`,
+			`rev-parse ${proven}^{tree}`,
+			`merge-base --is-ancestor ${proven}^1 ${base}`,
+			groupDiff,
+			provenDiff,
+		]);
+		assert.equal(
+			provenTreeBase({
+				proven,
+				tree: "d".repeat(40),
+				base,
+				git,
+				verifyOnly: true,
+			}).base,
+			"",
+		);
+		const wider = fakeGit({
+			[groupDiff]: "a.ts\0",
+			[provenDiff]: "a.ts\0b.ts\0",
+		});
+		assert.equal(
+			provenTreeBase({ proven, tree, base, git: wider.git, verifyOnly: true })
+				.base,
+			"",
+		);
+	});
+
 	it("checks out the merge group tree over the proven commit and bases on it", () => {
 		const { git, calls } = fakeGit();
 		assert.deepEqual(provenTreeBase({ proven, tree, base, git }), {
@@ -450,7 +1043,7 @@ describe("the proven-tree checkout", () => {
 				cwd: directory,
 				encoding: "utf8",
 				env: {
-					...process.env,
+					...gitEnvironment(),
 					GIT_AUTHOR_NAME: "t",
 					GIT_AUTHOR_EMAIL: "t@t",
 					GIT_COMMITTER_NAME: "t",
@@ -484,7 +1077,7 @@ describe("the proven-tree checkout", () => {
 						cwd: directory,
 						encoding: "utf8",
 						stdio: ["ignore", "pipe", "ignore"],
-						env: { ...process.env, ...env },
+						env: { ...gitEnvironment(), ...env },
 					}).trim();
 				} catch {
 					return undefined;

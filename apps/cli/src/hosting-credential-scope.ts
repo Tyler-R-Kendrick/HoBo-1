@@ -10,7 +10,7 @@ import {
 	canonicalJson,
 	type DurableEventStore,
 	type PrincipalRef,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import {
 	type HostingCredentialScopeAttestation,
 	HostingCredentialScopeAttestationSchema,

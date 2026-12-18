@@ -22,13 +22,12 @@ import {
 import { cueBinary } from "./helpers/cue-binary.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = join(HERE, "..", "..", "..");
 const DATA_MODELS = join(HERE, "..", "data-models");
 const RECORDS = join(HERE, "fixtures", "records");
 const SCHEMAS = ["stage_gate_record.cue", "acceptance_evidence.cue"];
 const DEFINITIONS = ["StageGateRecord", "AcceptanceEvidence"];
 
-const CUE = cueBinary(process.env, REPO_ROOT);
+const CUE = cueBinary(process.env);
 
 const scratch = mkdtempSync(join(tmpdir(), "hobo-record-cue-"));
 afterAll(() => {
@@ -97,16 +96,18 @@ describe("the record's CUE against its fixtures", () => {
 		});
 	}
 
-	it.each(
-		fixturesOf("StageGateRecord", "valid"),
-	)("parseStageGateRecord accepts %s too", (f) => {
-		expect(tsAccepts(join(RECORDS, f))).toBe(true);
-	});
-	it.each(
-		fixturesOf("StageGateRecord", "invalid"),
-	)("parseStageGateRecord refuses %s too", (f) => {
-		expect(tsAccepts(join(RECORDS, f))).toBe(false);
-	});
+	it.each(fixturesOf("StageGateRecord", "valid"))(
+		"parseStageGateRecord accepts %s too",
+		(f) => {
+			expect(tsAccepts(join(RECORDS, f))).toBe(true);
+		},
+	);
+	it.each(fixturesOf("StageGateRecord", "invalid"))(
+		"parseStageGateRecord refuses %s too",
+		(f) => {
+			expect(tsAccepts(join(RECORDS, f))).toBe(false);
+		},
+	);
 
 	it("the evidence fixture is what parseAiBddRunReport reads from the passed report", () => {
 		const evidence = parseAiBddRunReport(fixtureBytes("report.v1.passed.json"));
@@ -158,21 +159,23 @@ const REQUIRED_IN_RELEASE: readonly FieldAt[] = [
 ];
 
 describe("every field a passed release record needs is required", () => {
-	it.each(
-		REQUIRED_IN_RELEASE,
-	)("a passed release record without %s.%s is refused by the CUE and the parser", (parent, key) => {
-		const file = without(RELEASE, parent, key);
-		const result = vet("StageGateRecord", file);
-		expect(result.accepted).toBe(false);
-		expect(tsAccepts(file)).toBe(false);
-	});
+	it.each(REQUIRED_IN_RELEASE)(
+		"a passed release record without %s.%s is refused by the CUE and the parser",
+		(parent, key) => {
+			const file = without(RELEASE, parent, key);
+			const result = vet("StageGateRecord", file);
+			expect(result.accepted).toBe(false);
+			expect(tsAccepts(file)).toBe(false);
+		},
+	);
 
 	const EVIDENCE = "AcceptanceEvidence/valid/passed.json";
-	it.each(
-		Object.keys(docOf(EVIDENCE)),
-	)("acceptance evidence without %s is refused", (key) => {
-		expect(vet("AcceptanceEvidence", without(EVIDENCE, "", key)).accepted).toBe(
-			false,
-		);
-	});
+	it.each(Object.keys(docOf(EVIDENCE)))(
+		"acceptance evidence without %s is refused",
+		(key) => {
+			expect(
+				vet("AcceptanceEvidence", without(EVIDENCE, "", key)).accepted,
+			).toBe(false);
+		},
+	);
 });

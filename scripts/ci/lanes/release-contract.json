@@ -1,6 +1,6 @@
 {
   "id": "release-contract",
-  "name": "Release contract + affected OCI images",
+  "name": "Release shell and npm staging contract",
   "from": [
     ".github/workflows/release-hobo.yml#release-contract",
     ".github/workflows/release-hobo.yml#release-pr-gate"
@@ -13,7 +13,7 @@
   "paths": [
     "version.json",
     "deploy/release/images/**",
-    "packages/providers/cloud/oci-registry/**",
+    "packages/internal/providers/cloud/oci-registry/**",
     "deploy/release/**",
     "deploy/release/mise.toml",
     "deploy/release/mise.lock",
@@ -30,8 +30,6 @@
     "scripts/release/**",
     "scripts/test/verify-cli-sdk-artifacts.test.ts",
     "scripts/ci/vendor-runtime-grounding.mts",
-    "scripts/test/bundle-cli-*.test.ts",
-    "scripts/test/run-cli-sdk-bundle.test.ts",
     "scripts/test/publish-npm-sdk.test.ts",
     "scripts/test/sdk-publication-guard.test.ts",
     "scripts/test/release-relevant-push.test.ts",
@@ -79,36 +77,25 @@
     "scripts/test/release-integration-job.test.ts",
     "apps/cli/test/support/release-integration-test-files.ts",
     "apps/cli/vitest.release-integration.config.ts",
+    "apps/cli/test/cd-proof-sources-release.test.ts",
+    "apps/cli/test/release-integration-lane.test.ts",
     "apps/cli/test/vercel-project.test.ts",
     "apps/cli/test/evals/ceremony-explorer*.eval.test.ts",
     "apps/cli/test/evals/support/**",
     "apps/cli/test/cd-runner-fleet-delivery.test.ts",
     "apps/cli/test/cd-md-examples.test.ts"
   ],
-  "turbo": true,
-  "shards": 2,
-  "seconds": 330,
+  "turbo": false,
+  "seconds": 3,
   "needs": {
     "install": true,
     "browser": false,
     "java": false,
     "python": false,
-    "docker": true,
+    "docker": false,
     "tools_all": false
   },
-  "privileged": {
-    "permissions": {
-      "contents": "read",
-      "packages": "read"
-    },
-    "secrets": [
-      "GITHUB_TOKEN"
-    ],
-    "reason": "ensure-ci-worker-image.mts pulls the content-keyed worker image from GHCR with the job token when the runner lacks it"
-  },
-  "timeout_minutes": 40,
-  "notes": "paths = release-hobo.yml on.pull_request.paths; the merge_group trigger lists paths too but GitHub ignores paths for merge_group, so today it runs on every merge group: the planner must not apply paths on merge_group for this lane to keep coverage. Skipped (78) when ROUTE_ATTESTED/ROUTE_ATTESTED_JOBS name release-contract, as the old if: did (route output attested-jobs). Builds affected OCI images with Docker. lint:shell:changed, HOBO_CHECK_BASE and HOBO_RELEASE_TURBO_BASE keep HEAD^1 verbatim. HOBO_RELEASE_TURBO_BASE=origin/main for the rest (workflow env). /tmp/hobo-release-staging moved to LANE_TMP. The static release contract tests (RELEASE_CONTRACT_TESTS in scripts/ci/scripts-test-selection.mts) run once, in the scripts-tests lane, which selects them whenever a changed file matches this lane's paths; this lane keeps only the live OCI image contract, which needs the images it builds. The build-all trigger now also fires when this lane script changes. PR number read from GITHUB_EVENT_PATH. Old job: route auto runner, sparse RELEASE_SPARSE_PATHS checkout, fetch-depth 2. seconds is an estimate. Shard 0 also runs lint:shell:changed and the npm publish scope check; the affected images are dealt round-robin across the two shards, with hobo-cli and hobo-mcp kept together because hobo-mcp builds on the hobo-cli candidate. seconds is half the 610 s estimate plus the shared worker-image setup.",
-  "jobs": [
-    "release-contract"
-  ]
+  "privileged": null,
+  "timeout_minutes": 5,
+  "notes": "Lint changed shell files and verify scoped npm staging. The affected scripts lane owns static OCI manifest tests. Release jobs verify each candidate before layout handoff."
 }

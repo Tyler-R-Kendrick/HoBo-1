@@ -120,7 +120,7 @@ export function parsePersonaModels(text: string): { models: PersonaModels | null
 	const level = (key: string) => ["low", "medium", "high"].includes(field(psycho, key));
 	for (const key of ["riskTolerance", "noveltySeeking", "trustInAutomation", "socialProofNeed", "aestheticSensitivity", "controlNeed"]) if (!level(key)) problems.push(`${key} must be low, medium, or high`);
 	if (Object.values(thresholds).every((v) => v === 5)) problems.push("cognitive thresholds cannot all be 5");
-	if (model.seniority === "junior" && thresholds.informationDensity > 4) problems.push("junior personas need an informationDensity threshold <= 4");
+	if (model.seniority === "junior" && (thresholds.informationDensity ?? 0) > 4) problems.push("junior personas need an informationDensity threshold <= 4");
 	return { models: problems.length ? null : { ...model, values: listField(psycho, "values"), riskTolerance: field(psycho, "riskTolerance"), noveltySeeking: field(psycho, "noveltySeeking"), trustInAutomation: field(psycho, "trustInAutomation"), documentationPreference: field(psycho, "documentationPreference"), errorEmotion: field(psycho, "errorEmotion"), socialProofNeed: field(psycho, "socialProofNeed"), aestheticSensitivity: field(psycho, "aestheticSensitivity"), controlNeed: field(psycho, "controlNeed"), thresholds } as PersonaModels, problems };
 }
 
@@ -224,17 +224,17 @@ export function listPersonaMetas(
  */
 export function resolvePersonaIds(input: {
 	/** Explicit --personas / --use-personas */
-	personasFlag?: string[];
+	personasFlag?: string[] | undefined;
 	/** Ids generated this run via --persona seeds */
-	generatedIds?: string[];
+	generatedIds?: string[] | undefined;
 	/** Resolved experience set */
 	experiences: string[];
-	maxPersonas?: number;
-	root?: string;
+	maxPersonas?: number | undefined;
+	root?: string | undefined;
 	/** Multi-project selection — controls which project .optimizexp trees are scanned */
-	selection?: ProjectSelection;
+	selection?: ProjectSelection | undefined;
 	/** Skip loading config prefer/exclude */
-	skipConfig?: boolean;
+	skipConfig?: boolean | undefined;
 }): { ids: string[]; reason: string; metas: PersonaMeta[] } {
 	const root = input.root ?? repoRoot();
 	const all = listPersonaMetas(root, input.selection);

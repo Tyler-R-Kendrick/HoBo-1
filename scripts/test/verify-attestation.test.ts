@@ -109,7 +109,7 @@ function api(files: Readonly<Record<string, JsonValue>>) {
 	const asked: string[] = [];
 	const read: ApiReader = async (path) => {
 		asked.push(path);
-		const answer = files[path];
+		const answer = Object.hasOwn(files, path) ? files[path] : undefined;
 		if (answer === undefined) throw new Error("GitHub answered 404");
 		return answer;
 	};

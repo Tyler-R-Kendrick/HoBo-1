@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Standards boundary"
-description: "CDEvents, CloudEvents webhooks and the neutral-core scan. Assembled from the Runbook section of packages/cd/core/src/boundary/README.md."
+description: "CDEvents, CloudEvents webhooks and the neutral-core scan. Assembled from the Runbook section of packages/internal/cd/core/src/boundary/README.md."
 tags: [hobo, cd, runbook, boundary]
 ---
 
 # HoBo.CD runbook: Standards boundary
 
-CDEvents, CloudEvents webhooks and the neutral-core scan. This page is assembled from the **Runbook** section of `packages/cd/core/src/boundary/README.md`,
+CDEvents, CloudEvents webhooks and the neutral-core scan. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/boundary/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

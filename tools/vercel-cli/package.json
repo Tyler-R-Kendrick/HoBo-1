@@ -1,0 +1,9 @@
+{
+	"name": "@hobo/vercel-cli",
+	"license": "MIT",
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"vercel": "65.2.0"
+	}
+}

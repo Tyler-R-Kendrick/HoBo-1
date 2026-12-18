@@ -1,0 +1,35 @@
+{
+	"name": "@hobo/cd-npm-signer",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Build and sign npm-compatible provenance for release tarballs in GitHub Actions.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"sigstore": "5.0.1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/"
+	}
+}

@@ -50,51 +50,77 @@ url_api = "https://api.github.com/repos/betterleaks/betterleaks/releases/assets/
 provenance = "cosign"
 
 [[tools.cue]]
-version = "0.14.0"
+version = "0.18.0"
 backend = "aqua:cue-lang/cue"
-specifiers = ["0.14.0"]
+specifiers = ["0.18.0"]
 
 [tools.cue."platforms.linux-arm64"]
-checksum = "sha256:f987b1f8cba359973a3050ac276d01e29162cda1de6a4ddb135ff6186bfa6f02"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444698"
+checksum = "sha256:20b99a70821f358413318d80c956d36214aa98f61307af19130d31c3490b8451"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930834"
 
 [tools.cue."platforms.linux-arm64-musl"]
-checksum = "sha256:f987b1f8cba359973a3050ac276d01e29162cda1de6a4ddb135ff6186bfa6f02"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444698"
+checksum = "sha256:20b99a70821f358413318d80c956d36214aa98f61307af19130d31c3490b8451"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930834"
 
 [tools.cue."platforms.linux-x64"]
-checksum = "sha256:5733fe3a138eaacf8f8298f22c568e3ad55b3141971c1be9151906217fc2ee6a"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444696"
+checksum = "sha256:6f763cc20c42174344fbead70737714d63a50c3fa7ec71179e67974c4f9c5f81"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930835"
 
 [tools.cue."platforms.linux-x64-musl"]
-checksum = "sha256:5733fe3a138eaacf8f8298f22c568e3ad55b3141971c1be9151906217fc2ee6a"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444696"
+checksum = "sha256:6f763cc20c42174344fbead70737714d63a50c3fa7ec71179e67974c4f9c5f81"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930835"
 
 [tools.cue."platforms.macos-arm64"]
-checksum = "sha256:9f1a88e2ccabe12f24bbd3934ab8a487ccfa78df2aae1183b9b39c26bded9a7a"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444695"
+checksum = "sha256:9f8959a8a8bee82db08facd890b138f285c0b850b8b18125086761c0fded58a5"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930830"
 
 [tools.cue."platforms.macos-x64"]
-checksum = "sha256:bcbe7d6c2139f6b116945112c17687a25cf60a36deef4f3d5af873bc7e4260bf"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_darwin_amd64.tar.gz"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444697"
+checksum = "sha256:d122cb6717bc6b80240882a3a85ae5d364e5483e57829c185d58214bd93206e9"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930833"
 
 [tools.cue."platforms.windows-x64"]
-checksum = "sha256:9041f014820924e4fde7bb2c295f4da63e9ad6590f92d73e6c4bc37abe5f2077"
-checksum_source = "mise-versions"
-url = "https://github.com/cue-lang/cue/releases/download/v0.14.0/cue_v0.14.0_windows_amd64.zip"
-url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/278444694"
+checksum = "sha256:c2b17fc673b1395704cf4db657327c5f9da831edab5164531ec315ba05bb95b4"
+url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_windows_amd64.zip"
+url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930836"
+
+[[tools.go]]
+version = "1.26.11"
+backend = "core:go"
+specifiers = ["1.26.11"]
+
+[tools.go."platforms.linux-arm64"]
+checksum = "sha256:6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e"
+url = "https://dl.google.com/go/go1.26.11.linux-arm64.tar.gz"
+
+[tools.go."platforms.linux-arm64-musl"]
+checksum = "sha256:6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e"
+url = "https://dl.google.com/go/go1.26.11.linux-arm64.tar.gz"
+
+[tools.go."platforms.linux-x64"]
+checksum = "sha256:9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec"
+url = "https://dl.google.com/go/go1.26.11.linux-amd64.tar.gz"
+
+[tools.go."platforms.linux-x64-musl"]
+checksum = "sha256:9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec"
+url = "https://dl.google.com/go/go1.26.11.linux-amd64.tar.gz"
+
+[tools.go."platforms.macos-arm64"]
+checksum = "sha256:e3a42e67a7a8acf450ebada2b074c7ca863000ca514907b7185b45e8f5cdff57"
+url = "https://dl.google.com/go/go1.26.11.darwin-arm64.tar.gz"
+
+[tools.go."platforms.macos-x64"]
+checksum = "sha256:394baae971332f2bc783d6e2004ae57101479bd3b06ed8209a3fe3570d4ce498"
+url = "https://dl.google.com/go/go1.26.11.darwin-amd64.tar.gz"
+
+[tools.go."platforms.windows-x64"]
+checksum = "sha256:71ae086f0137e665f855a811cc119152b6a783e0bbc1b906e709f46d80141eb0"
+url = "https://dl.google.com/go/go1.26.11.windows-amd64.zip"
 
 [[tools.nats-server]]
 version = "2.15.3"
@@ -104,30 +130,37 @@ specifiers = ["2.15.3"]
 [tools.nats-server."platforms.linux-arm64"]
 checksum = "sha256:4a2088b3ec7103bf79d6484f55e80ab5d10204811d9ae6f7a33e8544d98dd45d"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434673"
 
 [tools.nats-server."platforms.linux-arm64-musl"]
 checksum = "sha256:4a2088b3ec7103bf79d6484f55e80ab5d10204811d9ae6f7a33e8544d98dd45d"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434673"
 
 [tools.nats-server."platforms.linux-x64"]
 checksum = "sha256:32e18c1e78d7ef4f86e483070eef3abb2647c3d4d67e29668077c7ad81da0797"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434596"
 
 [tools.nats-server."platforms.linux-x64-musl"]
 checksum = "sha256:32e18c1e78d7ef4f86e483070eef3abb2647c3d4d67e29668077c7ad81da0797"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434596"
 
 [tools.nats-server."platforms.macos-arm64"]
 checksum = "sha256:a7e25e32247024449e32dcb7129ff416dca3a2cd569fe3c205603ecf8fe5f810"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434744"
 
 [tools.nats-server."platforms.macos-x64"]
 checksum = "sha256:d274cfb9d6e26ffbb04007bfe744d46a8b4f4e5d218741f8ee89aa687c658bc1"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-darwin-amd64.tar.gz"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434729"
 
 [tools.nats-server."platforms.windows-x64"]
 checksum = "sha256:b202c46689a56b17e88939b6c53a25294021b000b9c7225209bcb1bbda347bad"
 url = "https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-windows-amd64.zip"
+url_api = "https://api.github.com/repos/nats-io/nats-server/releases/assets/735434713"
 
 [[tools.node]]
 version = "24.22.2"
@@ -164,7 +197,8 @@ url = "https://nodejs.org/dist/v24.22.2/node-v24.22.2-win-x64.zip"
 
 [[tools.pnpm]]
 version = "10.33.4"
-backend = "aqua:pnpm/pnpm"
+aube = { path = ".mise/locks/pnpm/10.33.4", digest = "sha256:c26f1f0262db1fa8848d026a2b5b4900aeb71b6779ae446ddec18702ecb83014" }
+backend = "npm:pnpm"
 specifiers = ["10.33.4"]
 
 [tools.pnpm."platforms.linux-arm64"]
@@ -208,46 +242,6 @@ checksum = "sha256:3268b2f29defe0dce8a3a26c0ef01488f0d4aa4872923173186ef618ab7d6
 checksum_source = "mise-versions"
 url = "https://github.com/pnpm/pnpm/releases/download/v10.33.4/pnpm-win-x64.exe"
 url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/413534378"
-
-[[tools.python]]
-version = "3.12.16"
-backend = "core:python"
-specifiers = ["3.12"]
-
-[tools.python."platforms.linux-arm64"]
-checksum = "sha256:b6a41defec4975d94b4ff1950236e7383e5c02ba40ea48c9ec33c66087a35aab"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.linux-arm64-musl"]
-checksum = "sha256:64bb304e59d5d6ed5eaae24e95e743a2420a8897d2f6c854b1438ff9cb47e432"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-aarch64-unknown-linux-musl-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.linux-x64"]
-checksum = "sha256:6a9e62dad033790aef722dbd370e0ce76ce17b73627ba3ae679f537049350b39"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.linux-x64-musl"]
-checksum = "sha256:e32685cf248d2f33b249816120774143b4b57578cb30de5b8dba3e54963765c3"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-x86_64-unknown-linux-musl-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.macos-arm64"]
-checksum = "sha256:2f11b8aa3726bdbd87dd9eb76568412faddf4f47e26913fa45d6a2e424972acd"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-aarch64-apple-darwin-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.macos-x64"]
-checksum = "sha256:b78a4c479f1964ec484880bee567568266f68da102269fb93a05fe8716b45f91"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-x86_64-apple-darwin-install_only_stripped.tar.gz"
-provenance = "github-attestations"
-
-[tools.python."platforms.windows-x64"]
-checksum = "sha256:355ee61b8207b91574491b1c6dc9b0ebb4408fc56bfafe498f3ef439314b52dc"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16+20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
-provenance = "github-attestations"
 
 [[tools.shellcheck]]
 version = "0.10.0"
@@ -341,3 +335,83 @@ version = "2.11.10"
 aube = { path = ".mise/locks/turbo/2.11.10", digest = "sha256:98a66ba91c04476d3edfbbe6d7153fae49b3c4b1d174805797db67030dd35af2" }
 backend = "npm:turbo"
 specifiers = ["2.11.10"]
+
+[[tools.z3]]
+version = "4.15.4"
+backend = "github:Z3Prover/z3"
+specifiers = ["4.15.4"]
+
+[tools.z3.options]
+asset_pattern = "z3_solver-4.15.4.0-py3-none-manylinux_2_34_aarch64.whl"
+version_prefix = "z3-"
+
+[tools.z3."platforms.linux-arm64"]
+checksum = "sha256:62c7e9cbdd711932301f29919ad9158de9b2f58b4d281dd259bbcd0a2f408ba1"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-manylinux_2_34_aarch64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207427"
+
+[tools.z3."platforms.linux-arm64-musl"]
+checksum = "sha256:62c7e9cbdd711932301f29919ad9158de9b2f58b4d281dd259bbcd0a2f408ba1"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-manylinux_2_34_aarch64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207427"
+
+[[tools.z3]]
+version = "4.15.4"
+backend = "github:Z3Prover/z3"
+specifiers = ["4.15.4"]
+
+[tools.z3.options]
+asset_pattern = "z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+version_prefix = "z3-"
+
+[tools.z3."platforms.linux-x64"]
+checksum = "sha256:7e103a6f203f505b8b8b8e5c931cc407c95b61556512d4921c1ddc0b3f41b08e"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207422"
+
+[tools.z3."platforms.linux-x64-musl"]
+checksum = "sha256:7e103a6f203f505b8b8b8e5c931cc407c95b61556512d4921c1ddc0b3f41b08e"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207422"
+
+[[tools.z3]]
+version = "4.15.4"
+backend = "github:Z3Prover/z3"
+specifiers = ["4.15.4"]
+
+[tools.z3.options]
+asset_pattern = "z3_solver-4.15.4.0-py3-none-macosx_13_0_arm64.whl"
+version_prefix = "z3-"
+
+[tools.z3."platforms.macos-arm64"]
+checksum = "sha256:407e825cc9211f95ef46bdc8d151bf630e7ab2d62a21d24cd74c09cc5b73f3aa"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-macosx_13_0_arm64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207415"
+
+[[tools.z3]]
+version = "4.15.4"
+backend = "github:Z3Prover/z3"
+specifiers = ["4.15.4"]
+
+[tools.z3.options]
+asset_pattern = "z3_solver-4.15.4.0-py3-none-macosx_13_0_x86_64.whl"
+version_prefix = "z3-"
+
+[tools.z3."platforms.macos-x64"]
+checksum = "sha256:00bd10c5a6a5f6112d3a9a810d0799227e52f76caa860dafa5e00966bb47eb13"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-macosx_13_0_x86_64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207421"
+
+[[tools.z3]]
+version = "4.15.4"
+backend = "github:Z3Prover/z3"
+specifiers = ["4.15.4"]
+
+[tools.z3.options]
+asset_pattern = "z3_solver-4.15.4.0-py3-none-win_amd64.whl"
+version_prefix = "z3-"
+
+[tools.z3."platforms.windows-x64"]
+checksum = "sha256:00e35b02632ed085ea8199fb230f6015e6fc40554a6680c097bd5f060e827431"
+url = "https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3_solver-4.15.4.0-py3-none-win_amd64.whl"
+url_api = "https://api.github.com/repos/Z3Prover/z3/releases/assets/310207433"

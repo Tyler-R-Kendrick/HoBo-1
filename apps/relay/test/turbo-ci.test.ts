@@ -231,22 +231,22 @@ it("returns a successful empty plan when no task is opted in", async () => {
 	expect(await runTurboCi(options)).toBe(0);
 });
 
-it.each([
-	false,
-	true,
-])("refuses Vercel OIDC from task or package defaults (package=%s)", async (packageDefault) => {
-	const options = await fixture();
-	await json(options.cwd, "packages/app/turbo.json", {
-		extends: ["//"],
-		tags: packageDefault ? ["ci:oidc:deployments"] : [],
-		tasks: {
-			test: { tags: packageDefault ? ["ci"] : ["ci", "ci:oidc:deployments"] },
-		},
-	});
-	await expect(planTurboCi(options)).rejects.toThrow(
-		"cannot supply Vercel-managed OIDC",
-	);
-});
+it.each([false, true])(
+	"refuses Vercel OIDC from task or package defaults (package=%s)",
+	async (packageDefault) => {
+		const options = await fixture();
+		await json(options.cwd, "packages/app/turbo.json", {
+			extends: ["//"],
+			tags: packageDefault ? ["ci:oidc:deployments"] : [],
+			tasks: {
+				test: { tags: packageDefault ? ["ci"] : ["ci", "ci:oidc:deployments"] },
+			},
+		});
+		await expect(planTurboCi(options)).rejects.toThrow(
+			"cannot supply Vercel-managed OIDC",
+		);
+	},
+);
 
 it("lets explicit ci:oidc:none override package OIDC", async () => {
 	const options = await fixture();

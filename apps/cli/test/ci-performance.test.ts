@@ -155,6 +155,37 @@ describe("hobo ci performance", () => {
 		expect(result.envelope.message).toContain("--source github");
 	});
 
+	it.each([
+		["a date past what a Date holds", { sinceMs: 1e16 }],
+		["a speedup ratio of zero", { ratio: 0 }],
+	])("reports a relay record with %s", async (_, change) => {
+		const relay = fakeReadApiFetch(await readApi());
+		const cli = createHoboCli({
+			commands: {
+				ci: createCiCommand({
+					env: RELAY_ENV,
+					ownerCredentials: fakeOwnerCredentials(),
+					now: () => NOW,
+					fetch: async (input, init) => {
+						const answer = await relay(input, init);
+						if (!String(input).includes("/job-times")) return answer;
+						const record = await answer.json();
+						if ("sinceMs" in change) record.sinceMs = change.sinceMs;
+						if ("ratio" in change)
+							for (const job of record.jobs)
+								for (const entry of job.speedup) entry.ratio = change.ratio;
+						return Response.json(record);
+					},
+					commands: [CI_PERFORMANCE_COMMAND],
+				}),
+			},
+		});
+		const result = await cli.run(["ci", "performance", "--json"], {
+			cwd: tmpdir(),
+		});
+		expect(JSON.parse(result.stdout).code).toBe("HOBO_CI_RELAY_ERROR");
+	});
+
 	it("reports a relay answer that is not the read API's record", async () => {
 		const cli = createHoboCli({
 			commands: {

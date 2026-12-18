@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package hobo.sdk.access;
+
+message ResourceScope {
+  string tenant = 1;
+  string project = 2;
+  string environment = 3;
+  string resource = 4;
+}
+
+message Principal {
+  string kind = 1;
+  string id = 2;
+}
+
+message Invitation {
+  Principal recipient = 1;
+  string role = 2;
+  repeated string actions = 3;
+  string purpose = 4;
+  double expires_at_ms = 5;
+}
+
+message ResourceGrant {
+  string grant_id = 1;
+  Principal recipient = 2;
+  string role = 3;
+  repeated string actions = 4;
+  double issued_at_ms = 5;
+  double expires_at_ms = 6;
+}
+
+message GrantReference {
+  string grant_id = 1;
+}
+
+message DeploymentObservation {
+  string revision = 1;
+  string condition = 2;
+  string evidence_ref = 3;
+  double observed_at_ms = 4;
+  string rollback_ref = 5;
+}
+
+message OperationRequest {
+  string action = 1;
+  string target = 2;
+  double budget_micros = 3;
+  double expires_at_ms = 4;
+}
+
+message OperationPlan {
+  OperationRequest request = 1;
+  DeploymentObservation before = 2;
+  ResourceScope scope = 3;
+  Principal executor = 4;
+  string authorization = 5;
+  string operation_id = 6;
+}
+
+message OperationReference {
+  string operation_id = 1;
+}
+
+message OperationApproval {
+  string approval_digest = 1;
+  OperationPlan plan = 2;
+}
+
+message OperationCompletion {
+  string operation_id = 1;
+  bool verified = 2;
+  string evidence_ref = 3;
+}
+
+message ResourceQuery {
+  string intent = 1;
+}
+
+message ResourceProposal {
+  string intent = 1;
+  OperationRequest request = 2;
+}
+
+message ResourceDecision {
+  string intent = 1;
+  OperationApproval approval = 2;
+}
+
+message ResourceExecution {
+  string intent = 1;
+  string operation_id = 2;
+}
+
+message ResourceInvitation {
+  string intent = 1;
+  Invitation invitation = 2;
+}
+
+message ResourceSharing {
+  string intent = 1;
+  Invitation invitation = 2;
+  string grant_id = 3;
+}
+
+message ResourceAcceptance {
+  string intent = 1;
+  string grant_id = 2;
+}

@@ -1,12 +1,6 @@
 name: CI runner preflight
 description: Fail fast when the hobo runner image is missing pinned toolchains (mise.lock + system packages).
 inputs:
-  browser:
-    description: >-
-      `true` for a job that runs browser tests. The runner image bakes the
-      headless shell in; runners without it download the same pinned one.
-    required: false
-    default: "false"
   install-toolchain:
     description: >-
       When `false`, skip the blanket `mise install --locked` on runners that
@@ -17,20 +11,13 @@ inputs:
     default: "true"
   tools:
     description: >-
-      The job-scoped mise tools this job runs (betterleaks, python, syft),
+      The job-scoped mise tools this job runs (betterleaks, syft, z3),
       space-separated, or `all`. The core tools are always installed and
       checked; a job-scoped tool the job does not name is neither downloaded
       nor checked, so a fleet image that lags a new pin costs only the jobs
       that use it.
     required: false
     default: ""
-  save-playwright-cache:
-    description: >-
-      When `true` on a browser job that needs an install, persist the Playwright
-      headless-shell install after a cache miss. Matrix shards should set this
-      on shard 0 only so parallel saves do not race on a cold key.
-    required: false
-    default: "false"
 runs:
   using: composite
   steps:
@@ -82,47 +69,28 @@ runs:
       shell: bash
       env:
         RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        HOBO_CI_JOB_TOOLS: ${{ inputs.tools }}
         MISE_GITHUB_TOKEN: ${{ github.token }}
       run: bash "${GITHUB_ACTION_PATH}/hosted-toolchain.sh"
+    - name: Pinned sjq when the runner image lacks it
+      shell: bash
+      run: |
+        set -euo pipefail
+        dest="${RUNNER_TEMP}/sjq-bin"
+        mkdir -p "$dest"
+        pins="${GITHUB_WORKSPACE}/.github/action-pins.env"
+        if [[ ! -f "$pins" ]]; then
+          pins="${GITHUB_ACTION_PATH}/../install-sjq/pins.env"
+        fi
+        PINS_FILE="$pins" INSTALL_DEST="$dest" \
+          bash "${GITHUB_ACTION_PATH}/../install-sjq/install-pinned-sjq.sh"
+        echo "$dest" >> "$GITHUB_PATH"
     - name: Stop when the merge group left the queue
       if: github.event_name == 'merge_group'
       shell: bash
       env:
         GITHUB_TOKEN: ${{ github.token }}
       run: bash "${GITHUB_ACTION_PATH}/merge-group-live.sh"
-    - name: Select Playwright browser
-      if: inputs.browser == 'true'
-      id: playwright_browser_select
-      shell: bash
-      env:
-        RUNNER_ENVIRONMENT: ${{ runner.environment }}
-      run: node --experimental-strip-types --no-warnings scripts/ci/select-playwright-browser.mts
-    - name: Restore Playwright headless shell (fallback)
-      if: inputs.browser == 'true' && steps.playwright_browser_select.outputs.install == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-      id: playwright_browser_cache
-      with:
-        path: ${{ runner.temp }}/hobo-pw-browsers
-        key: playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
-        restore-keys: |
-          playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-
-    - name: Install Playwright headless shell (fallback)
-      if: inputs.browser == 'true' && steps.playwright_browser_select.outputs.install == 'true'
-      shell: bash
-      env:
-        HOBO_CI_PLAYWRIGHT_BROWSERS_ROOT: ${{ runner.temp }}/hobo-pw-browsers
-      run: |
-        set -euo pipefail
-        export PLAYWRIGHT_BROWSERS_PATH="${HOBO_CI_PLAYWRIGHT_BROWSERS_ROOT}"
-        node --experimental-strip-types --no-warnings scripts/ci/install-hosted-playwright-browser.mts
-        echo "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH}" >> "$GITHUB_ENV"
-        echo "Playwright headless shell at ${PLAYWRIGHT_BROWSERS_PATH}"
-    - name: Save Playwright headless shell (fallback)
-      if: inputs.browser == 'true' && inputs.save-playwright-cache == 'true' && steps.playwright_browser_select.outputs.install == 'true' && steps.playwright_browser_cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-      with:
-        path: ${{ runner.temp }}/hobo-pw-browsers
-        key: playwright-chromium-headless-shell-${{ hashFiles('pnpm-lock.yaml', 'scripts/lib/ci-runner-contract.mts', 'scripts/lib/playwright-headless-shell-install.mts', 'scripts/lib/playwright-headless-shell-archive.mts', 'scripts/ci/install-hosted-playwright-browser.mts') }}-${{ runner.arch }}-v2
     - name: Scope the job's mise tools
       shell: bash
       env:

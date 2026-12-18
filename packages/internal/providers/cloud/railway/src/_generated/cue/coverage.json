@@ -1,0 +1,246 @@
+{
+  "supported": 23,
+  "total": 29,
+  "definitions": [
+    {
+      "name": "RailwayDeploymentIdentity",
+      "file": "deployment_identity.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CoverageProductId",
+      "file": "hosting_coverage.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "TrafficOfferingId",
+      "file": "hosting_coverage.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "UnresolvedHostingProduct",
+      "file": "hosting_coverage.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "AbsentTrafficOffering",
+      "file": "hosting_coverage.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "HostingCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 24,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57",
+          "via": "#TrafficCoverage"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92",
+          "via": "#TrafficCoverage"
+        }
+      ]
+    },
+    {
+      "name": "TrafficCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 32,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92"
+        }
+      ]
+    },
+    {
+      "name": "RailwayPortKind",
+      "file": "provider_railway.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "RailwayMatchKind",
+      "file": "provider_railway.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "RailwayNegotiation",
+      "file": "provider_railway.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "RailwayResourceClass",
+      "file": "provider_railway.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "RailwayDnsLabel",
+      "file": "provider_railway.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "RailwayFeature",
+      "file": "provider_railway.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "RailwayEquivalenceClass",
+      "file": "provider_railway.cue",
+      "line": 34,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:45:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:49:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:53:2"
+        }
+      ]
+    },
+    {
+      "name": "RailwayPortRequest",
+      "file": "provider_railway.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "RailwayCapabilityMatch",
+      "file": "provider_railway.cue",
+      "line": 64,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:71:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:74:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:77:2"
+        }
+      ]
+    },
+    {
+      "name": "RailwayCostSignal",
+      "file": "provider_railway.cue",
+      "line": 82,
+      "supported": true
+    },
+    {
+      "name": "RailwayResourcePlan",
+      "file": "provider_railway.cue",
+      "line": 94,
+      "supported": true
+    },
+    {
+      "name": "RailwayDriverResource",
+      "file": "provider_railway.cue",
+      "line": 101,
+      "supported": true
+    },
+    {
+      "name": "RailwayDriverProgram",
+      "file": "provider_railway.cue",
+      "line": 107,
+      "supported": true
+    },
+    {
+      "name": "RailwayCapabilityEntry",
+      "file": "provider_railway.cue",
+      "line": 117,
+      "supported": true
+    },
+    {
+      "name": "RailwayCapabilitySet",
+      "file": "provider_railway.cue",
+      "line": 121,
+      "supported": true
+    },
+    {
+      "name": "RailwayManifestAuth",
+      "file": "provider_railway.cue",
+      "line": 125,
+      "supported": true
+    },
+    {
+      "name": "RailwayManifestCost",
+      "file": "provider_railway.cue",
+      "line": 132,
+      "supported": true
+    },
+    {
+      "name": "RailwayCapabilityManifest",
+      "file": "provider_railway.cue",
+      "line": 138,
+      "supported": true
+    },
+    {
+      "name": "RailwayProviderDescriptor",
+      "file": "provider_railway.cue",
+      "line": 146,
+      "supported": true
+    },
+    {
+      "name": "RailwayTypedOptionBlock",
+      "file": "provider_railway.cue",
+      "line": 155,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:164:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "provider_railway.cue:167:2"
+        }
+      ]
+    },
+    {
+      "name": "RailwayProviderClientBinding",
+      "file": "provider_railway.cue",
+      "line": 172,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "regex:parse",
+          "at": "provider_railway.cue:180:22"
+        }
+      ]
+    },
+    {
+      "name": "RailwayTemporaryStationRefusal",
+      "file": "provider_railway.cue",
+      "line": 183,
+      "supported": true
+    }
+  ]
+}

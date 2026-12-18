@@ -14,8 +14,8 @@ import type {
 	EventStore,
 	IacProgramDocument,
 	ResourcePlan,
-} from "@hobo/core";
-import { createPulumiAutomationAdapter } from "@hobo/iac-pulumi";
+} from "@hobo-labs/core";
+import { createPulumiAutomationAdapter } from "@hobo-labs/platform-sdk/provisioning/pulumi";
 import {
 	isJsonString,
 	type JsonObject,
@@ -99,13 +99,12 @@ function planFromStream(
 }
 
 function toIacOutputs(result: PulumiApplyOutputs): IacOutputs {
-	const outputs: IacOutputs = {};
-	for (const [key, value] of Object.entries(result.stackOutputs ?? {})) {
-		if (isJsonString(value)) outputs[key] = value;
-	}
-	for (const [key, value] of Object.entries(result.bindings ?? {})) {
-		if (isJsonString(value)) outputs[key] = value;
-	}
+	const outputs: IacOutputs = Object.fromEntries(
+		[
+			...Object.entries(result.stackOutputs ?? {}),
+			...Object.entries(result.bindings ?? {}),
+		].filter((entry): entry is [string, string] => isJsonString(entry[1])),
+	);
 	return outputs;
 }
 

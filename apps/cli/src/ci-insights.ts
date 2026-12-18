@@ -46,6 +46,9 @@ class InsightUsage extends Error {}
 class InsightJobsLimit extends Error {}
 
 const time = z.string().min(1).nullish();
+const createdAt = z
+	.string()
+	.refine((value) => !Number.isNaN(Date.parse(value)), "not a timestamp");
 
 const StepSchema = z.looseObject({
 	name: z.string(),
@@ -63,7 +66,7 @@ const JobSchema = z.looseObject({
 	runner_group_name: z.string().nullish(),
 	check_run_url: z.string().nullish(),
 	conclusion: z.string().nullish(),
-	created_at: z.string().min(1),
+	created_at: createdAt,
 	started_at: time,
 	completed_at: time,
 	steps: z.array(StepSchema).nullish(),
@@ -84,7 +87,7 @@ const RunSchema = z.looseObject({
 	head_sha: z.string(),
 	status: z.string().nullish(),
 	conclusion: z.string().nullish(),
-	created_at: z.string().min(1),
+	created_at: createdAt,
 	updated_at: time,
 	display_title: z.string().nullish(),
 	html_url: z.string().nullish(),

@@ -56,7 +56,7 @@ export function parseReleasePagesPathFilters(
 
 export function loadReleasePagesPathFilters(repoRoot: string): string[] {
 	const workflowYaml = readFileSync(
-		join(repoRoot, ".github/workflows/release-hobo.yml"),
+		join(repoRoot, ".github/workflows/cd-site.yml"),
 		"utf8",
 	);
 	const lanePath = join(repoRoot, RELEASE_PATHS_LANE);

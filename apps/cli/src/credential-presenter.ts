@@ -12,7 +12,6 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { PrincipalRef } from "@hobo/core";
 import {
 	KeyAlgorithm,
 	type PublicJwk,
@@ -30,6 +29,7 @@ import {
 	JwtSvidIssuer,
 	verifyJwtWithJwks,
 } from "@hobo/identity-core";
+import type { PrincipalRef } from "@hobo-labs/core";
 import { hoboFleetHome, readPerson } from "./fleet-home.js";
 import type { HoboProfile } from "./hobo-profile.js";
 import { loadHoboProfile } from "./hobo-profile.js";

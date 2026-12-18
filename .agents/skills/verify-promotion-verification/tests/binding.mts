@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root = process.env.PROMOTION_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/cd/core');
+import { leavePackageSuiteToWorkspaceTests } from '../../../../scripts/lib/package-suite.mts';
+leavePackageSuiteToWorkspaceTests('PROMOTION_VERIFY_PACKAGE_ROOT');
+const root = process.env.PROMOTION_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/cd/core');
 const config = fileURLToPath(new URL('../models/vitest.config.mts', import.meta.url));
 const vitest = path.resolve('node_modules/vitest/vitest.mjs');
 const result = spawnSync(process.execPath, [vitest, 'run', 'test/promotion/request-binding.property.test.ts', 'test/promotion/request-binding-sqlite.test.ts', 'test/promotion/rollback-execution.test.ts', 'test/promotion/fleet-policy.test.ts', '--root', root, '--config', config, '--maxWorkers=1', '--no-file-parallelism'], { stdio: 'inherit' });

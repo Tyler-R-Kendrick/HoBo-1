@@ -1,12 +1,12 @@
-import { type JsonObject } from "../../src/lib/json-inspect.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { JsonObject } from "../../src/lib/json-inspect.js";
 
 import {
-	AnonContainerHostError,
 	type AnonContainerDeployInput,
+	AnonContainerHostError,
 	type AnonContainerHostResult,
 } from "./types.mts";
 
@@ -18,11 +18,9 @@ export async function gzipTarballOfDir(workDir: string): Promise<Buffer> {
 	const outFile = path.join(staging, "bundle.tgz");
 	try {
 		const code = await new Promise<number>((resolve, reject) => {
-			const child = spawn(
-				"tar",
-				["czf", outFile, "-C", workDir, "."],
-				{ stdio: ["ignore", "ignore", "pipe"] },
-			);
+			const child = spawn("tar", ["czf", outFile, "-C", workDir, "."], {
+				stdio: ["ignore", "ignore", "pipe"],
+			});
 			let err = "";
 			child.stderr?.on("data", (c) => {
 				err += String(c);
@@ -92,8 +90,7 @@ export async function provisionOpenpouchHttp(
 	let parsed: JsonObject = {};
 	try {
 		parsed = JSON.parse(text) as JsonObject;
-	} catch {
-	}
+	} catch {}
 	if (!response.ok) {
 		throw new AnonContainerHostError(
 			"openpouch-http",
@@ -101,7 +98,10 @@ export async function provisionOpenpouchHttp(
 			response.status,
 		);
 	}
-	const url = Object.prototype.toString.call(parsed.url) === "[object String]" ? parsed.url : "";
+	const url =
+		Object.prototype.toString.call(parsed.url) === "[object String]"
+			? parsed.url
+			: "";
 	if (!url) {
 		throw new AnonContainerHostError(
 			"openpouch-http",
@@ -113,9 +113,13 @@ export async function provisionOpenpouchHttp(
 		host: "openpouch-http",
 		url,
 		claimUrl:
-			Object.prototype.toString.call(parsed.claimUrl) === "[object String]" ? parsed.claimUrl : undefined,
+			Object.prototype.toString.call(parsed.claimUrl) === "[object String]"
+				? parsed.claimUrl
+				: undefined,
 		expiresAt:
-			Object.prototype.toString.call(parsed.expiresAt) === "[object String]" ? parsed.expiresAt : undefined,
+			Object.prototype.toString.call(parsed.expiresAt) === "[object String]"
+				? parsed.expiresAt
+				: undefined,
 		kind: "node-source",
 		anonymous: true,
 		temporary: true,

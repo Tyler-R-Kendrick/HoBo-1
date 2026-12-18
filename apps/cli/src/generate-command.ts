@@ -5,8 +5,8 @@ import {
 	registerProviderFact,
 	registryCatalogProjection,
 } from "@hobo/control-plane";
-import type { PrincipalRef } from "@hobo/core";
-import { must } from "@hobo/core/total-access";
+import type { PrincipalRef } from "@hobo-labs/core";
+import { must } from "@hobo-labs/core/total-access";
 import { REGISTRY_STREAM } from "./add-command.js";
 import { createProviderFromPorts } from "./local-provider.js";
 

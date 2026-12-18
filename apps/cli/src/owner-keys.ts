@@ -7,8 +7,13 @@ import {
 	ownerStore,
 	ownerStoreSessionEnvironment,
 } from "@hobo/ci";
-import { isLifecycleAction } from "@hobo/commands";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
+import { isLifecycleAction } from "@hobo/commands/shell";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
+import {
+	CLAIM_ACTION_KEY,
+	ownerKeys,
+	PULUMI_STATE_KEY,
+} from "./owner-key-vault.js";
 import { ownerStoreEnvironment } from "./owner-store-env.js";
 
 // Keys the composed `hobo` keeps for the owner across runs, held in the owner's
@@ -26,14 +31,6 @@ import { ownerStoreEnvironment } from "./owner-store-env.js";
 // A missing key must be provisioned once by the owner. SecretsPort has no
 // atomic create, so generating and putting a key here could race another
 // machine and make its state or pending claim actions unreadable.
-
-// public-contract: the store entry an owner keeps the retained Pulumi passphrase in.
-export const PULUMI_STATE_KEY = "HOBO_PULUMI_STATE_PASSPHRASE";
-// public-contract: the store entry the claim actions' sealing key lives in.
-export const CLAIM_ACTION_KEY = "HOBO_CLAIM_ACTION_KEY";
-
-/** The vault the composed process reads owner keys from. */
-export const ownerKeys: TrustedVault = createTrustedVault();
 
 export type OwnerKeysOutcome =
 	| { readonly kind: "loaded"; readonly keys: readonly string[] }

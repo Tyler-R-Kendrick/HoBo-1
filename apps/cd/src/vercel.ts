@@ -248,8 +248,10 @@ export function createVercelConnectFlow(
 				return { step: current };
 			const code = query.get("code");
 			const returned = query.get("state");
-			if (code === null || returned === null || !sameState(returned, state))
-				return failed("Vercel's answer did not match this connection.", [
+			if (returned === null || !sameState(returned, state))
+				return { step: current };
+			if (code === null)
+				return failed("Vercel did not approve this connection.", [
 					"Run hobo cd up again; nothing was stored.",
 				]);
 			state = undefined;

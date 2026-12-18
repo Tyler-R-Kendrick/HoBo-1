@@ -60,24 +60,25 @@ describe("selection-candidate-codec pact", () => {
 		expect(PACT.interactions.length).toBe(4);
 	});
 
-	it.each(
-		PACT.interactions.map((i) => [i.description, i] as const),
-	)("%s", (_description, interaction) => {
-		const { requirement, nowMs, candidates } = interaction.request.body;
-		const result = selectCapabilityImplementation({
-			requirement: parseCapabilityRequirement(requirement as never),
-			registry,
-			candidates: candidates.map((record) =>
-				fromSelectionCandidateRecord(record),
-			),
-			policy: DEFAULT_TRUST_POLICY,
-			nowMs,
-		});
-		expect(result.winner?.definitionId ?? null).toBe(
-			interaction.response.winner,
-		);
-		expect(result.rejections.map((r) => r.code)).toEqual(
-			interaction.response.rejectionCodes,
-		);
-	});
+	it.each(PACT.interactions.map((i) => [i.description, i] as const))(
+		"%s",
+		(_description, interaction) => {
+			const { requirement, nowMs, candidates } = interaction.request.body;
+			const result = selectCapabilityImplementation({
+				requirement: parseCapabilityRequirement(requirement as never),
+				registry,
+				candidates: candidates.map((record) =>
+					fromSelectionCandidateRecord(record),
+				),
+				policy: DEFAULT_TRUST_POLICY,
+				nowMs,
+			});
+			expect(result.winner?.definitionId ?? null).toBe(
+				interaction.response.winner,
+			);
+			expect(result.rejections.map((r) => r.code)).toEqual(
+				interaction.response.rejectionCodes,
+			);
+		},
+	);
 });

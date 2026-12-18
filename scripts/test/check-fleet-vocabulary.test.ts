@@ -139,7 +139,7 @@ describe("fleet:vocabulary rules", () => {
 
 	it("rule 7 refuses a path a lane deletes that still exists", () => {
 		expect(found("rule-7")).toEqual([
-			{ rule: 7, path: "packages/ci/core/src/mesh" },
+			{ rule: 7, path: "packages/internal/ci/core/src/mesh" },
 			{ rule: 7, path: "scripts/ci/load-fleet-capacity.mts" },
 		]);
 	});
@@ -180,6 +180,35 @@ describe("fleet:vocabulary rules", () => {
 		expect(nine).toHaveLength(6);
 	});
 
+	it("allows only the named exports from a name-scoped entry", () => {
+		const tree = mkdtempSync(join(tmpdir(), "fleet-vocabulary-names-"));
+		try {
+			const src = join(tree, "packages/demo/app/src");
+			mkdirSync(src, { recursive: true });
+			writeFileSync(
+				join(src, "generated.ts"),
+				"export type FleetId = string;\nexport type FleetOther = string;\n",
+			);
+			const allow = join(tree, "allow.json");
+			writeFileSync(
+				allow,
+				JSON.stringify([
+					{
+						rule: 9,
+						path: "packages/demo/app/src/generated.ts",
+						names: ["FleetId"],
+						reason: "fixture",
+					},
+				]),
+			);
+			expect(scanVocabulary(tree, allow).map(({ name }) => name)).toEqual([
+				"FleetOther",
+			]);
+		} finally {
+			rmSync(tree, { recursive: true, force: true });
+		}
+	});
+
 	it("accepts a tree with nothing to find", () => {
 		expect(found("clean")).toEqual([]);
 	});
@@ -190,8 +219,6 @@ describe("fleet:vocabulary command", () => {
 		return spawnSync(
 			process.execPath,
 			[
-				"--import",
-				"tsx",
 				join(repoRoot, "scripts/checks/fleet-vocabulary.mts"),
 				`--root=${join(fixtures, tree)}`,
 				"--json",
@@ -225,23 +252,66 @@ describe("fleet:vocabulary allowlist", () => {
 				),
 			);
 		expect(allow.map(({ rule, path }) => ({ rule, path }))).toEqual([
-			{ rule: 1, path: "packages/fleet/nats/**" },
-			{ rule: 2, path: "packages/fleet/p2p/**" },
-			{ rule: 3, path: "packages/fleet/core/src/**" },
-			{ rule: 4, path: "packages/fleet/core/data-models/**" },
-			{ rule: 9, path: "packages/economics/backend-routing/src/**" },
-			{ rule: 9, path: "packages/data/postgres/src/fleet/**" },
+			{ rule: 1, path: "packages/internal/fleet/nats/**" },
+			{ rule: 2, path: "packages/internal/fleet/p2p/**" },
+			{ rule: 3, path: "packages/internal/fleet/core/src/**" },
+			{ rule: 4, path: "packages/internal/fleet/core/data-models/**" },
 			{
 				rule: 9,
-				path: "packages/providers/ci/gh-actions/src/jit-runner-fleet-recovery.ts",
+				path: "packages/internal/ci/core/src/_generated/cue/ci/types.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/ci/core/src/_generated/cue/ci/validate.ts",
+			},
+			{ rule: 9, path: "packages/internal/economics/backend-routing/src/**" },
+			{ rule: 9, path: "packages/internal/data/postgres/src/fleet/**" },
+			{
+				rule: 9,
+				path: "packages/internal/providers/ci/gh-actions/src/jit-runner-fleet-recovery.ts",
 			},
 			{ rule: 9, path: "apps/cli/src/ci-fleet-caches.ts" },
-			{ rule: 9, path: "packages/providers/iac/alchemy/src/cluster/index.ts" },
+			{
+				rule: 9,
+				path: "packages/internal/providers/iac/alchemy/src/cluster/index.ts",
+			},
 			{ rule: 9, path: "apps/cli/src/fleet-command.ts" },
 			{ rule: 9, path: "scripts/ci/route-runner.mts" },
 			{
 				rule: 6,
-				path: "packages/providers/ci/gh-actions/src/runner-routing.ts",
+				path: "packages/internal/providers/ci/gh-actions/src/runner-routing.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/ci/gh-actions/src/_generated/cue/ghactions/types.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/ci/gh-actions/src/_generated/cue/ghactions/validate.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/iac/alchemy/src/domain/backend-routing/FleetAssignment.aggregate.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/iac/alchemy/src/domain/backend-routing/ids.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/iac/alchemy/src/domain/backend-routing/index.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/iac/alchemy/src/domain/backend-routing/model.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/identity/fleet-signin/src/index.ts",
+			},
+			{
+				rule: 9,
+				path: "packages/internal/providers/runtime/effect-cluster/src/index.ts",
 			},
 		]);
 		for (const entry of allow) expect(entry.reason.length).toBeGreaterThan(0);
@@ -258,11 +328,14 @@ describe("matchesGlob", () => {
 			true,
 		);
 		expect(matchesGlob("packages/c.proto", "packages/**/*.proto")).toBe(true);
-		expect(matchesGlob("packages/fleet/nats/x", "packages/fleet/**")).toBe(
-			true,
-		);
-		expect(matchesGlob("packages/fleet-nats/x", "packages/fleet/**")).toBe(
-			false,
-		);
+		expect(
+			matchesGlob(
+				"packages/internal/fleet/nats/x",
+				"packages/internal/fleet/**",
+			),
+		).toBe(true);
+		expect(
+			matchesGlob("packages/fleet-nats/x", "packages/internal/fleet/**"),
+		).toBe(false);
 	});
 });

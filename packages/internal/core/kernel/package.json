@@ -1,0 +1,150 @@
+{
+	"name": "@hobo/core",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		"./cryptography": {
+			"types": "./dist/ports/cryptography.d.ts",
+			"default": "./dist/ports/cryptography.js"
+		},
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./constant-time": {
+			"types": "./dist/constant-time.d.ts",
+			"default": "./dist/constant-time.js"
+		},
+		"./cue": {
+			"types": "./dist/cue.d.ts",
+			"default": "./dist/cue.js"
+		},
+		"./decision": {
+			"types": "./dist/decision.d.ts",
+			"default": "./dist/decision.js"
+		},
+		"./envelope": {
+			"types": "./dist/envelope.d.ts",
+			"default": "./dist/envelope.js"
+		},
+		"./freshness": {
+			"types": "./dist/freshness.d.ts",
+			"default": "./dist/freshness.js"
+		},
+		"./eventstore": {
+			"types": "./dist/ports/eventstore.d.ts",
+			"default": "./dist/ports/eventstore.js"
+		},
+		"./json": {
+			"types": "./dist/json.d.ts",
+			"default": "./dist/json.js"
+		},
+		"./json-value": {
+			"types": "./dist/json-value.d.ts",
+			"default": "./dist/json-value.js"
+		},
+		"./loopback": {
+			"types": "./dist/loopback.d.ts",
+			"default": "./dist/loopback.js"
+		},
+		"./job": {
+			"types": "./dist/ports/job.d.ts",
+			"default": "./dist/ports/job.js"
+		},
+		"./sqlite": {
+			"types": "./dist/ports/sqlite.d.ts",
+			"default": "./dist/ports/sqlite.js"
+		},
+		"./source-literals": {
+			"types": "./dist/source-literals.d.ts",
+			"default": "./dist/source-literals.js"
+		},
+		"./notification": {
+			"types": "./dist/ports/notification.d.ts",
+			"default": "./dist/ports/notification.js"
+		},
+		"./aws-sigv4": {
+			"types": "./dist/ports/aws-sigv4.d.ts",
+			"default": "./dist/ports/aws-sigv4.js"
+		},
+		"./config-sensitivity": {
+			"types": "./dist/config-sensitivity.d.ts",
+			"default": "./dist/config-sensitivity.js"
+		},
+		"./contained-path": {
+			"types": "./dist/contained-path.d.ts",
+			"default": "./dist/contained-path.js"
+		},
+		"./untrusted-record": {
+			"types": "./dist/untrusted-record.d.ts",
+			"default": "./dist/untrusted-record.js"
+		},
+		"./total-access": {
+			"types": "./dist/total-access.d.ts",
+			"default": "./dist/total-access.js"
+		},
+		"./hobo-home": {
+			"types": "./dist/hobo-home.d.ts",
+			"default": "./dist/hobo-home.js"
+		},
+		"./delivery-coverage": {
+			"types": "./dist/ports/delivery-coverage.d.ts",
+			"default": "./dist/ports/delivery-coverage.js"
+		},
+		"./iac-program": {
+			"types": "./dist/ports/iac-program.d.ts",
+			"default": "./dist/ports/iac-program.js"
+		},
+		"./order": {
+			"types": "./dist/order.d.ts",
+			"default": "./dist/order.js"
+		},
+		"./order-laws": {
+			"types": "./dist/order-laws.d.ts",
+			"default": "./dist/order-laws.js"
+		},
+		"./provider-mapping": {
+			"types": "./dist/ports/provider-mapping.d.ts",
+			"default": "./dist/ports/provider-mapping.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer",
+		"test:contract:provider": "vitest run --config ../../../../vitest.config.ts contracts/provider"
+	},
+	"devDependencies": {
+		"@cedar-policy/cedar-wasm": "4.15.0",
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@types/node": "^22.15.3",
+		"fast-check": "^4.3.0",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2",
+		"yaml": "2.9.1"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0"
+	},
+	"peerDependencies": {
+		"fast-check": "^4.3.0"
+	},
+	"peerDependenciesMeta": {
+		"fast-check": {
+			"optional": true
+		}
+	}
+}

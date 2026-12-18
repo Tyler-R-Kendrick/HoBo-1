@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/fleet-nats",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo Fleet over NATS: operator-mode topology, per-device credentials minted by auth callout, the bus ports, the journal event store and the bus-relay transport. The only package that imports a NATS client.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@nats-io/jetstream": "3.4.0",
+		"@nats-io/jwt": "0.0.11",
+		"@nats-io/transport-node": "3.4.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/ --exclude '**/*.integration.test.ts' --passWithNoTests",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/ --exclude '**/*.integration.test.ts' --passWithNoTests",
+		"test:integration": "vitest run --config ../../../../vitest.config.ts .integration.test. --passWithNoTests"
+	}
+}

@@ -9,7 +9,7 @@ export const DATA_LIVE_LABEL = "hobo.data-live";
 
 // public-contract: catalog of the digest-pinned images the lane and the compose file both run.
 export const LIVE_ENGINE_IMAGES_PATH =
-	"packages/data/core/deploy/live-engine-images.json";
+	"packages/internal/data/core/deploy/live-engine-images.json";
 
 export const STALE_AFTER_MS = 30 * 60 * 1000;
 

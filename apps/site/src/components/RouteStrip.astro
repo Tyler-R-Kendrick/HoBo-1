@@ -1,0 +1,13 @@
+---
+import Icon from "./ExampleIcon.astro";
+import RouteOrigin from "./RouteOrigin.astro";
+---
+
+<div class="route-map browser-route" data-single="true" data-local-model hidden>
+	<RouteOrigin icon="route" source="Gateway" name="LLM gateway" pair />
+	<button type="button" class="route-target" data-node="target" aria-haspopup="dialog">
+		<Icon name="computer" />
+		<span><span data-local-service>SmolLM2</span><small data-local-rule>On this device</small></span>
+		<Icon name="settings" size={16} />
+	</button>
+</div>

@@ -79,7 +79,7 @@ export function changedDirs(
 	for (const file of files) {
 		const depth =
 			parent === "packages"
-				? "providers/[^/]+/[^/]+|[^/]+/[^/]+"
+				? "internal/providers/[^/]+/[^/]+|internal/[^/]+/[^/]+|core|engine|sdk|platform-sdk"
 				: "[^/]+";
 		const match = file.match(new RegExp(`^${parent}/(${depth})/`));
 		const dir = match?.[1];

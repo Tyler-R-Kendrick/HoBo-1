@@ -23,7 +23,7 @@ Examples:
 Keys / egress: AUTH.md
 Narrative:     docs/development/agent-tooling.md
 At-a-glance:   AGENTS.md
-MCP launchers (fail-closed): scripts/agent-mcp-{serena,headroom,gbrain}.sh
+MCP launchers (fail-closed): scripts/agent/mcp-{serena,headroom,gbrain}.sh
 Verify:        pnpm run doctor  (includes agent-tooling checks)
 EOF
 }
@@ -237,18 +237,6 @@ if have npx; then
       && echo "  ponytail installed for $ag" || echo "  ponytail FAILED for $ag"
   done
   echo "  Repository engineering skills are already checked in."
-else echo "  SKIP: npx missing"; fi
-
-say "caveman (JuliusBrussee/caveman) -> selected repo rule files"
-if have npx; then
-  CAVEMAN_ARGS=()
-  want_agent claude-code && CAVEMAN_ARGS+=(--only claude)
-  want_agent codex && CAVEMAN_ARGS+=(--only codex)
-  want_agent cursor && CAVEMAN_ARGS+=(--only cursor)
-  if [ "${#CAVEMAN_ARGS[@]}" -gt 0 ]; then
-    NPX -y "github:JuliusBrussee/caveman" "${CAVEMAN_ARGS[@]}" --with-init --no-hooks \
-      && echo "  installed" || echo "  FAILED"
-  else echo "  SKIP: no selected caveman-capable agent"; fi
 else echo "  SKIP: npx missing"; fi
 
 say "Register MCP servers in selected CLIs when present"

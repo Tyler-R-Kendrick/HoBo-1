@@ -1,0 +1,1 @@
+Run `pnpm build && pnpm verify` in this package. The model checker consumes the comparison pact and the compiled browser entry point. The model directory owns the symbolic obligations and bounded refinement checks.

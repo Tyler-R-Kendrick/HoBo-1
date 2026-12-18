@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
 import {
-	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -9,7 +8,6 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import {
 	isArray,
@@ -20,20 +18,22 @@ import {
 import { releaseSemverFromEnv } from "../lib/release-version.mts";
 import { turboConcurrencyArg } from "../lib/turbo-concurrency.ts";
 import { packageDirsByName } from "../lib/workspace-packages.mts";
-import {
-	bundleSqliteSdk,
-	prepareSqliteSdkManifest,
-} from "./bundle-sqlite-sdk.mts";
-import { applyScopeToManifest, loadNpmScopeMap } from "./npm-publish-scope.mts";
+import { bundleDistributions } from "./bundle-distribution.mts";
 import type { SdkArtifactManifest } from "./sdk-artifact-manifest.mts";
 import { SDK_PACKAGES } from "./sdk-package-list.mts";
 
 const root = join(import.meta.dirname, "..", "..");
-const require = createRequire(import.meta.url);
 
 export type { SdkArtifactManifest } from "./sdk-artifact-manifest.mts";
 export { orderedSdkTarballPaths } from "./sdk-artifact-manifest.mts";
 export { SDK_PACKAGES };
+
+export function sdkReleaseVersion(
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	const version = releaseSemverFromEnv(env);
+	return version === "dev" ? "0.0.0-dev" : version;
+}
 
 export function releaseSdkTurboBuildArgv(
 	env: NodeJS.ProcessEnv = process.env,
@@ -62,12 +62,6 @@ export function buildReleaseSdkPackages(
 	}
 }
 
-type WorkspaceManifest = {
-	name: string;
-	dependencies?: Record<string, string>;
-	scripts?: Record<string, string>;
-};
-
 let workspaceDirsByName: ReadonlyMap<string, string | undefined> | undefined;
 
 export function findPackageDir(name: string): string {
@@ -75,89 +69,6 @@ export function findPackageDir(name: string): string {
 	const dir = workspaceDirsByName.get(name);
 	if (dir === undefined) throw new Error(`package dir not found for ${name}`);
 	return join(root, dir);
-}
-
-export function prepareSdkPackageManifest(
-	manifest: WorkspaceManifest,
-	map: ReturnType<typeof loadNpmScopeMap>,
-	version: string,
-) {
-	let prepared: Omit<WorkspaceManifest, "name"> & { name?: string } = manifest;
-	if (manifest.name === "@hobo/runtime-core") {
-		const { prepareRuntimeGroundingManifest } =
-			require("../ci/vendor-runtime-grounding.mts") as typeof import("../ci/vendor-runtime-grounding.mts");
-		prepared = prepareRuntimeGroundingManifest(
-			manifest,
-			JSON.parse(
-				readFileSync(
-					join(root, "external/ts-autocode/packages/grounding/package.json"),
-					"utf8",
-				),
-			),
-		);
-	} else if (
-		manifest.name === "@hobo/stations" ||
-		manifest.name === "@hobo/iac-alchemy"
-	) {
-		const { prepareYardContractSdkManifest } =
-			require("./bundle-station-yard-sdk.mts") as typeof import("./bundle-station-yard-sdk.mts");
-		prepared = prepareYardContractSdkManifest(manifest);
-	} else if (manifest.name === "@hobo/fleet-connectivity") {
-		const { prepareConnectivitySdkManifest } =
-			require("./bundle-connectivity-sdk.mts") as typeof import("./bundle-connectivity-sdk.mts");
-		prepared = prepareConnectivitySdkManifest(manifest);
-	} else if (manifest.name === "@hobo/commands") {
-		const { prepareCliSdkManifest } =
-			require("./bundle-cli-sdk.mts") as typeof import("./bundle-cli-sdk.mts");
-		prepared = prepareCliSdkManifest(manifest, root);
-	} else {
-		prepared = prepareSqliteSdkManifest(manifest, root);
-	}
-	const staged = applyScopeToManifest(
-		{ ...prepared, name: manifest.name },
-		map,
-		{
-			version,
-		},
-	);
-	for (const field of [
-		"dependencies",
-		"devDependencies",
-		"peerDependencies",
-		"optionalDependencies",
-	] as const) {
-		const deps = staged[field];
-		if (!deps) continue;
-		for (const [name, range] of Object.entries(deps)) {
-			const published = map.packages[name];
-			if (!published) continue;
-			const prefix = `npm:${published}@`;
-			if (!range.startsWith(prefix)) continue;
-			const publicRange = range.slice(prefix.length);
-			if (deps[published] !== undefined && deps[published] !== publicRange)
-				throw new Error(`conflicting public SDK dependency ${published}`);
-			deps[published] = publicRange;
-			delete deps[name];
-		}
-	}
-	return staged;
-}
-
-export function runCliSdkBundleSync(root: string, staging: string): void {
-	const result = spawnSync(
-		process.execPath,
-		[
-			"--experimental-strip-types",
-			join(root, "scripts/release/run-cli-sdk-bundle.mts"),
-			root,
-			staging,
-		],
-		{ cwd: root, stdio: "inherit" },
-	);
-	if (result.error || result.status !== 0)
-		throw new Error(
-			`CLI SDK bundle failed: ${result.error?.message ?? `exit ${result.status ?? result.signal}`}`,
-		);
 }
 
 export function verifyStagedSdkArtifacts(outDir: string): void {
@@ -183,64 +94,19 @@ export function verifyStagedSdkArtifacts(outDir: string): void {
 type StagedPackage = {
 	workspaceName: string;
 	pkgDir: string;
-	staged: ReturnType<typeof prepareSdkPackageManifest>;
+	staged: { name: string };
 };
 
 function stageOnePackage(
 	packDir: string,
-	staging: string,
 	pkg: StagedPackage,
 ): SdkArtifactManifest["packages"][number] {
 	const { workspaceName, pkgDir, staged } = pkg;
-	const pkgStaging = join(staging, workspaceName.replace("/", "_"));
-	rmSync(pkgStaging, { recursive: true, force: true });
-	cpSync(pkgDir, pkgStaging, { recursive: true });
-	if (workspaceName === "@hobo/commands") {
-		runCliSdkBundleSync(root, pkgStaging);
-	}
-	if (workspaceName === "@hobo/stations") {
-		const { bundleStationYardSdk } =
-			require("./bundle-station-yard-sdk.mts") as typeof import("./bundle-station-yard-sdk.mts");
-		bundleStationYardSdk(pkgStaging, pkgDir);
-	}
-	if (workspaceName === "@hobo/fleet-connectivity") {
-		const { bundleConnectivitySdk } =
-			require("./bundle-connectivity-sdk.mts") as typeof import("./bundle-connectivity-sdk.mts");
-		bundleConnectivitySdk(pkgStaging, findPackageDir);
-	}
-	if (workspaceName === "@hobo/data-eventstore-sqlite") {
-		bundleSqliteSdk(pkgStaging, pkgDir, root);
-	}
-	if (workspaceName === "@hobo/runtime-core") {
-		const { vendorRuntimeGrounding } =
-			require("../ci/vendor-runtime-grounding.mts") as typeof import("../ci/vendor-runtime-grounding.mts");
-		vendorRuntimeGrounding({
-			runtimeDir: pkgStaging,
-			groundingDir: join(root, "external/ts-autocode/packages/grounding"),
-			licenseFile: join(root, "external/ts-autocode/LICENSE"),
-		});
-	}
-	const { rewriteStagedSdkDirectory } =
-		require("./rewrite-sdk-specifiers.mts") as typeof import("./rewrite-sdk-specifiers.mts");
-	const scope = loadNpmScopeMap();
-	const packages = Object.fromEntries(
-		SDK_PACKAGES.map((name) => {
-			const published = scope.packages[name];
-			if (!published)
-				throw new Error(`npm-scope-map: no public name for ${name}`);
-			return [name, published];
-		}),
-	);
-	rewriteStagedSdkDirectory(join(pkgStaging, "dist"), packages);
-	writeFileSync(
-		join(pkgStaging, "package.json"),
-		`${JSON.stringify(staged, null, "\t")}\n`,
-	);
 	const pack = spawnSync(
 		"npm",
-		["pack", "--pack-destination", packDir, "--json"],
+		["pack", "--ignore-scripts", "--pack-destination", packDir, "--json"],
 		{
-			cwd: pkgStaging,
+			cwd: pkgDir,
 			encoding: "utf8",
 		},
 	);
@@ -261,23 +127,7 @@ function stageOnePackage(
 	};
 }
 
-export function sdkPackageWorkerLimit(
-	manifests: readonly { scripts?: Record<string, string> | undefined }[],
-): number {
-	const lifecycle = [
-		"prepack",
-		"prepare",
-		"postpack",
-		"preprepare",
-		"postprepare",
-	];
-	for (const { scripts } of manifests) {
-		if (scripts && lifecycle.some((key) => Object.hasOwn(scripts, key)))
-			return 1;
-	}
-	return 4;
-}
-
+const PACK_CONCURRENCY = 4;
 export async function runBoundedSdkTasks<T>(
 	count: number,
 	limit: number,
@@ -365,41 +215,23 @@ async function runPackWorkers(
 	}
 }
 
-export function stageSdkArtifactsDir(outDir: string): SdkArtifactManifest {
+export function stageSdkArtifactsDir(
+	outDir: string,
+	{ skipBuild = false } = {},
+): SdkArtifactManifest {
 	outDir = resolve(outDir);
 	rmSync(join(outDir, "MANIFEST.json"), { force: true });
-	const scopeMap = loadNpmScopeMap();
-	const map = {
-		...scopeMap,
-		packages: Object.fromEntries(
-			SDK_PACKAGES.map((name) => {
-				const published = scopeMap.packages[name];
-				if (!published)
-					throw new Error(`npm-scope-map: no public name for ${name}`);
-				return [name, published];
-			}),
-		),
-	};
-	const semver = releaseSemverFromEnv();
-	const packages = SDK_PACKAGES.map((workspaceName) => {
-		const pkgDir = findPackageDir(workspaceName);
-		const rawPkg: WorkspaceManifest = JSON.parse(
-			readFileSync(join(pkgDir, "package.json"), "utf8"),
-		);
-		if (rawPkg.name !== workspaceName) {
-			throw new Error(`SDK package mismatch for ${workspaceName}`);
-		}
-		const staged = prepareSdkPackageManifest(rawPkg, map, semver);
-		return { workspaceName, pkgDir, staged, scripts: rawPkg.scripts };
-	});
-	buildReleaseSdkPackages();
+	const semver = sdkReleaseVersion();
+	if (!skipBuild) buildReleaseSdkPackages();
 	mkdirSync(outDir, { recursive: true });
 	const manifest: SdkArtifactManifest = {
 		version: semver,
 		packages: [],
 	};
 	const staging = join(outDir, ".staging");
+	rmSync(staging, { recursive: true, force: true });
 	mkdirSync(staging, { recursive: true });
+	const packages = bundleDistributions(root, staging, semver);
 	const resultsPath = join(staging, "results.json");
 	rmSync(resultsPath, { force: true });
 	const workers = spawnSync(
@@ -410,20 +242,20 @@ export function stageSdkArtifactsDir(outDir: string): SdkArtifactManifest {
 			import.meta.filename,
 			"--pack-all",
 			outDir,
-			JSON.stringify(packages),
-			String(
-				sdkPackageWorkerLimit(
-					packages.map((pkg) => ({ scripts: pkg.scripts })),
-				),
-			),
+			String(PACK_CONCURRENCY),
 		],
-		{ cwd: root, stdio: "inherit" },
+		{
+			cwd: root,
+			input: JSON.stringify(packages),
+			stdio: ["pipe", "inherit", "inherit"],
+		},
 	);
+	if (workers.error) throw workers.error;
 	if (workers.status !== 0) throw new Error("SDK package staging failed");
 	try {
 		manifest.packages = JSON.parse(readFileSync(resultsPath, "utf8"));
 	} finally {
-		rmSync(resultsPath, { force: true });
+		rmSync(staging, { recursive: true, force: true });
 	}
 	writeFileSync(
 		join(outDir, "MANIFEST.json"),
@@ -440,12 +272,13 @@ function main(): void {
 		if (!dir || !serialized || !resultPath || !packDir)
 			throw new Error("missing SDK package worker arguments");
 		const pkg: StagedPackage = JSON.parse(serialized);
-		const result = stageOnePackage(packDir, join(dir, ".staging"), pkg);
+		const result = stageOnePackage(packDir, pkg);
 		writeFileSync(resultPath, JSON.stringify(result));
 		return;
 	}
 	if (outDir === "--pack-all") {
-		const [dir, serialized, limit] = process.argv.slice(3);
+		const [dir, limit] = process.argv.slice(3);
+		const serialized = readFileSync(0, "utf8");
 		if (!dir || !serialized)
 			throw new Error("missing SDK worker group arguments");
 		runPackWorkers(dir, JSON.parse(serialized), Number(limit ?? 4)).catch(
@@ -456,13 +289,17 @@ function main(): void {
 		);
 		return;
 	}
-	if (!outDir) {
+	const flags = process.argv.slice(3);
+	if (
+		!outDir ||
+		(flags.length > 0 && (flags.length !== 1 || flags[0] !== "--skip-build"))
+	) {
 		console.error(
-			"usage: node scripts/release/stage-sdk-artifacts.mts <out-dir>",
+			"usage: node scripts/release/stage-sdk-artifacts.mts <out-dir> [--skip-build]",
 		);
 		process.exit(2);
 	}
-	stageSdkArtifactsDir(outDir);
+	stageSdkArtifactsDir(outDir, { skipBuild: flags[0] === "--skip-build" });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

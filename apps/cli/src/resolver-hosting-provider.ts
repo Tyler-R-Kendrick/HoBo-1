@@ -38,7 +38,7 @@ import {
 	type ResourceResolver,
 	type RoutingPlan,
 	type TrafficRoutingPort,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import { aggregateHostingBillingObservations } from "./hosting-billing-observations.js";
 import { createDurableHostingMutationScope } from "./hosting-mutation-scope.js";
 import { assertHostingServingEndpoints } from "./hosting-serving-endpoint.js";

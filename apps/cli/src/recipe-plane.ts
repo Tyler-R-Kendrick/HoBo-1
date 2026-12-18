@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { BindleDefinition } from "@hobo/bindles";
 import { STANDARD_CONNECTIVITY } from "@hobo/cloud-defaults/connectivity";
 import { STANDARD_RECIPE_TERMS } from "@hobo/cloud-defaults/deployment-recipes";
 import type { YardRuntime } from "@hobo/commands";
@@ -45,6 +44,7 @@ import {
 	parseTrustEvidence,
 	type TrustEvidence,
 } from "@hobo/manifest-trust";
+import type { BindleDefinition } from "@hobo-labs/sdk";
 import { FIRST_PARTY_DEFINITIONS } from "./first-party-catalog.js";
 import { isJsonObject } from "./json.js";
 import { stationEvidenceVerifier } from "./trust-root.js";

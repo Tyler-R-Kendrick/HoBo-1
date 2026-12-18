@@ -2,10 +2,6 @@
 /**
  * OptimizeXP doctor — audit + safe repair of optimizexp workspaces.
  *
- * node --import tsx .agents/skills/optimizexp/harness/doctor.mts --help
- * node --import tsx .agents/skills/optimizexp/harness/doctor.mts check --project hobo
- * node --import tsx .agents/skills/optimizexp/harness/doctor.mts repair --project hobo
- * node --import tsx .agents/skills/optimizexp/harness/doctor.mts snapshot --project hobo
  */
 import process from "node:process";
 import { projectSelectionProblem, resolveProjects } from "./lib/projects.mts";
@@ -81,9 +77,9 @@ Does NOT:
   · Mark optimizexp review complete (still need dual-regime loop)
 
 Examples:
-  node --import tsx .agents/skills/optimizexp/harness/doctor.mts check --project hobo
-  node --import tsx .agents/skills/optimizexp/harness/doctor.mts repair --project hobo
-  node --import tsx .agents/skills/optimizexp/harness/doctor.mts snapshot --project hobo --json
+  node .agents/skills/optimizexp/harness/doctor.mts check --project hobo
+  node .agents/skills/optimizexp/harness/doctor.mts repair --project hobo
+  node .agents/skills/optimizexp/harness/doctor.mts snapshot --project hobo --json
 `);
 }
 

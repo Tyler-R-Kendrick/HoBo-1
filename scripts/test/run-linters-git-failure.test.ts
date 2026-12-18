@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const linters = join(root, "scripts/checks/run-linters.ts");
-const tsx = import.meta.resolve("tsx");
 
 const scratch: string[] = [];
 after(() => {
@@ -29,7 +28,7 @@ function emptyRepo(): string {
 }
 
 function runLinters(cwd: string, flag: string) {
-	return spawnSync(process.execPath, ["--import", tsx, linters, flag], {
+	return spawnSync(process.execPath, [linters, flag], {
 		cwd,
 		encoding: "utf8",
 		env: { ...process.env, NODE_OPTIONS: "", HOBO_LINT_BASE: "" },

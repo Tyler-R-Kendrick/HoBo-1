@@ -9,7 +9,7 @@ import { test } from "vitest";
 test("lint:slop:changed exits 0 when the base diff has no lintable files", () => {
 	const result = spawnSync(
 		process.execPath,
-		["--import", "tsx", "scripts/checks/lint-slop-changed.mts", "--base=HEAD"],
+		["scripts/checks/lint-slop-changed.mts", "--base=HEAD"],
 		{ encoding: "utf8" },
 	);
 

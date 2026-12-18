@@ -3,7 +3,6 @@
  * Regression: the seed-section regex once used `[\\s\\S]` inside a regex
  * literal, which matches literal "\s" text and always captured empty, forcing
  * generatedFromSeed:true personas to fail validation.
- * Run: node --import tsx --test .agents/skills/optimizexp/harness/test/generate-persona-validate.test.mts
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -49,7 +48,7 @@ function validatePersona(persona: string): {
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(path.join(dir, "role-sre.md"), persona);
 	const r = spawnSync(
-		path.join(REPO, "node_modules", ".bin", "tsx"),
+		process.execPath,
 		[GP, "--mode", "validate"],
 		{ cwd: root, encoding: "utf8", env: process.env },
 	);

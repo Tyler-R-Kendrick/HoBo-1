@@ -31,6 +31,7 @@ import {
 	fingerprintLocalDeployment,
 	materializeLocalDeploymentSnapshot,
 } from "../src/local-deployment-fingerprint.js";
+import { typescriptLoaderFile } from "../src/typescript-loader-file.js";
 
 type ChangePhase = "none" | "ready" | "placement" | "handoff" | "temporary";
 
@@ -287,7 +288,7 @@ export default bindle('sample', b => ({web: b.web(() => () => new Response('appr
 			{
 				cwd,
 				stdio: ["ignore", "ignore", "ignore", "ipc"],
-				execArgv: ["--import", import.meta.resolve("tsx")],
+				execArgv: ["--import", typescriptLoaderFile()],
 				env: { ...process.env, HOBO_LOCAL_CONTROL_TOKEN: "fixture-token" },
 			},
 		);
@@ -351,7 +352,7 @@ it("the persistent worker refuses a corrupted approved snapshot", async () => {
 			{
 				cwd,
 				stdio: ["ignore", "ignore", "ignore", "ipc"],
-				execArgv: ["--import", import.meta.resolve("tsx")],
+				execArgv: ["--import", typescriptLoaderFile()],
 				env: { ...process.env, HOBO_LOCAL_CONTROL_TOKEN: "fixture-token" },
 			},
 		);

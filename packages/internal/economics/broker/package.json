@@ -1,0 +1,60 @@
+{
+	"name": "@hobo/economics-broker",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./capacity": {
+			"types": "./dist/capacity.d.ts",
+			"default": "./dist/capacity.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"typecheck": "tsrs -p tsconfig.type-tests.json && tsrs --noEmit -p tsconfig.receipt-types.json",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts && tsrs --noEmit -p tsconfig.iac-tests.json && tsrs --noEmit -p tsconfig.receipt-types.json",
+		"test": "vitest run --config ../../../../vitest.config.ts",
+		"test:oracles": "node --experimental-strip-types ../../../../scripts/ci/check-oracles.mts --package . --source src/budget-signal-admission.ts --config vitest.oracle.config.ts --pool forks --contexts 2",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer",
+		"test:contract:provider": "vitest run --config ../../../../vitest.config.ts contracts/provider"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/contracts": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/economics-backend-routing": "workspace:*",
+		"@hobo/economics-pricing": "workspace:*",
+		"@hobo/policy-cedar": "workspace:*",
+		"@hobo/policy-opa": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"effect": "4.2.1",
+		"pg": "8.22.0",
+		"zod": "^4.1.13"
+	},
+	"devDependencies": {
+		"@hobo/cloud-catalog": "workspace:*",
+		"@hobo/data-eventstore-sqlite": "workspace:*",
+		"@hobo/data-postgres": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@hobo/yards": "workspace:*",
+		"@tanstack/oracles": "^0.0.1",
+		"@types/node": "^22.15.29",
+		"@types/pg": "8.23.1",
+		"fast-check": "^4.3.0",
+		"vitest": "^5.1.2"
+	},
+	"description": "The HoBo Broker: policy-governed brokering of Bindle/Camp/Yard/Junction placements across providers, wrapping the policy (OPA-shaped), contract (Gatekeeper/PACT), billing, delivery (Argo-shaped), and connector-registry planes."
+}

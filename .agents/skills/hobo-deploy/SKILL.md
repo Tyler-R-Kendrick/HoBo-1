@@ -10,6 +10,15 @@ metadata:
 
 # Deploying with HoBo
 
+A Bindle is an application package. A Yard represents a cloud hosting
+provider. Local hosting is the only exception. Use `hobo up` to deploy a
+Bindle. For local deployments, `hobo up` sets up hosting automatically.
+Use `hobo doctor` to diagnose hosting issues. Keep application names,
+configuration and service graphs in the Bindle. Keep CLI commands,
+provider selection, platform types and global flags application-independent.
+Identify the Bindle and the selected Yard before starting. A direct container
+launch cannot establish a successful HoBo deployment.
+
 Use the [HoBo setup skill](../hobo-setup/SKILL.md) for the initial MCP connection
 and owner-store session before starting a deployment-specific ceremony.
 

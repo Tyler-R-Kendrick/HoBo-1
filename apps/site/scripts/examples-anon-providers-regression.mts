@@ -1,5 +1,5 @@
-import { type JsonObject } from "../src/lib/json-inspect.js";
 import { chromium, type Page } from "playwright";
+import type { JsonObject } from "../src/lib/json-inspect.js";
 
 const BASE = (
 	process.env.EXAMPLES_BASE_URL ?? "http://127.0.0.1:4321/HoBo/"
@@ -7,10 +7,7 @@ const BASE = (
 
 const EXPECTED_API_VERSION = "hobo-temp-v2";
 
-const LOCAL_PROVIDER_TEMP = [
-	"browser-wasm",
-	"webernetes",
-] as const;
+const LOCAL_PROVIDER_TEMP = ["browser-wasm", "webernetes"] as const;
 
 function log(msg: string) {
 	console.log(`[feature:temp-providers] ${msg}`);
@@ -55,7 +52,9 @@ async function assertLakebed(page: Page) {
 	);
 	const body = await readJson(res, "lakebed-temp station");
 	if (!res.ok() || body.ok !== true) {
-		throw new Error(`lakebed station failed: ${String(body.error ?? res.status())}`);
+		throw new Error(
+			`lakebed station failed: ${String(body.error ?? res.status())}`,
+		);
 	}
 	const stationUrl = String(body.stationUrl ?? "");
 	if (!stationUrl.includes("lakebed.")) {
@@ -105,7 +104,10 @@ async function assertLocalProviderTemp(page: Page, providerId: string) {
 	const health = await page.request.get(
 		new URL(`api/provider-temp/${providerId}`, BASE).toString(),
 	);
-	const healthBody = await readJson(health, `provider-temp/${providerId} health`);
+	const healthBody = await readJson(
+		health,
+		`provider-temp/${providerId} health`,
+	);
 	if (!health.ok() || healthBody.ok !== true) {
 		throw new Error(
 			`provider-temp/${providerId} down (${health.status()}). Restart astro with current tree.`,
@@ -152,7 +154,9 @@ async function assertLocalProviderTemp(page: Page, providerId: string) {
 }
 
 async function assertCfTempHealth(page: Page) {
-	const health = await page.request.get(new URL("api/cf-temp", BASE).toString());
+	const health = await page.request.get(
+		new URL("api/cf-temp", BASE).toString(),
+	);
 	const body = await readJson(health, "cf-temp health");
 	if (!health.ok() || body.ok !== true) {
 		throw new Error(`cf-temp health failed HTTP ${health.status()}`);

@@ -27,6 +27,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PROJECT_DIR:-.}/scripts/dev/ensure-hooks-path.sh\" >/dev/null 2>&1; exit 0",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/bindle-context.mts\"",
+            "timeout": 10
           }
         ]
       }
@@ -59,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/agent/completion_hook.py\"",
+            "command": "node --experimental-strip-types \"${CLAUDE_PROJECT_DIR:-.}/scripts/agent/completion-hook.mts\"",
             "timeout": 10
           },
           {
@@ -75,7 +80,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/scripts/agent/completion_hook.py\" prompt",
+            "command": "node --experimental-strip-types \"${CLAUDE_PROJECT_DIR:-.}/scripts/agent/completion-hook.mts\" prompt",
             "timeout": 10
           }
         ]

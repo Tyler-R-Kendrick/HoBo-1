@@ -23,6 +23,7 @@ export {
 export {
 	createVercelReleaseProvider,
 	resolveVercelProject,
+	VercelProjectMissing,
 	type VercelReleaseProvider,
 } from "./vercel-release-provider.js";
 export {

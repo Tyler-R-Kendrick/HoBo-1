@@ -74,3 +74,11 @@ declares the resources for that plane (the `orders` queue, the `products` kv)
 but stops before running it: the handlers here are in-memory, honest fixtures —
 no live provider, event store, or read store is exercised. The web→API boundary
 is pinned by the executable PACT in `contracts/pacts/web-to-api.pact.json`.
+
+### Queue and retry a fixture order
+
+The test suite lists the synthetic products, posts an order, and retries
+with the same `Idempotency-Key`. Both responses identify the same order.
+Changing quantity with the same key returns 409 without adding work. The
+fixture queue is in memory and a fresh handler starts empty. This example
+makes no payment, shipping, or email calls.

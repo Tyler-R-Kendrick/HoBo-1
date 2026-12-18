@@ -38,7 +38,7 @@ import {
 	SuiteCheckRecordSchema,
 	type VerifyPort,
 } from "@hobo/cd-core";
-import type { HttpTransport, TransportResponse } from "@hobo/core";
+import type { HttpTransport, TransportResponse } from "@hobo-labs/core";
 import type { DeliveryModule } from "./cd-delivery-module.js";
 import {
 	isJsonArray,

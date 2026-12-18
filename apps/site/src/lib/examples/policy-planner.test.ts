@@ -6,6 +6,7 @@ import {
 	resolveDeployPlan,
 	type StationTarget,
 } from "./policy-planner";
+import { required } from "./test-support.js";
 
 const targets: readonly StationTarget[] = [
 	{
@@ -51,15 +52,13 @@ describe("mergeBudgetPolicy", () => {
 	});
 
 	it("derives the replica default from a sparse redundancy override", () => {
-		expect(mergeBudgetPolicy({}, { redundancy: "active-passive" }).maxReplicas).toBe(
-			2,
-		);
+		expect(
+			mergeBudgetPolicy({}, { redundancy: "active-passive" }).maxReplicas,
+		).toBe(2);
 		expect(mergeBudgetPolicy({}, { redundancy: "mirror" }).maxReplicas).toBe(3);
 		expect(
-			mergeBudgetPolicy(
-				{ maxReplicas: 1 },
-				{ redundancy: "active-passive" },
-			).maxReplicas,
+			mergeBudgetPolicy({ maxReplicas: 1 }, { redundancy: "active-passive" })
+				.maxReplicas,
 		).toBe(1);
 	});
 });
@@ -68,10 +67,12 @@ describe("resolveDeployPlan", () => {
 	it("keeps providers available while provisioning only the replica budget", () => {
 		const plan = resolveDeployPlan(targets, DEFAULT_BUDGET_POLICY);
 
-		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual([
-			["browser-wasm", "primary"],
-		]);
-		expect(plan.skipped.map(({ target, reason }) => [target.id, reason])).toEqual([
+		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual(
+			[["browser-wasm", "primary"]],
+		);
+		expect(
+			plan.skipped.map(({ target, reason }) => [target.id, reason]),
+		).toEqual([
 			["cloudflare", "over-replica-budget"],
 			["webernetes", "over-replica-budget"],
 		]);
@@ -86,14 +87,15 @@ describe("resolveDeployPlan", () => {
 			mergeBudgetPolicy({ redundancy: "active-passive", maxReplicas: 2 }),
 		);
 
-		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual([
-			["browser-wasm", "primary"],
-			["cloudflare", "standby"],
-		]);
+		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual(
+			[
+				["browser-wasm", "primary"],
+				["cloudflare", "standby"],
+			],
+		);
 		expect(plan.junction).toEqual({
 			yardIds: ["yard-browser-wasm", "yard-cloudflare"],
-			routing:
-				"local-first · primary=browser-wasm · standby=cloudflare",
+			routing: "local-first · primary=browser-wasm · standby=cloudflare",
 		});
 		expect(plan.summary).toBe(
 			"redundancy=active-passive → provision 2 hosts → browser-wasm primary + cloudflare standby",
@@ -115,11 +117,13 @@ describe("resolveDeployPlan", () => {
 			["yard-browser-wasm", "yard-webernetes", "yard-cloudflare"],
 		);
 
-		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual([
-			["browser-wasm", "primary"],
-			["webernetes", "replica"],
-			["cloudflare", "replica"],
-		]);
+		expect(plan.provision.map(({ target, role }) => [target.id, role])).toEqual(
+			[
+				["browser-wasm", "primary"],
+				["webernetes", "replica"],
+				["cloudflare", "replica"],
+			],
+		);
 		expect(plan.skipped).toEqual([
 			expect.objectContaining({
 				target: netlify,
@@ -256,14 +260,12 @@ describe("resolveDeployPlan", () => {
 
 	it("fails closed for invalid budgets and ambiguous target identities", () => {
 		expect(() =>
-			resolveDeployPlan(
-				targets,
-				mergeBudgetPolicy({ maxReplicas: -1 }),
-			),
+			resolveDeployPlan(targets, mergeBudgetPolicy({ maxReplicas: -1 })),
 		).toThrow("maxReplicas must be a non-negative integer");
+		const cloudflare = required(targets[0], "first station target");
 		expect(() =>
 			resolveDeployPlan(
-				[targets[0]!, { ...targets[0]!, yardId: "another-yard" }],
+				[cloudflare, { ...cloudflare, yardId: "another-yard" }],
 				DEFAULT_BUDGET_POLICY,
 			),
 		).toThrow("duplicate target id: cloudflare");

@@ -16,13 +16,18 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parseConfiguration } from "@hobo/ci-core";
 import { SqliteCiStore } from "@hobo/ci-core/sqlite";
+import {
+	RELAY_OWNER_CREDENTIALS_PATH,
+	RELAY_OWNER_DEVICE_PATH,
+	RELAY_OWNER_TOKEN_PATH,
+} from "@hobo/ci-gh-actions/owner-login";
 import { githubCiProviders } from "@hobo/ci-gh-actions/provider-contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createControlAuthenticator } from "../../../packages/providers/ci/gh-actions/src/control-auth.js";
-import { createHostedControlPlane } from "../../../packages/providers/ci/gh-actions/src/hosted-control.js";
-import { HostedRelay } from "../../../packages/providers/ci/gh-actions/src/hosted-relay.js";
-import type { OnboardingGithubPort } from "../../../packages/providers/ci/gh-actions/src/onboarding.js";
-import { isJsonString } from "../src/json.js";
+import { createControlAuthenticator } from "../../../packages/internal/providers/ci/gh-actions/src/control-auth.js";
+import { createHostedControlPlane } from "../../../packages/internal/providers/ci/gh-actions/src/hosted-control.js";
+import { HostedRelay } from "../../../packages/internal/providers/ci/gh-actions/src/hosted-relay.js";
+import type { OnboardingGithubPort } from "../../../packages/internal/providers/ci/gh-actions/src/onboarding.js";
+import { isJsonObject, isJsonString } from "../src/json.js";
 
 // A separate integration lane: shipped process, real TLS and the relay's own
 // SQLite store on disk. Only GitHub's App/repository identity boundary is
@@ -32,6 +37,10 @@ const execute = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const binary = join(here, "../dist/bin/hobo.js");
 const token = randomBytes(32).toString("hex");
+const session = randomBytes(32).toString("hex");
+const device = randomBytes(32).toString("hex");
+let issuedToken = token;
+let gitPath: string;
 let temporary: string;
 let repository: string;
 let home: string;
@@ -92,7 +101,7 @@ async function compose() {
 	const configuration = parseConfiguration(
 		await readFile(
 			new URL(
-				"../../../packages/ci/core/data-models/fixtures/valid/configuration.json",
+				"../../../packages/internal/ci/core/data-models/fixtures/valid/configuration.json",
 				import.meta.url,
 			),
 			"utf8",
@@ -140,6 +149,33 @@ async function compose() {
 	});
 }
 
+async function ownerLogin(request: Request) {
+	const path = new URL(request.url).pathname;
+	if (request.method !== "POST") return undefined;
+	if (path === RELAY_OWNER_DEVICE_PATH)
+		return Response.json({
+			device_code: device,
+			user_code: "ABCD-EFGH",
+			verification_uri: "https://github.com/login/device",
+			expires_in: 900,
+			interval: 1,
+		});
+	if (path !== RELAY_OWNER_TOKEN_PATH && path !== RELAY_OWNER_CREDENTIALS_PATH)
+		return undefined;
+	const body: unknown = await request.json();
+	if (!isJsonObject(body)) throw new Error("Invalid owner request");
+	if (path === RELAY_OWNER_TOKEN_PATH && body.device_code === device)
+		return Response.json({ session_token: session, expires_in: 900 });
+	if (
+		path === RELAY_OWNER_CREDENTIALS_PATH &&
+		request.headers.get("authorization") === `Bearer ${session}` &&
+		body.ref === "owner://HOBO_CI_ACCOUNT_TOKEN" &&
+		body.scope === "hobo-ci-account"
+	)
+		return Response.json({ token: issuedToken, expires_in: 900 });
+	throw new Error("Unexpected owner sign-in request");
+}
+
 async function start(port = 0) {
 	server = createServer(
 		{ key: await readFile(key), cert: await readFile(certificate) },
@@ -155,9 +191,9 @@ async function start(port = 0) {
 				const init: RequestInit = { method: request.method ?? "GET", headers };
 				if (chunks.length) init.body = Buffer.concat(chunks).toString("utf8");
 				const beforeRevision = (await store.configuration())?.revision;
-				const result = await control(
-					new Request(`${origin}${request.url}`, init),
-				);
+				const incoming = new Request(`${origin}${request.url}`, init);
+				const result =
+					(await ownerLogin(incoming)) ?? (await control(incoming));
 				if (!result)
 					throw new Error(
 						"The production control plane did not handle the fixture request",
@@ -201,21 +237,20 @@ async function stop() {
 	);
 }
 
-async function cli(args: string[], overrides: NodeJS.ProcessEnv = {}) {
-	const env = {
-		...process.env,
+async function cli(args: string[]) {
+	const env: NodeJS.ProcessEnv = {
+		HOME: temporary,
+		TMPDIR: temporary,
+		SystemRoot: process.env.SystemRoot,
 		HOBO_HOME: join(temporary, "unrelated-yard-home"),
-		HOBO_CI_ACCOUNT_TOKEN: token,
+		PATH: gitPath,
 		NODE_EXTRA_CA_CERTS: certificate,
-		...overrides,
 	};
-	delete env.HOBO_CI_ACCOUNT_TOKEN_FILE;
-	delete env.HOBO_CI_RELAY_URL;
 	return new Promise<{ code: number; stdout: string; stderr: string }>(
 		(resolve, reject) => {
 			execFile(
 				process.execPath,
-				[binary, "ci", ...args, "--home", home, "--json"],
+				[binary, "ci", ...args, "--relay", origin, "--home", home, "--json"],
 				{ cwd: repository, env, timeout: 25000, maxBuffer: 2 * 1024 * 1024 },
 				(error, stdout, stderr) => {
 					if (error && (error.code === "ENOENT" || error.killed)) reject(error);
@@ -228,6 +263,7 @@ async function cli(args: string[], overrides: NodeJS.ProcessEnv = {}) {
 }
 
 beforeAll(async () => {
+	gitPath = (await execute("git", ["--exec-path"])).stdout.trim();
 	temporary = await mkdtemp(join(tmpdir(), "hobo-cli-ci-e2e-"));
 	repository = join(temporary, "repository");
 	home = join(temporary, "ci-home");
@@ -291,8 +327,6 @@ describe("shipped hobo ci over trusted HTTPS and a SQLite relay store", () => {
 			"connect",
 			"--remote",
 			"origin",
-			"--relay",
-			origin,
 			"--yes",
 			"--accept-all-matching-jobs",
 		]);
@@ -310,7 +344,8 @@ describe("shipped hobo ci over trusted HTTPS and a SQLite relay store", () => {
 			accountId: "example",
 			repository: "example/repository",
 		});
-		expect(link + result.stdout + result.stderr).not.toContain(token);
+		for (const secret of [token, session, device])
+			expect(link + result.stdout + result.stderr).not.toContain(secret);
 		expect(mutations).toBe(1);
 		expect(failure).toBeUndefined();
 	});
@@ -345,19 +380,16 @@ describe("shipped hobo ci over trusted HTTPS and a SQLite relay store", () => {
 		}
 	});
 	it("enforces consent and real account authentication without mutating state", async () => {
-		const refused = await cli([
-			"enable",
-			"--repo",
-			"example/unconnected",
-			"--relay",
-			origin,
-		]);
+		const refused = await cli(["enable", "--repo", "example/unconnected"]);
 		expect(refused.code).toBe(2);
-		const denied = await cli(["status"], {
-			HOBO_CI_ACCOUNT_TOKEN: "invalid-account-credential-with-32-characters",
-		});
-		expect(denied.code).toBe(1);
-		expect(JSON.parse(denied.stdout).data.status).toBe(401);
+		issuedToken = randomBytes(32).toString("hex");
+		try {
+			const denied = await cli(["status"]);
+			expect(denied.code).toBe(1);
+			expect(JSON.parse(denied.stdout).data.status).toBe(401);
+		} finally {
+			issuedToken = token;
+		}
 		expect((await store.configuration())?.revision).toBe(2);
 	});
 	it("reconciles a lost setup response without duplicating its durable mutation", async () => {
@@ -366,8 +398,6 @@ describe("shipped hobo ci over trusted HTTPS and a SQLite relay store", () => {
 			"enable",
 			"--repo",
 			"example/uncertain",
-			"--relay",
-			origin,
 			"--yes",
 			"--accept-all-matching-jobs",
 		];

@@ -1,0 +1,30 @@
+{
+  "supported": 4,
+  "total": 4,
+  "definitions": [
+    {
+      "name": "TemplateId",
+      "file": "scaffold.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ProjectName",
+      "file": "scaffold.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ScaffoldRequest",
+      "file": "scaffold.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ScaffoldResult",
+      "file": "scaffold.cue",
+      "line": 13,
+      "supported": true
+    }
+  ]
+}

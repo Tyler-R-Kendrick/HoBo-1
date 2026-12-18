@@ -40,8 +40,15 @@ export async function relayCommitSnapshot(
 		.toString("utf8")
 		.replace(/\r?\n$/u, "")
 		.replace(/\/$/u, "");
-	const tree = prefix.length === 0 ? sha : `${sha}:${prefix}`;
-	const listing = await git(["ls-tree", "--full-tree", "-r", "-z", tree]);
+	const listing = await git([
+		"--literal-pathspecs",
+		"ls-tree",
+		"--full-tree",
+		"-r",
+		"-z",
+		sha,
+		...(prefix.length === 0 ? [] : ["--", `${prefix}/`, "tsconfig.base.json"]),
+	]);
 	if (!Buffer.from(listing.toString("utf8"), "utf8").equals(listing))
 		throw new Error("The committed relay tree contains a non-UTF-8 path.");
 
@@ -98,8 +105,11 @@ export async function relayCommitSnapshot(
 				mode: meta[1] === "100755" ? 0o755 : 0o644,
 			});
 		}
+		const dir = path.join(source, prefix);
+		if (!existsSync(dir))
+			throw new Error("The pinned commit has no relay directory.");
 		return {
-			dir: source,
+			dir,
 			close: () => rm(root, { recursive: true, force: true }),
 		};
 	} catch (error) {

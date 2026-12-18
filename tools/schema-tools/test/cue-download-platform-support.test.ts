@@ -10,7 +10,7 @@ describe("hosts the download supports", () => {
 	] as const) {
 		it(`accepts ${platform}`, () => {
 			expect(cueArchiveName(platform, "x64")).toBe(
-				`cue_v0.14.0_${expected}_amd64.${platform === "win32" ? "zip" : "tar.gz"}`,
+				`cue_v0.18.0_${expected}_amd64.${platform === "win32" ? "zip" : "tar.gz"}`,
 			);
 		});
 	}
@@ -21,7 +21,7 @@ describe("hosts the download supports", () => {
 	] as const) {
 		it(`accepts ${arch}`, () => {
 			expect(cueArchiveName("linux", arch)).toBe(
-				`cue_v0.14.0_linux_${expected}.tar.gz`,
+				`cue_v0.18.0_linux_${expected}.tar.gz`,
 			);
 		});
 	}

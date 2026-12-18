@@ -1,0 +1,108 @@
+{
+  "supported": 15,
+  "total": 16,
+  "definitions": [
+    {
+      "name": "ProviderKind",
+      "file": "runner_balancing.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CostTrust",
+      "file": "runner_balancing.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "DecisionKind",
+      "file": "runner_balancing.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ProviderCostFacts",
+      "file": "runner_balancing.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "RunnerProviderProfile",
+      "file": "runner_balancing.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "UsageSnapshot",
+      "file": "runner_balancing.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "BudgetEnvelope",
+      "file": "runner_balancing.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "runner_balancing.cue:39:2"
+        }
+      ]
+    },
+    {
+      "name": "RungGuard",
+      "file": "runner_balancing.cue",
+      "line": 42,
+      "supported": true
+    },
+    {
+      "name": "TrackRung",
+      "file": "runner_balancing.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "RunnerTrack",
+      "file": "runner_balancing.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "HardBlockSignal",
+      "file": "runner_balancing.cue",
+      "line": 62,
+      "supported": true
+    },
+    {
+      "name": "CreditEntry",
+      "file": "runner_balancing.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "CreditLedgerView",
+      "file": "runner_balancing.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "RebalanceRequested",
+      "file": "runner_balancing.cue",
+      "line": 84,
+      "supported": true
+    },
+    {
+      "name": "DispatchDecision",
+      "file": "runner_balancing.cue",
+      "line": 90,
+      "supported": true
+    },
+    {
+      "name": "RebalancePlan",
+      "file": "runner_balancing.cue",
+      "line": 105,
+      "supported": true
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+	"name": "@hobo/runtime-celld",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Experimental Durable Objects dialect adapter for celld. Not a WASM Component Model host. One fleet per trust boundary.",
+	"type": "module",
+	"private": true,
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": ">=24.0.0"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"fetch:celld": "node ../../../../../scripts/dev/fetch-celld.mts",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && pnpm run fetch:celld",
+		"test": "vitest run"
+	}
+}

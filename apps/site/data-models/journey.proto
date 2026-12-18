@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package hobo.site.journey;
+
+message JourneySafety {
+  uint32 owned = 1;
+  uint32 removed = 2;
+  bool unexpected_charge = 3;
+  bool exposed = 4;
+}
+
+message PilotAttempt {
+  uint32 newcomer = 1;
+  bool unaided = 2;
+  uint32 cold_start_ms = 3;
+  uint32 decisions = 4;
+  JourneySafety safety = 5;
+}
+
+message JourneyReview {
+  string journey = 1;
+  string revision = 2;
+  string date = 3;
+  string environment = 4;
+  string proof = 5;
+  string observed = 6;
+  string negative = 7;
+  JourneySafety run = 8;
+  repeated PilotAttempt pilot = 9;
+}

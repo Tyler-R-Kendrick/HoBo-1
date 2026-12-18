@@ -78,7 +78,7 @@ export function runtimeReachReader(
 ): (facts: ModuleFacts, file: string) => RuntimeReaches {
 	const forms = new Map<string, Form[]>();
 	const add = (form: Form) => {
-		const first = form.parts[0]!;
+		const [first = ""] = form.parts;
 		forms.set(first, [...(forms.get(first) ?? []), form]);
 	};
 	const groups = new Map<string, boolean>();

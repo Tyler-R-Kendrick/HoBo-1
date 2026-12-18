@@ -1,0 +1,37 @@
+{
+	"name": "@hobo/manifest-matrix",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo capability matrix: the derived Bindle primitive x runtime coverage view, generated from registered Resource Definitions, packs, bridges, substrates, sponsor fallbacks and trust evidence — never a hand-curated table.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/manifest-trust": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/control-plane": "workspace:*",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+	}
+}

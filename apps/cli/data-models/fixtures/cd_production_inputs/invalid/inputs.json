@@ -1,0 +1,37 @@
+{
+	"v": 1,
+	"tenant": "local",
+	"residency": "west",
+	"copyAllowed": false,
+	"mode": "mirror",
+	"trustedRootJson": "{}",
+	"repository": "https://github.com/owner/app",
+	"workflow": ".github/workflows/publish.yml",
+	"ref": "refs/tags/v1",
+	"builderId": "https://github.com/actions/runner/github-hosted",
+	"maxAgeMs": 300000,
+	"candidates": [
+		{
+			"source": "published",
+			"destination": "stage",
+			"releaseJson": "{}",
+			"runId": "run-12",
+			"attempt": 2,
+			"declarationPath": "declaration.json",
+			"outputs": [
+				{
+					"key": "web",
+					"path": "site.tgz",
+					"encoding": "archive",
+					"size": 1200,
+					"mediaType": "application/gzip",
+					"bundleJson": "{}",
+					"input": {
+						"kind": "https",
+						"url": "https://cdn.example.org/site.tgz"
+					}
+				}
+			]
+		}
+	]
+}

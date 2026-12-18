@@ -44,7 +44,7 @@ assertCdConformance(report); // throws CdConformanceError naming each failed ass
 ```
 
 The suites type against structural shapes (`RealizerLike`, `CampInventoryLike`
-and so on). Those shapes copy the frozen `packages/cd/core/src/ports.ts`, so any
+and so on). Those shapes copy the frozen `packages/internal/cd/core/src/ports.ts`, so any
 real `@hobo/cd-core` implementation fits them. `test/kit.test.ts` checks the
 mirrored enum values against the generated `@hobo/cd-core` enums.
 
@@ -67,7 +67,7 @@ pnpm run test:chaos                                        # repo chaos lane, in
   is missing a probe. Add the probe. Do not delete the assertion.
 - **The enum drift test fails.** `cd.proto` changed under a coordinator
   amendment. Update the `CD_*` mirrors in
-  `packages/testing/conformance/src/suites/cd-shapes.ts` to match it.
+  `packages/internal/testing/conformance/src/suites/cd-shapes.ts` to match it.
 - **The chaos lane fails at `:recovers`.** Something wedged. A fault was
   healed and the world did not converge within `recoverSteps`. Look at the
   invariant failures for the same fault first.

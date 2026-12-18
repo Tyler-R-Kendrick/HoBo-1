@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" class="art mailplane" viewBox="0 0 272 151" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<path d="M10 59H53M26 74H48M6 84H29M47 110H80" fill="none" stroke-width="3"/>
+<g transform="translate(120 108)">
+<path d="M-2-12L15 26L54-11" fill="none" stroke-width="6"/>
+<circle cx="16" cy="24" r="13" fill="var(--bg)" stroke-width="5"/>
+<circle cx="16" cy="24" r="6" fill="var(--ink)" stroke-width="0"/>
+</g>
+<path d="M65 84L43 50Q38 37 56 37Q66 37 86 67Z" fill="var(--ink)" stroke-width="5"/>
+<path d="M54 75L121 60L137 73L162 49Q187 48 210 58Q227 78 204 98Q185 115 124 104L66 88L53 87Z" fill="var(--bg)" stroke-width="5"/>
+<path d="M63 75L85 72L96 97L72 90ZM97 71L104 70L114 100L107 98ZM172 52Q188 72 172 107L204 100Q230 82 210 59Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M41 68Q50 64 85 71L89 77Q71 82 44 80Q31 77 41 68Z" fill="var(--bg)" stroke-width="4.2"/>
+<path d="M124 66Q123 44 149 47L153 66Z" fill="var(--bg)" stroke-width="4"/>
+<path d="M144 44L145 37M107 31L128 96M145 28L171 92M175 25L159 91" fill="none" stroke-width="5"/>
+<path d="M87 25Q88 17 111 16Q164 10 210 17Q217 21 214 26Q211 38 93 36Q85 34 87 25Z" fill="var(--bg)" stroke-width="5"/>
+<path d="M89 27Q173 32 215 22Q220 40 92 36Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M101 98C104 87 189 88 190 96C195 113 115 116 105 109Z" fill="var(--ink)" stroke-width="5"/>
+<g transform="translate(135 73) rotate(-5)">
+<path d="M-14-9H14V9H-14Z" fill="var(--bg)" stroke-width="3"/>
+<path d="M-12-7L0 2L12-7" fill="none" stroke-width="2.5"/>
+</g>
+<path d="M205 53L222 60L226 91L203 100Q214 74 205 53Z" fill="var(--bg)" stroke-width="5"/>
+<g class="prop">
+<path d="M226 75Q209 26 226 18Q241 16 233 74L233 77Q254 130 232 133Q220 135 226 75Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<circle cx="231" cy="74" r="9" fill="var(--bg)" stroke-width="4"/>
+<circle cx="232" cy="74" r="3" fill="var(--ink)" stroke-width="0"/>
+<path d="M246 36Q253 50 252 64M246 108L251 92" fill="none" stroke-width="3"/>
+</svg>

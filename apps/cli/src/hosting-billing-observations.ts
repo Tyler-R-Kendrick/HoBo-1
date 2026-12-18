@@ -1,7 +1,7 @@
 import {
 	parseResourceLifecycleObservation,
 	type ResourceLifecycleObservation,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 
 export type HostingBillingResource = Pick<
 	ResourceLifecycleObservation,

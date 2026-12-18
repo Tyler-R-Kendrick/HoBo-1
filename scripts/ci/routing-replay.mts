@@ -43,7 +43,9 @@ import {
 	asObject,
 	asText,
 	type JsonValue,
+	type MergeGroupPoolHealth,
 	parseJson,
+	RUNNER_ROUTING_PATH,
 	readRunnerRouting,
 } from "./runner-routing.mts";
 
@@ -361,6 +363,7 @@ type Engines = Readonly<{
 	divert?: Divert | undefined;
 	baselineDivert?: Divert | undefined;
 	ledger?: ProviderLedger | undefined;
+	mergeGroupMinHealth?: MergeGroupPoolHealth | undefined;
 }>;
 
 function lastPickupAtMs(
@@ -588,6 +591,7 @@ export async function replayMergeGroupDecisions(
 				: PRODUCTION_PREPAID,
 			runId: String(decision.runId),
 			admitOnDemand: !hostedIdle,
+			minHealth: engines.mergeGroupMinHealth,
 			batch:
 				batchJobs === undefined
 					? undefined
@@ -1552,6 +1556,9 @@ export async function main(
 			divert: divertSaturatedPrBatch,
 			baselineDivert: baseline?.divertSaturatedPrBatch,
 			ledger,
+			mergeGroupMinHealth: readRunnerRouting(
+				readFileSync(RUNNER_ROUTING_PATH, "utf8"),
+			)?.mergeGroup.minPoolHealth,
 		});
 		const out = flag(argv, "out");
 		if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);

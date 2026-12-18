@@ -1,4 +1,3 @@
-
 package agent_skills
 
 #SkillManifestEntry: {

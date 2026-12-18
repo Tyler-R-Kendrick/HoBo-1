@@ -10,10 +10,6 @@
  * - `cd-config`: the provider connections CD deploys with (the Vercel
  *   junction's references), read only.
  *
- * The API has no handler binding and the schedule has no cadence in this
- * declaration yet. The journal and config are placed on the Yards `hobo cd
- * up` makes for them (`placement.ts`); the API and tick have no deployable
- * artifact yet, so this project cannot deploy CD until they do.
  * Continuity annotations are the policy the journal's fleet runs by (fenced
  * writes, standbys, scheduled backups); independent failure domains are the
  * placement's to establish, and are reported when unverified.
@@ -22,8 +18,9 @@
  * up` makes, chosen where the deploy runs. Loaded by the Bindle loader, not
  * compiled by this package's `tsc`.
  */
-import { bindle } from "@hobo/bindles";
+
 import { postgres } from "@hobo/data-postgres";
+import { bindle } from "@hobo-labs/sdk";
 
 import { CD_CONTINUITY } from "./continuity.js";
 

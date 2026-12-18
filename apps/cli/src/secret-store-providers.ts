@@ -1,4 +1,5 @@
 import type { RegistrableProvider } from "@hobo/control-plane";
+import { featureMatcher } from "@hobo-labs/core/provider-mapping";
 
 // The owner's third-party secret stores as providers of the `secretRef` port:
 // `hobo add infisical`, `hobo add bitwarden`, `hobo add 1password`.
@@ -55,15 +56,10 @@ export function createSecretStoreProvider(
 		capabilities: [
 			{
 				port: "secretRef",
-				satisfies(request) {
-					if (request.port !== "secretRef") return { kind: "none" };
-					const missing = (request.features ?? []).filter(
-						(feature) => !SECRET_OPERATIONS.includes(feature),
-					);
-					return missing.length === 0
-						? { kind: "full" }
-						: { kind: "partial", missing };
-				},
+				satisfies: featureMatcher({
+					port: "secretRef",
+					features: SECRET_OPERATIONS,
+				}),
 				estimateCost: () => ({
 					marginalPrice: "0",
 					sku: `${id}:secret`,

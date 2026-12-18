@@ -33,16 +33,16 @@
 		"@hobo/secrets-1password": "workspace:*",
 		"@hobo/secrets-bitwarden": "workspace:*",
 		"@hobo/secrets-infisical": "workspace:*",
-		"@hobo/bindles": "workspace:*",
 		"@hobo/ci-gh-actions": "workspace:*",
-		"@hobo/commands": "workspace:*",
 		"@hobo/ui-connect": "workspace:*",
-		"@hobo/core": "workspace:*",
 		"@hobo/identity-core": "workspace:*",
-		"@hobo/data-kv": "workspace:*",
 		"undici": "7.29.0",
 		"zod": "4.3.6",
-		"@hobo/secrets-claim-adapters": "workspace:*"
+		"@hobo/secrets-claim-adapters": "workspace:*",
+		"@hobo/cli-shell": "workspace:*",
+		"@hobo-labs/core": "workspace:*",
+		"@hobo-labs/sdk": "workspace:*",
+		"@hobo-labs/platform-sdk": "workspace:*"
 	},
 	"optionalDependencies": {
 		"@bitwarden/sdk-napi": "1.0.0"
@@ -50,12 +50,17 @@
 	"devDependencies": {
 		"@types/node": "^22.15.29",
 		"fast-check": "^4.3.0",
-		"vitest": "^4.1.9"
+		"selfsigned": "^5.5.0",
+		"vitest": "^5.1.2",
+		"@hobo/commands": "workspace:*",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*"
 	},
 	"scripts": {
 		"build": "tsrs -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check .",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
 		"test": "vitest run test/"
 	}

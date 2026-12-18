@@ -1,9 +1,6 @@
 # Cucumber profile for OptimizeXP experience features (not product epic proofs).
 #
 # Paths include global + one-level project trees (site/, packages/*/).
-# Run:
-#   node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js \
-#     --config .optimizexp/cucumber.yaml
 default:
   paths:
     - ".optimizexp/features/*/*.feature"

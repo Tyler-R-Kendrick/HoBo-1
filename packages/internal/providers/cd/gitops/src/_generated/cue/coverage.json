@@ -1,0 +1,60 @@
+{
+  "supported": 9,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "HttpsUrl",
+      "file": "gitops.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "GitHost",
+      "file": "gitops.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "GitopsEngine",
+      "file": "gitops.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "K8sName",
+      "file": "gitops.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "GitRepositoryRecord",
+      "file": "gitops.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "EngineEndpointRecord",
+      "file": "gitops.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "GitopsPublisherRecord",
+      "file": "gitops.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "PublishedDocumentRecord",
+      "file": "gitops.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "PublicationRecord",
+      "file": "gitops.cue",
+      "line": 47,
+      "supported": true
+    }
+  ]
+}

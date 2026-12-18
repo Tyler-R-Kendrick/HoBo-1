@@ -1,12 +1,17 @@
+type State = {
+	readonly kind: string;
+	readonly phase: 'ready' | 'accepted' | 'uncertain' | 'failed';
+};
+type Action = string;
 export const title = 'Keep budget decisions closed after an uncertain commit';
-export const state = (v) =>
+export const state = (v: State) =>
 	({
 		ready: 'Budget change requested',
 		accepted: 'Budget change acknowledged',
 		uncertain: 'Commit uncertain, authority fenced',
 		failed: 'Commit failed without acknowledgement',
 	})[v.phase] ?? `Commit phase ${v.phase}`;
-export const step = (action, from, to) => {
+export const step = (action: Action, from: State, to: State) => {
 	if (action === 'Commit') {
 		if (from?.kind?.startsWith('throw-') || from?.kind?.startsWith('denial-')) {
 			return 'commit throws';

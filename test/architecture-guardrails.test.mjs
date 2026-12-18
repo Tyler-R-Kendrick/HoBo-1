@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import fc from "fast-check";
 import { test } from "vitest";
 
 import {
@@ -76,6 +77,81 @@ async function withFixture(callback) {
 		await rm(root, { recursive: true, force: true });
 	}
 }
+
+test("only private tool manifests without implementation skip architecture checks", async () => {
+	await withFixture(async (root) => {
+		const manifest = "tools/demo/package.json";
+		const source = "tools/demo/src/entry.ts";
+		const tool = {
+			name: "@hobo/demo",
+			license: "MIT",
+			private: true,
+			devDependencies: { demo: "1.0.0" },
+		};
+		await write(root, manifest, JSON.stringify(tool));
+		assert.deepEqual(
+			(await checkArchitectureGuardrails({ root, files: [manifest] })).problems,
+			[],
+		);
+		await write(
+			root,
+			manifest,
+			JSON.stringify({ ...tool, scripts: { build: "node entry.mjs" } }),
+		);
+		assert.ok(
+			(
+				await checkArchitectureGuardrails({ root, files: [manifest] })
+			).problems.some((problem) => problem.code === "missing-pact-contract"),
+		);
+		await write(root, manifest, JSON.stringify(tool));
+		await write(root, source, rawInputWithEventStoreSource);
+		assert.ok(
+			(
+				await checkArchitectureGuardrails({ root, files: [manifest, source] })
+			).problems.some((problem) => problem.code === "missing-pact-contract"),
+		);
+	});
+});
+
+test("architecture follow-up cannot be avoided by adding runtime behavior to a tool manifest", async () => {
+	await fc.assert(
+		fc.asyncProperty(
+			fc.constantFrom(
+				{ scripts: { build: "node entry.mjs" } },
+				{ exports: "./dist/index.js" },
+				{ bin: "./dist/index.js" },
+				{ dependencies: { runtime: "1.0.0" } },
+				{ private: false },
+			),
+			async (mutation) => {
+				await withFixture(async (root) => {
+					const manifest = "tools/demo/package.json";
+					await write(
+						root,
+						manifest,
+						JSON.stringify({
+							name: "@hobo/demo",
+							license: "MIT",
+							private: true,
+							devDependencies: { demo: "1.0.0" },
+							...mutation,
+						}),
+					);
+					const result = await checkArchitectureGuardrails({
+						root,
+						files: [manifest],
+					});
+					assert.ok(
+						result.problems.some(
+							(problem) => problem.code === "missing-pact-contract",
+						),
+					);
+				});
+			},
+		),
+		{ numRuns: 15, seed: 3794 },
+	);
+});
 
 test("architecture guard rejects implementation packages without contract and state proofs", async () => {
 	await withFixture(async (root) => {
@@ -314,16 +390,22 @@ test.each([
 		"parsed variable",
 		"export const read = (x: string) => {\n\tconst parsed = JSON.parse(x);\n\treturn parsed as Payload;\n};",
 	],
-])("architecture guard rejects raw input whose only parser evidence is a %s call", async (_name, call) => {
-	assert.deepEqual(
-		await problemCodesFor(
-			["type Payload = { readonly id: string };", unparsedJson, call, ""].join(
-				"\n",
+])(
+	"architecture guard rejects raw input whose only parser evidence is a %s call",
+	async (_name, call) => {
+		assert.deepEqual(
+			await problemCodesFor(
+				[
+					"type Payload = { readonly id: string };",
+					unparsedJson,
+					call,
+					"",
+				].join("\n"),
 			),
-		),
-		["missing-parse-derived-type"],
-	);
-});
+			["missing-parse-derived-type"],
+		);
+	},
+);
 
 test.each([
 	[
@@ -352,19 +434,22 @@ test.each([
 		"Effect Schema type",
 		"export type DemoInput = Schema.Type<typeof DemoSchema>;",
 	],
-])("architecture guard accepts raw input parsed through a locally declared %s", async (_name, declaration) => {
-	assert.deepEqual(
-		await problemCodesFor(
-			[
-				"type Payload = { readonly id: string };",
-				unparsedJson,
-				declaration,
-				"",
-			].join("\n"),
-		),
-		[],
-	);
-});
+])(
+	"architecture guard accepts raw input parsed through a locally declared %s",
+	async (_name, declaration) => {
+		assert.deepEqual(
+			await problemCodesFor(
+				[
+					"type Payload = { readonly id: string };",
+					unparsedJson,
+					declaration,
+					"",
+				].join("\n"),
+			),
+			[],
+		);
+	},
+);
 
 test("architecture guard scans code after a regex literal that contains a backtick", async () => {
 	assert.deepEqual(
@@ -449,14 +534,17 @@ test.each([
 	["non-object", "[]"],
 	["unknown check code", JSON.stringify({ "missing-tests": [] })],
 	["non-string root", JSON.stringify({ "missing-parse-derived-type": [1] })],
-])("architecture guard fails closed on a baseline with %s", async (_name, baseline) => {
-	assert.deepEqual(
-		await problemCodesFor("export const ok = true;\n", {
-			"scripts/checks/architecture-guardrails-baseline.json": baseline,
-		}),
-		["invalid-guardrail-baseline"],
-	);
-});
+])(
+	"architecture guard fails closed on a baseline with %s",
+	async (_name, baseline) => {
+		assert.deepEqual(
+			await problemCodesFor("export const ok = true;\n", {
+				"scripts/checks/architecture-guardrails-baseline.json": baseline,
+			}),
+			["invalid-guardrail-baseline"],
+		);
+	},
+);
 
 test("architecture guard ignores docs-only package edits", async () => {
 	await withFixture(async (root) => {
@@ -474,8 +562,8 @@ test("architecture guard ignores docs-only package edits", async () => {
 test("implementationPackageRoots maps production package paths", () => {
 	assert.deepEqual(
 		implementationPackageRoots([
-			"packages/core/kernel/src/index.ts",
-			"packages/runtime/local/src/index.ts",
+			"packages/internal/core/kernel/src/index.ts",
+			"packages/internal/runtime/local/src/index.ts",
 			"packages/packs/README.md",
 			"apps/cli/src/index.ts",
 			"tools/fuzz/src/index.ts",
@@ -483,8 +571,8 @@ test("implementationPackageRoots maps production package paths", () => {
 			"docs/design/index.md",
 		]),
 		[
-			"packages/core/kernel",
-			"packages/runtime/local",
+			"packages/internal/core/kernel",
+			"packages/internal/runtime/local",
 			"apps/cli",
 			"tools/fuzz",
 		],
@@ -583,7 +671,7 @@ test("architecture guard rejects nested npm/yarn/pnpm lockfiles anywhere in the 
 			root,
 			files: [
 				"packages/family/demo-contract/package-lock.json",
-				"packages/core/kernel/yarn.lock",
+				"packages/internal/core/kernel/yarn.lock",
 				"packages/family/demo-contract/pnpm-lock.yaml",
 				"pnpm-lock.yaml",
 			],
@@ -595,7 +683,7 @@ test("architecture guard rejects nested npm/yarn/pnpm lockfiles anywhere in the 
 				.map((problem) => problem.packageRoot),
 			[
 				"packages/family/demo-contract/package-lock.json",
-				"packages/core/kernel/yarn.lock",
+				"packages/internal/core/kernel/yarn.lock",
 				"packages/family/demo-contract/pnpm-lock.yaml",
 			],
 		);

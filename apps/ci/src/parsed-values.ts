@@ -62,11 +62,15 @@ export function parseHttpsOrigin(setting: string, text: string): HttpsOrigin {
 // IPv6 unspecified, loopback and IPv4-mapped forms start with ::; fc00::/7
 // is unique-local, fe80::/10 is link-local and ff00::/8 is multicast.
 const PRIVATE_HOST =
-	/^(localhost|\[(?:::|f[c-f])|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|169\.254\.)/u;
+	/^(?:(?:.+\.)?localhost|\[(?:::|f[c-f]).*|(?:127|10|0)(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}|169\.254(?:\.\d+){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d+){2})$/u;
+
+export function isPrivateHost(hostname: string): boolean {
+	return PRIVATE_HOST.test(hostname);
+}
 
 export function parsePublicOrigin(setting: string, text: string): PublicOrigin {
 	const origin = parseHttpsOrigin(setting, text);
-	if (PRIVATE_HOST.test(new URL(origin).hostname))
+	if (isPrivateHost(new URL(origin).hostname))
 		throw new SettingParseError(
 			setting,
 			"a public https origin (not loopback, private or link-local)",

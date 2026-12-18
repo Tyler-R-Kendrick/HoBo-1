@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Freight sources"
-description: "Pull discovery and webhook nudges. Assembled from the Runbook section of packages/cd/core/src/sources/README.md."
+description: "Pull discovery and webhook nudges. Assembled from the Runbook section of packages/internal/cd/core/src/sources/README.md."
 tags: [hobo, cd, runbook, sources]
 ---
 
 # HoBo.CD runbook: Freight sources
 
-Pull discovery and webhook nudges. This page is assembled from the **Runbook** section of `packages/cd/core/src/sources/README.md`,
+Pull discovery and webhook nudges. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/sources/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

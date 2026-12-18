@@ -63,7 +63,10 @@ export function parseJsonTree(raw: string): JsonValue {
 	return parsed;
 }
 
-export function jsonStringField(value: JsonValue, key: string): string | undefined {
+export function jsonStringField(
+	value: JsonValue,
+	key: string,
+): string | undefined {
 	if (!isJsonObject(value)) return undefined;
 	const field = value[key];
 	return isJsonString(field) ? field : undefined;

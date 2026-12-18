@@ -20,17 +20,17 @@ export function resolveSourceDateEpoch(): string {
 export function resolveHelloBindleRoot(): string {
 	return join(
 		REPO_ROOT,
-		"packages/runtime/componentize/test/fixtures/hello-bindle",
+		"packages/internal/runtime/componentize/test/fixtures/hello-bindle",
 	);
 }
 
 export async function buildHelloBindleComponent() {
-	const { componentizeHelloBindle } = await import(
+	const { componentizeHelloBindle, parseSourceDateEpoch } = await import(
 		"@hobo/runtime-componentize"
 	);
 	return componentizeHelloBindle({
 		sourceRoot: resolveHelloBindleRoot(),
-		sourceDateEpoch: resolveSourceDateEpoch(),
+		sourceDateEpoch: parseSourceDateEpoch(resolveSourceDateEpoch()),
 	});
 }
 

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
 	closeSync,
+	createReadStream,
+	createWriteStream,
 	existsSync,
 	linkSync,
 	lstatSync,
@@ -16,9 +18,8 @@ import {
 	writeSync,
 } from "node:fs";
 import { availableParallelism } from "node:os";
-import { pipeline } from "node:stream/promises";
 import { dirname, join, posix } from "node:path";
-import { createReadStream, createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { createGunzip, gzip } from "node:zlib";
 
@@ -776,14 +777,37 @@ function tarString(block: Buffer, start: number, length: number): string {
 
 type DirEvent = readonly ["dir" | "whiteout" | "opaque", string];
 
-async function layerDirectoryEvents(path: string): Promise<DirEvent[]> {
+const PLAIN_TAR_LAYER = "application/vnd.oci.image.layer.v1.tar";
+const GZIP_TAR_LAYER = `${PLAIN_TAR_LAYER}+gzip`;
+
+function readLayerTar(path: string, mediaType: string) {
+	if (mediaType === PLAIN_TAR_LAYER) return createReadStream(path);
+	if (!gzipLayerType(mediaType))
+		throw new UnsupportedDockerfile(`unsupported OCI layer type ${mediaType}`);
+	const file = createReadStream(path);
+	const gunzip = createGunzip();
+	file.on("error", (error) => gunzip.destroy(error));
+	return file.pipe(gunzip);
+}
+
+function gzipLayerType(mediaType: string): boolean {
+	return (
+		mediaType === GZIP_TAR_LAYER ||
+		mediaType === "application/vnd.docker.image.rootfs.diff.tar.gzip"
+	);
+}
+
+async function layerDirectoryEvents(
+	path: string,
+	mediaType: string,
+): Promise<DirEvent[]> {
 	const events: DirEvent[] = [];
 	let pending: Buffer = Buffer.alloc(0);
 	let skip = 0;
 	let paxPath: string | undefined;
 	let paxBody: Buffer | undefined;
 	let paxRemaining = 0;
-	for await (const chunk of createReadStream(path).pipe(createGunzip())) {
+	for await (const chunk of readLayerTar(path, mediaType)) {
 		pending =
 			pending.length === 0
 				? (chunk as Buffer)
@@ -838,16 +862,20 @@ async function layerDirectoryEvents(path: string): Promise<DirEvent[]> {
 	return events;
 }
 
-async function unpackLayer(blob: string, tarPath: string): Promise<void> {
+async function unpackLayer(
+	blob: string,
+	tarPath: string,
+	mediaType: string,
+): Promise<void> {
 	if (existsSync(tarPath)) return;
 	mkdirSync(dirname(tarPath), { recursive: true });
 	const partial = `${tarPath}.partial-${process.pid}`;
-	await pipeline(
-		createReadStream(blob),
-		createGunzip(),
-		createWriteStream(partial),
-	);
-	renameSync(partial, tarPath);
+	try {
+		await pipeline(readLayerTar(blob, mediaType), createWriteStream(partial));
+		renameSync(partial, tarPath);
+	} finally {
+		rmSync(partial, { force: true });
+	}
 }
 
 function paxFields(body: Buffer): Map<string, string> {
@@ -958,6 +986,7 @@ type StageLayer = Readonly<{
 	blob: string;
 	tar: string;
 	listing: StageListing;
+	mediaType: string;
 }>;
 
 function stageListingPath(dir: string, digest: string): string {
@@ -992,12 +1021,17 @@ export async function stageImage(
 		let listing: StageListing;
 		if (existsSync(path)) listing = readJson<StageListing>(path);
 		else {
-			await unpackLayer(blob, tar);
+			await unpackLayer(blob, tar, layer.mediaType);
 			listing = { entries: parseLayerTar(tar, layer.digest) };
 			writeFileSync(`${path}.tmp`, JSON.stringify(listing));
 			renameSync(`${path}.tmp`, path);
 		}
-		layers.set(layer.digest, { blob, tar, listing });
+		layers.set(layer.digest, {
+			blob,
+			tar,
+			listing,
+			mediaType: layer.mediaType,
+		});
 		for (const entry of listing.entries) tree.set(entry.path, entry);
 	}
 	return { tree: [...tree.values()], layers };
@@ -1014,18 +1048,22 @@ function applyDirEvents(dirs: Set<string>, events: readonly DirEvent[]): void {
 
 export async function baseDirectories(
 	layout: string,
-	manifest: { layers: readonly { digest: string }[] },
+	manifest: { layers: readonly Descriptor[] },
 	cache: LayerCache | undefined,
 ): Promise<Set<string>> {
 	const key = createHash("sha256")
-		.update(manifest.layers.map((layer) => layer.digest).join("\n"))
+		.update(
+			manifest.layers
+				.map((layer) => `${layer.digest} ${layer.mediaType}`)
+				.join("\n"),
+		)
 		.digest("hex");
 	const cached = cache ? join(cache.dir, `base-dirs-${key}.json`) : undefined;
 	if (cached && existsSync(cached)) return new Set(readJson<string[]>(cached));
 	const dirs = new Set<string>();
 	const perLayer = await Promise.all(
 		manifest.layers.map((layer) =>
-			layerDirectoryEvents(blobPath(layout, layer.digest)),
+			layerDirectoryEvents(blobPath(layout, layer.digest), layer.mediaType),
 		),
 	);
 	for (const events of perLayer) applyDirEvents(dirs, events);
@@ -1302,7 +1340,12 @@ export function reusedStageLayer(
 ): (BuiltLayer & { blob: string }) | undefined {
 	for (const [digest, stage] of stageLayers) {
 		const { diffId, entries: recorded } = stage.listing;
-		if (diffId === undefined || recorded.length !== entries.length) continue;
+		if (
+			!gzipLayerType(stage.mediaType) ||
+			diffId === undefined ||
+			recorded.length !== entries.length
+		)
+			continue;
 		if (
 			entries.every((entry, index) => {
 				const other = recorded[index];
@@ -1344,7 +1387,7 @@ async function buildLayer(
 			const stage =
 				entry.offset === undefined ? undefined : stageLayers.get(digest);
 			if (stage !== undefined && !stageTars.has(digest)) {
-				await unpackLayer(stage.blob, stage.tar);
+				await unpackLayer(stage.blob, stage.tar, stage.mediaType);
 				stageTars.set(digest, openSync(stage.tar, "r"));
 			}
 			for (const chunk of tarHeader(entry)) await writer.write(chunk);
@@ -1536,7 +1579,7 @@ export async function assembleOciImage(
 		layers: [
 			...base.manifest.layers,
 			{
-				mediaType: "application/vnd.oci.image.layer.v1.tar+gzip",
+				mediaType: GZIP_TAR_LAYER,
 				digest: layer.digest,
 				size: layer.size,
 			},

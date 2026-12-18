@@ -7,7 +7,10 @@ import {
 	STANDARD_CAPABILITY_PROFILES,
 } from "@hobo/manifest-profiles";
 import { afterEach, describe, expect, it } from "vitest";
-import { createOfferCommand } from "../src/offer-command.js";
+import {
+	createOfferCommand,
+	formatGuestOfferReview,
+} from "../src/offer-command.js";
 import {
 	deploymentRequestFromBindle,
 	listRecipeSummaries,
@@ -252,6 +255,28 @@ describe("published trust evidence", () => {
 	});
 });
 
+it("explains claim deadlines and release terms without assuming billed expiry", () => {
+	const deadline = 1_800_000_000_000;
+	expect(formatGuestOfferReview([])).toEqual([]);
+	const lease = {
+		leaseId: "guest",
+		yardId: "edge",
+		bootstrapClass: "guest",
+		cleanupPolicy: "retain-until-provider-expiry",
+		renewable: false,
+		claimByMs: deadline,
+	};
+	expect(formatGuestOfferReview([lease])).toEqual([
+		expect.stringMatching(
+			/edge claim deadline .*Z .* local time.*provider may retain/u,
+		),
+		expect.stringContaining("Confirm renewed terms"),
+	]);
+	expect(
+		formatGuestOfferReview([{ ...lease, cleanupPolicy: "delete" }])[0],
+	).toContain("deletes unclaimed resources");
+});
+
 describe("hobo offer", () => {
 	// SAFETY: assertion required at this I/O or test boundary.
 	const runtime = {
@@ -328,7 +353,7 @@ it("lists a project recipe installed with a native Yard and refuses a serialized
 	const authored = path.join(dir, ".hobo");
 	await mkdir(authored, { recursive: true });
 	const example = new URL(
-		"../../../packages/manifest/recipes/examples/edge-cache.mjs",
+		"../../../packages/internal/manifest/recipes/examples/edge-cache.mjs",
 		import.meta.url,
 	);
 	await writeFile(

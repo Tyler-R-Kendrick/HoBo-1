@@ -1,6 +1,15 @@
+type State = {
+	readonly attempted: boolean;
+	readonly bucketPeriod: string;
+	readonly bucketUnit: string;
+	readonly claimed: boolean;
+	readonly phase: string;
+	readonly replay: string;
+};
+type Action = 'Reserve' | 'Claim' | 'RecordZeroUnits' | 'Uncertain' | 'ChangeScope' | 'ReplayMismatch' | 'Settle' | 'ConfirmUnused' | 'Release' | 'ChangeTerminalScope' | 'Done';
 export const title = 'Keep an active entitlement claim settleable';
-const matches = (v) => v.bucketUnit === 'units' && v.bucketPeriod === 'p1';
-export const state = (v) => {
+const matches = (v: State) => v.bucketUnit === 'units' && v.bucketPeriod === 'p1';
+export const state = (v: State) => {
 	if (v.phase === 'new') return 'No reservation';
 	if (v.phase === 'settled') return 'Usage settled';
 	if (v.phase === 'released') return 'Unused reservation released';
@@ -22,7 +31,7 @@ export const state = (v) => {
 	if (v.claimed) return 'Execution claimed; hold retained';
 	return 'Hold reserved';
 };
-export const step = (action) =>
+export const step = (action: Action) =>
 	({
 		Reserve: 'reserve entitlement claim',
 		Claim: 'claim execution',

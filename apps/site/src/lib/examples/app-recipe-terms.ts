@@ -1,27 +1,16 @@
-/**
- * What a visitor takes on when they press Deploy.
- *
- * The console has always shown where an app lands. It has not shown what the
- * visitor inherits: how many ownership ceremonies the deployment leaves behind,
- * how long they have before the provider reaps it, who holds the credentials
- * until then, and who is paying. Those terms exist as data on the shipped
- * recipes, so the console reads them rather than restating them.
- *
- * The primitives an app needs are read off the app's own runtime descriptor —
- * the resources it declares and whether it serves routes — so an app that
- * grows a queue stops matching a recipe that cannot place one, without anyone
- * editing a table.
- */
-import type { ExampleCatalogEntry } from "./catalog-contract.js";
+import type { ExampleCatalogEntry, ExampleYard } from "./catalog-contract.js";
+import type { DeployPlan } from "./policy-planner.js";
 import {
 	formatDeadline,
 	type RecipeTerm,
 	recipesForPrimitives,
 	summarizeTerms,
 } from "./recipe-terms.js";
+import { isLocalWebsiteHost } from "./station-broker-client.js";
+import type { DeployedStation } from "./station-registry.js";
 
-export { formatDeadline, summarizeTerms };
 export type { RecipeTerm };
+export { formatDeadline, summarizeTerms };
 
 /**
  * The Bindle primitives an example declares.
@@ -101,4 +90,116 @@ export function termsRows(term: RecipeTerm): readonly TermsRow[] {
 				: term.requiredConsents.join(", "),
 		],
 	];
+}
+
+export const LOCAL_BROWSER_TERMS = {
+	status: "active",
+	summary: "Browser WASM · 0 claim actions · no sponsor",
+	lead: "This app runs in this tab. Reloading the page or closing the preview clears the app’s data.",
+	rows: [
+		["lifetime", "Current preview"],
+		["claim actions", "0"],
+		["sponsor", "None"],
+	],
+	expiresAt: null,
+} as const;
+
+function blockedTerms(status: "expired" | "unavailable") {
+	return {
+		status,
+		summary:
+			status === "expired" ? "Station expired" : "Station terms unavailable",
+		lead: "Deploy fresh stations in Pool, then review the terms again.",
+		rows: [],
+		expiresAt: null,
+	} as const;
+}
+
+export function stationClaim(station: DeployedStation, now: number) {
+	if (station.targetId === "browser-wasm") return null;
+	if (
+		!station.claimUrl &&
+		!station.expiresAt &&
+		(station.targetId === "webernetes" || station.targetId === "lakebed")
+	) {
+		const endpoint = URL.parse(station.endpointUrl ?? "");
+		if (
+			endpoint &&
+			(endpoint.protocol === "http:" || endpoint.protocol === "https:") &&
+			isLocalWebsiteHost(endpoint.hostname) &&
+			endpoint.pathname === `/stations/${encodeURIComponent(station.id)}`
+		)
+			return null;
+	}
+	const expiresAt = Date.parse(station.expiresAt ?? "");
+	const link = URL.parse(station.claimUrl ?? "");
+	if (
+		!Number.isFinite(expiresAt) ||
+		!link ||
+		link.username ||
+		link.password ||
+		(link.protocol !== "https:" &&
+			!(link.protocol === "http:" && isLocalWebsiteHost(link.hostname)))
+	) {
+		return "unavailable";
+	}
+	if (expiresAt <= now) return "expired";
+	return { url: link.href, expiresAt };
+}
+
+export function termsForDeployment(
+	yards: readonly ExampleYard[],
+	plan: DeployPlan,
+	stations: readonly DeployedStation[],
+	now = Date.now(),
+) {
+	if (plan.provision.length === 0) return blockedTerms("unavailable");
+	const rows: TermsRow[] = [];
+	let expiresAt: number | null = null;
+	let actions = 0;
+	for (const { target } of plan.provision) {
+		const matches = (yard: ExampleYard) =>
+			yard.id === target.yardId &&
+			yard.targetId === target.id &&
+			yard.providerId === target.providerId;
+		const station = stations.find(
+			(entry) =>
+				entry.yardId === target.yardId &&
+				entry.targetId === target.id &&
+				entry.providerId === target.providerId,
+		);
+		if (!station || !yards.some(matches)) return blockedTerms("unavailable");
+		const claim = stationClaim(station, now);
+		if (claim === "unavailable" || claim === "expired")
+			return blockedTerms(claim);
+		if (!claim) {
+			if (target.id === "browser-wasm" && plan.provision.length === 1)
+				return LOCAL_BROWSER_TERMS;
+			rows.push([
+				target.providerId,
+				target.id === "browser-wasm"
+					? "Current preview"
+					: "Local bridge session",
+			]);
+			continue;
+		}
+		actions++;
+		expiresAt = Math.min(expiresAt ?? claim.expiresAt, claim.expiresAt);
+		rows.push([
+			target.providerId,
+			`Claim before ${new Date(claim.expiresAt).toUTCString()}`,
+		]);
+	}
+	const providers = plan.provision.map(({ target }) => target.providerId);
+	rows.push(["claim actions", String(actions)]);
+	return {
+		status: "active",
+		summary: `${providers.join(" + ")} · ${actions} claim ${actions === 1 ? "action" : "actions"}`,
+		lead:
+			actions > 0
+				? "The app preview runs in your browser. Claim each temporary station separately to keep it. Review any charges with its provider."
+				: "Your local bridge controls how long the station stays available.",
+		rows,
+		expiresAt,
+	} as const;
 }

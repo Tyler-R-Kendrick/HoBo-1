@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Policy delivery and posture"
-description: "Rail bindings, shadow decisions and compliance. Assembled from the Runbook section of packages/cd/core/src/posture/README.md."
+description: "Rail bindings, shadow decisions and compliance. Assembled from the Runbook section of packages/internal/cd/core/src/posture/README.md."
 tags: [hobo, cd, runbook, posture]
 ---
 
 # HoBo.CD runbook: Policy delivery and posture
 
-Rail bindings, shadow decisions and compliance. This page is assembled from the **Runbook** section of `packages/cd/core/src/posture/README.md`,
+Rail bindings, shadow decisions and compliance. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/posture/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

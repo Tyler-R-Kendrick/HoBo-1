@@ -1,5 +1,5 @@
 # OptimizeXP CLI evidence
-command: node packages/core/commands/dist/bin/hobo.js --help
+command: node packages/internal/core/commands/dist/bin/hobo.js --help
 cwd: /home/codex/.herdr/worktrees/hobo/hobo-devx
 exitCode: 0
 spawnStatus: 0

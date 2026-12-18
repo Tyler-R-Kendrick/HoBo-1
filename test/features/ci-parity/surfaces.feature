@@ -1,15 +1,8 @@
 Feature: HoBo CI surfaces
-  The CLI, MCP tools, read API, dashboard and setup aids people and agents
+  The CLI, MCP tools, read API and setup aids people and agents
   use. One scenario per gauntlet case; the case catalog is cases.json beside
   this file. A scenario tagged @pending waits for the work package that
   builds it.
-
-  @parity @S01 @t2
-  Scenario: S01 A read-only dashboard with Runners, Router, History, Performance and Signals
-    Given a relay with stored routes, machines and runs
-    When the dashboard is opened
-    Then it shows the Runners, Router, History, Performance and Signals views
-    And none of them changes anything
 
   @parity @S02 @t1
   Scenario: S02 The CLI reads well for people, has --json for agents and is safe to retry
@@ -53,9 +46,3 @@ Feature: HoBo CI surfaces
     Given a repository set up by "hobo ci init --apply all"
     When each moved job's label is restored from its "# was" comment
     Then the repository's workflows are as they were before
-
-  @parity @S10 @t2
-  Scenario: S10 A routing change is a reviewed commit, and the dashboard's edit opens a pull request
-    Given the dashboard's Router view
-    When an edit to the runner order is saved
-    Then a pull request changing ".hobo/ci.json" is opened and nothing changes until it merges

@@ -135,6 +135,27 @@ describe("hobo ci usage", () => {
 		);
 	});
 
+	it("reports a relay usage record dated past what a Date holds", async () => {
+		const relay = fakeReadApiFetch(await readApi());
+		const cli = createHoboCli({
+			commands: {
+				ci: createCiCommand({
+					env: RELAY_ENV,
+					ownerCredentials: fakeOwnerCredentials(),
+					now: () => NOW,
+					fetch: async (input, init) => {
+						const answer = await relay(input, init);
+						if (!String(input).includes("/usage")) return answer;
+						return Response.json({ ...(await answer.json()), sinceMs: 1e16 });
+					},
+					commands: [CI_USAGE_COMMAND],
+				}),
+			},
+		});
+		const result = await cli.run(["ci", "usage", "--json"], { cwd: tmpdir() });
+		expect(JSON.parse(result.stdout).code).toBe("HOBO_CI_RELAY_ERROR");
+	});
+
 	it("says the included minutes are not measured when the relay cannot read billing", async () => {
 		const result = await run([]);
 		expect(result.stdout).toContain("included   not measured");
@@ -165,6 +186,62 @@ describe("hobo ci usage", () => {
 			"repos/octo/app/actions/runs/1005/attempts/1/jobs?per_page=100",
 		);
 		expect(fromGithub.stdout).not.toContain(FAKE_INSTALLATION_TOKEN);
+	});
+
+	it("reads every page of a run attempt's jobs from GitHub", async () => {
+		const [first, ...rest] = twoWeeksOfRuns(NOW);
+		if (first === undefined) throw new Error("no fixture runs");
+		const template = first.jobs[0];
+		if (template === undefined) throw new Error("no fixture jobs");
+		const matrix = {
+			...first,
+			jobs: Array.from({ length: 150 }, (_, index) => ({
+				...template,
+				id: 900_000 + index,
+				name: `matrix ${index}`,
+			})),
+		};
+		const runs = [matrix, ...rest];
+		const insights = new InMemoryInsightStore();
+		for (const entry of runs) await insights.ingest(entry);
+		const github = fakeGithub(runs);
+		const fromGithub = await runJson(
+			["--source", "github", "--repo", HISTORY_REPOSITORY],
+			{ env: {}, github: github.fetch },
+		);
+		const fromRelay = await runJson([], { api: await readApi({ insights }) });
+		expect(fromGithub.envelope.data.report).toEqual(
+			fromRelay.envelope.data.report,
+		);
+	});
+
+	it("counts the billed minutes of every attempt of a run GitHub re-ran", async () => {
+		const fixture = twoWeeksOfRuns(NOW);
+		const second = fixture.find((entry) => entry.attempt === 2);
+		if (second === undefined) throw new Error("no re-run in the fixture");
+		const third = {
+			...second,
+			attempt: 3,
+			jobs: second.jobs.map((entry) => ({
+				...entry,
+				id: entry.id + 1_000_000,
+			})),
+		};
+		const runs = [...fixture, third];
+		const insights = new InMemoryInsightStore();
+		for (const entry of runs) await insights.ingest(entry);
+		const github = fakeGithub(runs);
+		const fromGithub = await runJson(
+			["--source", "github", "--repo", HISTORY_REPOSITORY],
+			{ env: {}, github: github.fetch },
+		);
+		const fromRelay = await runJson([], { api: await readApi({ insights }) });
+		expect(fromGithub.envelope.data.report).toEqual(
+			fromRelay.envelope.data.report,
+		);
+		expect(github.paths()).toContain(
+			`repos/octo/app/actions/runs/${second.id}/attempts/1/jobs?per_page=100`,
+		);
 	});
 
 	it("reads the included minutes from GitHub's billing API with the App installation token", async () => {

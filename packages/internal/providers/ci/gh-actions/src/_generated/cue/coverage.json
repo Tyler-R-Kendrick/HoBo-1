@@ -1,0 +1,1483 @@
+{
+  "supported": 108,
+  "total": 135,
+  "definitions": [
+    {
+      "name": "InstalledOffer",
+      "file": "ci_provider_rules.cue",
+      "line": 5,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:10:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:20:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:21:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:22:2"
+        }
+      ]
+    },
+    {
+      "name": "InstalledProvider",
+      "file": "ci_provider_rules.cue",
+      "line": 32,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:41:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:42:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:43:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:44:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:45:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:46:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:47:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:48:2"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "ci_provider_rules.cue:61:33",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:72:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:73:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:74:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:87:2",
+          "via": "#CiPolicyKubernetesScaleSet"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyAgent37Size",
+      "file": "ci_provider_rules.cue",
+      "line": 51,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "ci_provider_rules.cue:51:1"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyAgent37NetworkHostname",
+      "file": "ci_provider_rules.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "CiPolicyAgent37NetworkWildcard",
+      "file": "ci_provider_rules.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "CiPolicyAgent37NetworkName",
+      "file": "ci_provider_rules.cue",
+      "line": 56,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "ci_provider_rules.cue:56:1"
+        },
+        {
+          "construct": "array-disjunction",
+          "at": "ci_provider_rules.cue:56:1"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyAgent37Network",
+      "file": "ci_provider_rules.cue",
+      "line": 57,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "ci_provider_rules.cue:57:1"
+        },
+        {
+          "construct": "array-disjunction",
+          "at": "ci_provider_rules.cue:57:1"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyAgent37Budget",
+      "file": "ci_provider_rules.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "CiPolicyAgent37Pool",
+      "file": "ci_provider_rules.cue",
+      "line": 59,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "ci_provider_rules.cue:61:33"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:72:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:73:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:74:2"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyKubernetesScaleSet",
+      "file": "ci_provider_rules.cue",
+      "line": 82,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:87:2"
+        }
+      ]
+    },
+    {
+      "name": "CiPolicyDaggerEngine",
+      "file": "ci_provider_rules.cue",
+      "line": 89,
+      "supported": true
+    },
+    {
+      "name": "HostedRunnerProvider",
+      "file": "ci_provider_rules.cue",
+      "line": 91,
+      "supported": true
+    },
+    {
+      "name": "RunnerStepKey",
+      "file": "ci_provider_rules.cue",
+      "line": 92,
+      "supported": true
+    },
+    {
+      "name": "RunnerOrderStep",
+      "file": "ci_provider_rules.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "ci_provider_rules.cue:93:1"
+        }
+      ]
+    },
+    {
+      "name": "CiProviderRules",
+      "file": "ci_provider_rules.cue",
+      "line": 94,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:94:53"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:94:69"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:94:86"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:95:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:96:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:97:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:101:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:102:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:103:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:107:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:108:2"
+        },
+        {
+          "construct": "bottom",
+          "at": "ci_provider_rules.cue:109:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:10:2",
+          "via": "#InstalledOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:20:2",
+          "via": "#InstalledOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:21:2",
+          "via": "#InstalledOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:22:2",
+          "via": "#InstalledOffer"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:41:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:42:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:43:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:44:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:45:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:46:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:47:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:48:2",
+          "via": "#InstalledProvider"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "ci_provider_rules.cue:61:33",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:72:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:73:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:74:2",
+          "via": "#CiPolicyAgent37Pool"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "ci_provider_rules.cue:87:2",
+          "via": "#CiPolicyKubernetesScaleSet"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153",
+          "via": "#FleetReporterStatusList"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40",
+          "via": "#FleetVerdictAllowance"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33",
+          "via": "#RoutingSlip"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42",
+          "via": "#RunnerRouting"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "MachineId",
+      "file": "machine_worker.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "MachineTime",
+      "file": "machine_worker.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "StoredMachine",
+      "file": "machine_worker.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "WorkerRepository",
+      "file": "machine_worker.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "WorkerJobId",
+      "file": "machine_worker.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "WorkerDetail",
+      "file": "machine_worker.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "WorkerEvent",
+      "file": "machine_worker.cue",
+      "line": 15,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "machine_worker.cue:15:1"
+        }
+      ]
+    },
+    {
+      "name": "MachineWorkerRecord",
+      "file": "machine_worker.cue",
+      "line": 51,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "machine_worker.cue:51:1"
+        }
+      ]
+    },
+    {
+      "name": "MachineWorker",
+      "file": "machine_worker.cue",
+      "line": 52,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153",
+          "via": "#FleetReporterStatusList"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40",
+          "via": "#FleetVerdictAllowance"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33",
+          "via": "#RoutingSlip"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42",
+          "via": "#RunnerRouting"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "JitBootstrapResponse",
+      "file": "onboarding.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "OnboardingPrincipal",
+      "file": "onboarding.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "OnboardingFile",
+      "file": "onboarding.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "OnboardingPlan",
+      "file": "onboarding.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "OnboardingApplyResult",
+      "file": "onboarding.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "OnboardingOperation",
+      "file": "onboarding.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "GithubAppHookAttributes",
+      "file": "onboarding.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "GithubAppManifest",
+      "file": "onboarding.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "RunnerIntegrationAuth",
+      "file": "onboarding.cue",
+      "line": 46,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2"
+        }
+      ]
+    },
+    {
+      "name": "RunnerIntegration",
+      "file": "onboarding.cue",
+      "line": 53,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "RelayMcpLease",
+      "file": "onboarding.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpJob",
+      "file": "onboarding.cue",
+      "line": 91,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpEvent",
+      "file": "onboarding.cue",
+      "line": 102,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpLeases",
+      "file": "onboarding.cue",
+      "line": 114,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpLeaseDetail",
+      "file": "onboarding.cue",
+      "line": 115,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpJobs",
+      "file": "onboarding.cue",
+      "line": 116,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpEvents",
+      "file": "onboarding.cue",
+      "line": 117,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpEngine",
+      "file": "onboarding.cue",
+      "line": 118,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpStatus",
+      "file": "onboarding.cue",
+      "line": 119,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpQuarantinedDelivery",
+      "file": "onboarding.cue",
+      "line": 120,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpQuarantine",
+      "file": "onboarding.cue",
+      "line": 121,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpRetry",
+      "file": "onboarding.cue",
+      "line": 122,
+      "supported": true
+    },
+    {
+      "name": "MeshRepository",
+      "file": "onboarding.cue",
+      "line": 123,
+      "supported": true
+    },
+    {
+      "name": "MeshNodeId",
+      "file": "onboarding.cue",
+      "line": 124,
+      "supported": true
+    },
+    {
+      "name": "MeshPublicKey",
+      "file": "onboarding.cue",
+      "line": 125,
+      "supported": true
+    },
+    {
+      "name": "MeshLabel",
+      "file": "onboarding.cue",
+      "line": 126,
+      "supported": true
+    },
+    {
+      "name": "MeshFree",
+      "file": "onboarding.cue",
+      "line": 127,
+      "supported": true
+    },
+    {
+      "name": "MeshPlatform",
+      "file": "onboarding.cue",
+      "line": 128,
+      "supported": true
+    },
+    {
+      "name": "MeshReliabilitySamples",
+      "file": "onboarding.cue",
+      "line": 129,
+      "supported": true
+    },
+    {
+      "name": "MeshIdentityProof",
+      "file": "onboarding.cue",
+      "line": 130,
+      "supported": true
+    },
+    {
+      "name": "MeshAdvert",
+      "file": "onboarding.cue",
+      "line": 131,
+      "supported": true
+    },
+    {
+      "name": "MeshTrustedKey",
+      "file": "onboarding.cue",
+      "line": 146,
+      "supported": true
+    },
+    {
+      "name": "MeshTrustConfig",
+      "file": "onboarding.cue",
+      "line": 147,
+      "supported": true
+    },
+    {
+      "name": "MeshReliabilityRecord",
+      "file": "onboarding.cue",
+      "line": 148,
+      "supported": true
+    },
+    {
+      "name": "MeshNodeReport",
+      "file": "onboarding.cue",
+      "line": 149,
+      "supported": true
+    },
+    {
+      "name": "MeshCapacitySummary",
+      "file": "onboarding.cue",
+      "line": 169,
+      "supported": true
+    },
+    {
+      "name": "MeshNodeReports",
+      "file": "onboarding.cue",
+      "line": 170,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictReason",
+      "file": "onboarding.cue",
+      "line": 172,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictBlock",
+      "file": "onboarding.cue",
+      "line": 173,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictBlocked",
+      "file": "onboarding.cue",
+      "line": 174,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictTime",
+      "file": "onboarding.cue",
+      "line": 175,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdict",
+      "file": "onboarding.cue",
+      "line": 176,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictMode",
+      "file": "onboarding.cue",
+      "line": 177,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictReport",
+      "file": "onboarding.cue",
+      "line": 178,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterId",
+      "file": "onboarding.cue",
+      "line": 180,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictLabel",
+      "file": "onboarding.cue",
+      "line": 181,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterEnrollment",
+      "file": "onboarding.cue",
+      "line": 182,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterEnrollments",
+      "file": "onboarding.cue",
+      "line": 183,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterLabelState",
+      "file": "onboarding.cue",
+      "line": 184,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterState",
+      "file": "onboarding.cue",
+      "line": 185,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146"
+        }
+      ]
+    },
+    {
+      "name": "FleetVerdictLabelAllowance",
+      "file": "onboarding.cue",
+      "line": 186,
+      "supported": true
+    },
+    {
+      "name": "FleetVerdictAllowance",
+      "file": "onboarding.cue",
+      "line": 187,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40"
+        }
+      ]
+    },
+    {
+      "name": "FleetReporterStatus",
+      "file": "onboarding.cue",
+      "line": 188,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        }
+      ]
+    },
+    {
+      "name": "FleetVerdictAllowanceUse",
+      "file": "onboarding.cue",
+      "line": 189,
+      "supported": true
+    },
+    {
+      "name": "FleetReporterStatusList",
+      "file": "onboarding.cue",
+      "line": 190,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        }
+      ]
+    },
+    {
+      "name": "RelayMcpSetupEntry",
+      "file": "onboarding.cue",
+      "line": 191,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpSetupStatus",
+      "file": "onboarding.cue",
+      "line": 192,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpSetupResult",
+      "file": "onboarding.cue",
+      "line": 193,
+      "supported": true
+    },
+    {
+      "name": "RoutingSlipTime",
+      "file": "onboarding.cue",
+      "line": 200,
+      "supported": true
+    },
+    {
+      "name": "RunnerRoutingLabel",
+      "file": "onboarding.cue",
+      "line": 204,
+      "supported": true
+    },
+    {
+      "name": "RoutingSlipClass",
+      "file": "onboarding.cue",
+      "line": 205,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "onboarding.cue:205:1"
+        }
+      ]
+    },
+    {
+      "name": "RoutingSlipRelay",
+      "file": "onboarding.cue",
+      "line": 206,
+      "supported": true
+    },
+    {
+      "name": "RoutingSlip",
+      "file": "onboarding.cue",
+      "line": 208,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33"
+        }
+      ]
+    },
+    {
+      "name": "RunnerRoutingPool",
+      "file": "onboarding.cue",
+      "line": 219,
+      "supported": true
+    },
+    {
+      "name": "RunnerRouting",
+      "file": "onboarding.cue",
+      "line": 220,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42"
+        }
+      ]
+    },
+    {
+      "name": "RelayCacheJobKey",
+      "file": "onboarding.cue",
+      "line": 243,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheLeaseId",
+      "file": "onboarding.cue",
+      "line": 244,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheIntent",
+      "file": "onboarding.cue",
+      "line": 245,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheLease",
+      "file": "onboarding.cue",
+      "line": 246,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheAssignment",
+      "file": "onboarding.cue",
+      "line": 247,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheJob",
+      "file": "onboarding.cue",
+      "line": 248,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheInflightEntry",
+      "file": "onboarding.cue",
+      "line": 259,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheInflight",
+      "file": "onboarding.cue",
+      "line": 260,
+      "supported": true
+    },
+    {
+      "name": "RelayCachePending",
+      "file": "onboarding.cue",
+      "line": 261,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheDelivery",
+      "file": "onboarding.cue",
+      "line": 262,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheSandboxEgress",
+      "file": "onboarding.cue",
+      "line": 263,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheAccountId",
+      "file": "onboarding.cue",
+      "line": 264,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheWebhookScan",
+      "file": "onboarding.cue",
+      "line": 265,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheQueuedCursor",
+      "file": "onboarding.cue",
+      "line": 266,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheQueuedScan",
+      "file": "onboarding.cue",
+      "line": 267,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheSealed",
+      "file": "onboarding.cue",
+      "line": 270,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheOAuthState",
+      "file": "onboarding.cue",
+      "line": 273,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheOAuthSession",
+      "file": "onboarding.cue",
+      "line": 274,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheOwnerSession",
+      "file": "onboarding.cue",
+      "line": 275,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheAppState",
+      "file": "onboarding.cue",
+      "line": 276,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheVerifiedInstallations",
+      "file": "onboarding.cue",
+      "line": 277,
+      "supported": true
+    },
+    {
+      "name": "RelayCacheProxyMeter",
+      "file": "onboarding.cue",
+      "line": 278,
+      "supported": true
+    },
+    {
+      "name": "Onboarding",
+      "file": "onboarding.cue",
+      "line": 279,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153",
+          "via": "#FleetReporterStatusList"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40",
+          "via": "#FleetVerdictAllowance"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33",
+          "via": "#RoutingSlip"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42",
+          "via": "#RunnerRouting"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "RelayMcpOauthSealed",
+      "file": "relay_mcp_oauth.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthOrigin",
+      "file": "relay_mcp_oauth.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthRedirectUri",
+      "file": "relay_mcp_oauth.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthHttpsRedirect",
+      "file": "relay_mcp_oauth.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthLoopbackRedirect",
+      "file": "relay_mcp_oauth.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthPrivateUseRedirect",
+      "file": "relay_mcp_oauth.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthProtectedResource",
+      "file": "relay_mcp_oauth.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthAuthorizationServer",
+      "file": "relay_mcp_oauth.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthClientRegistration",
+      "file": "relay_mcp_oauth.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthClient",
+      "file": "relay_mcp_oauth.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthToken",
+      "file": "relay_mcp_oauth.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauthError",
+      "file": "relay_mcp_oauth.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "RelayMcpOauth",
+      "file": "relay_mcp_oauth.cue",
+      "line": 62,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153",
+          "via": "#FleetReporterStatusList"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40",
+          "via": "#FleetVerdictAllowance"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33",
+          "via": "#RoutingSlip"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42",
+          "via": "#RunnerRouting"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "RelayMcpOauthMessage",
+      "file": "relay_mcp_oauth.cue",
+      "line": 64,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "relay_mcp_oauth.cue:64:1"
+        }
+      ]
+    },
+    {
+      "name": "RelayOwnerSealed",
+      "file": "relay_owner_login.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerDeviceAuthorization",
+      "file": "relay_owner_login.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerTokenRequest",
+      "file": "relay_owner_login.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerSession",
+      "file": "relay_owner_login.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerCredentialRequest",
+      "file": "relay_owner_login.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerCredential",
+      "file": "relay_owner_login.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "RelayOwnerLoginError",
+      "file": "relay_owner_login.cue",
+      "line": 30,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "relay_owner_login.cue:30:1"
+        }
+      ]
+    },
+    {
+      "name": "RelayOwnerLogin",
+      "file": "relay_owner_login.cue",
+      "line": 37,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:185:146",
+          "via": "#FleetReporterState"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:190:153",
+          "via": "#FleetReporterStatusList"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "onboarding.cue:187:40",
+          "via": "#FleetVerdictAllowance"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:212:33",
+          "via": "#RoutingSlip"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:60:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:61:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:62:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:63:2",
+          "via": "#RunnerIntegration"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "onboarding.cue:233:42",
+          "via": "#RunnerRouting"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:50:2",
+          "via": "#RunnerIntegrationAuth"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "onboarding.cue:51:2",
+          "via": "#RunnerIntegrationAuth"
+        }
+      ]
+    },
+    {
+      "name": "RelayOwnerLoginMessage",
+      "file": "relay_owner_login.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "relay_owner_login.cue:39:1"
+        }
+      ]
+    }
+  ]
+}

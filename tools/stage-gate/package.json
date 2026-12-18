@@ -17,18 +17,21 @@
 	"publishConfig": {
 		"access": "public"
 	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
 	"devDependencies": {
 		"@hobo/runtime-componentize": "workspace:*",
 		"@types/node": "^22.19.11",
-		"vitest": "^4.1.9"
+		"vitest": "^5.1.2"
 	},
 	"scripts": {
 		"build": "tsrs -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
-		"lint": "biome check .",
-		"test": "vitest run --no-isolate --exclude test/record-cue.test.ts",
-		"test:schema": "vitest run test/record-cue.test.ts --no-isolate",
-		"test:contract:consumer": "vitest run contracts/consumer --no-isolate",
-		"test:real": "vitest run test/acceptance-real.test.ts --no-isolate"
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts --no-isolate --exclude test/record-cue.test.ts",
+		"test:schema": "vitest run --config ../../vitest.config.ts test/record-cue.test.ts --no-isolate",
+		"test:contract:consumer": "vitest run --config ../../vitest.config.ts contracts/consumer --no-isolate",
+		"test:real": "vitest run --config ../../vitest.config.ts test/acceptance-real.test.ts --no-isolate"
 	}
 }

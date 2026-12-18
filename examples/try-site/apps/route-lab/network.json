@@ -1,0 +1,180 @@
+{
+  "now": 100,
+  "maxAge": 60,
+  "budgetMicros": "400",
+  "availabilityBps": 9900,
+  "rpoMs": 100,
+  "rtoMs": 100,
+  "regions": [
+    "de",
+    "fr",
+    "nl"
+  ],
+  "limit": 1000,
+  "objective": "cost",
+  "resources": [
+    {
+      "id": "frankfurt-link",
+      "domains": [
+        "frankfurt",
+        "transit-a"
+      ],
+      "region": "de",
+      "capacity": 16,
+      "latencyMs": 14,
+      "recoveryMs": 10,
+      "fixedMicros": "0",
+      "unitMicros": "1",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "frankfurt",
+      "from": "client"
+    },
+    {
+      "id": "frankfurt",
+      "domains": [
+        "frankfurt"
+      ],
+      "region": "de",
+      "capacity": 12,
+      "latencyMs": 4,
+      "queueMsPerUnit": 1,
+      "recoveryMs": 30,
+      "fixedMicros": "80",
+      "unitMicros": "0",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "checkout",
+      "from": "frankfurt"
+    },
+    {
+      "id": "paris-link",
+      "domains": [
+        "paris",
+        "transit-b"
+      ],
+      "region": "fr",
+      "capacity": 16,
+      "latencyMs": 19,
+      "recoveryMs": 10,
+      "fixedMicros": "0",
+      "unitMicros": "2",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "paris",
+      "from": "client"
+    },
+    {
+      "id": "paris",
+      "domains": [
+        "paris"
+      ],
+      "region": "fr",
+      "capacity": 12,
+      "latencyMs": 4,
+      "queueMsPerUnit": 1,
+      "recoveryMs": 30,
+      "fixedMicros": "45",
+      "unitMicros": "0",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "checkout",
+      "from": "paris"
+    },
+    {
+      "id": "amsterdam-link",
+      "domains": [
+        "amsterdam",
+        "transit-a"
+      ],
+      "region": "nl",
+      "capacity": 16,
+      "latencyMs": 6,
+      "recoveryMs": 10,
+      "fixedMicros": "0",
+      "unitMicros": "4",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "amsterdam",
+      "from": "client"
+    },
+    {
+      "id": "amsterdam",
+      "domains": [
+        "amsterdam"
+      ],
+      "region": "nl",
+      "capacity": 12,
+      "latencyMs": 4,
+      "queueMsPerUnit": 1,
+      "recoveryMs": 30,
+      "fixedMicros": "160",
+      "unitMicros": "0",
+      "observedAt": 100,
+      "healthy": true,
+      "to": "checkout",
+      "from": "amsterdam"
+    }
+  ],
+  "demands": [
+    {
+      "id": "checkout",
+      "source": "client",
+      "units": 5,
+      "maxLatencyMs": 40,
+      "paths": [
+        {
+          "id": "frankfurt",
+          "hops": [
+            "frankfurt-link",
+            "frankfurt"
+          ],
+          "voters": []
+        },
+        {
+          "id": "paris",
+          "hops": [
+            "paris-link",
+            "paris"
+          ],
+          "voters": []
+        },
+        {
+          "id": "amsterdam",
+          "hops": [
+            "amsterdam-link",
+            "amsterdam"
+          ],
+          "voters": []
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "normal",
+      "failed": [],
+      "required": true,
+      "probabilityBps": 9800,
+      "detectionMs": 10
+    },
+    {
+      "id": "transit-loss",
+      "failed": [
+        "transit-a"
+      ],
+      "required": true,
+      "probabilityBps": 150,
+      "detectionMs": 10
+    },
+    {
+      "id": "paris-loss",
+      "failed": [
+        "paris"
+      ],
+      "required": false,
+      "probabilityBps": 50,
+      "detectionMs": 10
+    }
+  ]
+}

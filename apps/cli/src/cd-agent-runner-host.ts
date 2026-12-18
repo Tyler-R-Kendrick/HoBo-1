@@ -46,7 +46,7 @@ import {
 	type ResolveOutcome,
 	ResolverError,
 	type ResourceResolver,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import {
 	isJsonNumber,
 	isJsonObject,
@@ -105,7 +105,7 @@ function refusal(code: string, message: string, remediation: string) {
 	};
 }
 
-const CONFIG_REMEDIATION = `Write the runner host's agent config as JSON {"hostId":"<device name in fleet hobo>","hostKind":"box-worker|fleet-device|developer-device","credentialRef":"owner://<NAME>","docker":{"binary":"docker"},"worker":{"database":"/var/lib/hobo-ci/worker.sqlite"} or {"directory":"<local runner state directory>"},"controller":{"mode":"container"} or {"mode":"process","releases":"<absolute directory or https:// base URL>"},"drainDeadlineMs":7200000} and name it with ${CD_RUNNER_HOST_ENV} (packages/providers/ci/gh-actions/deploy/runner-fleet/README.md).`;
+const CONFIG_REMEDIATION = `Write the runner host's agent config as JSON {"hostId":"<device name in fleet hobo>","hostKind":"box-worker|fleet-device|developer-device","credentialRef":"owner://<NAME>","docker":{"binary":"docker"},"worker":{"database":"/var/lib/hobo-ci/worker.sqlite"} or {"directory":"<local runner state directory>"},"controller":{"mode":"container"} or {"mode":"process","releases":"<absolute directory or https:// base URL>"},"drainDeadlineMs":7200000} and name it with ${CD_RUNNER_HOST_ENV} (packages/internal/providers/ci/gh-actions/deploy/runner-fleet/README.md).`;
 
 /** Parse the agent config once; every problem is listed, nothing partial is returned. */
 export function parseRunnerHostAgentConfig(
@@ -498,7 +498,7 @@ export function createRunnerHostRealizer(
 						error instanceof ResolverError ? codeOf(message) : "realize-failed",
 					message,
 					remediation:
-						"see packages/providers/ci/gh-actions/README.md, Runner-host realizer, Runbook",
+						"see packages/internal/providers/ci/gh-actions/README.md, Runner-host realizer, Runbook",
 				};
 				if (refusal.code === VERIFY_FAILED) {
 					verifyFailed.set(realize.desired.setId, refusal);

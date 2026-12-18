@@ -1,0 +1,43 @@
+{
+  "name": "@hobo/ci-ado",
+  "version": "0.0.1",
+  "description": "HoBo CI Azure Pipelines self-hosted configuration and local command execution",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "examples"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "hobo-ci-ado": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsrs -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.contracts.json",
+    "test": "vitest run",
+    "test:contracts": "vitest run contracts test/live.test.ts test/production.test.ts test/edges",
+    "test:coverage": "vitest run --coverage",
+    "project": "node dist/cli.js",
+    "pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@hobo/ci-core": "workspace:*",
+    "@hobo/core": "workspace:*",
+    "@hobo/data-node-sqlite": "workspace:*",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@hobo/ci-runner-catalog": "workspace:*",
+    "@hobo/testing-contract-harness": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
+  }
+}

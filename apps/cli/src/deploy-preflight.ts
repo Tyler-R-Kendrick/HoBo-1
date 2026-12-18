@@ -1,4 +1,4 @@
-import { must } from "@hobo/core/total-access";
+import { must } from "@hobo-labs/core/total-access";
 import { isJsonString } from "./json.js";
 // Operator preflight for the deploy path: report which REAL cloud backend the
 // current environment selects (mirroring `selectIacProvider`'s precedence) and,
@@ -75,7 +75,7 @@ export function describeDeployTarget(
 		lane: "in-memory",
 		live: false,
 		summary:
-			"No cloud credential present — `hobo up` runs the in-memory lane. Set one of the options below to deploy for real.",
+			"No cloud credential present. The cloud backend uses in-memory storage.",
 		activate: [
 			{ backend: "vercel", missing: ["VERCEL_TOKEN"] },
 			{ backend: "cloudflare", missing: cloudflareMissing },

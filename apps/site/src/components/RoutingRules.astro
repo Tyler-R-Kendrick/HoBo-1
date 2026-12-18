@@ -1,0 +1,66 @@
+---
+import Icon from "./ExampleIcon.astro";
+import "../styles/routing-rules.css";
+---
+
+<dialog id="routing-rules" data-routing aria-labelledby="rules-title">
+	<form>
+		<header>
+			<div><small data-scope></small><h2 id="rules-title">Rules &amp; budget</h2></div>
+			<button type="button" data-close aria-label="Close without saving"><Icon name="close" /></button>
+		</header>
+		<div class="routing-body">
+			<fieldset>
+				<legend>How should HoBo choose?</legend>
+				<div data-rules></div>
+			</fieldset>
+			<div class="routing-summary">
+				<fieldset>
+					<legend data-cost-label>Budget</legend>
+					<div data-cost-options>
+						<div data-amounts></div><button type="button" data-custom>Custom</button>
+						<label
+							><input
+								type="number"
+								inputmode="decimal"
+								min="0"
+								max="100"
+								required
+								name="amount"
+								aria-label="Budget in cents"
+							/>¢</label
+						>
+					</div>
+					<strong data-no-cost>Free only · 0¢</strong>
+					<p data-cost-help></p>
+					<div data-daily hidden>
+						<label
+							>Daily limit for all demos
+							<span
+								><input
+									type="number"
+									name="daily"
+									min="0"
+									max="100"
+									step="0.0001"
+									placeholder="Off"
+									inputmode="decimal"
+									aria-describedby="daily-help"
+								/> ¢</span
+							>
+						</label>
+						<p id="daily-help"></p>
+					</div>
+				</fieldset>
+				<div data-outcome role="status">
+					<Icon name="route" size={22} />
+					<p><strong data-prediction></strong><span data-explanation></span></p>
+				</div>
+			</div>
+		</div>
+		<footer>
+			<button type="button" data-close>Cancel</button>
+			<button class="btn btn-primary" type="submit">Apply rules</button>
+		</footer>
+	</form>
+</dialog>

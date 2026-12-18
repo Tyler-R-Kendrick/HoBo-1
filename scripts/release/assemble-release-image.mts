@@ -3,6 +3,7 @@ import {
 	existsSync,
 	linkSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
@@ -10,9 +11,13 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { assembleOciImage, UnsupportedDockerfile } from "./oci-assemble.mts";
+import {
+	assembleOciImage,
+	readBaseImage,
+	UnsupportedDockerfile,
+} from "./oci-assemble.mts";
 
 export function releaseOciCacheDir(
 	env: NodeJS.ProcessEnv = process.env,
@@ -62,8 +67,16 @@ export function toolchainLayout(
 	rmSync(partial, { recursive: true, force: true });
 	mkdirSync(partial, { recursive: true });
 	const saved = spawnSync(
-		"sh",
-		["-c", 'docker save "$1" | tar -xf - -C "$2"', "sh", toolchainRef, partial],
+		"bash",
+		[
+			"-o",
+			"pipefail",
+			"-c",
+			'docker save "$1" | tar -xf - -C "$2"',
+			"bash",
+			toolchainRef,
+			partial,
+		],
 		{
 			stdio: ["ignore", "inherit", "inherit"],
 		},
@@ -117,24 +130,81 @@ export async function assembleReleaseImage(
 		epoch: Number.isFinite(epoch) ? epoch : 0,
 		created: new Date().toISOString(),
 	});
+	if (!loadAssembledImage(outDir, input.candidateRef, image))
+		throw new Error(
+			`docker load of the assembled ${input.imageId} layout failed`,
+		);
+	return image.digest;
+}
+
+export function loadAssembledImage(
+	dir: string,
+	ref: string,
+	image: Readonly<{
+		digest: string;
+		config: string;
+		layer: { digest: string };
+	}>,
+	driverStatus = dockerText([
+		"info",
+		"--format",
+		"{{range .DriverStatus}}{{println (index . 0) (index . 1)}}{{end}}",
+	]),
+	load = loadLayout,
+): boolean {
+	const legacy =
+		driverStatus !== undefined &&
+		!driverStatus
+			.split("\n")
+			.includes("driver-type io.containerd.snapshotter.v1");
+	if (legacy && loadDockerArchive(dir, ref, image.config, load)) return true;
 	const ownBlobs = [image.digest, image.config, image.layer.digest].map(
 		(digest) => `blobs/${digest.replace(":", "/")}`,
 	);
-	if (
-		!loadLayout(
-			outDir,
-			["index.json", "oci-layout", ...ownBlobs],
-			input.candidateRef,
-			image.digest,
-		)
-	) {
-		if (!loadLayout(outDir, ["."], input.candidateRef, image.digest)) {
-			throw new Error(
-				`docker load of the assembled ${input.imageId} layout failed`,
-			);
-		}
+	return (
+		load(dir, ["index.json", "oci-layout", ...ownBlobs], ref, image.digest) ||
+		load(dir, ["."], ref, image.digest) ||
+		(!legacy && loadDockerArchive(dir, ref, image.config, load))
+	);
+}
+
+export function dockerArchiveManifest(layout: string, ref: string) {
+	const { manifest } = readBaseImage(layout);
+	const blob = (digest: string) => `blobs/${digest.replace(":", "/")}`;
+	return {
+		Config: blob(manifest.config.digest),
+		RepoTags: [ref],
+		Layers: manifest.layers.map(({ digest }) => blob(digest)),
+	};
+}
+
+function loadDockerArchive(
+	layout: string,
+	ref: string,
+	config: string,
+	load: typeof loadLayout,
+): boolean {
+	const manifest = dockerArchiveManifest(layout, ref);
+	const scratch = mkdtempSync(join(tmpdir(), "hobo-oci-docker-load-"));
+	try {
+		writeFileSync(join(scratch, "manifest.json"), JSON.stringify([manifest]));
+		return load(
+			layout,
+			[
+				"-C",
+				scratch,
+				"manifest.json",
+				"-C",
+				layout,
+				manifest.Config,
+				...new Set(manifest.Layers),
+			],
+			ref,
+			config,
+		);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
 	}
-	return image.digest;
 }
 
 function loadLayout(
@@ -144,11 +214,13 @@ function loadLayout(
 	digest: string,
 ): boolean {
 	const loaded = spawnSync(
-		"sh",
+		"bash",
 		[
+			"-o",
+			"pipefail",
 			"-c",
 			'dir="$1"; shift; tar -C "$dir" -cf - "$@" | docker load -q',
-			"sh",
+			"bash",
 			dir,
 			...members,
 		],
@@ -192,7 +264,11 @@ export function assembledLayoutFor(
 		const index = JSON.parse(readFileSync(indexPath, "utf8")) as {
 			manifests?: { digest?: string }[];
 		};
-		if (index.manifests?.[0]?.digest === id) return layout;
+		if (
+			index.manifests?.[0]?.digest === id ||
+			readBaseImage(layout).manifest.config.digest === id
+		)
+			return layout;
 	}
 	return undefined;
 }
@@ -250,7 +326,11 @@ if (process.argv[1] === import.meta.filename) {
 	try {
 		const started = performance.now();
 		const digest = await assembleReleaseImage({
-			...args,
+			imageId: args.imageId,
+			dockerfile: args.dockerfile,
+			contextDir: args.contextDir,
+			toolchainRef: args.toolchainRef,
+			candidateRef: args.candidateRef,
 			buildArgs: new Map(Object.entries(args.buildArgs)),
 			labels: new Map(Object.entries(args.labels)),
 		});

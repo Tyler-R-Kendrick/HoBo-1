@@ -17,7 +17,10 @@ a listing serves (boundary fixtured in
   escapes.
 - `loadSkillsManifest(root)` — scans a skills tree (one directory per
   skill, each with a `SKILL.md`) into a `SkillsManifest`, deterministically
-  sorted by name.
+  sorted by name. A directory with a `VERIFY.md` and no `SKILL.md` is a
+  formal verification check that the `formal-verification` skill indexes,
+  not a skill, so both the manifest and the conformance gate skip it; any
+  other directory without a `SKILL.md` is still a `missing-skill-md` issue.
 - `checkSkillsConformance(root, options?)` — the bundle gate: every skill
   directory parses, no duplicate names, entry paths exist. Every skill is held
   to the repository's own frontmatter rules by default: only Agent Skills
@@ -54,3 +57,8 @@ Registry's actors append `registry.BundleImported` facts to the event
 store; materialized views / projections (with snapshots feeding read
 stores) list installed bundles — this package supplies only the parsed
 manifest those flows consume.
+
+The portable plugin mirror check uses the same parser and HoBo-owned
+frontmatter rules as the repository skill gate. The package agent docs
+describe canonical CLI and MCP operations. The website `llms.txt` and
+`llms-full.txt` index public documentation pages.

@@ -6,35 +6,34 @@
 	"type": "module",
 	"scripts": {
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test": "vitest run",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check --no-errors-on-unmatched .",
-		"routing:demo": "pnpm -w exec turbo run build --filter=@hobo/yard-aws --filter=@hobo/yard-cloudflare --filter=@hobo/iac-alchemy --filter=@hobo/economics-backend-routing --output-logs=errors-only && node --import tsx budget-route.ts"
+		"test": "vitest run --config ../../vitest.config.ts",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"routing:demo": "pnpm -w exec turbo run build --filter=@hobo/yard-aws --filter=@hobo/yard-cloudflare --filter=@hobo/iac-alchemy --filter=@hobo/economics-backend-routing --output-logs=errors-only && node --import ../../scripts/lib/ts-loader.mts budget-route.ts"
 	},
 	"dependencies": {
-		"@alchemy.run/aws": "2.0.0-beta.87",
-		"@alchemy.run/cloudflare": "2.0.0-beta.87",
+		"@alchemy.run/aws": "2.0.0-beta.88",
+		"@alchemy.run/cloudflare": "2.0.0-beta.88",
 		"@hobo/bindles": "workspace:*",
-		"@hobo/bindles-convex": "workspace:*",
-		"@hobo/bindles-wasp": "workspace:*",
 		"@hobo/cloud-aws": "workspace:*",
 		"@hobo/cloud-browser-wasm": "workspace:*",
 		"@hobo/cloud-cloudflare": "workspace:*",
 		"@hobo/cloud-lakebed": "workspace:*",
 		"@hobo/cloud-netlify": "workspace:*",
 		"@hobo/cloud-webernetes": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*",
 		"@hobo/economics-backend-routing": "workspace:*",
 		"@hobo/iac-alchemy": "workspace:*",
 		"@hobo/runtime-core": "workspace:*",
 		"@hobo/stations": "workspace:*",
 		"@hobo/yards": "workspace:*",
-		"alchemy": "2.0.0-beta.87",
-		"effect": "4.1.4",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1",
 		"@hobo/yard-aws": "workspace:*",
 		"@hobo/yard-cloudflare": "workspace:*"
 	},
 	"devDependencies": {
 		"@types/node": "^24.13.2",
-		"ws": "8.21.0"
+		"ws": "8.23.2"
 	}
 }

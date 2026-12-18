@@ -1,0 +1,46 @@
+{
+	"name": "@hobo/cloud-netlify",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		"./traffic-routing": {
+			"types": "./dist/traffic-routing-offerings.d.ts",
+			"default": "./dist/traffic-routing-offerings.js"
+		},
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"test:deep": "vitest run --config vitest.deep.config.ts"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/claims": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/redaction": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/redaction-test-harness": "workspace:*",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"description": "HoBo Netlify CloudProvider — equivalence, temporary/agent Environment Station contract, and the direct-anonymous netlify.anonymous-static/v1 claim strategy (static hosting only)."
+}

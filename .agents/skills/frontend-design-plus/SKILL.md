@@ -16,6 +16,10 @@ This skill guides creation of distinctive, production-grade frontend interfaces 
 
 The user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.
 
+## In this repository
+
+HoBo's design system takes precedence over this skill (`AGENTS.md`, "Visual quality"). When you change a surface that already has a design (the site, the connection UI, the status page, secret capture, any dashboard or TUI), use that surface's implemented tokens, fonts and shared components. Don't pick a new direction, font or palette for it. In that case, use the guidance below only within the surface's own tokens and components: hierarchy, spacing, motion, and avoiding the anti-patterns. Choose a new aesthetic direction only for a surface that has no design yet, or when the user asks for a redesign, and put the new tokens in that surface's source. Either way, run `pnpm run design:lint` and the affected rendered-surface tests.
+
 ## Design Thinking
 
 Before coding, understand the context and commit to a BOLD aesthetic direction:
@@ -24,7 +28,7 @@ Before coding, understand the context and commit to a BOLD aesthetic direction:
 - **Constraints**: Technical requirements (framework, performance, accessibility).
 - **Differentiation**: What makes this UNFORGETTABLE? What's the one thing someone will remember?
 
-**CRITICAL**: Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work — the key is intentionality, not intensity.
+Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work — the key is intentionality, not intensity.
 
 Then implement working code (HTML/CSS/JS, React, Vue, etc.) that is:
 - Production-grade and functional
@@ -41,7 +45,7 @@ Typography instantly signals quality. Choose fonts that are beautiful, unique, a
 **NEVER use:** Inter, Roboto, Open Sans, Lato, Arial, default system fonts.
 
 **Font selection by context:**
-- **Code / Developer aesthetic**: JetBrains Mono, Fira Code, Space Grotesk
+- **Code / Developer aesthetic**: JetBrains Mono, Fira Code
 - **Editorial / Publishing**: Playfair Display, Crimson Pro, Fraunces, Newsreader
 - **Startup / Modern**: Clash Display, Satoshi, Cabinet Grotesk
 - **Technical / Corporate**: IBM Plex family, Source Sans 3
@@ -51,7 +55,7 @@ Typography instantly signals quality. Choose fonts that are beautiful, unique, a
 
 **Use extremes in weight and scale**: 100/200 weight vs 800/900 — not 400 vs 600. Size jumps of 3x+ — not 1.5x. Pick one distinctive font, use it decisively. Load from Google Fonts. State your choice before coding.
 
-NEVER converge on the same font across generations. Each design must select its own typographic identity.
+NEVER converge on the same font across generations. Each new design must select its own typographic identity; an existing surface keeps its own.
 
 ### Color & Theme
 
@@ -78,7 +82,7 @@ NEVER produce designs exhibiting these characteristics:
 - Cookie-cutter design that lacks context-specific character
 - Converging on the same choices across generations (Space Grotesk, blue-purple palettes, etc.)
 
-Interpret creatively and make unexpected choices that feel genuinely designed for the context. No design should be the same. Vary between light and dark themes, different fonts, different aesthetics.
+Interpret creatively and make unexpected choices that feel genuinely designed for the context. No new design should be the same. Vary between light and dark themes, different fonts, different aesthetics.
 
 ## Advanced Technique: Isolated Dimension Control
 
@@ -95,6 +99,4 @@ When the user requests a specific aesthetic (e.g., "solarpunk", "brutalist", "ar
 - Textures, patterns, and decorative elements that reinforce the theme
 - Motion style appropriate to the aesthetic (e.g., mechanical for industrial, organic for nature-inspired)
 
-**IMPORTANT**: Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.
-
-Remember: Codex is capable of extraordinary creative work. Don't hold back — show what can truly be created when thinking outside the box and committing fully to a distinctive vision.
+Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.

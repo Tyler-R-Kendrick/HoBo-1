@@ -1,18 +1,73 @@
 <p align="center">
-  <img src="apps/site/public/favicon.svg" width="110" alt="Bo, HoBo’s soot-sprite mascot carrying a bindle">
+  <img src="apps/site/public/parallax/bo-idle-cutout.png" width="112" alt="Bo at rest, a small ink-black traveler carrying a bindle">
 </p>
 
-# HoBo
+<h1 align="center">HoBo</h1>
 
-Run the same app on more than one host and route requests to the deployment your budget allows. When a credit runs out, HoBo can switch the upstream behind the same URL. HoBo is pre-release.
+<p align="center">
+  <a href="#quickstart">Run demo</a> ·
+  <a href="#ai-agent-workflow">Agents</a> ·
+  <a href="#hobo-ci">CI</a> ·
+  <a href="#hobo-cd">CD</a> ·
+  <a href="docs/index.md">Docs</a>
+</p>
 
-- **[HoBo](#quickstart)** maps application primitives to the infrastructure your providers offer.
-- **[HoBo CI](#hobo-ci)** runs builds on your fleet and explains when a job needs a hosted runner.
-- **[HoBo CD](#hobo-cd)** promotes a release from candidate to stable and verifies the artifact’s digest.
+**Where should the next request go when your cloud credits run out?**
+HoBo can switch to a healthy host within budget and keep the same URL.
+[Pre-release limits](docs/reference/live-provider-matrix.md)
 
 ## Quickstart
 
-Checkout has one route, `/checkout`, and two eligible deployments. A **Yard** supplies the provider’s mappings from HoBo primitives to Alchemy resources. A **Station** takes the configured Yard objects. This is the complete [checkout Station](examples/try-site/checkout.station.ts).
+**Do not run `npx hobo`.** It runs an unrelated npm package.
+Use `pnpm hobo` from the installed checkout. The [npm package guide](docs/reference/package-namespaces.md#public-npm-packages) lists the CLI, SDKs and other release packages.
+
+The demo sends three requests to `/checkout` on local AWS and Cloudflare
+emulators. You won’t need cloud credentials.
+
+Use Git, [Node.js 24 and pnpm 10.33.4](docs/development/mise.md) and a running
+Docker engine. Installation sets up Git hooks. The first run builds packages
+and downloads images. **No Docker?** Stop after installation and
+[say hello to Bo](examples/hello-bindle/README.md).
+
+```sh
+git clone --recurse-submodules https://github.com/Hobo-Labs/HoBo.git
+cd HoBo
+pnpm install --frozen-lockfile
+pnpm -C examples/try-site routing:demo
+```
+
+Look for two `ready` endpoints and one `Gateway` URL. Each `Upstream` line
+shows where the gateway sent the request. The monthly costs are test inputs.
+
+| What changed | Response to `GET /checkout` |
+| --- | --- |
+| $5 cap, $8 AWS credit | `200 Hello from AWS Lambda!` |
+| Credit expires | `200 Hello from Cloudflare Workers!` |
+| Cap drops to $2 | `503 budget-exhausted` |
+
+**That last 503 is the budget working.** The credit covered the entire
+Lambda estimate of $8. When it expires, the $3 Worker wins. With only $2
+to spend, the gateway stops the request before it reaches either service.
+
+<details>
+<summary>Watch the three requests in a terminal</summary>
+
+![One checkout URL returns a Lambda greeting, a Worker greeting, then a budget refusal](docs/assets/budget-routing.gif)
+
+</details>
+
+If a service shows `unavailable`, the gateway skips it even with credit left.
+[Check the local emulators](examples/try-site/README.md#route-checkout-by-budget)
+or [get help](SUPPORT.md). The demo closes the gateway and tears down the
+example deployments on exit. The shared `alchemy-floci` emulator can stay
+running. If no other project needs it, stop it with `docker stop alchemy-floci`.
+
+## Why HoBo exists
+
+A cloud credit can expire long before the app does. HoBo separates what
+the app needs from where it runs. The [checkout **Bindle**](examples/try-site/checkout/application.ts)
+asks for an HTTP service. Each **Yard** maps that service to a provider resource.
+The [**Station**](examples/try-site/checkout.station.ts) lists the eligible Yards.
 
 ```ts
 import { defineStation } from "@hobo/stations/yard";
@@ -24,99 +79,142 @@ export default defineStation("checkout", {
 });
 ```
 
-The [AWS configuration](examples/try-site/checkout/aws-yard.ts) imports `Yard` from `@hobo/yard-aws` and maps checkout’s HTTP primitive to Lambda. The [Cloudflare configuration](examples/try-site/checkout/cloudflare-yard.ts) uses `@hobo/yard-cloudflare` to map it to a Worker. Each supplies its Alchemy provider layer. After deployment, the Stack returns the resolved URL for each endpoint. HoBo routes to those URLs. [How Alchemy composes providers](https://alchemy.run/infrastructure-as-code/stack)
-
-Run the example from a checkout with Git, Node.js 24, pnpm 10.33.4, and Docker running. The first run builds the packages and downloads local emulator images. The example uses Alchemy’s local providers. Installation configures the repository’s Git hooks. [Toolchain setup](docs/development/mise.md) · [Alchemy local development](https://alchemy.run/environments/local-development)
-
-```sh
-git clone --recurse-submodules https://github.com/Hobo-Labs/HoBo.git
-cd HoBo
-pnpm install --frozen-lockfile
-pnpm --filter @hobo/example-try-site routing:demo
-```
-
-The gateway probes each deployment with `HEAD /checkout`. With both marked `ready`, expiring the AWS credit sends the same `GET /checkout` to Cloudflare. An `unavailable` endpoint is ineligible even when credits cover its cost. These monthly prices and credits are example inputs.
-
-| Monthly cap | AWS credit | Routing decision | HTTP response |
-| --- | --- | --- | --- |
-| $5 | $8 | AWS costs $0 net (`credits-preferred`) | `200 Hello from AWS Lambda!` |
-| $5 | $0 | Cloudflare costs $3 (`lowest-cost-within-budget`) | `200 Hello from Cloudflare Workers!` |
-| $2 | $0 | Both offers exceed the cap | `503 budget-exhausted` |
-
-These are the upstream URLs and bodies from the recording. Hostnames and ports can change between runs.
-
-```text
-Upstream https://6ue7rrlf141nj7lw.001.lambda-web.us-east-1.localhost:4566/checkout
-GET /checkout -> 200 Hello from AWS Lambda!
-Upstream http://localhost:1337/checkout
-GET /checkout -> 200 Hello from Cloudflare Workers!
-```
+**What if the Worker takes the day off?** In
+[`examples/try-site/checkout.station.ts`](examples/try-site/checkout.station.ts),
+remove `cloudflareCheckout` from the `yards` array and rerun the demo.
+The first request still reaches Lambda. The second now gets a 503, too.
+Put the Worker back to restore the original route.
 
 <details>
-<summary>Watch the same checkout URL route to both deployments</summary>
+<summary>Follow a request from the Station to the service</summary>
 
-![Terminal recording of the Station importing two Yards, showing both deployments’ URLs, both HTTP greetings and the budget refusal](docs/assets/budget-routing.gif)
+1. The [AWS Yard](examples/try-site/checkout/aws-yard.ts) maps `web` to Lambda.
+   The [Cloudflare Yard](examples/try-site/checkout/cloudflare-yard.ts) maps
+   it to a Worker. Each supplies its own Alchemy provider layer.
+2. [Deployment](examples/try-site/checkout-deployment.ts) reads each URL
+   from its Alchemy Stack’s output.
+3. The [gateway](examples/try-site/budget-route.ts) probes the resolved URLs
+   with `HEAD /checkout`. It forwards the request to the healthy endpoint the
+   [budget selector](packages/internal/economics/backend-routing/src/budget-target.ts)
+   chooses, or returns a 503 if none qualify.
 
 </details>
 
-Remove the Cloudflare Yard and rerun. AWS still serves the first request. After its credits expire, the $5 cap now returns 503.
+<details>
+<summary>Bring your own Yard</summary>
 
-To add your own Yard, use `configureYard` from `@hobo/iac-alchemy/yard` in your provider module. Export the configured object and import it into the Station. The [team Yard example](examples/try-site/test/fixtures/team-yard.ts) does this with a custom Alchemy resource. Its [routing test](examples/try-site/test/budget-route.test.ts) reads the URL from the applied Stack, verifies the service’s greeting, and checks that an over-budget request returns 503 without forwarding.
+Use `configureYard` from `@hobo/iac-alchemy/yard` to supply a mapping and
+provider layer, then import the configured Yard into the Station. The
+[team Yard](examples/try-site/test/fixtures/team-yard.ts) and its
+[integration test](examples/try-site/test/budget-route.test.ts) exercise the
+same path with a custom resource. The test checks the resolved URL, counts
+requests at the service, and verifies that the refused request never arrives.
 
-[Budget selector](packages/economics/backend-routing/src/budget-target.ts) · [Gateway source](examples/try-site/budget-route.ts) · [Deployment instructions](examples/try-site/README.md#route-checkout-by-budget)
+For a live deployment, [configure an Alchemy profile](https://alchemy.run/environments/profiles)
+with credentials for each target account. Review the
+[provider matrix](docs/reference/live-provider-matrix.md) before applying changes.
 
-## Why HoBo exists
+</details>
 
-A free credit changes what it costs to serve the next month. Switching hosts by hand can also mean changing the application, its build and the URL clients use. In HoBo, the Bindle expresses what the app needs, a Yard maps those needs to a provider, and the Station sets the eligible pool. The budget policy can change the destination while clients keep calling the same route.
+## AI agent workflow
+
+1. Read [AGENTS.md](AGENTS.md) before editing the repo. Follow the
+   [quickstart](#quickstart) through `pnpm install --frozen-lockfile`. You can skip Docker
+   for this check.
+2. Run `pnpm hobo --help` from the repo root. Look for **HoBo CLI**.
+   The workspace package is [`@hobo/cli`](apps/cli/package.json).
+   **Do not run `npx hobo`.** That npm package belongs to another project.
+3. Probe the [greeting example](examples/hello-bindle/README.md) once.
+   The command starts the local services, prints `-> 200` and exits.
+
+```sh
+pnpm hobo dev --once --cwd examples/hello-bindle
+```
+
+The [MCP server](.mcp.json) is named `hobo`.
+Keep credentials out of chat and command arguments.
+[Agent briefing](apps/site/public/llms.txt) · [Tool setup](docs/development/agent-tooling.md)
 
 ## HoBo CI
 
-HoBo CI runs portable pipelines and connects existing GitHub Actions workflows to your fleet. Its scheduler accounts for runner capacity and reserves budget before assigning work. See runner selection in this repo’s [CI Fabric workflow](.github/workflows/hobo-ci.yml).
-
-Preview the default runner order offline.
+**Which runner would take this job?** From the [installed checkout](#quickstart),
+preview the runner order offline. The first `pnpm hobo` command builds the
+CLI if needed. This preview starts no jobs.
 
 ```sh
 pnpm hobo ci route --machine self-hosted --github ubuntu-24.04
 ```
 
-With no fleet or machine capacity supplied, the preview prints `Routed to ubuntu-24.04 (github).` It also explains why it passed over each earlier choice. To route live jobs, connect the repo through HoBo’s GitHub App and configure its runners. [Connect a repository](docs/ci/setup-guide.md) · [CI commands](apps/cli/CI.md) · [Scheduler and budgets](packages/ci/core/README.md)
+Expect `Routed to ubuntu-24.04 (github).` Look under `Passed over` to see
+why. Without `--facts` the preview assumes no fleet or machine capacity.
+
+For live jobs, [connect the repository](docs/ci/setup-guide.md) first.
+The default GitHub Actions fleet label is **`runs-on: hobo`**.
+[Agent setup instructions](apps/site/public/ci/setup.md)
+
+[Runner order](packages/internal/ci/core/RUNNER-ORDER.md) · [CI commands](apps/cli/CI.md) ·
+[Budgets](packages/internal/ci/core/README.md)
 
 ## HoBo CD
 
-HoBo CD records a build artifact’s digest and provenance as **Freight**, then promotes it through a pipeline of Camps. A promotion can require approval, a change window, and a successful health check. Rollback asks the Camp to converge on its previous version. Freight can come from HoBo CI, another CI system, or a registry.
+**Which build reaches stable?** HoBo CD promotes an artifact by digest.
+The artifact and its provenance travel together as **Freight**. Promotions can require
+approval, a change window and a health check.
 
-Inspect the pipeline HoBo uses for its own container images. In the default local Station, `apply` records definitions in SQLite. Image publication requires a promotion.
+From the [installed checkout](#quickstart), inspect HoBo’s own release
+pipeline. With the default local settings, `apply` writes three definitions
+to the Station’s SQLite journal. These commands publish nothing.
 
 ```sh
 pnpm hobo deploy pipeline apply --file deploy/release/train.delivery.ts
 pnpm hobo deploy pipeline graph hobo-release-oci
 ```
 
-`stable` lists `candidate` under `fromNodes`. Candidate publishes by digest. Stable verifies that same digest at the registry. [Read the release declaration](deploy/release/train.delivery.ts) · [CD commands](apps/cli/CD.md) · [Operator runbooks](docs/runbooks/cd/index.md)
+Look for `applied 3 pipelines`, then find `candidate` under the `stable`
+node’s `fromNodes`. On promotion, candidate publishes the image and stable
+verifies the same digest at the registry.
+
+[Release declaration](deploy/release/train.delivery.ts) · [CD commands](apps/cli/CD.md) ·
+[Operator runbooks](docs/runbooks/cd/index.md)
 
 ## Repository map
 
-[Applications and CLI](apps/) · [SDKs and providers](packages/) · [Runnable examples](examples/README.md) · [Documentation](docs/index.md)
+[Apps](apps/) · [CLI](apps/cli/) · [MCP](apps/mcp/) ·
+[SDK](packages/sdk/) · [Platform SDK](packages/platform-sdk/) ·
+[Core](packages/core/) · [Engine](packages/engine/) ·
+[Internal packages](packages/internal/) ·
+[Examples](examples/README.md) ·
+[Documentation](docs/index.md)
+
+Follow an import to its source. For example, `@hobo-labs/sdk/adapters/hono`
+starts in [`packages/sdk/adapters/hono/index.ts`](packages/sdk/adapters/hono/index.ts).
+The [package map](docs/reference/package-namespaces.md) shows how the release
+build bundles the internal workspaces.
 
 <details>
-<summary>Contributing to HoBo</summary>
+<summary>Working on HoBo</summary>
 
 ### How to work in this repo
 
-Check the submodule with `pnpm pins:status`, restore it with `pnpm pins:fetch ts-autocode`, or update its pin with `pnpm pins:bump ts-autocode <ref>`. [Contributor guide](CONTRIBUTING.md)
+See [Contributing](CONTRIBUTING.md) for setup and sign-off. Check the
+submodule with `pnpm run pins:status`. Restore a missing checkout with
+`pnpm run pins:fetch ts-autocode`, then rerun `pnpm install --frozen-lockfile`.
+Use `pnpm run pins:bump ts-autocode <ref>` only to change the pin.
 
 ### CI and gates
 
-Run `pnpm run agent:check -- --staged` before opening a PR. CI Fabric verifies the merge group. [Runner operations](docs/ci/performance.md)
-
-### AI agent workflow
-
-Use the CLI or MCP tools to inspect the same event-sourced control plane. [Agent briefing](apps/site/public/llms.txt) · [Repo instructions](AGENTS.md) · [Agent tools](docs/development/agent-tooling.md)
+Run `pnpm run agent:check -- --staged` on your changes before opening a
+pull request. [CI Fabric](.github/workflows/hobo-ci.yml) checks ready pull
+requests, merge groups and pushes to `main`.
 
 ### Documentation maintenance policy
 
-When a command changes, rerun its example and update its result. [Writing guidelines](docs/index.md#writing-and-maintaining-docs)
+Follow the [writing guidelines](docs/index.md#writing-and-maintaining-docs).
+When behavior changes, update the guide and rerun the example.
 
 </details>
 
-[Get help](SUPPORT.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
+[HoBo Labs](https://github.com/Hobo-Labs) maintains HoBo with its
+[contributors](https://github.com/Hobo-Labs/HoBo/graphs/contributors).
+[Get help](SUPPORT.md) · [Report a vulnerability privately](SECURITY.md) ·
+[Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)

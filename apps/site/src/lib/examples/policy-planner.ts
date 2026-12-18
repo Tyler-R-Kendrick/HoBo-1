@@ -1,8 +1,4 @@
-export type Redundancy =
-	| "none"
-	| "active-passive"
-	| "active-active"
-	| "mirror";
+export type Redundancy = "none" | "active-passive" | "active-active" | "mirror";
 
 export type ResourceClass = "local" | "anonymous-remote" | "paid-remote";
 
@@ -120,7 +116,7 @@ export function resolveDeployPlan(
 					reason: "yard-blocked" as const,
 					detail: "target is not in this deployment's Yard allow-list",
 				}))
-			: [];
+		: [];
 	const resourcePool = new Set(policy.resourcePool);
 	const eligible: StationTarget[] = [];
 	const policySkipped: SkippedTarget[] = [];
@@ -144,15 +140,15 @@ export function resolveDeployPlan(
 		}
 		eligible.push(target);
 	}
-	const ranked = rankTargets(
-		eligible,
-		policy,
-	);
+	const ranked = rankTargets(eligible, policy);
 	const withinSpendCap: StationTarget[] = [];
 	let estimatedSpend = 0;
 	for (const target of ranked) {
 		const nextSpend = estimatedSpend + target.estimatedMonthlySpendUsd;
-		if (target.resourceClass === "paid-remote" && nextSpend > policy.monthlySpendCapUsd) {
+		if (
+			target.resourceClass === "paid-remote" &&
+			nextSpend > policy.monthlySpendCapUsd
+		) {
 			policySkipped.push({
 				target,
 				reason: "spend-cap",
@@ -164,10 +160,12 @@ export function resolveDeployPlan(
 		withinSpendCap.push(target);
 	}
 	const replicaLimit = effectiveReplicaLimit(policy);
-	const provision = withinSpendCap.slice(0, replicaLimit).map((target, index) => ({
-		target,
-		role: roleFor(policy.redundancy, index),
-	}));
+	const provision = withinSpendCap
+		.slice(0, replicaLimit)
+		.map((target, index) => ({
+			target,
+			role: roleFor(policy.redundancy, index),
+		}));
 	const skipped = [
 		...yardBlocked,
 		...policySkipped,
@@ -176,8 +174,7 @@ export function resolveDeployPlan(
 			reason: "over-replica-budget" as const,
 			detail: `over replica budget (redundancy=${policy.redundancy}, maxReplicas=${replicaLimit})`,
 		})),
-	]
-		.sort((left, right) => compareText(left.target.id, right.target.id));
+	].sort((left, right) => compareText(left.target.id, right.target.id));
 	const junction =
 		provision.length > 1
 			? {
@@ -196,12 +193,6 @@ export function resolveDeployPlan(
 	};
 }
 
-export function describeRouting(
-	plan: Pick<DeployPlan, "policy" | "provision">,
-): string {
-	return describeRoutingParts(plan.provision, plan.policy.routing);
-}
-
 function rankTargets(
 	candidates: readonly StationTarget[],
 	policy: BudgetPolicy,
@@ -214,15 +205,12 @@ function rankTargets(
 	if (policy.redundancy !== "active-passive" || !policy.preferLocal) {
 		return ranked;
 	}
-	const primary = ranked.find(
-		(target) => target.resourceClass === "local",
-	);
+	const primary = ranked.find((target) => target.resourceClass === "local");
 	if (!primary) return ranked;
 	return [
 		primary,
 		...ranked.filter(
-			(target) =>
-				target !== primary && target.resourceClass !== "local",
+			(target) => target !== primary && target.resourceClass !== "local",
 		),
 		...ranked.filter(
 			(target) => target !== primary && target.resourceClass === "local",
@@ -260,9 +248,10 @@ function describeRoutingParts(
 	provision: readonly ProvisionedTarget[],
 	routing: RoutingPolicy,
 ): string {
-	if (provision.length === 0) return `${routing} · no live yards`;
-	if (provision.length === 1) {
-		return `${routing} · single-host · ${provision[0]!.target.id}`;
+	const [only, ...rest] = provision;
+	if (!only) return `${routing} · no live yards`;
+	if (rest.length === 0) {
+		return `${routing} · single-host · ${only.target.id}`;
 	}
 	return `${routing} · ${provision
 		.map(({ target, role }) => `${role}=${target.id}`)
@@ -270,9 +259,10 @@ function describeRoutingParts(
 }
 
 function describeProvision(provision: readonly ProvisionedTarget[]): string {
-	if (provision.length === 0) return "provision 0 hosts";
-	if (provision.length === 1) {
-		const { target, role } = provision[0]!;
+	const [only, ...rest] = provision;
+	if (!only) return "provision 0 hosts";
+	if (rest.length === 0) {
+		const { target, role } = only;
 		return `provision 1 ${role} host → ${target.id}`;
 	}
 	return `provision ${provision.length} hosts → ${provision
@@ -303,7 +293,8 @@ function assertPlanInput(
 	const ids = new Set<string>();
 	const yardIds = new Set<string>();
 	for (const target of candidates) {
-		if (ids.has(target.id)) throw new TypeError(`duplicate target id: ${target.id}`);
+		if (ids.has(target.id))
+			throw new TypeError(`duplicate target id: ${target.id}`);
 		if (yardIds.has(target.yardId)) {
 			throw new TypeError(`duplicate Yard id: ${target.yardId}`);
 		}

@@ -1,14 +1,15 @@
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-const build=spawnSync('pnpm',['exec','turbo','run','build','--filter=@hobo/cli','--concurrency=2'],{stdio:'inherit'});
-if (build.error) throw build.error;
-if (build.status !== 0) process.exit(build.status ?? 1);
+import {leavePackageSuiteToWorkspaceTests} from '../../../../scripts/lib/package-suite.mts';
+import { ensureFormalBuild } from "../../../../scripts/lib/ensure-formal-build.mts";
+leavePackageSuiteToWorkspaceTests('BROKER_REQUEST_VERIFY_PACKAGE_ROOT', 'HOBO_REQUEST_VERIFY_PACKAGE_ROOT');
+ensureFormalBuild("@hobo/cli");
 const vitest=path.resolve('node_modules/vitest/vitest.mjs');
 const config=fileURLToPath(new URL('../models/vitest.config.mts',import.meta.url));
-const cases=[
-  [process.env.BROKER_REQUEST_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/economics/broker'),'test/request-estimate-presence.test.ts'],
-  [process.env.BROKER_REQUEST_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/economics/broker'),'test/local-host.test.ts'],
+const cases: [root: string, test: string][]=[
+  [process.env.BROKER_REQUEST_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/economics/broker'),'test/request-estimate-presence.test.ts'],
+  [process.env.BROKER_REQUEST_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/economics/broker'),'test/local-host.test.ts'],
   [process.env.HOBO_REQUEST_VERIFY_PACKAGE_ROOT ?? path.resolve('apps/cli'),'test/broker-command.test.ts'],
 ];
 for (const [root,test] of cases) {

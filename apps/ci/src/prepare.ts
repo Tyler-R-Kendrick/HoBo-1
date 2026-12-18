@@ -3,8 +3,7 @@ import type {
 	CommandResult,
 	PrepareInput,
 	PrepareOutcome,
-} from "@hobo/commands";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
+} from "@hobo/cli-shell";
 import { GITHUB_APP_FORM_ORIGIN } from "@hobo/secrets-claim-adapters/connect";
 import {
 	type ConnectFlow,
@@ -14,6 +13,7 @@ import {
 	resolveSettings,
 	startConnectPage,
 } from "@hobo/ui-connect";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 
 import {
 	GITHUB_APP_HOSTS,
@@ -118,6 +118,20 @@ function refused(
 		data: { command: "ci", connection: "github" },
 	};
 	return { kind: "refused", result };
+}
+
+async function githubAppOwner(
+	login: string,
+	env: Readonly<Record<string, string | undefined>>,
+	fetchImpl?: typeof fetch,
+): Promise<GithubAppOwner | undefined> {
+	const pinnedId = Number(env.HOBO_CI_GITHUB_OWNER_ID);
+	const pinnedKind = env.HOBO_CI_GITHUB_OWNER_TYPE;
+	return Number.isSafeInteger(pinnedId) &&
+		pinnedId > 0 &&
+		(pinnedKind === "User" || pinnedKind === "Organization")
+		? { kind: pinnedKind, login, id: pinnedId }
+		: lookupGithubOwner(login, fetchImpl);
 }
 
 export const OWNER_PAGE_LINE_PREFIX = "HOBO_OWNER_PAGE";
@@ -607,7 +621,7 @@ async function prepareGithubWithVault(
 			basics = resolveSettings(CI_SETTINGS, plainEnv, await ciSettings.read());
 		}
 		const login = basics.values.HOBO_CI_GITHUB_OWNER ?? "";
-		const appOwner = await lookupGithubOwner(login, deps.fetch);
+		const appOwner = await githubAppOwner(login, plainEnv, deps.fetch);
 		if (appOwner === undefined)
 			return refused(
 				"HOBO_CI_GITHUB_OWNER_UNKNOWN",
@@ -726,14 +740,7 @@ async function prepareGithubWithVault(
 				async proceed(values) {
 					const relayUrl = values.HOBO_CI_PUBLIC_URL ?? "";
 					const login = values.HOBO_CI_GITHUB_OWNER ?? "";
-					const pinnedId = Number(plainEnv.HOBO_CI_GITHUB_OWNER_ID);
-					const pinnedKind = plainEnv.HOBO_CI_GITHUB_OWNER_TYPE;
-					const appOwner: GithubAppOwner | undefined =
-						Number.isSafeInteger(pinnedId) &&
-						pinnedId > 0 &&
-						(pinnedKind === "User" || pinnedKind === "Organization")
-							? { kind: pinnedKind, login, id: pinnedId }
-							: await lookupGithubOwner(login, deps.fetch);
+					const appOwner = await githubAppOwner(login, plainEnv, deps.fetch);
 					if (appOwner === undefined)
 						return {
 							ok: false,

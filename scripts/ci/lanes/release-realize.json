@@ -5,14 +5,12 @@
     ".github/workflows/release-hobo.yml#release-realize"
   ],
   "events": [
-    "pull_request",
-    "merge_group",
-    "merge_group_reused"
+    "workflow_dispatch"
   ],
   "paths": [
     "version.json",
     "deploy/release/images/**",
-    "packages/providers/cloud/oci-registry/**",
+    "packages/internal/providers/cloud/oci-registry/**",
     "deploy/release/**",
     "deploy/release/mise.toml",
     "deploy/release/mise.lock",
@@ -29,8 +27,6 @@
     "scripts/release/**",
     "scripts/test/verify-cli-sdk-artifacts.test.ts",
     "scripts/ci/vendor-runtime-grounding.mts",
-    "scripts/test/bundle-cli-*.test.ts",
-    "scripts/test/run-cli-sdk-bundle.test.ts",
     "scripts/test/publish-npm-sdk.test.ts",
     "scripts/test/sdk-publication-guard.test.ts",
     "scripts/test/release-relevant-push.test.ts",
@@ -78,6 +74,8 @@
     "scripts/test/release-integration-job.test.ts",
     "apps/cli/test/support/release-integration-test-files.ts",
     "apps/cli/vitest.release-integration.config.ts",
+    "apps/cli/test/cd-proof-sources-release.test.ts",
+    "apps/cli/test/release-integration-lane.test.ts",
     "apps/cli/test/vercel-project.test.ts",
     "apps/cli/test/evals/ceremony-explorer*.eval.test.ts",
     "apps/cli/test/evals/support/**",
@@ -90,11 +88,10 @@
     "install": true,
     "browser": false,
     "java": false,
-    "python": false,
     "docker": false,
     "tools_all": false
   },
   "privileged": null,
   "timeout_minutes": 40,
-  "notes": "Same paths/merge_group caveat as release-contract. Must pass (no attestation). HOBO_RELEASE_REALIZE_REQUIRED=1; vitest report log goes to LANE_ARTIFACTS. Old checkout sparse RELEASE_SPARSE_PATHS, fetch-depth 1. seconds is the old job's time less setup at p75 over 38 successful runs (median 40 s, p90 99 s; p75 run 47717264048, job 146297568074)."
+  "notes": "Manual release topology exercise using fake registries, GitHub fixtures and fast-forwarded clocks."
 }

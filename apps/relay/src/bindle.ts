@@ -22,6 +22,8 @@
  * of the cache (`b.kv()` takes none) and what the relay asks of its config
  * service (`b.secret()` takes none).
  */
+
+import { redisCompatible } from "@hobo/data-kv";
 import {
 	bindle,
 	cadence,
@@ -29,8 +31,7 @@ import {
 	continuity,
 	env,
 	secret,
-} from "@hobo/bindles";
-import { redisCompatible } from "@hobo/data-kv";
+} from "@hobo-labs/sdk";
 
 /** The Bindle resource names; each is also the name the platform sees. */
 export const RELAY_RESOURCES = Object.freeze({
@@ -144,7 +145,7 @@ export const relayConfig = config({
 	HOBO_CI_CONFIG_SERVICE: env
 		.string()
 		.docs(
-			"Which config service supplies runtime config and secrets: `env` reads the environment; any other supported value requires the store binding HoBo bundles into a prebuilt production build from the owner's store session, which a production build that carries one uses unless this says `env`. The store's coordinates are never configuration.",
+			"Production requires the bundled store binding. Only local and preview runs can read the environment.",
 		),
 
 	CRON_SECRET: secret

@@ -1,0 +1,258 @@
+{
+  "supported": 28,
+  "total": 33,
+  "definitions": [
+    {
+      "name": "McpToolDecisionEffect",
+      "file": "mcp.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "McpCapabilityScope",
+      "file": "mcp.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "McpToolDeclaration",
+      "file": "mcp.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "McpToolDescriptor",
+      "file": "mcp.cue",
+      "line": 24,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "field-reference",
+          "at": "mcp.cue:26:8"
+        },
+        {
+          "construct": "interpolation",
+          "at": "mcp.cue:27:24"
+        }
+      ]
+    },
+    {
+      "name": "McpToolCallRequest",
+      "file": "mcp.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "McpToolCallResult",
+      "file": "mcp.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "McpAuthDecisionEvent",
+      "file": "mcp.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "McpToolOutputObservation",
+      "file": "mcp.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "McpQuota",
+      "file": "mcp.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "McpRateLimitPolicy",
+      "file": "mcp.cue",
+      "line": 72,
+      "supported": true
+    },
+    {
+      "name": "McpRateLimitDecision",
+      "file": "mcp.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "McpToolCallThrottledEvent",
+      "file": "mcp.cue",
+      "line": 88,
+      "supported": true
+    },
+    {
+      "name": "ObservationRow",
+      "file": "observation_page.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ObservationBatch",
+      "file": "observation_page.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "ObservationCursor",
+      "file": "observation_page.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "ObservationQuery",
+      "file": "observation_page.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "ObservationSource",
+      "file": "observation_page.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "ObservationPage",
+      "file": "observation_page.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "Name",
+      "file": "secret_capture.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Target",
+      "file": "secret_capture.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Channel",
+      "file": "secret_capture.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "State",
+      "file": "secret_capture.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "Ticket",
+      "file": "secret_capture.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "Time",
+      "file": "secret_capture.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "B64u",
+      "file": "secret_capture.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "SecretCaptureSpec",
+      "file": "secret_capture.cue",
+      "line": 17,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "secret_capture.cue:23:18"
+        }
+      ]
+    },
+    {
+      "name": "SecretCaptureKey",
+      "file": "secret_capture.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "SecretCaptureTicket",
+      "file": "secret_capture.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:51:2"
+        }
+      ]
+    },
+    {
+      "name": "SecretCaptureSealed",
+      "file": "secret_capture.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "SecretCaptureReceipt",
+      "file": "secret_capture.cue",
+      "line": 61,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:66:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:67:2"
+        }
+      ]
+    },
+    {
+      "name": "SecretCaptureRefusal",
+      "file": "secret_capture.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "SecretCaptureEvent",
+      "file": "secret_capture.cue",
+      "line": 77,
+      "supported": true
+    },
+    {
+      "name": "SecretCapture",
+      "file": "secret_capture.cue",
+      "line": 91,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:66:2",
+          "via": "#SecretCaptureReceipt"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:67:2",
+          "via": "#SecretCaptureReceipt"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "secret_capture.cue:23:18",
+          "via": "#SecretCaptureSpec"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "secret_capture.cue:51:2",
+          "via": "#SecretCaptureTicket"
+        }
+      ]
+    }
+  ]
+}

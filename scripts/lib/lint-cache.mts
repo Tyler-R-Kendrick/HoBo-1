@@ -15,8 +15,9 @@ export interface LintEngine {
 	readonly name: string;
 	readonly fingerprintFiles: readonly string[];
 	readonly selects: (file: string) => boolean;
-	readonly bypassCache: boolean;
+	readonly crossFile: boolean;
 	readonly shards: number;
+	readonly batchSize?: number;
 	readonly command: (files: readonly string[]) => readonly string[];
 	readonly findingsByFile: (output: string) => ReadonlyMap<string, string>;
 	readonly completed: (status: number, output: string) => boolean;
@@ -69,10 +70,12 @@ export async function workingTreeContentIds(
 	const [staged, status] = await Promise.all([
 		git(root, ["ls-files", "-s", "-z"]),
 		git(root, [
+			"-c",
+			"core.untrackedCache=true",
 			"status",
 			"--porcelain=v1",
 			"-z",
-			"--untracked-files=all",
+			"--untracked-files=normal",
 			"--no-renames",
 			"--ignore-submodules=all",
 		]),
@@ -85,17 +88,31 @@ export async function workingTreeContentIds(
 		}
 	}
 	const rehash: string[] = [];
+	const untrackedDirs: string[] = [];
 	for (const entry of status.split("\0")) {
 		if (entry.length < 4) continue;
 		const index = entry[0];
 		const tree = entry[1];
 		const file = entry.slice(3);
-		if (index === "D" || tree === "D") {
+		if (index === "?" && file.endsWith("/")) {
+			untrackedDirs.push(file);
+		} else if (index === "D" || tree === "D") {
 			ids.delete(file);
 		} else if (tree !== " ") {
 			ids.delete(file);
 			rehash.push(file);
 		}
+	}
+	if (untrackedDirs.length > 0) {
+		const listed = await git(root, [
+			"ls-files",
+			"-o",
+			"--exclude-standard",
+			"-z",
+			"--",
+			...untrackedDirs,
+		]);
+		rehash.push(...listed.split("\0").filter(Boolean));
 	}
 	const present = rehash.filter((file) => {
 		try {
@@ -158,6 +175,34 @@ function readCache(
 	return entries;
 }
 
+export function cacheMatches(
+	cacheDir: string,
+	engine: LintEngine,
+	fingerprint: string,
+): boolean {
+	const file = cachePath(cacheDir, engine);
+	if (!existsSync(file)) return false;
+	const text = readFileSync(file, "utf8");
+	const end = text.indexOf("\n");
+	return (end === -1 ? text : text.slice(0, end)) === fingerprint;
+}
+
+export function seedCache(
+	cacheDir: string,
+	engine: LintEngine,
+	fingerprint: string,
+	seed: string,
+): boolean {
+	const end = seed.indexOf("\n");
+	if ((end === -1 ? seed : seed.slice(0, end)) !== fingerprint) return false;
+	mkdirSync(cacheDir, { recursive: true });
+	const file = cachePath(cacheDir, engine);
+	const temporary = `${file}.${process.pid}.tmp`;
+	writeFileSync(temporary, seed);
+	renameSync(temporary, file);
+	return true;
+}
+
 function writeCache(
 	cacheDir: string,
 	engine: LintEngine,
@@ -179,7 +224,8 @@ function writeCache(
 
 function shard<T>(items: readonly T[], count: number): T[][] {
 	const buckets: T[][] = Array.from({ length: count }, () => []);
-	items.forEach((item, index) => buckets[index % count]?.push(item));
+	for (const [index, item] of items.entries())
+		buckets[index % count]?.push(item);
 	return buckets.filter((bucket) => bucket.length > 0);
 }
 
@@ -216,6 +262,32 @@ function run(root: string, argv: readonly string[]): Promise<Spawned> {
 }
 
 const MAX_FILES_PER_INVOCATION = 2000;
+const RETAINED_PER_SELECTED = 3;
+const RETAINED_MINIMUM = 1000;
+
+export function defaultLintCacheDir(root: string): string {
+	const dotGit = path.join(root, ".git");
+	let gitDir: string | undefined;
+	try {
+		if (statSync(dotGit).isDirectory()) {
+			gitDir = dotGit;
+		} else {
+			const pointer = /^gitdir:\s*(.+)$/mu.exec(readFileSync(dotGit, "utf8"));
+			if (pointer?.[1] !== undefined) {
+				const worktreeDir = path.resolve(root, pointer[1].trim());
+				const common = path.join(worktreeDir, "commondir");
+				gitDir = existsSync(common)
+					? path.resolve(worktreeDir, readFileSync(common, "utf8").trim())
+					: worktreeDir;
+			}
+		}
+	} catch {
+		gitDir = undefined;
+	}
+	return gitDir === undefined
+		? path.join(root, "node_modules", ".cache", "hobo-lint")
+		: path.join(gitDir, "hobo-lint");
+}
 
 export interface EngineInputs {
 	readonly root: string;
@@ -231,15 +303,22 @@ export async function runEngine(
 ): Promise<EngineRun> {
 	const { root, cacheDir } = inputs;
 	const selected = inputs.candidates.filter(engine.selects);
-	const useCache = cacheDir !== undefined && !engine.bypassCache;
+	const useCache = cacheDir !== undefined;
 	const fingerprint = useCache ? engineFingerprint(root, engine) : "";
-	const cached = useCache
-		? readCache(cacheDir, engine, fingerprint)
-		: new Map<string, string>();
 	const keyOf = (file: string) => {
 		const id = inputs.contentIds.get(file);
 		return id === undefined ? undefined : `${file}\t${id}`;
 	};
+	const selection = useCache
+		? selectionDigest(fingerprint, selected, keyOf)
+		: "";
+	const replayed = useCache
+		? readVerdict(cacheDir, engine, selection)
+		: undefined;
+	if (replayed !== undefined) return replayed;
+	const cached = useCache
+		? readCache(cacheDir, engine, fingerprint)
+		: new Map<string, string>();
 	const misses = selected.filter((file) => {
 		const key = keyOf(file);
 		return key === undefined || !cached.has(key);
@@ -249,17 +328,24 @@ export async function runEngine(
 		engine.shards,
 		Math.ceil(misses.length / MAX_FILES_PER_INVOCATION),
 	);
-	const results =
-		misses.length === 0
-			? []
-			: await Promise.all(
-					shard(misses, Math.min(shardCount, misses.length)).map(
-						async (files) => ({
+	const results = (
+		await Promise.all(
+			shard(misses, Math.max(1, Math.min(shardCount, misses.length))).map(
+				async (group) => {
+					const size = engine.batchSize ?? group.length;
+					const batches = [];
+					for (let start = 0; start < group.length; start += size) {
+						const files = group.slice(start, start + size);
+						batches.push({
 							files,
 							result: await run(root, engine.command(files)),
-						}),
-					),
-				);
+						});
+					}
+					return batches;
+				},
+			),
+		)
+	).flat();
 	const fresh = new Map<string, string>();
 	const trusted = new Set<string>();
 	let unexplained = "";
@@ -274,7 +360,7 @@ export async function runEngine(
 	}
 
 	const findings = new Map<string, string>();
-	const next = inputs.prune ? new Map<string, string>() : new Map(cached);
+	const next = new Map<string, string>();
 	for (const file of selected) {
 		const key = keyOf(file);
 		const text =
@@ -286,9 +372,18 @@ export async function runEngine(
 			next.set(key, text);
 		}
 	}
-	if (useCache) writeCache(cacheDir, engine, fingerprint, next);
+	const limit = inputs.prune
+		? Math.max(RETAINED_PER_SELECTED * selected.length, RETAINED_MINIMUM)
+		: Number.POSITIVE_INFINITY;
+	for (const [key, text] of cached) {
+		if (next.size >= limit) break;
+		if (!next.has(key)) next.set(key, text);
+	}
+	if (useCache && (misses.length > 0 || next.size !== cached.size)) {
+		writeCache(cacheDir, engine, fingerprint, next);
+	}
 
-	return {
+	const result: EngineRun = {
 		engine: engine.name,
 		selected: selected.length,
 		linted: misses.length,
@@ -297,6 +392,69 @@ export async function runEngine(
 		unexplained,
 		output: unexplained + [...findings.values()].join(""),
 	};
+	if (useCache && unexplained === "") {
+		writeVerdict(cacheDir, engine, selection, result);
+	}
+	return result;
+}
+
+function selectionDigest(
+	fingerprint: string,
+	selected: readonly string[],
+	keyOf: (file: string) => string | undefined,
+): string {
+	const hash = createHash("sha256").update(`${fingerprint}\0`);
+	for (const file of selected) hash.update(`${keyOf(file) ?? file}\0`);
+	return hash.digest("hex");
+}
+
+function verdictPath(cacheDir: string, engine: LintEngine): string {
+	return path.join(cacheDir, `${engine.name}.verdict`);
+}
+
+function readVerdict(
+	cacheDir: string,
+	engine: LintEngine,
+	selection: string,
+): EngineRun | undefined {
+	const file = verdictPath(cacheDir, engine);
+	if (!existsSync(file)) return undefined;
+	const text = readFileSync(file, "utf8");
+	const [digest, count, flagged, ...output] = text.split("\n");
+	if (digest !== selection || count === undefined || flagged === undefined) {
+		return undefined;
+	}
+	const files = flagged.split("\t").filter(Boolean);
+	return {
+		engine: engine.name,
+		selected: Number(count),
+		linted: 0,
+		flagged: files,
+		failed: files.length > 0,
+		unexplained: "",
+		output: output.join("\n"),
+	};
+}
+
+function writeVerdict(
+	cacheDir: string,
+	engine: LintEngine,
+	selection: string,
+	result: EngineRun,
+): void {
+	mkdirSync(cacheDir, { recursive: true });
+	const file = verdictPath(cacheDir, engine);
+	const temporary = `${file}.${process.pid}.tmp`;
+	writeFileSync(
+		temporary,
+		[
+			selection,
+			String(result.selected),
+			result.flagged.join("\t"),
+			result.output,
+		].join("\n"),
+	);
+	renameSync(temporary, file);
 }
 
 export function defaultShards(): number {

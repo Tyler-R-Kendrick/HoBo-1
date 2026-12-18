@@ -256,19 +256,20 @@ describe("defaultComponentHostFromBroker", () => {
 		expect(defaultComponentHostFromBroker(dir)).toBe("wasm");
 	});
 
-	it.each([
-		"isolated-wasm",
-		"frobnicate",
-		null,
-	])("refuses invalid saved host %s", (preferredComponentHost) => {
-		const dir = home();
-		const saved = saveEmbeddedBrokerState(state(), dir);
-		writeFileSync(
-			saved,
-			JSON.stringify({ ...state(), preferredComponentHost }),
-		);
-		expect(() => defaultComponentHostFromBroker(dir)).toThrow(/componentHost/);
-	});
+	it.each(["isolated-wasm", "frobnicate", null])(
+		"refuses invalid saved host %s",
+		(preferredComponentHost) => {
+			const dir = home();
+			const saved = saveEmbeddedBrokerState(state(), dir);
+			writeFileSync(
+				saved,
+				JSON.stringify({ ...state(), preferredComponentHost }),
+			);
+			expect(() => defaultComponentHostFromBroker(dir)).toThrow(
+				/componentHost/,
+			);
+		},
+	);
 
 	it("falls back to the default host when no state exists at all", () => {
 		expect(["local", "wasm", "oci", "cloud-native"]).toContain(

@@ -75,12 +75,22 @@ const page = extract((state: { document: Document; window: Window }) => {
 		.filter((value) => value !== "");
 	const done = document.getElementById("capture-done");
 	const submit = document.getElementById("capture-submit");
+	const shown: string[] = [];
+	if (document.body !== null) {
+		const walker = document.createTreeWalker(
+			document.body,
+			NodeFilter.SHOW_TEXT,
+		);
+		for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+			if (node.parentElement?.checkVisibility())
+				shown.push(node.textContent ?? "");
+	}
 	return {
 		// The capture page is loaded (the browser starts on about:blank).
 		onPage: document.getElementById("capture-form") !== null,
 		search: state.window.location.search,
 		lineType: line?.getAttribute("type") ?? "",
-		text: document.body?.innerText ?? "",
+		text: shown.join("\n"),
 		typed,
 		done: done !== null && !done.hidden,
 		formShown: document.getElementById("capture-form")?.hidden === false,

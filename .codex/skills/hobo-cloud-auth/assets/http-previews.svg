@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="330" viewBox="0 0 840 330" role="img" aria-labelledby="title desc">
+ <title id="title">Enable the private sign-in callback</title>
+ <desc id="desc">In Edit Environment select HTTP Previews. Add the indicated port. Keep existing ports and choose Apply to this chat.</desc>
+ <rect width="840" height="330" rx="20" fill="#f4f7fb"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#172b40">
+  <text x="32" y="43" font-size="24" font-weight="bold">Allow the browser to return to Codex</text>
+  <text x="32" y="74" font-size="16" fill="#40566b">Private HTTPS preview · Illustrated guide</text>
+  <rect x="30" y="97" width="780" height="202" rx="14" fill="#fff" stroke="#cfdae5"/>
+  <path d="M295 97v202 M550 97v202" stroke="#d7e0ea"/>
+  <g fill="#104b74"><circle cx="65" cy="133" r="17"/><circle cx="329" cy="133" r="17"/><circle cx="584" cy="133" r="17"/></g>
+  <g fill="#fff" font-size="16" font-weight="bold" text-anchor="middle"><text x="65" y="139">1</text><text x="329" y="139">2</text><text x="584" y="139">3</text></g>
+  <g font-size="17" font-weight="bold"><text x="94" y="140">Edit Environment</text><text x="358" y="140">Add port</text><text x="613" y="140">Save here</text></g>
+  <rect x="49" y="165" width="226" height="49" rx="8" fill="#e4f1fe"/>
+  <rect x="315" y="165" width="215" height="49" rx="8" fill="#fff" stroke="#64809a"/>
+  <rect x="571" y="165" width="219" height="49" rx="24" fill="#145d53"/>
+  <g font-size="17" font-weight="bold" text-anchor="middle"><text x="162" y="196" fill="#154f80">HTTP Previews</text><text x="422" y="196">Your port</text><text x="680" y="196" fill="#fff">Apply to this chat</text></g>
+  <g font-size="15" fill="#40566b"><text x="49" y="247">Open the environment</text><text x="49" y="269">for this chat.</text><text x="315" y="247">Use the port in the reply.</text><text x="315" y="269">Keep existing entries.</text><text x="571" y="247">Return to the chat to</text><text x="571" y="269">retry sign-in.</text></g>
+ </g>
+</svg>

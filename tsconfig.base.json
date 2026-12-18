@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "$schema": "./tools/effect-tsgo/node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {
     "strict": true,
     "module": "nodenext",

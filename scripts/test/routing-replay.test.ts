@@ -182,6 +182,7 @@ describe("replaying the 2026-12-01 hobo-arc incident from recorded GitHub histor
 	const original = readRecording(fixture);
 	const projectedConfig = JSON.parse(original.config);
 	delete projectedConfig.runnerRouting.retiredVariables;
+	projectedConfig.runnerRouting.mergeGroup.minPoolHealth = "healthy";
 	const recording = { ...original, config: JSON.stringify(projectedConfig) };
 	const measured = () => replay(recording, { candidate: selfHostedLadder });
 

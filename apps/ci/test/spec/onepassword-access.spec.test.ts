@@ -242,41 +242,47 @@ describe("SPEC R1: HoBo creates its own vault-scoped service account", () => {
 		["NODE_EXTRA_CA_CERTS", CA_BUNDLE],
 		["SSL_CERT_FILE", CA_BUNDLE],
 		["REQUESTS_CA_BUNDLE", CA_BUNDLE],
-	])("does not authenticate with required egress through %s", async (name, value) => {
-		vi.stubEnv(name, value);
-		const token = parseOnePasswordServiceAccountToken(TOKEN);
-		if (token === undefined) throw new Error("Invalid fixture token.");
-		const fixture = validationSdk();
-		await expect(
-			validateOnePasswordServiceAccount(token, VAULT, fixture.sdk),
-		).resolves.toBe("unverifiable");
-		expect(fixture.createClient).not.toHaveBeenCalled();
-		expect(fixture.calls).toEqual([]);
-	});
+	])(
+		"does not authenticate with required egress through %s",
+		async (name, value) => {
+			vi.stubEnv(name, value);
+			const token = parseOnePasswordServiceAccountToken(TOKEN);
+			if (token === undefined) throw new Error("Invalid fixture token.");
+			const fixture = validationSdk();
+			await expect(
+				validateOnePasswordServiceAccount(token, VAULT, fixture.sdk),
+			).resolves.toBe("unverifiable");
+			expect(fixture.createClient).not.toHaveBeenCalled();
+			expect(fixture.calls).toEqual([]);
+		},
+	);
 
 	it.each([
 		["HTTPS_PROXY", PROXY],
 		["SSL_CERT_FILE", CA_BUNDLE],
-	])("imports the SDK to attest only without required egress through %s", async (name, value) => {
-		const token = parseOnePasswordServiceAccountToken(TOKEN);
-		if (token === undefined) throw new Error("Invalid fixture token.");
-		const fixture = validationSdk();
-		const loadSdk = vi.fn(async () => fixture.sdk);
-		vi.stubEnv(name, value);
-		await expect(
-			validateOnePasswordServiceAccount(token, VAULT, undefined, loadSdk),
-		).resolves.toBe("unverifiable");
-		expect(loadSdk).not.toHaveBeenCalled();
-		expect(fixture.createClient).not.toHaveBeenCalled();
+	])(
+		"imports the SDK to attest only without required egress through %s",
+		async (name, value) => {
+			const token = parseOnePasswordServiceAccountToken(TOKEN);
+			if (token === undefined) throw new Error("Invalid fixture token.");
+			const fixture = validationSdk();
+			const loadSdk = vi.fn(async () => fixture.sdk);
+			vi.stubEnv(name, value);
+			await expect(
+				validateOnePasswordServiceAccount(token, VAULT, undefined, loadSdk),
+			).resolves.toBe("unverifiable");
+			expect(loadSdk).not.toHaveBeenCalled();
+			expect(fixture.createClient).not.toHaveBeenCalled();
 
-		vi.stubEnv(name, "");
-		await expect(
-			validateOnePasswordServiceAccount(token, VAULT, undefined, loadSdk),
-		).resolves.toBe(true);
-		expect(loadSdk).toHaveBeenCalledOnce();
-		expect(fixture.createClient).toHaveBeenCalledOnce();
-		expect(fixture.calls).toEqual(["read", "create", "update", "delete"]);
-	});
+			vi.stubEnv(name, "");
+			await expect(
+				validateOnePasswordServiceAccount(token, VAULT, undefined, loadSdk),
+			).resolves.toBe(true);
+			expect(loadSdk).toHaveBeenCalledOnce();
+			expect(fixture.createClient).toHaveBeenCalledOnce();
+			expect(fixture.calls).toEqual(["read", "create", "update", "delete"]);
+		},
+	);
 
 	it("refuses validation and removes the probe note when the attestation write fails", async () => {
 		const token = parseOnePasswordServiceAccountToken(TOKEN);

@@ -64,9 +64,9 @@ package hobo
 	productId?:      string
 	connectivityId?: string
 	selected?:       bool
-	settings?: [...#NonSecretSettingName]
-	inputs?: [...#NonSecretSettingName]
-	provisioning?: "" | =~"^marketplace:[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$"
+	settings?:       [...#NonSecretSettingName]
+	inputs?:         [...#NonSecretSettingName]
+	provisioning?:   "" | =~"^marketplace:[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$"
 }
 
 // The Vercel CLI as the provisioning step runs it: `integration` subcommands
@@ -81,17 +81,17 @@ package hobo
 	bindle:        string & !=""
 	// At least one resource, and at least one request.
 	resources: [#VercelPlanResource, ...#VercelPlanResource]
-	project: =~"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
-	scope:   "token-default" | =~"^team_[A-Za-z0-9]+$"
+	project:   =~"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+	scope:     "token-default" | =~"^team_[A-Za-z0-9]+$"
 	// Production is never implied: the record says which.
-	target: "preview" | "production"
-	gitSource: #VercelPlanGitSource
+	target:                "preview" | "production"
+	gitSource:             #VercelPlanGitSource
 	createMissingProject?: bool
-	settings?: [...#VercelPlanSetting]
-	operatorSecrets?: [...(string & !="")]
-	requests: [#VercelPlanRequest, ...#VercelPlanRequest]
+	settings?:             [...#VercelPlanSetting]
+	operatorSecrets?:      [...(string & !="")]
+	requests:              [#VercelPlanRequest, ...#VercelPlanRequest]
 	// The Yard and Camp the plan was formed from, and the Yard's rows.
-	placement: #VercelPlanPlacement
-	bindings: [#VercelPlanBinding, ...#VercelPlanBinding]
+	placement:     #VercelPlanPlacement
+	bindings:      [#VercelPlanBinding, ...#VercelPlanBinding]
 	provisioning?: [...#VercelPlanCliCommand]
 }

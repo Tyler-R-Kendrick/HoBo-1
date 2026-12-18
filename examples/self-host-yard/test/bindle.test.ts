@@ -4,7 +4,7 @@ import { collectBindleManifest, parseManifest } from "@hobo/bindles";
 import { targetFromBindleDefinition } from "@hobo/commands";
 import { describe, expect, it } from "vitest";
 
-import { parseIncidentReport, statusApi } from "../src/api.js";
+import { parseIncidentReport, type statusApi } from "../src/api.js";
 import definition from "../src/bindle.js";
 import { statusWeb } from "../src/webapp.js";
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" class="art flock" viewBox="0 0 175 96" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(132 42) scale(0.74)">
+<g style="--beat:-0.37s">
+<g class="far-wing">
+<path d="M-2 0C-5-14-16-22-32-20Q-16-17-7-1Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g class="near-wing">
+<path d="M-3 3C-3-8 6-26 30-28C15-23 9-12 4 2Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<path d="M-9-2Q-6-7 1-4L10-3L15-6L13-1L19 1L8 1Q1 7-7 1L-15 0Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+</g>
+<g transform="translate(44 59) scale(1.02)">
+<g style="--beat:0s">
+<g class="far-wing">
+<path d="M-2 0C-5-14-16-22-32-20Q-16-17-7-1Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g class="near-wing">
+<path d="M-3 3C-3-8 6-26 30-28C15-23 9-12 4 2Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<path d="M-9-2Q-6-7 1-4L10-3L15-6L13-1L19 1L8 1Q1 7-7 1L-15 0Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+</g>
+<g transform="translate(108 83) scale(0.57)">
+<g style="--beat:-1.15s">
+<g class="far-wing">
+<path d="M-2 0C-5-14-16-22-32-20Q-16-17-7-1Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g class="near-wing">
+<path d="M-3 3C-3-8 6-26 30-28C15-23 9-12 4 2Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<path d="M-9-2Q-6-7 1-4L10-3L15-6L13-1L19 1L8 1Q1 7-7 1L-15 0Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+</g>
+</svg>

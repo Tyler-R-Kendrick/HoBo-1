@@ -1,0 +1,22 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"outDir": "dist",
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"index.ts",
+		"browser.ts",
+		"operators/**/*.ts",
+		"orchestration/**/*.ts",
+		"providers/**/*.ts",
+		"provisioning/**/*.ts",
+		"runtimes/**/*.ts",
+		"storage/**/*.ts",
+		"testing/**/*.ts",
+		"yard/**/*.ts"
+	]
+}

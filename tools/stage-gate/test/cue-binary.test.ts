@@ -37,30 +37,30 @@ function fakeCue(dir: string, firstLine: string): string {
 const bareRoot = join(scratch, "bare");
 
 describe.runIf(POSIX)("cueBinary", () => {
-	it("takes a cue whose first line is `cue version v0.14.0`", () => {
+	it("takes a cue whose first line is `cue version v0.18.0`", () => {
 		const cue = fakeCue(join(scratch, "v"), `cue version ${CUE_VERSION}`);
 		expect(cueBinary({ HOBO_CUE_BIN: cue }, bareRoot)).toBe(cue);
 	});
 
-	it("takes `cue version 0.14.0`, without the v, as schema-tools does", () => {
-		const cue = fakeCue(join(scratch, "no-v"), "cue version 0.14.0");
+	it("takes `cue version 0.18.0`, without the v, as schema-tools does", () => {
+		const cue = fakeCue(join(scratch, "no-v"), "cue version 0.18.0");
 		expect(cueBinary({ HOBO_CUE_BIN: cue }, bareRoot)).toBe(cue);
 	});
 
 	it("refuses another patch version, naming both", () => {
-		const cue = fakeCue(join(scratch, "patch"), "cue version v0.14.3");
+		const cue = fakeCue(join(scratch, "patch"), "cue version v0.18.3");
 		expect(() => cueBinary({ HOBO_CUE_BIN: cue }, bareRoot)).toThrow(
-			/is cue v0\.14\.3, not cue v0\.14\.0/u,
+			/is cue v0\.18\.3, not cue v0\.18\.0/u,
 		);
 	});
 
-	it("reads only the first line: `cue version v0.14.0` on a later one is refused", () => {
+	it("reads only the first line: `cue version v0.18.0` on a later one is refused", () => {
 		const cue = fakeCue(
 			join(scratch, "second-line"),
-			"cue (devel)\ncue version v0.14.0",
+			"cue (devel)\ncue version v0.18.0",
 		);
 		expect(() => cueBinary({ HOBO_CUE_BIN: cue }, bareRoot)).toThrow(
-			/is "cue \(devel\)", not cue v0\.14\.0/u,
+			/is "cue \(devel\)", not cue v0\.18\.0/u,
 		);
 	});
 

@@ -6,7 +6,7 @@ Postgres, Netlify Drop and Lakebed anonymous capsules. It creates provider
 resources. It is separate from default PR and agent checks.
 
 ```sh
-node --import tsx scripts/ops/hosting-anonymous-acceptance.mts \
+node --import ./scripts/lib/ts-loader.mts scripts/ops/hosting-anonymous-acceptance.mts \
   --provider=neon --state-dir=/absolute/private/path/hosting-acceptance
 ```
 

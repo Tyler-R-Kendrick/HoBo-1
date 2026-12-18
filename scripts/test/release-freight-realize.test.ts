@@ -19,15 +19,18 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { slow } from "../../apps/cli/test/support/slow.js";
 import { camps } from "../../deploy/release/train.delivery.ts";
-import { ReleaseFreightBlockedError } from "../../packages/providers/cd/release/src/release-freight-detail.ts";
+import { ReleaseFreightBlockedError } from "../../packages/internal/providers/cd/release/src/release-freight-detail.ts";
 import {
 	HOBO_CLI_DIST,
 	openReleaseCd,
 	promoteReleaseFreight,
 	promoteReleaseStable,
+	promoteReleaseStableHomes,
 	qualifyReleaseCandidate,
 	RELEASE_DELIVERY_MODULE,
 	type ReleaseCdSeams,
@@ -71,14 +74,14 @@ if (!built && process.env.HOBO_RELEASE_REALIZE_REQUIRED === "1")
 // The providers' offline worlds load only when the built packages they import
 // exist (the suite skips visibly otherwise).
 type Fixtures = Readonly<{
-	FakeRegistryWorld: typeof import("../../packages/providers/cloud/oci-registry/test/support/fake-registry.ts").FakeRegistryWorld;
-	image: typeof import("../../packages/providers/cloud/oci-registry/test/support/fixtures.ts").image;
-	declareLatin1Transport: typeof import("../../packages/providers/cloud/oci-registry/src/byte-transport.ts").declareLatin1Transport;
-	githubWorld: typeof import("../../packages/providers/cloud/github/test/support/world.ts").githubWorld;
+	FakeRegistryWorld: typeof import("../../packages/internal/providers/cloud/oci-registry/test/support/fake-registry.ts").FakeRegistryWorld;
+	image: typeof import("../../packages/internal/providers/cloud/oci-registry/test/support/fixtures.ts").image;
+	declareLatin1Transport: typeof import("../../packages/internal/providers/cloud/oci-registry/src/byte-transport.ts").declareLatin1Transport;
+	githubWorld: typeof import("../../packages/internal/providers/cloud/github/test/support/world.ts").githubWorld;
 	TOKEN: string;
-	npm: typeof import("../../packages/providers/cloud/npm/test/support/world.ts");
-	signer: typeof import("../../packages/providers/cd/npm-signer/src/index.ts");
-	sigstore: typeof import("../../packages/cd/core/test/provenance/sigstore-fixture.ts");
+	npm: typeof import("../../packages/internal/providers/cloud/npm/test/support/world.ts");
+	signer: typeof import("../../packages/internal/providers/cd/npm-signer/src/index.ts");
+	sigstore: typeof import("../../packages/internal/cd/core/test/provenance/sigstore-fixture.ts");
 }>;
 let fx: Fixtures;
 // The core transport types, as the providers' worlds use them.
@@ -198,16 +201,16 @@ describe.skipIf(!built)(
 	() => {
 		beforeAll(async () => {
 			const registry = await import(
-				"../../packages/providers/cloud/oci-registry/test/support/fake-registry.ts"
+				"../../packages/internal/providers/cloud/oci-registry/test/support/fake-registry.ts"
 			);
 			const images = await import(
-				"../../packages/providers/cloud/oci-registry/test/support/fixtures.ts"
+				"../../packages/internal/providers/cloud/oci-registry/test/support/fixtures.ts"
 			);
 			const github = await import(
-				"../../packages/providers/cloud/github/test/support/world.ts"
+				"../../packages/internal/providers/cloud/github/test/support/world.ts"
 			);
 			const bytes = await import(
-				"../../packages/providers/cloud/oci-registry/src/byte-transport.ts"
+				"../../packages/internal/providers/cloud/oci-registry/src/byte-transport.ts"
 			);
 			expect([github.OWNER, github.REPO]).toEqual([OWNER, REPO]);
 			fx = {
@@ -217,13 +220,13 @@ describe.skipIf(!built)(
 				githubWorld: github.githubWorld,
 				TOKEN: github.TOKEN,
 				npm: await import(
-					"../../packages/providers/cloud/npm/test/support/world.ts"
+					"../../packages/internal/providers/cloud/npm/test/support/world.ts"
 				),
 				signer: await import(
-					"../../packages/providers/cd/npm-signer/src/index.ts"
+					"../../packages/internal/providers/cd/npm-signer/src/index.ts"
 				),
 				sigstore: await import(
-					"../../packages/cd/core/test/provenance/sigstore-fixture.ts"
+					"../../packages/internal/cd/core/test/provenance/sigstore-fixture.ts"
 				),
 			};
 		});
@@ -352,6 +355,89 @@ describe.skipIf(!built)(
 			// The token reached only the registry's token endpoint, never a record.
 			expect(journalText(home)).not.toContain(GHCR_TOKEN);
 			expect(seen.some((r) => r.url === "https://ghcr.io/v2/")).toBe(true);
+		});
+
+		it("OCI: stable verifies distinct release journals concurrently and blocks on any missing evidence", async () => {
+			const world = ghcrWorld();
+			const fixture = fx.image({ platform: "amd64", binary: true });
+			const repositories = [REPOSITORY, "hobo-labs/hobo/hobo-cli"];
+			const releaseSeams = seams(withProbes(world.transport, []));
+			const homes = [];
+			for (const repository of repositories) {
+				for (const blob of fixture.blobs)
+					world.seedBlob("ghcr.io", repository, blob.bytes);
+				world.seedManifest(
+					"ghcr.io",
+					repository,
+					fixture.text,
+					fixture.mediaType,
+				);
+				const home = mkdtempSync(join(tmpdir(), "hobo-stable-journal-"));
+				homes.push(home);
+				await qualifyReleaseCandidate({
+					home,
+					family: "oci",
+					env,
+					seams: releaseSeams,
+					registry: [
+						{
+							name: repository.split("/").at(-1) ?? "",
+							kind: "ARTIFACT_KIND_OCI_IMAGE",
+							digest: fixture.digest,
+							coordinate: `ghcr.io/${repository}@${fixture.digest}`,
+							ecosystem: "oci",
+							mediaType: fixture.mediaType,
+						},
+					],
+					labels: { "hobo.cd/oci.tags": VERSION },
+				});
+			}
+			const reached = new Set<string>();
+			let signalAllRepositories: (() => void) | undefined;
+			const allRepositories = new Promise<void>((resolve) => {
+				signalAllRepositories = resolve;
+			});
+			const overlapped = new Set<string>();
+			const stable: HttpTransport = async (request) => {
+				const path = new URL(request.url).pathname;
+				const repository = repositories.find((repo) =>
+					path.startsWith(`/v2/${repo}/`),
+				);
+				if (repository && !reached.has(repository)) {
+					reached.add(repository);
+					if (reached.size === repositories.length) signalAllRepositories?.();
+					const timer = new AbortController();
+					try {
+						const bothRunning = await Promise.race([
+							allRepositories.then(() => true),
+							delay(3000, false, { signal: timer.signal }),
+						]);
+						if (bothRunning) overlapped.add(repository);
+					} finally {
+						timer.abort();
+					}
+				}
+				return world.transport(request);
+			};
+			const before = world.paths("PUT");
+			const missing = mkdtempSync(join(tmpdir(), "hobo-stable-missing-"));
+			expect(
+				await promoteReleaseStableHomes([...homes, missing], env, {
+					...releaseSeams,
+					http: withProbes(stable, []),
+				}),
+			).toBe(false);
+			expect(overlapped).toEqual(new Set(repositories));
+			for (const home of homes) {
+				const report = JSON.parse(
+					readFileSync(releaseReportPath(home, "oci"), "utf8"),
+				);
+				expect(report.channels.stable.outcome).toBe("qualified");
+			}
+			expect(await promoteReleaseStableHomes(homes, env, releaseSeams)).toBe(
+				true,
+			);
+			expect(world.paths("PUT")).toEqual(before);
 		});
 
 		it("OCI: candidate pushes a built image from the artifact store (config and layers, manifest by digest, tag), stable re-observes", async () => {
@@ -572,6 +658,7 @@ describe.skipIf(!built)(
 				(camp) => camp.logicalId === "hobo-release/pages-candidate",
 			);
 			expect(pagesCamp).toBeDefined();
+			if (!pagesCamp) throw new Error("release catalog lacks the Pages camp");
 			const workflow = releaseWorkflowCredentials({
 				GITHUB_REPOSITORY: `${OWNER}/${REPO}`,
 				GITHUB_TOKEN: fx.TOKEN,
@@ -608,12 +695,10 @@ describe.skipIf(!built)(
 				},
 			});
 			expect(resolvedScopes.length).toBeGreaterThan(0);
-			expect(resolvedScopes).toContain(
-				releaseCampRealizeScope(pagesCamp ?? camps[0]!),
-			);
+			expect(resolvedScopes).toContain(releaseCampRealizeScope(pagesCamp));
 			expect(
 				resolvedScopes.some(
-					(scope) => scope === `cd-realize:${pagesCamp!.campId}`,
+					(scope) => scope === `cd-realize:${pagesCamp.campId}`,
 				),
 			).toBe(false);
 		});
@@ -664,7 +749,10 @@ describe.skipIf(!built)(
 			writeFileSync(join(dist, "index.html"), "<h1>HoBo</h1>\n");
 			writeFileSync(join(dist, ".nojekyll"), "");
 			const home = mkdtempSync(join(tmpdir(), "hobo-release-pages-split-"));
-			const releaseSeams = seams(withProbes(github, []), 700, fx.TOKEN);
+			const releaseSeams = {
+				...seams(withProbes(github, []), 700, fx.TOKEN),
+				now: clock(100),
+			};
 			await qualifySiteCandidate({
 				dist,
 				home,
@@ -691,79 +779,132 @@ describe.skipIf(!built)(
 			expect(afterStable.freightId).toBe(afterCandidate.freightId);
 			expect(afterStable.channels.stable.outcome).toBe("qualified");
 			expect(commits()).toHaveLength(1);
+			const journal = new DatabaseSync(join(home, "cd", "journal.sqlite"), {
+				readOnly: true,
+			});
+			try {
+				const evidence = journal
+					.prepare(
+						`SELECT type, json_extract(CAST(data AS TEXT), '$.campId') AS camp,
+							json_extract(CAST(data AS TEXT), '$.verificationId') AS verification,
+							json_extract(CAST(data AS TEXT), '$.spec.windowMs') AS window,
+							json_extract(CAST(data AS TEXT), '$.verdict') AS verdict
+						FROM events
+						WHERE type IN ('verification.Started', 'verification.Completed', 'freight.Qualified')
+						ORDER BY global_position`,
+					)
+					.all();
+				expect(evidence.map((event) => event.type)).toEqual([
+					"verification.Started",
+					"verification.Completed",
+					"freight.Qualified",
+					"verification.Started",
+					"verification.Completed",
+					"freight.Qualified",
+				]);
+				for (const [offset, channel] of [
+					[0, "candidate"],
+					[3, "stable"],
+				] as const) {
+					const [started, completed, qualified] = evidence.slice(
+						offset,
+						offset + 3,
+					);
+					expect(started).toMatchObject({
+						camp: `hobo-release/pages-${channel}`,
+						window: "12000",
+					});
+					expect(completed).toMatchObject({
+						verification: started?.verification,
+						verdict: "VERIFICATION_VERDICT_PASS",
+					});
+					expect(qualified).toMatchObject({
+						verification: started?.verification,
+					});
+				}
+				expect(evidence[0]?.verification).not.toBe(evidence[3]?.verification);
+			} finally {
+				journal.close();
+			}
 			expect(journalText(home)).not.toContain(fx.TOKEN);
 		});
 
 		it.each([
 			["workflow", false],
 			["injected", true],
-		])("Pages: in-flight builds do not restart with %s credentials", async (_mode, injected) => {
-			const world = fx.githubWorld({ sourceBranch: "gh-pages" });
-			const seen: TransportRequest[] = [];
-			const statuses: string[] = [];
-			let reads = 0;
-			const github: HttpTransport = async (request) => {
-				if (
-					request.method === "GET" &&
-					request.url.endsWith("/pages/builds/latest")
-				) {
-					const build = world.builds.at(-1);
-					if (build) {
-						reads++;
-						build.status =
-							reads <= 3 ? "queued" : reads <= 6 ? "building" : "built";
-						statuses.push(build.status);
+		])(
+			"Pages: in-flight builds do not restart with %s credentials",
+			async (_mode, injected) => {
+				const world = fx.githubWorld({ sourceBranch: "gh-pages" });
+				const seen: TransportRequest[] = [];
+				const statuses: string[] = [];
+				let reads = 0;
+				const github: HttpTransport = async (request) => {
+					if (
+						request.method === "GET" &&
+						request.url.endsWith("/pages/builds/latest")
+					) {
+						const build = world.builds.at(-1);
+						if (build) {
+							reads++;
+							build.status =
+								reads <= 3 ? "queued" : reads <= 6 ? "building" : "built";
+							statuses.push(build.status);
+						}
 					}
-				}
-				return world.transport(request);
-			};
-			const dist = mkdtempSync(join(tmpdir(), "hobo-pages-in-flight-"));
-			writeFileSync(join(dist, "index.html"), "<h1>HoBo</h1>\n");
-			const home = mkdtempSync(join(tmpdir(), "hobo-pages-workflow-token-"));
-			const sharedSeams = {
-				http: withProbes(github, seen),
-				now: clock(),
-				drive: { passes: 700, intervalMs: 0 },
-			};
-			const releaseSeams = injected
-				? { ...sharedSeams, credentials: githubAppInstallationToken(fx.TOKEN) }
-				: sharedSeams;
-			await qualifySiteRelease({
-				dist,
-				home,
-				env: { ...env, GITHUB_TOKEN: fx.TOKEN },
-				seams: releaseSeams,
-			});
-			expect(statuses).toContain("queued");
-			expect(statuses).toContain("building");
-			expect(statuses).toContain("built");
-			expect(
-				world
-					.mutations()
-					.filter(
-						(request) =>
-							request.method === "POST" &&
-							request.url.endsWith("/pages/builds"),
+					return world.transport(request);
+				};
+				const dist = mkdtempSync(join(tmpdir(), "hobo-pages-in-flight-"));
+				writeFileSync(join(dist, "index.html"), "<h1>HoBo</h1>\n");
+				const home = mkdtempSync(join(tmpdir(), "hobo-pages-workflow-token-"));
+				const sharedSeams = {
+					http: withProbes(github, seen),
+					now: clock(),
+					drive: { passes: 700, intervalMs: 0 },
+				};
+				const releaseSeams = injected
+					? {
+							...sharedSeams,
+							credentials: githubAppInstallationToken(fx.TOKEN),
+						}
+					: sharedSeams;
+				await qualifySiteRelease({
+					dist,
+					home,
+					env: { ...env, GITHUB_TOKEN: fx.TOKEN },
+					seams: releaseSeams,
+				});
+				expect(statuses).toContain("queued");
+				expect(statuses).toContain("building");
+				expect(statuses).toContain("built");
+				expect(
+					world
+						.mutations()
+						.filter(
+							(request) =>
+								request.method === "POST" &&
+								request.url.endsWith("/pages/builds"),
+						),
+				).toHaveLength(0);
+				const builds = seen.filter(
+					(request) =>
+						request.method === "GET" &&
+						request.url.endsWith("/pages/builds/latest"),
+				);
+				expect(builds.length).toBeGreaterThan(6);
+				expect(
+					builds.every(
+						(request) => request.headers.authorization === `Bearer ${fx.TOKEN}`,
 					),
-			).toHaveLength(0);
-			const builds = seen.filter(
-				(request) =>
-					request.method === "GET" &&
-					request.url.endsWith("/pages/builds/latest"),
-			);
-			expect(builds.length).toBeGreaterThan(6);
-			expect(
-				builds.every(
-					(request) => request.headers.authorization === `Bearer ${fx.TOKEN}`,
-				),
-			).toBe(true);
-			const report = JSON.parse(
-				readFileSync(releaseReportPath(home, "pages"), "utf8"),
-			);
-			expect(report.channels.candidate.outcome).toBe("qualified");
-			expect(report.channels.stable.outcome).toBe("qualified");
-			expect(journalText(home)).not.toContain(fx.TOKEN);
-		});
+				).toBe(true);
+				const report = JSON.parse(
+					readFileSync(releaseReportPath(home, "pages"), "utf8"),
+				);
+				expect(report.channels.candidate.outcome).toBe("qualified");
+				expect(report.channels.stable.outcome).toBe("qualified");
+				expect(journalText(home)).not.toContain(fx.TOKEN);
+			},
+		);
 
 		it("Pages: workflow credentials authenticate the release probe", async () => {
 			const world = fx.githubWorld({ sourceBranch: "gh-pages" });
@@ -876,6 +1017,48 @@ describe.skipIf(!built)(
 			expect(report.channels.candidate.codes).toContain(
 				"rollout-progress-deadline",
 			);
+		});
+
+		it("Pages: a healthy observation followed by drift cannot qualify in the short window", async () => {
+			const world = fx.githubWorld({ sourceBranch: "gh-pages" });
+			const probeBuilds: string[] = [];
+			const github: HttpTransport = async (request) => {
+				const response = await world.transport(request);
+				if (request.method !== "GET") world.finishBuild("built");
+				if (
+					request.headers["user-agent"] === "hobo-cd-probe" &&
+					request.url.endsWith("/pages/builds/latest")
+				) {
+					probeBuilds.push(request.url);
+					if (probeBuilds.length > 1) {
+						return {
+							...response,
+							body: JSON.stringify({ status: "built", commit: COMMIT }),
+						};
+					}
+				}
+				return response;
+			};
+			const dist = mkdtempSync(join(tmpdir(), "hobo-site-dist-drift-"));
+			writeFileSync(join(dist, "index.html"), "<h1>HoBo</h1>\n");
+			const home = mkdtempSync(join(tmpdir(), "hobo-release-pages-drift-"));
+			await expect(
+				qualifySiteCandidate({
+					dist,
+					home,
+					env,
+					seams: seams(withProbes(github, []), 700, fx.TOKEN),
+				}),
+			).rejects.toThrow(/blocked/u);
+			expect(probeBuilds.length).toBeGreaterThanOrEqual(2);
+			const report = JSON.parse(
+				readFileSync(releaseReportPath(home, "pages"), "utf8"),
+			);
+			expect(report.channels.candidate).toMatchObject({
+				outcome: "blocked",
+				codes: expect.arrayContaining(["rollout-verification-failed"]),
+			});
+			expect(report.channels.stable).toBeUndefined();
 		});
 
 		it("Pages: build errored fails closed", async () => {
@@ -999,7 +1182,8 @@ describe.skipIf(!built)(
 			expect(published?.versions?.["1.2.3"]?.dist.integrity).toBe(
 				`sha512-${createHash("sha512").update(npm.TARBALL).digest("base64")}`,
 			);
-			const putIndex = world.requests.indexOf(put!);
+			if (!put) throw new Error("npm publish PUT was not recorded");
+			const putIndex = world.requests.indexOf(put);
 			expect(
 				world.requests
 					.slice(putIndex + 1)

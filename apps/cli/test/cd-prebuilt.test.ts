@@ -1,43 +1,64 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import path from "node:path";
-
-import { cdStoreCoordinatesText } from "@hobo/cd";
+import { join } from "node:path";
 import type { VercelFetch } from "@hobo/cloud-vercel/deployment-client";
-import { afterAll, describe, expect, it } from "vitest";
 import {
-	type CdPrebuiltDelivery,
-	CdPrebuiltRefusal,
-	createCdPrebuiltProvider,
-} from "../src/cd-placement.js";
+	createManualClock,
+	createRuntimeLocalEventStore,
+} from "@hobo/runtime-local";
+import { afterEach, describe, expect, it } from "vitest";
+import { parseCdVercelRevision } from "../src/_generated/cue/hobo/parse.js";
+import { createCdPrebuiltProvider } from "../src/cd-placement.js";
 import type { JsonObject } from "../src/json.js";
-import type { VercelBuildRunner } from "../src/vercel-prebuilt.js";
 
-const SYNTHETIC_ID = "00000000-0000-0000-0000-000000000000";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-const COORDINATES = cdStoreCoordinatesText({
-	siteUrl: "https://app.infisical.com",
-	projectId: SYNTHETIC_ID,
-	environment: "prod",
-	secretPath: "/hobo-cd",
-	identityId: SYNTHETIC_ID,
+const bindingDigest = createHash("sha256").update("owner-only").digest("hex");
+const revision = parseCdVercelRevision({
+	teamId: "team_abc",
+	projectId: "prj_cd",
+	deploymentId: "dpl_staged",
+	sha: SHA,
+	previousDeploymentId: "dpl_live",
+});
+const program = {
+	programId: "p-cd-api",
+	deploymentId: "hobo-cd",
+	resourceId: "cd-api",
+	provider: "yard:hobo-cd",
+	driver: "test",
+	action: "apply" as const,
+	stackName: "hobo-cd",
+};
+const close: (() => void)[] = [];
+afterEach(() => {
+	while (close.length) close.pop()?.();
 });
 
-const work = mkdtempSync(path.join(tmpdir(), "hobo-cd-prebuilt-"));
-afterAll(() => rmSync(work, { recursive: true, force: true }));
-
-type Staged = { uid: string; meta: Record<string, string> };
-
-function vercel(initial: Readonly<{ exists: boolean }>) {
-	const staged: Staged[] = [];
-	const sent: string[] = [];
-	const bodies: string[] = [];
+function fixture() {
+	const dataDir = mkdtempSync(join(tmpdir(), "hobo-cd-staged-"));
+	close.push(() => rmSync(dataDir, { recursive: true, force: true }));
+	const writes: string[] = [];
+	const reads: string[] = [];
+	const progress: string[] = [];
 	const state = {
-		exists: initial.exists,
 		production: "dpl_live",
-		staged,
-		sent,
-		bodies,
+		project: "prj_cd",
+		record: {
+			id: "dpl_staged",
+			team: { id: "team_abc" },
+			projectId: "prj_cd",
+			target: "production",
+			url: "hobo-staged.vercel.app",
+			readyState: "READY",
+			meta: {
+				hoboSha: SHA,
+				hoboFreight: `hobo-cd-${SHA}`,
+				hoboCdBindingSha256: bindingDigest,
+			},
+		},
+		outcome: "accepted",
+		missing: false,
 	};
 	const answer = (status: number, body: JsonObject) => ({
 		ok: status >= 200 && status < 300,
@@ -50,160 +71,169 @@ function vercel(initial: Readonly<{ exists: boolean }>) {
 		},
 	});
 	const fetch: VercelFetch = async (url, init) => {
-		const { pathname } = new URL(url);
-		state.sent.push(`${init.method} ${pathname}`);
-		if (init.body !== undefined) state.bodies.push(String(init.body));
-		if (
-			init.method === "GET" &&
-			(pathname === "/v9/projects/hobo-cd" ||
-				pathname === "/v9/projects/prj_cd")
-		)
-			return state.exists
-				? answer(200, {
-						id: "prj_cd",
-						name: "hobo-cd",
-						targets: { production: { id: state.production } },
-					})
-				: answer(404, {
-						error: { code: "not_found", message: "Project not found" },
-					});
-		if (init.method === "POST" && pathname === "/v9/projects") {
-			state.exists = true;
-			return answer(200, { id: "prj_cd", name: "hobo-cd" });
-		}
-		if (init.method === "GET" && pathname === "/v6/deployments")
-			return answer(200, {
-				deployments: state.staged.map((entry) => ({
-					uid: entry.uid,
-					url: "hobo-cd-staged.vercel.app",
-					readyState: "READY",
-					target: "production",
-					created: 1_794_600_000_000,
-					meta: entry.meta,
-				})),
-			});
-		const promote = pathname.match(/^\/v10\/projects\/[^/]+\/promote\/(.+)$/u);
-		if (init.method === "POST" && promote) {
-			state.production = promote[1] ?? "";
-			return answer(201, {});
-		}
-		return answer(404, { error: { code: "not_found", message: "no" } });
-	};
-	return { fetch, state };
-}
-
-function build(fake: ReturnType<typeof vercel>, bundleFile: string) {
-	const bundled: (string | undefined)[] = [];
-	const projects: string[] = [];
-	const runVercelBuild = (projectId: string): VercelBuildRunner => {
-		projects.push(projectId);
-		return async (args) => {
-			if (args[0] === "build")
-				bundled.push(
-					existsSync(bundleFile) ? readFileSync(bundleFile, "utf8") : undefined,
-				);
-			if (args[0] === "deploy") {
-				const meta: Record<string, string> = {};
-				args.forEach((arg, index) => {
-					const value = args[index + 1];
-					if (arg === "--meta" && value !== undefined) {
-						const at = value.indexOf("=");
-						meta[value.slice(0, at)] = value.slice(at + 1);
-					}
+		const parsed = new URL(url);
+		expect(parsed.searchParams.get("teamId")).toBe("team_abc");
+		const path = parsed.pathname;
+		if (init.method === "GET") {
+			reads.push(path);
+			if (path === "/v9/projects/hobo-cd" || path === "/v9/projects/prj_cd")
+				return answer(200, {
+					id: state.project,
+					targets: { production: { id: state.production } },
 				});
-				fake.state.staged.push({ uid: "dpl_staged", meta });
+			if (path === `/v13/deployments/${state.record.id}` && !state.missing)
+				return answer(200, state.record);
+		} else {
+			writes.push(`${init.method} ${path}`);
+			if (
+				init.method === "POST" &&
+				path === `/v10/projects/prj_cd/promote/${state.record.id}`
+			) {
+				if (state.outcome !== "unconfirmed") state.production = state.record.id;
+				if (state.outcome !== "accepted")
+					throw new Error("owner-only transport detail");
+				return answer(201, {});
 			}
-			return { code: 0, stdout: "", stderr: "" };
-		};
+		}
+		return answer(404, { error: { code: "not_found", message: "not found" } });
 	};
-	return { runVercelBuild, bundled, projects };
-}
-
-function delivery(bundleFile: string): CdPrebuiltDelivery {
-	return {
-		token: "tok_test",
-		teamId: "team_abc",
-		project: "hobo-cd",
-		rootDirectory: "packages/providers/cd/vercel",
-		repoRoot: work,
-		sha: SHA,
-		bundle: { file: bundleFile, text: COORDINATES },
-		emit: () => {},
-	};
-}
-
-const program = {
-	programId: "p-cd-api",
-	deploymentId: "hobo-cd",
-	resourceId: "cd-api",
-	provider: "yard:hobo-cd",
-	driver: "test",
-	action: "apply" as const,
-	stackName: "hobo-cd",
-};
-
-describe("createCdPrebuiltProvider", () => {
-	it("builds with the store binding bundled in, removes it, and promotes that build", async () => {
-		const fake = vercel({ exists: false });
-		const bundleFile = path.join(work, "binding-a.json");
-		const runs = build(fake, bundleFile);
-		const provider = createCdPrebuiltProvider(delivery(bundleFile), {
-			fetch: fake.fetch,
-			runVercelBuild: runs.runVercelBuild,
-			checkoutHead: async () => SHA,
+	function connect(selected = revision) {
+		const store = createRuntimeLocalEventStore({
+			dataDir,
+			clock: createManualClock(),
 		});
+		close.push(() => store.close());
+		return createCdPrebuiltProvider(
+			{
+				revision: selected,
+				token: "tok_test",
+				teamId: "team_abc",
+				project: "hobo-cd",
+				bindingDigest,
+				store,
+				emit: (message) => progress.push(message),
+			},
+			{ fetch },
+		);
+	}
+	return { state, connect, writes, reads, progress };
+}
+
+describe("staged production delivery without checkout or build tools", () => {
+	it("reads only the pinned deployment and serves the independently observed production pointer", async () => {
+		const f = fixture();
+		const provider = f.connect();
+		const preview = await provider.preview(program);
+		expect(preview.summary).toContain("dpl_staged");
+		expect(f.reads).toEqual([]);
 		const outputs = await provider.apply(program);
-		expect(runs.bundled).toEqual([COORDINATES]);
-		expect(existsSync(bundleFile)).toBe(false);
-		expect(runs.projects).toEqual(["prj_cd"]);
 		expect(outputs).toMatchObject({
 			deploymentId: "dpl_staged",
-			target: "production",
-			build: "prebuilt",
-			projectCreated: "true",
 			promotedFrom: "dpl_live",
+			scope: "team_abc",
+			projectCreated: "false",
+			gitSha: SHA,
 		});
-		expect(fake.state.production).toBe("dpl_staged");
-		expect(fake.state.sent).toContain("POST /v9/projects");
-		expect(fake.state.bodies).toContain(
-			JSON.stringify({
-				name: "hobo-cd",
-				rootDirectory: "packages/providers/cd/vercel",
-			}),
-		);
-		expect(fake.state.sent.some((line) => line.includes("/env"))).toBe(false);
-		expect(fake.state.sent).not.toContain("POST /v13/deployments");
-		expect(fake.state.bodies.join("\n")).not.toContain(SYNTHETIC_ID);
-		expect(JSON.stringify(outputs)).not.toContain(SYNTHETIC_ID);
-	});
-
-	it("refuses a checkout at another commit, and never writes the binding", async () => {
-		const fake = vercel({ exists: true });
-		const bundleFile = path.join(work, "binding-b.json");
-		const runs = build(fake, bundleFile);
-		const provider = createCdPrebuiltProvider(delivery(bundleFile), {
-			fetch: fake.fetch,
-			runVercelBuild: runs.runVercelBuild,
-			checkoutHead: async () => "f".repeat(40),
+		expect(f.reads).toContain("/v13/deployments/dpl_staged");
+		expect([...new Set(f.reads)].sort()).toEqual([
+			"/v13/deployments/dpl_staged",
+			"/v9/projects/hobo-cd",
+			"/v9/projects/prj_cd",
+		]);
+		expect((await provider.refresh(program)).drift).toBe(false);
+		f.state.production = "dpl_unrelated";
+		expect((await provider.refresh(program)).drift).toBe(true);
+		await expect(provider.apply(program)).rejects.toMatchObject({
+			code: "STALE_PLAN",
 		});
-		const refusal = await provider.apply(program).catch((error) => error);
-		expect(refusal).toBeInstanceOf(CdPrebuiltRefusal);
-		expect(refusal).toMatchObject({ code: "HOBO_CI_DEPLOY_CHECKOUT_MISMATCH" });
-		expect(String(refusal.message)).not.toContain(SYNTHETIC_ID);
-		expect(runs.bundled).toEqual([]);
-		expect(existsSync(bundleFile)).toBe(false);
-		expect(fake.state.staged).toEqual([]);
-	});
-
-	it("previews without naming a coordinate", async () => {
-		const fake = vercel({ exists: true });
-		const provider = createCdPrebuiltProvider(
-			delivery(path.join(work, "binding-c.json")),
-			{ fetch: fake.fetch },
+		await expect(provider.destroy(program)).rejects.toMatchObject({
+			code: "RECOVERY_UNAVAILABLE",
+		});
+		expect(f.writes).toEqual(["POST /v10/projects/prj_cd/promote/dpl_staged"]);
+		expect(JSON.stringify([outputs, preview, f.progress])).not.toContain(
+			bindingDigest,
 		);
-		const diff = await provider.preview(program);
-		expect(diff.summary).toContain("no project variables");
-		expect(diff.summary).not.toContain(SYNTHETIC_ID);
-		expect(fake.state.sent).toEqual([]);
+	});
+	it("confirms a lost reply by immutable identity, then recovers only by reviewed selection", async () => {
+		const f = fixture();
+		f.state.outcome = "lost";
+		await expect(f.connect().apply(program)).resolves.toMatchObject({
+			deploymentId: "dpl_staged",
+		});
+		await expect(f.connect().apply(program)).resolves.toMatchObject({
+			deploymentId: "dpl_staged",
+		});
+		expect(f.writes).toHaveLength(1);
+		const prior = parseCdVercelRevision({
+			...revision,
+			deploymentId: "dpl_live",
+			previousDeploymentId: "dpl_staged",
+		});
+		f.state.record.id = prior.deploymentId;
+		f.state.record.target = "preview";
+		await expect(f.connect(prior).apply(program)).rejects.toMatchObject({
+			code: "BUILD_REQUIRED",
+		});
+		expect(f.writes).toHaveLength(1);
+		f.state.record.target = "production";
+		await expect(f.connect(prior).apply(program)).resolves.toMatchObject({
+			deploymentId: "dpl_live",
+		});
+		expect(f.writes).toEqual([
+			"POST /v10/projects/prj_cd/promote/dpl_staged",
+			"POST /v10/projects/prj_cd/promote/dpl_live",
+		]);
+		expect(f.progress.join(" ")).not.toContain("owner-only");
+	});
+	it("reopens an uncertain journal without a second mutation even before readback converges", async () => {
+		const f = fixture();
+		f.state.outcome = "unconfirmed";
+		for (let n = 0; n < 2; n++)
+			await expect(f.connect().apply(program)).rejects.toMatchObject({
+				code: "UNKNOWN_OUTCOME",
+			});
+		f.state.production = "dpl_staged";
+		await expect(f.connect().apply(program)).resolves.toMatchObject({
+			deploymentId: "dpl_staged",
+		});
+		expect(f.writes).toHaveLength(1);
+	});
+	it("rejects missing, foreign, unready or mismatched builds before any write", async () => {
+		const f = fixture();
+		const candidate = f.state.record;
+		const cases: [Partial<typeof candidate>, string][] = [
+			[{ target: "preview" }, "BUILD_REQUIRED"],
+			[{ target: "staging" }, "BUILD_REQUIRED"],
+			[{ team: { id: "team_south" } }, "WRONG_TARGET"],
+			[{ projectId: "prj_other" }, "WRONG_TARGET"],
+			[{ readyState: "BUILDING" }, "SOURCE_PENDING"],
+			[
+				{ meta: { ...candidate.meta, hoboSha: "b".repeat(40) } },
+				"INTEGRITY_MISMATCH",
+			],
+			[
+				{ meta: { ...candidate.meta, hoboFreight: "other" } },
+				"INTEGRITY_MISMATCH",
+			],
+			[
+				{ meta: { ...candidate.meta, hoboCdBindingSha256: "wrong" } },
+				"INTEGRITY_MISMATCH",
+			],
+			[{ url: "https://wrong.example/secret?query" }, "WRONG_TARGET"],
+		];
+		for (const [override, code] of cases) {
+			f.state.record = { ...candidate, ...override };
+			await expect(f.connect().apply(program)).rejects.toMatchObject({ code });
+		}
+		f.state.record = candidate;
+		f.state.project = "prj_moved";
+		await expect(f.connect().apply(program)).rejects.toMatchObject({
+			code: "WRONG_TARGET",
+		});
+		f.state.missing = true;
+		await expect(f.connect().apply(program)).rejects.toMatchObject({
+			code: "BUILD_REQUIRED",
+		});
+		expect(f.writes).toEqual([]);
 	});
 });

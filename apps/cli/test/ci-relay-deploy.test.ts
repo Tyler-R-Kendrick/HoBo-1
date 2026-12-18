@@ -1,5 +1,5 @@
 import {
-	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -8,7 +8,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { CredentialResolver } from "@hobo/cd-core";
 import type { VercelFetch } from "@hobo/cloud-vercel/deployment-client";
@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadDeliveryFile } from "../src/cd-delivery-module.js";
 import { createCiCommand } from "../src/ci-command.js";
 import { RELAY_DELIVERY_FILE } from "../src/ci-relay-delivery.js";
+import { relayVercelExecutable } from "../src/ci-relay-deploy.js";
 import { RELAY_DEPLOY_TOKEN_REF } from "../src/ci-relay-deploy-credential.js";
 import type { VercelCliRunner } from "../src/ci-relay-provision.js";
 import { recordVerifiedPreviewRecords } from "../src/ci-relay-verify.js";
@@ -32,6 +33,7 @@ import {
 	ownerStoreEntries,
 	syntheticRelayBinding,
 } from "./support/owner-store-stand-in.js";
+import { createRelayProject } from "./support/relay-project.js";
 
 // `hobo ci deploy` against the REAL relay declaration
 // (packages/ci-vercel/src/bindle.ts), through the CLI shell. The dry run is
@@ -50,20 +52,23 @@ const TOKEN = "synthetic-token-0123";
 const TEAM = "team_hobo";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
-const relayFixtureDir = mkdtempSync(
-	join(RELAY_DIR, "..", ".ci-relay-fixture-"),
-);
-cpSync(RELAY_DIR, relayFixtureDir, {
-	recursive: true,
-	filter: (source) => !source.includes("node_modules"),
-});
-rmSync(join(relayFixtureDir, "package.json"), { force: true });
-symlinkSync(
-	join(RELAY_DIR, "node_modules"),
-	join(relayFixtureDir, "node_modules"),
-);
+const linkRelayModules = (target: string) =>
+	symlinkSync(join(RELAY_DIR, "node_modules"), target, "dir");
+const relayFixtureDir = createRelayProject(RELAY_DIR, linkRelayModules);
 const OWNER_STORE = mkdtempSync(join(tmpdir(), "hobo-owner-store-"));
 keepInOwnerStore(OWNER_STORE, syntheticRelayBinding());
+
+it("resolves the explicit, workspace, and PATH Vercel CLI options in order", () => {
+	const bin = join(OWNER_STORE, "tools/vercel-cli/node_modules/.bin");
+	const executable = join(bin, "vercel");
+	expect(relayVercelExecutable({}, OWNER_STORE)).toBe("vercel");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(executable, "");
+	expect(relayVercelExecutable({}, OWNER_STORE)).toBe(executable);
+	expect(
+		relayVercelExecutable({ HOBO_VERCEL_CLI: "/explicit/vercel" }, OWNER_STORE),
+	).toBe("/explicit/vercel");
+});
 const CREDENTIAL_FREE_OWNER_STORE = mkdtempSync(
 	join(tmpdir(), "hobo-owner-store-"),
 );
@@ -73,18 +78,18 @@ keepInOwnerStore(
 );
 const EMPTY_OWNER_STORE = mkdtempSync(join(tmpdir(), "hobo-owner-store-"));
 
-const credentialFreeFixtureDir = mkdtempSync(
-	join(RELAY_DIR, "..", ".ci-relay-credential-free-fixture-"),
+const credentialFreeFixtureDir = createRelayProject(
+	RELAY_DIR,
+	linkRelayModules,
 );
-cpSync(RELAY_DIR, credentialFreeFixtureDir, {
-	recursive: true,
-	filter: (source) => !source.includes("node_modules"),
+
+it("keeps independent relay deployments outside the apps workspace glob", () => {
+	expect(credentialFreeFixtureDir).not.toBe(relayFixtureDir);
+	for (const project of [relayFixtureDir, credentialFreeFixtureDir]) {
+		expect(dirname(project)).not.toBe(dirname(RELAY_DIR));
+		expect(existsSync(join(project, "package.json"))).toBe(false);
+	}
 });
-rmSync(join(credentialFreeFixtureDir, "package.json"), { force: true });
-symlinkSync(
-	join(RELAY_DIR, "node_modules"),
-	join(credentialFreeFixtureDir, "node_modules"),
-);
 
 const fixture = (name: string) =>
 	parseJsonObject(
@@ -177,8 +182,9 @@ async function deploy(
 					? undefined
 					: {
 							ownerCredentials: () => ownerCredentials,
-							ownerEntries: () =>
-								ownerStoreEntries(
+							ownerEntries: () => ({
+								inspectRelay: async () => ({ missing: [], invalid: [] }),
+								...ownerStoreEntries(
 									options.ownerStore ??
 										(options.cwd === credentialFreeFixtureDir
 											? CREDENTIAL_FREE_OWNER_STORE
@@ -186,6 +192,7 @@ async function deploy(
 												? EMPTY_OWNER_STORE
 												: OWNER_STORE),
 								),
+							}),
 						}),
 				vercelFetch: options.fetch,
 				...(options.vercelCli !== undefined
@@ -479,6 +486,19 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 		expect(sent).toEqual([]);
 	});
 
+	it("refuses a live relay Git preview before reading the deploy token if its production binding is absent", async () => {
+		const { fetch, sent } = unreachable();
+		const ran = await deploy([...RELAY, ...SETTING], {
+			fetch,
+			ownerStore: EMPTY_OWNER_STORE,
+			env: { VERCEL_TOKEN: TOKEN },
+		});
+		expect(ran.envelope).toMatchObject({
+			code: "HOBO_CI_SECRET_STORE_NOT_CONNECTED",
+		});
+		expect(ran.credentialReads).toBe(0);
+		expect(sent).toEqual([]);
+	});
 	it("refuses production when the owner's store holds no relay binding", async () => {
 		const { fetch, sent } = unreachable();
 		const ran = await deploy(
@@ -644,57 +664,60 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 		{ sensitivity: "public", sensitive: true },
 		{ sensitive: false },
 		{ sensitivity: "unknown" },
-	])("refuses a Yard input with a nonpublic or invalid Bindle classification", async (classification) => {
-		const project = freshHome();
-		mkdirSync(join(project, "src"));
-		mkdirSync(join(project, "deploy"));
-		const yard = await loadRelayYard(RELAY_DIR);
-		expect(yard).toBeDefined();
-		writeFileSync(
-			join(project, "deploy", "yard.mjs"),
-			`export { default } from ${JSON.stringify(pathToFileURL(join(RELAY_DIR, "deploy", "yard.ts")).href)};`,
-		);
-		const bindle = new URL(
-			"./fixtures/relay-yards/no-yard/src/bindle.ts",
-			import.meta.url,
-		);
-		writeFileSync(
-			join(project, "src", "bindle.mjs"),
-			[
-				`export { default } from ${JSON.stringify(bindle.href)};`,
-				`export const schema = ${JSON.stringify({
-					kind: "config-schema",
-					fields: {
-						INFISICAL_PROJECT_ID: {
-							kind: "config-field",
-							required: true,
-							type: "string",
-							source: "camp-value",
-							...classification,
+	])(
+		"refuses a Yard input with a nonpublic or invalid Bindle classification",
+		async (classification) => {
+			const project = freshHome();
+			mkdirSync(join(project, "src"));
+			mkdirSync(join(project, "deploy"));
+			const yard = await loadRelayYard(RELAY_DIR);
+			expect(yard).toBeDefined();
+			writeFileSync(
+				join(project, "deploy", "yard.mjs"),
+				`export { default } from ${JSON.stringify(pathToFileURL(join(RELAY_DIR, "deploy", "yard.ts")).href)};`,
+			);
+			const bindle = new URL(
+				"./fixtures/relay-yards/no-yard/src/bindle.ts",
+				import.meta.url,
+			);
+			writeFileSync(
+				join(project, "src", "bindle.mjs"),
+				[
+					`export { default } from ${JSON.stringify(bindle.href)};`,
+					`export const schema = ${JSON.stringify({
+						kind: "config-schema",
+						fields: {
+							INFISICAL_PROJECT_ID: {
+								kind: "config-field",
+								required: true,
+								type: "string",
+								source: "camp-value",
+								...classification,
+							},
 						},
-					},
-				})};`,
-			].join("\n"),
-		);
-		const { fetch, sent } = unreachable();
-		const ran = await deploy(
-			[
-				...RELAY,
-				"--target",
-				"preview",
-				"--set",
-				"INFISICAL_PROJECT_ID=private-canary",
-				"--dry-run",
-			],
-			{ cwd: project, fetch },
-		);
-		expect(ran.envelope).toMatchObject({
-			ok: false,
-			code: "HOBO_CI_DEPLOY_SETTING_REFUSED",
-		});
-		expect(ran.stdout + ran.stderr).not.toContain("private-canary");
-		expect(sent).toEqual([]);
-	});
+					})};`,
+				].join("\n"),
+			);
+			const { fetch, sent } = unreachable();
+			const ran = await deploy(
+				[
+					...RELAY,
+					"--target",
+					"preview",
+					"--set",
+					"INFISICAL_PROJECT_ID=private-canary",
+					"--dry-run",
+				],
+				{ cwd: project, fetch },
+			);
+			expect(ran.envelope).toMatchObject({
+				ok: false,
+				code: "HOBO_CI_DEPLOY_SETTING_REFUSED",
+			});
+			expect(ran.stdout + ran.stderr).not.toContain("private-canary");
+			expect(sent).toEqual([]);
+		},
+	);
 
 	it.each([
 		["a declared secret", "CRON_SECRET=synthetic-cron-value-0123456789abcdef"],
@@ -725,41 +748,44 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 		["the Blob token", "BLOB_READ_WRITE_TOKEN=synthetic-value-0123"],
 		["a Valkey URL", "VALKEY_URL=rediss://synthetic.example.test:6379"],
 		["a Redis URL", "REDIS_URL=rediss://synthetic.example.test:6379"],
-	])("refuses to set %s, and never echoes its value", async (_name, setting) => {
-		const { fetch, sent } = unreachable();
-		const value = setting.slice(setting.indexOf("=") + 1);
-		for (const mode of [["--dry-run"], []]) {
-			// Production too: its config-service binding's inputs are allowed,
-			// and nothing else under the config service's prefix is.
-			const ran = await deploy(
-				[
-					...RELAY,
-					"--target",
-					"production",
-					"--sha",
-					SHA,
-					"--build",
-					"prebuilt",
-					"--set",
-					setting,
-					...mode,
-				],
-				{ fetch, env: { VERCEL_TOKEN: TOKEN } },
-			);
+	])(
+		"refuses to set %s, and never echoes its value",
+		async (_name, setting) => {
+			const { fetch, sent } = unreachable();
+			const value = setting.slice(setting.indexOf("=") + 1);
+			for (const mode of [["--dry-run"], []]) {
+				// Production too: its config-service binding's inputs are allowed,
+				// and nothing else under the config service's prefix is.
+				const ran = await deploy(
+					[
+						...RELAY,
+						"--target",
+						"production",
+						"--sha",
+						SHA,
+						"--build",
+						"prebuilt",
+						"--set",
+						setting,
+						...mode,
+					],
+					{ fetch, env: { VERCEL_TOKEN: TOKEN } },
+				);
 
-			expect(ran.exitCode).toBe(1);
-			expect(ran.envelope).toMatchObject({
-				ok: false,
-				code: "HOBO_CI_DEPLOY_SETTING_REFUSED",
-			});
-			if (value.length > 2) expect(ran.stdout).not.toContain(value);
-			// A name the app never declared is not echoed either.
-			if (/^(?:MY_API_TOKEN|LOG_LEVEL)=/u.test(setting))
-				expect(ran.stdout).not.toContain(setting.split("=")[0]);
-			expect(ran.stdout).not.toContain(TOKEN);
-		}
-		expect(sent).toEqual([]);
-	});
+				expect(ran.exitCode).toBe(1);
+				expect(ran.envelope).toMatchObject({
+					ok: false,
+					code: "HOBO_CI_DEPLOY_SETTING_REFUSED",
+				});
+				if (value.length > 2) expect(ran.stdout).not.toContain(value);
+				// A name the app never declared is not echoed either.
+				if (/^(?:MY_API_TOKEN|LOG_LEVEL)=/u.test(setting))
+					expect(ran.stdout).not.toContain(setting.split("=")[0]);
+				expect(ran.stdout).not.toContain(TOKEN);
+			}
+			expect(sent).toEqual([]);
+		},
+	);
 
 	it.each([
 		[["--repo", "not-a-repo", "--ref", "main"], /--repo <owner\/name>/u],
@@ -1507,19 +1533,22 @@ describe("hobo ci deploy through @hobo/cd-core: preview, then production (fakes,
 			{ projectId: "prj_another" },
 		],
 		["environment", { target: "production" }],
-	])("does not qualify a READY preview with the wrong %s", async (_field, record) => {
-		const ran = await deploy([...PINNED, "--project", "hobo-ci", "--wait"], {
-			fetch: scriptedVercel(["READY"], record).fetch,
-			env: { VERCEL_TOKEN: TOKEN, VERCEL_TEAM_ID: TEAM },
-			hoboHome: freshHome(),
-			...steppingClock(),
-		});
-		expect(ran.exitCode).toBe(1);
-		expect(ran.envelope).toMatchObject({
-			code: "HOBO_CI_DEPLOY_VERIFICATION_FAILED",
-		});
-		expect(ran.data.delivery).toMatchObject({ state: "FAILED" });
-	});
+	])(
+		"does not qualify a READY preview with the wrong %s",
+		async (_field, record) => {
+			const ran = await deploy([...PINNED, "--project", "hobo-ci", "--wait"], {
+				fetch: scriptedVercel(["READY"], record).fetch,
+				env: { VERCEL_TOKEN: TOKEN, VERCEL_TEAM_ID: TEAM },
+				hoboHome: freshHome(),
+				...steppingClock(),
+			});
+			expect(ran.exitCode).toBe(1);
+			expect(ran.envelope).toMatchObject({
+				code: "HOBO_CI_DEPLOY_VERIFICATION_FAILED",
+			});
+			expect(ran.data.delivery).toMatchObject({ state: "FAILED" });
+		},
+	);
 
 	it("qualifies a READY preview bound to the intended canonical project id", async () => {
 		const ran = await deploy([...PINNED, "--project", "prj_relay", "--wait"], {
@@ -1539,21 +1568,24 @@ describe("hobo ci deploy through @hobo/cd-core: preview, then production (fakes,
 		["unauthorized (401)", 401],
 		["refused (403)", 403],
 		["absent (404)", 404],
-	])("fails preview verification when the deployment read is %s, instead of looping on UNKNOWN", async (_what, status) => {
-		const ran = await deploy([...PINNED, "--project", "hobo-ci", "--wait"], {
-			fetch: scriptedVercel(["READY"], { readRefusal: status }).fetch,
-			env: { VERCEL_TOKEN: TOKEN, VERCEL_TEAM_ID: TEAM },
-			hoboHome: freshHome(),
-			...steppingClock(),
-		});
-		expect(ran.exitCode).toBe(1);
-		expect(ran.envelope).toMatchObject({
-			ok: false,
-			code: "HOBO_CI_DEPLOY_VERIFICATION_FAILED",
-			message: expect.stringContaining(`HTTP ${status}`),
-		});
-		expect(ran.data.delivery).not.toMatchObject({ state: "PROMOTED" });
-	});
+	])(
+		"fails preview verification when the deployment read is %s, instead of looping on UNKNOWN",
+		async (_what, status) => {
+			const ran = await deploy([...PINNED, "--project", "hobo-ci", "--wait"], {
+				fetch: scriptedVercel(["READY"], { readRefusal: status }).fetch,
+				env: { VERCEL_TOKEN: TOKEN, VERCEL_TEAM_ID: TEAM },
+				hoboHome: freshHome(),
+				...steppingClock(),
+			});
+			expect(ran.exitCode).toBe(1);
+			expect(ran.envelope).toMatchObject({
+				ok: false,
+				code: "HOBO_CI_DEPLOY_VERIFICATION_FAILED",
+				message: expect.stringContaining(`HTTP ${status}`),
+			});
+			expect(ran.data.delivery).not.toMatchObject({ state: "PROMOTED" });
+		},
+	);
 
 	it("retries a deployment read that got no answer or a retryable status, and still qualifies", async () => {
 		const vercel = scriptedVercel(["READY"]);

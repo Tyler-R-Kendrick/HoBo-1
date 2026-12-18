@@ -1,3 +1,7 @@
+import {
+	type BitwardenBinding,
+	parseBitwardenBinding,
+} from "@hobo/relay/preflight";
 // `hobo ci deploy` — HoBo delivering its own hosted CI relay, a thin front
 // over @hobo/cd.
 //
@@ -47,10 +51,6 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { create, toJson } from "@bufbuild/protobuf";
-import {
-	assertNoBindleProviderSelection,
-	type BindleDefinition,
-} from "@hobo/bindles";
 import type { CredentialResolver } from "@hobo/cd-core";
 import { HOBO_CI_COMPONENTS } from "@hobo/cd-core/compose";
 import {
@@ -73,6 +73,11 @@ import {
 } from "@hobo/commands";
 import type { IacOutputs, IacProgram } from "@hobo/control-plane";
 import {
+	BUNDLED_SECRET_STORE_BINDING_FILE,
+	type ParsedSecretStoreBinding,
+} from "@hobo/secrets-claim-adapters";
+import { githubActionsJwtSource } from "@hobo/secrets-infisical";
+import {
 	type ConfigSensitivity,
 	capability,
 	createBoundedFetchTransport,
@@ -80,14 +85,13 @@ import {
 	sensitivityForField,
 	type TrustedVault,
 	validateConfigFields,
-} from "@hobo/core";
+} from "@hobo-labs/core";
+import type { Yard } from "@hobo-labs/platform-sdk/orchestration";
+import { relayServiceOf } from "@hobo-labs/platform-sdk/providers/vercel";
 import {
-	BUNDLED_SECRET_STORE_BINDING_FILE,
-	type ParsedSecretStoreBinding,
-} from "@hobo/secrets-claim-adapters";
-import { githubActionsJwtSource } from "@hobo/secrets-infisical";
-import { relayServiceOf } from "@hobo/yard-vercel";
-import type { Yard } from "@hobo/yards";
+	assertNoBindleProviderSelection,
+	type BindleDefinition,
+} from "@hobo-labs/sdk";
 import {
 	type VercelGitDeploymentPlan,
 	VercelGitDeploymentPlanSchema,
@@ -96,11 +100,13 @@ import { loadDeliveryFile } from "./cd-delivery-module.js";
 import {
 	deliverRelay,
 	RELAY_DELIVERY_FILE,
+	type RelayDeliveryInput,
 	type RelayRealization,
 	type RelayRealizationFailure,
 	relayCampId,
 } from "./ci-relay-delivery.js";
 import { readRelayDeployToken } from "./ci-relay-deploy-credential.js";
+import { type RelayPreflight, relayPreflight } from "./ci-relay-preflight.js";
 import {
 	normalizeDeploymentUrl,
 	protectedPreviewProbe,
@@ -208,20 +214,7 @@ export const CI_DEPLOY_OPTIONS = [
 	"build",
 ] as const;
 
-// The ones no other `hobo ci` command takes.
-export const CI_DEPLOY_ONLY_OPTIONS = [
-	"ref",
-	"sha",
-	"project",
-	"target",
-	"team",
-	"set",
-	"root-directory",
-	"create-project",
-	"provision",
-	"adopt",
-	"build",
-] as const;
+export { CI_DEPLOY_ONLY_OPTIONS } from "./ci-deploy-options.js";
 
 export interface CiRelayDeployInput {
 	// The relay's project directory: the one that holds `src/bindle.ts`.
@@ -234,11 +227,10 @@ export interface CiRelayDeployInput {
 	readonly credentials?: TrustedVault;
 	readonly ownerCredentials?: CredentialResolver;
 	readonly bindingStore?: SecretStoreBindingStore;
+	readonly owner?: RelayPreflight["owner"];
 	// The Vercel transport; injected in tests, the global `fetch` otherwise.
 	readonly fetch?: VercelFetch;
 	readonly credentialFetch?: typeof fetch;
-	// The Vercel CLI `--provision` runs; injected in tests. Otherwise the
-	// executable `HOBO_VERCEL_CLI` names, or `vercel` on the PATH.
 	readonly runVercelCli?: VercelCliRunner;
 	readonly runVercelBuild?: VercelBuildRunner;
 	readonly checkoutHead?: (repoRoot: string) => Promise<string>;
@@ -459,13 +451,26 @@ function programFor(
 	};
 }
 
+export function relayVercelExecutable(
+	env: NodeJS.ProcessEnv,
+	root = repositoryRoot(import.meta.dirname),
+): string {
+	if (env.HOBO_VERCEL_CLI) return env.HOBO_VERCEL_CLI;
+	if (root === undefined) return "vercel";
+	const executable = path.join(
+		root,
+		"tools/vercel-cli/node_modules/.bin/vercel",
+	);
+	return existsSync(executable) ? executable : "vercel";
+}
+
 // The Vercel CLI as `--provision` runs it: no shell, the token and the
 // project's coordinates in its environment, its output read, never printed.
 function vercelCliFrom(
+	executable: string,
 	env: NodeJS.ProcessEnv,
 	coordinates: Readonly<Record<string, string>>,
 ): VercelCliRunner {
-	const executable = env.HOBO_VERCEL_CLI || "vercel";
 	return (args) =>
 		new Promise((resolve) => {
 			execFile(
@@ -639,17 +644,27 @@ export async function runCiRelayDeploy(
 		storeBindingText = undefined;
 	}
 	let storeBinding: ParsedSecretStoreBinding | undefined;
+	let bitwarden: BitwardenBinding | undefined;
 	try {
-		storeBinding =
+		bitwarden =
 			storeBindingText === undefined
+				? undefined
+				: parseBitwardenBinding(storeBindingText);
+		storeBinding =
+			storeBindingText === undefined || bitwarden
 				? undefined
 				: parseOwnerStoreBinding(storeBindingText);
 	} catch (error) {
-		if (!(error instanceof SecretStoreBindingRefusal)) throw error;
+		if (!(error instanceof SecretStoreBindingRefusal))
+			return refused(
+				"HOBO_CI_SECRET_STORE_BINDING_INVALID",
+				"Invalid workload binding.",
+			);
 		return refused(error.code, error.message);
 	}
 	const teamId =
 		text("team") ??
+		bitwarden?.vercelTeamId ??
 		(storeBinding?.vercelTeamId || undefined) ??
 		env.VERCEL_TEAM_ID;
 	if (teamId !== undefined && teamId !== "" && !TEAM_ID.test(teamId))
@@ -701,7 +716,11 @@ export async function runCiRelayDeploy(
 		placement = resolveRelayPlacement(
 			yard,
 			buildTarget,
-			await loadRelayJoinedYards(input.cwd, yard),
+			await loadRelayJoinedYards(
+				input.cwd,
+				yard,
+				bitwarden ? "bitwardenRelayJunction" : undefined,
+			),
 		);
 		relayYard = yard;
 	} catch (error) {
@@ -777,6 +796,7 @@ export async function runCiRelayDeploy(
 	);
 	if (
 		bundlesStoreBinding &&
+		!bitwarden &&
 		storeBinding === undefined &&
 		values["dry-run"] !== true
 	)
@@ -898,7 +918,7 @@ export async function runCiRelayDeploy(
 		return {
 			status: "dry-run",
 			code: "HOBO_CI_DEPLOY_PLANNED",
-			message: `Dry run: nothing was sent to Vercel, and no deploy token was read.\n${describePlan(plan)}\n${describeDelivery(relayYard, target, `${org}/${repo}@${sha ?? ref}`)}`,
+			message: `Dry run: nothing was sent to Vercel, and no deploy token was read. Runtime configuration remains unverified. Run hobo can-deploy before delivery.\n${describePlan(plan)}\n${describeDelivery(relayYard, target, `${org}/${repo}@${sha ?? ref}`)}`,
 			data: {
 				command: "ci deploy",
 				dryRun: true,
@@ -925,7 +945,27 @@ export async function runCiRelayDeploy(
 	)
 		return usage("HOBO_CI_RELAY_STAGED_PRODUCTION accepts only true or false.");
 	const origin = RELAY_VERIFY_ORIGIN[target];
-	const originGiven = env[origin]?.trim() ?? "";
+	const originGiven =
+		env[origin]?.trim() ??
+		(bitwarden && target === "production" ? placement.productionOrigin : "") ??
+		"";
+	if (
+		bitwarden &&
+		(!prebuilt ||
+			!bundlesStoreBinding ||
+			!wait ||
+			stagedProduction ||
+			createProject ||
+			teamId !== bitwarden.vercelTeamId ||
+			project !== bitwarden.vercelProjectName ||
+			bitwarden.environment !== "production" ||
+			(target === "production" &&
+				relayOrigin(originGiven) !== placement.productionOrigin))
+	)
+		return refused(
+			"HOBO_CI_RELAY_PLACEMENT_INVALID",
+			"Bitwarden relay delivery requires the bound production team, project and origin, a prebuilt preview and verified promotion.",
+		);
 	if (wait && !HTTPS_ORIGIN.test(originGiven)) {
 		if (target === "production" || originGiven !== "")
 			return refused(
@@ -953,6 +993,37 @@ export async function runCiRelayDeploy(
 			"HOBO_CI_RELAY_PREVIEW_PROBE_OIDC accepts only true or false.",
 		);
 
+	if (prebuilt || definition.name === HOBO_CI_COMPONENTS.relay.bindle) {
+		let production = placement;
+		if (!prebuilt) {
+			try {
+				production = resolveRelayPlacement(
+					relayYard,
+					"production",
+					await loadRelayJoinedYards(
+						input.cwd,
+						relayYard,
+						bitwarden ? "bitwardenRelayJunction" : undefined,
+					),
+				);
+			} catch {
+				return refused(
+					"HOBO_CI_RELAY_PLACEMENT_INVALID",
+					"HoBo could not verify the production Yard for this preview.",
+				);
+			}
+		}
+		const blocked = await relayPreflight({
+			placement: prebuilt
+				? { ...placement, settings: configuration }
+				: production,
+			text: storeBindingText,
+			store: input.bindingStore,
+			owner: input.owner,
+			fetch: input.credentialFetch,
+		});
+		if (blocked) return blocked;
+	}
 	const deployToken = await readRelayDeployToken({
 		...(input.ownerCredentials !== undefined
 			? { ownerCredentials: input.ownerCredentials }
@@ -1019,6 +1090,30 @@ export async function runCiRelayDeploy(
 		}
 	};
 	const prebuiltState: PrebuiltState = {};
+	let approvedId: string | undefined;
+	const pinDeployment = async (
+		binding: BitwardenBinding,
+		id: string,
+		phase: "stage" | "authorize" | "revoke" | "complete",
+	) => {
+		try {
+			const store = input.bindingStore;
+			if (
+				!store?.pinBitwardenDeployment ||
+				(phase !== "revoke" && (await store.read()) !== storeBindingText)
+			)
+				throw Error("Unavailable");
+			await store.pinBitwardenDeployment(binding, id, phase);
+		} catch {
+			if (phase === "revoke") {
+				input.emitProgress(
+					"Projection revocation is unconfirmed. Close the owner session and verify the deployment.",
+				);
+				return;
+			}
+			throw Error("Bitwarden projection grant unavailable.");
+		}
+	};
 	const realizePrebuilt = async (
 		pin: Parameters<RelayRealization["deploy"]>[0],
 		freightId: string,
@@ -1035,6 +1130,20 @@ export async function runCiRelayDeploy(
 			};
 		if (target === "production" && !stagedProduction) {
 			const promoted = await promoteStagedBuild({
+				...(bitwarden
+					? {
+							authorize: async (projectId, deployment) => {
+								if (
+									!bitwarden ||
+									projectId !== bitwarden.vercelProjectId ||
+									deployment.target !== "production"
+								)
+									throw Error("Unexpected deployment scope.");
+								await pinDeployment(bitwarden, deployment.id, "authorize");
+								approvedId = deployment.id;
+							},
+						}
+					: undefined),
 				client,
 				project,
 				freightId,
@@ -1098,6 +1207,8 @@ export async function runCiRelayDeploy(
 				message: `${input.cwd} is not inside a git checkout: --build prebuilt builds the checkout of the Freight's commit.`,
 			};
 		const read = await client.readProject(project);
+		if (bitwarden && read.id !== bitwarden.vercelProjectId)
+			throw Error("Unexpected Vercel project.");
 		prebuiltState.projectId = read.id;
 		if (configuration.size > 0) {
 			const set = await client.setProjectEnv({
@@ -1112,7 +1223,7 @@ export async function runCiRelayDeploy(
 		const run =
 			input.runVercelBuild ??
 			vercelBuildRunnerFrom(
-				env.HOBO_VERCEL_CLI || "vercel",
+				relayVercelExecutable(env),
 				vercelBuildEnvironment(env, {
 					VERCEL_TOKEN: token,
 					VERCEL_PROJECT_ID: read.id,
@@ -1130,14 +1241,22 @@ export async function runCiRelayDeploy(
 			freightId,
 			sha: pinned,
 			emit: input.emitProgress,
-			...(bundlesStoreBinding && storeBinding !== undefined
+			...(bitwarden
 				? {
+						verifyUpload: true,
 						bundle: {
 							file: path.join(input.cwd, BUNDLED_SECRET_STORE_BINDING_FILE),
-							text: relayStoreCoordinates(storeBinding),
+							text: JSON.stringify(bitwarden),
 						},
 					}
-				: undefined),
+				: bundlesStoreBinding && storeBinding !== undefined
+					? {
+							bundle: {
+								file: path.join(input.cwd, BUNDLED_SECRET_STORE_BINDING_FILE),
+								text: relayStoreCoordinates(storeBinding),
+							},
+						}
+					: undefined),
 		});
 		if (!staged.ok) return staged;
 		created.deploymentId = staged.deployment.id;
@@ -1162,6 +1281,13 @@ export async function runCiRelayDeploy(
 				// Attach the Marketplace bindings first: their variables reach the
 				// build. One that cannot be attached is reported, not fatal: the
 				// relay reports a missing cache on /readyz.
+				if (
+					bitwarden &&
+					((await client.readProject(project)).id !==
+						bitwarden.vercelProjectId ||
+						(await input.bindingStore?.read()) !== storeBindingText)
+				)
+					throw Error("Unexpected Vercel project or changed owner binding.");
 				let attached: readonly AttachmentResult[] = [];
 				if (provision && placement.attachments.length > 0) {
 					const team =
@@ -1179,7 +1305,7 @@ export async function runCiRelayDeploy(
 									target: buildTarget,
 									run:
 										input.runVercelCli ??
-										vercelCliFrom(env, {
+										vercelCliFrom(relayVercelExecutable(env), env, {
 											VERCEL_TOKEN: token,
 											VERCEL_ORG_ID: team,
 											VERCEL_PROJECT_ID: project,
@@ -1304,7 +1430,7 @@ export async function runCiRelayDeploy(
 			`${definition.name} did not compile to a declaration, so there is nothing to record as Freight.`,
 		);
 	const verifyOrigin =
-		wait && sha !== undefined ? relayOrigin(env[origin]) : undefined;
+		wait && sha !== undefined ? relayOrigin(originGiven) : undefined;
 	const baseProbe =
 		input.probe ?? createBoundedFetchTransport({ fetchImpl: globalThis.fetch });
 	const previewProbe =
@@ -1379,11 +1505,44 @@ export async function runCiRelayDeploy(
 			`verifying preview by the deployment record (no ${RELAY_VERIFY_ORIGIN.preview} set)`,
 		);
 	}
+	const verifiedPaths = new Set<string>();
+	const projectedProbe: HttpTransport | undefined =
+		bitwarden && target === "production" && verify
+			? async (request) => {
+					const { pathname } = new URL(request.url);
+					if (
+						request.method !== "GET" ||
+						(pathname !== "/readyz" && pathname !== "/healthz")
+					)
+						throw Error("Unexpected production probe");
+					const result = await verify.probe.transport({
+						method: "GET",
+						url: verify.origin + pathname,
+						headers: {},
+						timeoutMs: request.timeoutMs,
+						maxResponseBytes: request.maxResponseBytes,
+					});
+					verifiedPaths.delete(pathname);
+					if (result.status === 200) {
+						if (pathname === "/readyz") {
+							try {
+								if (parseJsonObject(result.body).ready !== true)
+									return { ...result, status: 503 };
+							} catch {
+								return { ...result, status: 503 };
+							}
+						}
+						verifiedPaths.add(pathname);
+					}
+					return result;
+				}
+			: undefined;
 	const waitLimitMs =
 		deadlineAt === undefined
 			? WAIT_LIMIT_MS
 			: Math.max(0, Math.min(WAIT_LIMIT_MS, deadlineAt - now()));
-	const delivered = await deliverRelay({
+	const request: RelayDeliveryInput = {
+		...(bitwarden ? { bitwardenProjection: true } : undefined),
 		cwd: input.cwd,
 		env,
 		home: input.home ?? defaultHoboHome(env),
@@ -1420,7 +1579,7 @@ export async function runCiRelayDeploy(
 				}
 			: undefined),
 		...(verify !== undefined
-			? { http: verify.probe.transport }
+			? { http: projectedProbe ?? verify.probe.transport }
 			: input.probe !== undefined
 				? { http: input.probe }
 				: undefined),
@@ -1684,7 +1843,52 @@ export async function runCiRelayDeploy(
 				}
 			: undefined),
 		emitProgress: input.emitProgress,
+	};
+	const delivered = await deliverRelay(request).catch(async (error: Error) => {
+		if (bitwarden && approvedId)
+			await pinDeployment(bitwarden, approvedId, "revoke");
+		throw error;
 	});
+	if (bitwarden) {
+		if (
+			delivered.ok &&
+			(delivered.report.node !== target ||
+				delivered.report.state !== "PROMOTED" ||
+				delivered.handover.deploymentId !== created.deploymentId ||
+				(target === "production" && verifiedPaths.size !== 2))
+		) {
+			if (approvedId) await pinDeployment(bitwarden, approvedId, "revoke");
+			return refused(
+				"HOBO_CI_RELAY_GRANT_UNCONFIRMED",
+				"Delivery did not verify the expected workload. Check the deployment journal before retrying.",
+			);
+		}
+		if (!delivered.ok && approvedId)
+			await pinDeployment(bitwarden, approvedId, "revoke");
+		if (delivered.ok && target === "production") {
+			try {
+				if (!approvedId || approvedId !== created.deploymentId)
+					throw Error("Missing authorized deployment.");
+				await pinDeployment(bitwarden, approvedId, "complete");
+			} catch {
+				return refused(
+					"HOBO_CI_RELAY_GRANT_UNCONFIRMED",
+					"Production was verified but the workload grant could not be finalized. Check the active deployment and the projection host.",
+				);
+			}
+		}
+		if (delivered.ok && target === "preview") {
+			try {
+				if (!created.deploymentId) throw Error("Missing staged deployment.");
+				await pinDeployment(bitwarden, created.deploymentId, "stage");
+			} catch {
+				return refused(
+					"HOBO_CI_RELAY_STAGE_UNCONFIRMED",
+					"The preview was staged but workload authorization could not be confirmed. Do not promote it.",
+				);
+			}
+		}
+	}
 	const delivery = delivered.ok
 		? delivered.report
 		: (delivered.report ?? undefined);

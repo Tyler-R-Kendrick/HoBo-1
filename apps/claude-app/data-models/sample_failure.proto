@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package hobo.claude_app;
+
+message SampleFailure {
+  string code = 1;
+  optional string message = 2;
+  optional string text = 3;
+  optional string reason = 4;
+}

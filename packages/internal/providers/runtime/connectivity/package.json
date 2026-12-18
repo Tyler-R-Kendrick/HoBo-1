@@ -1,0 +1,47 @@
+{
+	"name": "@hobo/fleet-connectivity",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo multi-tenant connectivity foundations: hierarchical naming helpers, overlay (Tailscale/Netbird), pluggable DNS, PolicyEngine, metering, and local named endpoints (portless optional).",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/cloud-netlify": "workspace:*",
+		"@hobo/cloud-aws": "workspace:*",
+		"@hobo/cloud-lakebed": "workspace:*",
+		"@hobo/cloud-vercel": "workspace:*",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/fleet-network": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/ contracts/",
+		"test:unit": "vitest run --config ../../../../../vitest.config.ts test/",
+		"test:contract:consumer": "vitest run --config ../../../../../vitest.config.ts contracts/consumer",
+		"test:contract:provider": "vitest run --config ../../../../../vitest.config.ts contracts/provider"
+	}
+}

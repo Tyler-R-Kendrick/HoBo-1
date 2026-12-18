@@ -1,0 +1,254 @@
+{
+  "supported": 24,
+  "total": 31,
+  "definitions": [
+    {
+      "name": "MoveId",
+      "file": "approved_move.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "MoveDigest",
+      "file": "approved_move.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "MoveInt",
+      "file": "approved_move.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "MoveCandidate",
+      "file": "approved_move.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "MoveSnapshot",
+      "file": "approved_move.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "ApprovedMove",
+      "file": "approved_move.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "AtomicJournalName",
+      "file": "atomic_object_journal.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "AtomicJournalDigest",
+      "file": "atomic_object_journal.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournalMember",
+      "file": "atomic_object_journal.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournalDocument",
+      "file": "atomic_object_journal.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournalAssignment",
+      "file": "atomic_object_journal.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournalSeal",
+      "file": "atomic_object_journal.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournalState",
+      "file": "atomic_object_journal.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "AtomicObjectJournal",
+      "file": "atomic_object_journal.cue",
+      "line": 46,
+      "supported": true
+    },
+    {
+      "name": "FleetBackendId",
+      "file": "backend_routing.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "FleetUsageUnit",
+      "file": "backend_routing.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "FleetUsageMeasurement",
+      "file": "backend_routing.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "FleetOverageKind",
+      "file": "backend_routing.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "FleetAllowance",
+      "file": "backend_routing.cue",
+      "line": 14,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:20:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:23:2"
+        }
+      ]
+    },
+    {
+      "name": "FleetEvidence",
+      "file": "backend_routing.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "FleetFinancialModel",
+      "file": "backend_routing.cue",
+      "line": 33,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:20:2",
+          "via": "#FleetAllowance"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:23:2",
+          "via": "#FleetAllowance"
+        }
+      ]
+    },
+    {
+      "name": "FleetFeasibility",
+      "file": "backend_routing.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "FleetCandidate",
+      "file": "backend_routing.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "FleetAction",
+      "file": "backend_routing.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "FleetDecision",
+      "file": "backend_routing.cue",
+      "line": 54,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:64:2"
+        }
+      ]
+    },
+    {
+      "name": "FleetOfferTier",
+      "file": "backend_routing.cue",
+      "line": 69,
+      "supported": true
+    },
+    {
+      "name": "FleetOffer",
+      "file": "backend_routing.cue",
+      "line": 71,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:20:2",
+          "via": "#FleetAllowance"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:23:2",
+          "via": "#FleetAllowance"
+        }
+      ]
+    },
+    {
+      "name": "FleetRoutingMarks",
+      "file": "backend_routing.cue",
+      "line": 77,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "backend_routing.cue:79:33"
+        }
+      ]
+    },
+    {
+      "name": "FleetRouteCandidate",
+      "file": "backend_routing.cue",
+      "line": 84,
+      "supported": true
+    },
+    {
+      "name": "FleetRoute",
+      "file": "backend_routing.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:101:2"
+        }
+      ]
+    },
+    {
+      "name": "ContinuityFleetPlan",
+      "file": "backend_routing.cue",
+      "line": 107,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:118:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "backend_routing.cue:121:2"
+        }
+      ]
+    }
+  ]
+}

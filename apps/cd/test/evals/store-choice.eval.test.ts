@@ -8,7 +8,7 @@ import type {
 	CommandRunInput,
 	PrepareInput,
 	PrepareOutcome,
-} from "@hobo/commands";
+} from "@hobo/cli-shell";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import { describe, expect, it } from "vitest";
 

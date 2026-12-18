@@ -1,12 +1,14 @@
 import type { CredentialResolver, Outcome } from "@hobo/cd-core";
 import type { CommandModule, CommandResult } from "@hobo/commands";
 import { HostingTransitionPhase } from "@hobo/control-plane";
+import { checkHash } from "./_generated/cue/controller/parse.js";
 import {
 	type CdDeployHost,
 	cdDeployUsage,
+	matchCdSubcommand,
 	runCdDeploySubcommand,
 } from "./cd-deploy.js";
-import { cdFlagsOf, cdRefused, parseCdFormat } from "./cd-render.js";
+import { cdFlagsOf, cdRefused, cdUsage, parseCdFormat } from "./cd-render.js";
 import { topologyFilesOf } from "./cd-topology.js";
 import { defaultHoboHome } from "./hobo-home.js";
 import type { createProductionHostingExecution } from "./hosting-execution.js";
@@ -35,6 +37,7 @@ export interface DeployCommandDeps {
 	readonly env?: NodeJS.ProcessEnv;
 	readonly hoboHome?: string;
 	readonly openCd?: CdHostOpener;
+	readonly remoteOwner?: boolean;
 	readonly credentialsFor?: (cwd: string) => CredentialResolver;
 }
 
@@ -77,7 +80,37 @@ export const openDefaultCdHost: CdHostOpener = async (input) => {
 	if (!runtime.ok) return runtime;
 	return {
 		ok: true,
-		value: { host: runtime.value.host, close: runtime.value.close },
+		value: {
+			host: {
+				...runtime.value.host,
+				async enrollYard(request, review) {
+					const { runYardEnrollment } = await import("./cd-yard-enrollment.js");
+					return runYardEnrollment(
+						runtime.value,
+						input.home,
+						{
+							cwd: input.cwd,
+							env: input.env,
+							...(input.credentials && { credentials: input.credentials }),
+						},
+						request,
+						review,
+					);
+				},
+				async inspectYard(camp, releaseId, memberKey) {
+					const { inspectYard } = await import("./cd-yard-inspect.js");
+					return inspectYard(
+						runtime.value,
+						input.home,
+						camp,
+						releaseId,
+						memberKey,
+						input.env.HOBO_STATION,
+					);
+				},
+			},
+			close: runtime.value.close,
+		},
 	};
 };
 
@@ -139,6 +172,14 @@ async function hostingSubcommand(
 	};
 }
 
+function validEnrollment(args: readonly string[]) {
+	return (
+		(args.length === 1 || args.length === 2) &&
+		(args[0] === "restore" || checkHash(args[0]).ok) &&
+		(args.length === 1 || checkHash(args[1]).ok)
+	);
+}
+
 export function createDeployCommand(
 	deps: DeployCommandDeps = {},
 ): CommandModule {
@@ -162,12 +203,39 @@ export function createDeployCommand(
 			const simulate = isSimulate(f);
 			const format = parseCdFormat(f);
 			const cwd = (isJsonString(f.cwd) && f.cwd) || context.cwd;
+			const match = matchCdSubcommand(args);
+			const enroll = match?.name === "camp enroll";
+			const inspect = match?.name === "camp show" && match.rest.length > 1;
+			const topologyFiles = cdTopologyFiles(args, f, env);
+			if (
+				(enroll || inspect) &&
+				((enroll ? !validEnrollment(match.rest) : match.rest.length !== 3) ||
+					deps.remoteOwner ||
+					!format.ok ||
+					simulate ||
+					env.HOBO_AGENT_ID ||
+					f.yard !== undefined ||
+					topologyFiles.length ||
+					env.HOBO_CD_APPLICATION_TARGETS ||
+					env.HOBO_CD_KUBE_FLEET)
+			)
+				return cdUsage({
+					code: "HOBO_DEPLOY_USAGE",
+					subcommand: match.name,
+					message:
+						"Use the local owner host without simulation, agents or topology overrides.",
+					usage: [
+						enroll
+							? "hobo deploy camp enroll <release-id|restore> [<review-digest>]"
+							: "hobo deploy camp show <camp> <release-id> <member>",
+					],
+				});
 			const opened = await (deps.openCd ?? openDefaultCdHost)({
 				simulate,
 				cwd,
 				env,
 				home: deps.hoboHome ?? defaultHoboHome(env),
-				topologyFiles: cdTopologyFiles(args, f, env),
+				topologyFiles,
 				...(deps.credentialsFor !== undefined
 					? { credentials: deps.credentialsFor(cwd) }
 					: undefined),
@@ -175,7 +243,7 @@ export function createDeployCommand(
 			if (!opened.ok)
 				return cdRefused({
 					reasons: opened.reasons,
-					subcommand: args.join(" "),
+					subcommand: enroll || inspect ? match.name : args.join(" "),
 					format: format.ok ? format.format : "text",
 				});
 			try {

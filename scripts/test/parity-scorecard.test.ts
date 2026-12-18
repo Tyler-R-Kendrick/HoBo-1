@@ -5,7 +5,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -140,7 +139,7 @@ describe("parity catalog", () => {
 
 	it("rejects the same case id twice", () => {
 		const text = JSON.stringify({
-			...JSON.parse(JSON.stringify(catalog())),
+			...catalog(),
 			cases: [...catalog().cases, catalog().cases[0]],
 		});
 		assert.throws(() => parseCatalog(text), /R02/);
@@ -400,11 +399,6 @@ describe("scorecard execution", () => {
 					caseRows(cases, scenarios, scenarioResults(report, cases)),
 				),
 			);
-			symlinkSync(
-				join(ROOT, "node_modules/tsx"),
-				join(root, "node_modules/tsx"),
-				"dir",
-			);
 			writeFileSync(
 				join(root, "node_modules/@cucumber/cucumber/bin/cucumber.js"),
 				`const { writeFileSync } = require("node:fs");\nconst report = process.argv.find((arg) => arg.startsWith("json:"));\nwriteFileSync(report.slice(5), ${JSON.stringify(report)});\nprocess.exit(1);\n`,
@@ -429,8 +423,8 @@ describe("the committed gauntlet", () => {
 			),
 		);
 
-	it("holds 57 cases, each with exactly one scenario", () => {
-		assert.equal(cases.cases.length, 57);
+	it("holds 55 cases, each with exactly one scenario", () => {
+		assert.equal(cases.cases.length, 55);
 		assert.deepEqual(coverageProblems(cases, scenarios), []);
 	});
 

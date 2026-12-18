@@ -4,13 +4,13 @@ import {
 	dualVerifyClaims,
 	evaluateCanMigrate,
 } from "@hobo/identity-core";
-import { createStationClient, listStationIds } from "@hobo/stations";
+import { createStationClient, listStationIds } from "@hobo-labs/platform-sdk";
 import {
 	createContractAssertedTrailFixtures,
 	evaluateCanTrail,
 	goldenIdentityHandsOff,
 	identityContinuousTrail,
-} from "@hobo/trails";
+} from "@hobo-labs/sdk/trails";
 import { buildAlchemyAuthDoctorSection } from "./alchemy-auth-bootstrap.js";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import { buildBindingDeliveryDoctorSection } from "./binding-delivery-doctor.js";
@@ -19,10 +19,16 @@ import {
 	type DeployTargetDescription,
 	describeDeployTarget,
 } from "./deploy-preflight.js";
+import { assistDoctor, type DoctorHost } from "./doctor-assistance.js";
 import { loadHoboProfile } from "./hobo-profile.js";
 import { isJsonString } from "./json.js";
+import { buildLocalHostingDoctorSection } from "./local-hosting-doctor.js";
 import { buildMessagingDoctorSection } from "./messaging-doctor.js";
 import type { OwnerSessionStatus } from "./owner-store-session.js";
+import {
+	buildToolchainDoctorSection,
+	type ToolchainDoctorSection,
+} from "./toolchain-doctor.js";
 
 interface StationDoctorReport {
 	present: boolean;
@@ -36,10 +42,20 @@ interface StationDoctorReport {
 }
 
 export interface DoctorCommandDeps {
+	readonly doctorHost?: DoctorHost;
+	readonly direct?: { env: NodeJS.ProcessEnv; fetch: typeof fetch };
 	// Explicit environment snapshot for tests or an embedding host. Without one,
 	// use the same filtered process environment as the composed deploy path.
 	readonly env?: Record<string, string | undefined>;
-	readonly ownerSession?: (cwd: string) => OwnerSessionStatus;
+	readonly ownerSession?: (
+		cwd: string,
+		family: "ci" | "cd",
+	) => OwnerSessionStatus;
+	readonly toolchain?: (projectDir: string) => ToolchainDoctorSection;
+}
+
+function ownerStoreSummary(family: "CI" | "CD", connected: boolean): string {
+	return `${family} owner store ${connected ? "connected" : "disconnected"}.`;
 }
 
 // Turn the deploy-target description into operator-facing remediation lines.
@@ -63,32 +79,36 @@ function remediationFor(target: DeployTargetDescription): string[] {
 	});
 }
 
-// `hobo doctor` — report the deploy target the current environment selects and,
-// when on the in-memory fallback, exactly what to set to go live. It calls the
-// pure `describeDeployTarget` preflight (presence-only credential inspection),
-// so it never reads a secret value and is safe to run anywhere. This makes the
-// composed binary self-describing: the same precedence `hobo up` uses is
-// surfaced as a diagnostic before anything is deployed.
 export function createDoctorCommand(
 	deps: DoctorCommandDeps = {},
 ): CommandModule {
 	return {
-		run: async ({ emitProgress, context }) => {
+		run: async ({ emitProgress, context, flags }) => {
 			const env = deployEnvironment(deps.env);
 			const target = describeDeployTarget(env);
-			emitProgress(target.summary);
-
 			const hoboHome =
-				isJsonString(env.HOBO_HOME) && env.HOBO_HOME.length > 0
-					? env.HOBO_HOME
-					: defaultHoboHome();
+				isJsonString(flags.home) && flags.home.length > 0
+					? flags.home
+					: defaultHoboHome(env);
+			const cwd = isJsonString(context.cwd) ? context.cwd : process.cwd();
+			const projectDir = isJsonString(context.projectDir)
+				? context.projectDir
+				: cwd;
+			const localHosting = await buildLocalHostingDoctorSection(
+				hoboHome,
+				env,
+				projectDir,
+			);
+			const hostingSummary = `${localHosting.summary} ${target.summary}`;
+			emitProgress(hostingSummary);
 			const profile = loadHoboProfile(hoboHome);
 			const stationId =
 				(isJsonString(env.HOBO_STATION) && env.HOBO_STATION) ||
 				profile?.defaultStation?.id;
 			let stationReport: StationDoctorReport = {
 				present: false,
-				remediation: "hobo station init",
+				remediation:
+					"Local hosting bootstraps a Station on the first `hobo up`.",
 			};
 			if (stationId) {
 				try {
@@ -126,15 +146,23 @@ export function createDoctorCommand(
 				}
 			}
 
-			const remediation = remediationFor(target);
-			const ownerStoreSession: OwnerSessionStatus = deps.ownerSession?.(
-				isJsonString(context.cwd) ? context.cwd : process.cwd(),
-			) ?? { established: false };
-			if (deps.ownerSession !== undefined && !ownerStoreSession.established)
+			const remediation = [
+				...localHosting.remediation,
+				...remediationFor(target),
+			];
+			const ci = deps.ownerSession?.(cwd, "ci")?.established ?? false;
+			const ownerStoreSession = deps.ownerSession?.(cwd, "cd") ?? {
+				established: false,
+			};
+			const cd = ownerStoreSession.established;
+			const summary = deps.ownerSession
+				? `${hostingSummary} ${ownerStoreSummary("CI", ci)} ${ownerStoreSummary("CD", cd)}`
+				: hostingSummary;
+			if (deps.ownerSession && !ci && !cd)
 				remediation.push(
 					"Connect the owner's secret store with HoBo MCP's choose_secret_store so verbs can use the credentials it holds.",
 				);
-			if (!stationReport.present) {
+			if (!stationReport.present && stationId) {
 				remediation.push(
 					"Run `hobo station init` for Station occupancy setup.",
 				);
@@ -233,29 +261,82 @@ export function createDoctorCommand(
 			const messaging = buildMessagingDoctorSection(env);
 			remediation.push(...messaging.remediation);
 
+			const toolchain = (
+				deps.toolchain ??
+				((dir: string) => buildToolchainDoctorSection({ projectDir: dir }))
+			)(projectDir);
+			remediation.push(...toolchain.remediation);
+
 			const alchemyAuth = buildAlchemyAuthDoctorSection(hoboHome);
 			if (alchemyAuth.configured && alchemyAuth.sessionExpired === true) {
 				remediation.push(...alchemyAuth.remediation);
 			}
 
+			let assistance: Awaited<ReturnType<typeof assistDoctor>> | undefined;
+			if (flags.assist || flags.fix) {
+				try {
+					if (flags.offline) throw Error("Offline only");
+					assistance = await assistDoctor({
+						home: hoboHome,
+						project: projectDir,
+						assist: !!flags.assist,
+						fix: !!flags.fix,
+						...(deps.doctorHost && { host: deps.doctorHost }),
+						...(deps.direct && { direct: deps.direct }),
+						diagnostics: {
+							hosting: localHosting.report.status,
+							toolchain: !!toolchain.remediation.length,
+							identity: alchemyAuth.sessionExpired === true,
+							bindings: !!bindingDelivery.remediation.length,
+							messaging: !!messaging.remediation.length,
+						},
+					});
+				} catch {
+					return {
+						ok: false,
+						status: "error",
+						code: "HOBO_DOCTOR_UNAVAILABLE",
+						message:
+							"Doctor assistance could not be verified. Run hobo doctor without options for local diagnostics.",
+						remediation: [
+							flags.assist
+								? "Use an authenticated host with doctor and inference grants."
+								: "Sign in with hobo login using the configured OIDC issuer and check profile ownership.",
+						],
+					};
+				}
+			}
 			return {
 				ok: true,
 				status: target.live ? "live" : "in-memory",
 				code: target.live ? "HOBO_DEPLOY_LIVE" : "HOBO_DEPLOY_MOCKED",
-				message: target.summary,
+				message: [
+					summary,
+					assistance?.recommendation,
+					assistance?.repair && `Profile permissions: ${assistance.repair}.`,
+				]
+					.filter(Boolean)
+					.join(" "),
 				...(remediation.length > 0 ? { remediation } : undefined),
 				data: {
 					command: "doctor",
+					...(assistance && { assistance }),
 					backend: target.backend,
 					live: target.live,
 					activate: target.activate,
+					localHosting: localHosting.report,
 					station: stationReport,
 					identityMigration: identityMigrationReport,
 					trails: trailsReport,
 					bindingDelivery: bindingDelivery.report,
 					messaging: messaging.report,
+					toolchain: toolchain.report,
 					alchemyAuth,
 					ownerStoreSession,
+					ownerStoreSessions: {
+						ci: { established: ci },
+						cd: { established: cd },
+					},
 				},
 			};
 		},

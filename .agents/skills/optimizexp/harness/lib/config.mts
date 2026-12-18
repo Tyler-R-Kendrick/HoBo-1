@@ -70,7 +70,7 @@ export type OptimizexpEvidenceConfig = {
 	preferVideo: boolean;
 	overwritePrimary: boolean;
 	/** Base URL for web capture (project-level especially) */
-	baseUrl?: string;
+	baseUrl?: string | undefined;
 	/** Env var name holding native capture command */
 	nativeCaptureEnv: string;
 };
@@ -102,14 +102,14 @@ export type OptimizexpFeaturesConfig = {
 
 export type OptimizexpSurfacesConfig = {
 	/** Named commands useful for init discovery / feature seeds */
-	commands?: Record<string, string>;
+	commands?: Record<string, string> | undefined;
 	/** Primary URL for web surfaces */
-	primaryUrl?: string;
+	primaryUrl?: string | undefined;
 };
 
 export type OptimizexpProductConfig = {
-	name?: string;
-	summary?: string;
+	name?: string | undefined;
+	summary?: string | undefined;
 };
 
 export type OptimizexpProjectsRegistry = {
@@ -551,8 +551,8 @@ export function writeConfigFile(
 
 /** Minimal sensible global config for a monorepo (no secrets). */
 export function defaultGlobalConfigDocument(input?: {
-	productName?: string;
-	productSummary?: string;
+	productName?: string | undefined;
+	productSummary?: string | undefined;
 }): OptimizexpConfig {
 	return {
 		schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -604,11 +604,11 @@ export function defaultGlobalConfigDocument(input?: {
 export function defaultProjectConfigDocument(
 	projectId: string,
 	opts?: {
-		label?: string;
-		experiences?: ExperienceType[];
-		driver?: OptimizexpDefaults["driver"];
-		primaryUrl?: string;
-		commands?: Record<string, string>;
+		label?: string | undefined;
+		experiences?: ExperienceType[] | undefined;
+		driver?: OptimizexpDefaults["driver"] | undefined;
+		primaryUrl?: string | undefined;
+		commands?: Record<string, string> | undefined;
 	},
 ): OptimizexpConfig {
 	return {
@@ -646,7 +646,7 @@ export function defaultProjectConfigDocument(
 /** Ensure global config exists (init); never overwrites unless force. */
 export function ensureGlobalConfig(
 	root = repoRoot(),
-	opts?: { force?: boolean; productName?: string; productSummary?: string },
+	opts?: { force?: boolean | undefined; productName?: string | undefined; productSummary?: string | undefined },
 ): { path: string; created: boolean } {
 	assertSafeOptimizexpWriteScopes(root, [""]);
 	const p = globalConfigPath(root);
@@ -668,11 +668,11 @@ export function ensureProjectConfig(
 	project: ProjectRef,
 	root = repoRoot(),
 	opts?: {
-		force?: boolean;
-		experiences?: ExperienceType[];
-		driver?: OptimizexpDefaults["driver"];
-		primaryUrl?: string;
-		commands?: Record<string, string>;
+		force?: boolean | undefined;
+		experiences?: ExperienceType[] | undefined;
+		driver?: OptimizexpDefaults["driver"] | undefined;
+		primaryUrl?: string | undefined;
+		commands?: Record<string, string> | undefined;
 	},
 ): { path: string; created: boolean } {
 	assertSafeOptimizexpWriteScopes(root, [project.path]);

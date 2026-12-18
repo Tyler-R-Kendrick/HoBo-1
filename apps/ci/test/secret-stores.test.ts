@@ -3,6 +3,7 @@ import type {
 	BitwardenSdkClient,
 	BitwardenSecret,
 } from "@hobo/secrets-bitwarden";
+import { parseInfisicalBinding } from "@hobo/secrets-infisical";
 import { describe, expect, it } from "vitest";
 
 import { storeSettings } from "../src/ceremony-settings.js";
@@ -18,6 +19,52 @@ function signedIn(token = "machine-token") {
 const ORG = "11111111-2222-4333-8444-555555555555";
 const PROJECT = "66666666-7777-4888-9999-aaaaaaaaaaaa";
 
+it("uses the established session only at the selected site for a bound runtime folder", async () => {
+	const sent: URL[] = [];
+	const vault = createTrustedVault();
+	vault.put("INFISICAL_TOKEN", "synthetic-session");
+	const opened = await openSecretStore(
+		"infisical",
+		{
+			INFISICAL_PROJECT_ID: PROJECT,
+			INFISICAL_ENVIRONMENT: "prod",
+			INFISICAL_SECRET_PATH: "/owner",
+		},
+		vault,
+		{
+			fetch: async (input, options) => {
+				expect(new Headers(options?.headers).get("authorization")).toBe(
+					"Bearer synthetic-session",
+				);
+				sent.push(new URL(String(input)));
+				return Response.json({
+					secrets: [{ secretKey: "SETTING", secretValue: "value", version: 1 }],
+				});
+			},
+		},
+	);
+	if (!opened.ok || !opened.store.readInfisicalFolder)
+		throw new Error("Missing session");
+	const target = {
+		projectId: "runtime",
+		environment: "prod",
+		secretPath: "/config",
+	};
+	expect(
+		await opened.store.readInfisicalFolder(parseInfisicalBinding(target)),
+	).toEqual({ SETTING: "value" });
+	await expect(
+		opened.store.readInfisicalFolder(
+			parseInfisicalBinding({
+				...target,
+				siteUrl: "https://different.example",
+			}),
+		),
+	).rejects.toThrow();
+	expect(sent).toHaveLength(1);
+	expect(sent[0]?.searchParams.get("secretPath")).toBe("/config");
+	expect(sent[0]?.searchParams.get("projectId")).toBe("runtime");
+});
 describe("1Password through the owner's Connect server", () => {
 	const coordinates = {
 		OP_VAULT_ID: "k2l3m4n5o6p7q8r9s0t1u2v3w4",

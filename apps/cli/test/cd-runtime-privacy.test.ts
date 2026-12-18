@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { openCdRuntime } from "../src/cd-runtime.js";
 import { startCdServer } from "../src/cd-serve.js";
 import { openCdStore } from "../src/cd-store.js";
+import { privacyOperator, privacyVerbs } from "./support/release-privacy.js";
 
 const marker = "synthetic-private-marker";
 
@@ -187,7 +188,11 @@ describe("CD runtime startup privacy", () => {
 				cwd: home,
 				simulate: false,
 				topologyFiles: [topologyFile],
-				openStore: () => openCdStore({ backend: "memory" }, { now: Date.now }),
+				openStore: () =>
+					openCdStore(
+						{ backend: "memory", simulated: true },
+						{ now: Date.now },
+					),
 			});
 			expectRefusal(result, {
 				code: "cd-conductor-conflict",
@@ -202,7 +207,7 @@ describe("CD runtime startup privacy", () => {
 	it("sanitizes a topology reader failure during service startup and closes the journal", async () => {
 		await inFixture(async (home) => {
 			const journal = await openCdStore(
-				{ backend: "memory" },
+				{ backend: "memory", simulated: true },
 				{ now: Date.now },
 			);
 			let closed = false;
@@ -239,5 +244,195 @@ describe("CD runtime startup privacy", () => {
 			).rejects.toThrow("The CD service topology could not be read.");
 			expect(closed).toBe(true);
 		});
+	});
+});
+
+describe("release isolation through authenticated CD runtime", () => {
+	it("pins owner sessions and signed account evidence across all eleven commands", async () => {
+		await inFixture(async (home) => {
+			const north = await privacyOperator(home, "north");
+			const south = await privacyOperator(home, "south");
+			try {
+				for (const f of [north, south]) {
+					for (const verb of privacyVerbs) {
+						const result = await f.post(verb);
+						expect(result.value?.reason).toBe(
+							verb === "inspect-source" ? "INSPECTED" : "ACCEPTED",
+						);
+						const previous = f.authorized.length;
+						for (const variant of ["tenant", "project", "account", "actor"]) {
+							const denial = await f.post(verb, variant);
+							expect([401, 403]).toContain(denial.status);
+							expect(denial.value?.evidenceRefs).toEqual([]);
+						}
+						expect(f.authorized.length).toBe(previous);
+					}
+					const observer = await f.privateObservations();
+					expect(observer.authorized).toContain("cd");
+					expect(observer.authorized).not.toContain("attest");
+					expect(observer.response).toMatchObject({ isError: true });
+					expect(JSON.stringify(observer.response)).toContain(
+						"MCP_SCOPE_DENIED",
+					);
+					const history = await f.history();
+					const accepted = history.filter(
+						(e) => e.type === "release.CommandDecided",
+					);
+					expect(accepted).toHaveLength(10);
+					expect(
+						accepted.every(
+							(e) => e.tenant === f.tenant && e.actor.id === f.actor.id,
+						),
+					).toBe(true);
+					const other = f === north ? south : north;
+					const captures = JSON.stringify([f.logs, history]);
+					for (const value of [
+						north.secretMarker,
+						south.secretMarker,
+						north.urlMarker,
+						south.urlMarker,
+						north.sessionMarker,
+						south.sessionMarker,
+						other.actor.id,
+						other.approvalId,
+						other.sourceId,
+					])
+						expect(captures).not.toContain(value);
+				}
+				expect(north.authorized).toHaveLength(10);
+				expect(south.authorized).toHaveLength(10);
+				expect(
+					south.authorized.some((id) => north.authorized.includes(id)),
+				).toBe(false);
+			} finally {
+				await Promise.all([north.close(), south.close()]);
+			}
+		});
+	});
+	it("withholds stale responses and reconciles a lost acknowledgment without disclosing its contents", async () => {
+		await inFixture(async (home) => {
+			const f = await privacyOperator(home, "north");
+			try {
+				for (const point of [
+					"selection",
+					"authorization",
+					"pricing",
+					"cutover",
+					"dispatch",
+					"readback",
+				]) {
+					f.controls.changeAt = point;
+					const verb = point === "readback" ? "resolve-uncertain" : "execute";
+					const before = f.controls.dispatches;
+					const result = await f.post(verb, "valid", point);
+					if (point !== "dispatch")
+						expect(f.controls.dispatches, point).toBe(before);
+					expect(result.status).toBeGreaterThanOrEqual(400);
+					expect(f.authorized).toHaveLength(0);
+					await f.approve();
+				}
+				f.controls.changeAt = "inspection";
+				const held = await f.post("inspect-source");
+				expect(held.status).toBe(401);
+				expect(held.value?.evidenceRefs).toEqual([]);
+				await f.approve();
+				const version = f.controls.approved;
+				f.controls.changeAt = "receipt";
+				const lost = await f.post("execute", "valid", "lost", version);
+				expect(lost.value).toMatchObject({
+					reason: "UNKNOWN_OUTCOME",
+					evidenceRefs: [],
+				});
+				expect(lost.value?.operationId).toBeUndefined();
+				await f.approve();
+				expect(
+					(await f.post("execute", "valid", "lost", version)).value?.reason,
+				).toBe("ACCEPTED");
+				expect(f.authorized).toHaveLength(1);
+				expect(
+					(await f.post("recover", "valid", "old", version)).value?.reason,
+				).toBe("STALE_PLAN");
+				f.controls.withhold = true;
+				for (let attempt = 0; attempt < 2; attempt++)
+					expect(
+						(await f.post("recover", "valid", "retry")).value?.reason,
+					).toBe("UNKNOWN_OUTCOME");
+				expect(f.authorized).toHaveLength(2);
+				expect(JSON.stringify([f.logs, await f.history()])).not.toContain(
+					f.urlMarker,
+				);
+			} finally {
+				await f.close();
+			}
+		});
+	});
+});
+
+it("keeps 100 interleaved cached responses, cancellations and owner revocations in their original tenant", async () => {
+	await inFixture(async (home) => {
+		const north = await privacyOperator(home, "north");
+		const south = await privacyOperator(home, "south");
+		const clients = [north, south];
+		try {
+			for (const f of clients) {
+				const accepted = await f.post("execute");
+				expect(accepted.value?.reason).toBe("ACCEPTED");
+				expect(await f.dashboard("releases")).toBe(200);
+				expect(await f.dashboard("releases", "tenant")).toBe(401);
+				expect(await f.dashboard("audit")).toBeGreaterThanOrEqual(400);
+			}
+			for (let round = 0; round < 5; round++) {
+				if (round === 1) north.revoke();
+				if (round === 2) {
+					await north.rotate();
+					await north.approve();
+					south.revoke();
+				}
+				if (round === 3) {
+					await south.rotate();
+					await south.approve();
+				}
+				const calls = clients.flatMap((f) =>
+					Array.from({ length: 10 }, async (_, index) => {
+						const ctrl = new AbortController();
+						const other = f === north ? south : north;
+						if (index === 0 || index === 5) ctrl.abort();
+						const result = f.post(
+							"execute",
+							"valid",
+							"execute",
+							1,
+							ctrl.signal,
+						);
+						if (ctrl.signal.aborted) {
+							await expect(result).rejects.toMatchObject({
+								name: "AbortError",
+							});
+							return;
+						}
+						const response = await result;
+						if ((round === 1 && f === north) || (round === 2 && f === south)) {
+							expect(response.status).toBe(401);
+							expect(response.value?.evidenceRefs).toEqual([]);
+						} else {
+							expect(response.value?.reason).toBe("ACCEPTED");
+							expect(response.value?.evidenceRefs).toEqual([f.approvalId]);
+						}
+						expect(JSON.stringify(response)).not.toContain(other.approvalId);
+					}),
+				);
+				await Promise.all(calls);
+			}
+			for (const f of clients) {
+				expect(f.authorized).toHaveLength(1);
+				expect(
+					(await f.history()).filter(
+						(e) => e.type === "release.CommandDecided",
+					),
+				).toHaveLength(1);
+			}
+		} finally {
+			await Promise.all(clients.map((f) => f.close()));
+		}
 	});
 });

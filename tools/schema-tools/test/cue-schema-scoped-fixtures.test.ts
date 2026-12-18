@@ -156,3 +156,29 @@ test("a second CUE package in the same folder is vetted on its own", async () =>
 	const result = await vetCueConstraints(pkg, root);
 	expect(result).toEqual({ ok: true, violations: [] });
 });
+
+test("an invalid record is not counted as rejected when its schema lacks the derived definition", async () => {
+	const { root, pkg, writeFixture } = await splitPackage({
+		"order_line.cue": '#Order: close({kind: "order", qty: int & >0})\n',
+	});
+	await writeFixture("order_line/invalid/bad.json", { kind: "order", qty: 0 });
+	const result = await vetCueConstraints(pkg, root);
+	expect(result.ok).toBe(false);
+	expect(result.violations).toHaveLength(1);
+	expect(result.violations[0]?.message).toContain("bad.json");
+	expect(result.violations[0]?.message).toContain("#OrderLine");
+});
+
+test("an invalid record is not counted as rejected when its JSON does not parse", async () => {
+	const { root, pkg } = await splitPackage({
+		"order.cue": '#Order: close({kind: "order", qty: int & >0})\n',
+	});
+	const directory = join(pkg.dataModelsDir, "fixtures", "order", "invalid");
+	await mkdir(directory, { recursive: true });
+	await writeFile(join(directory, "broken.json"), '{"kind": "order", "qty":');
+	const result = await vetCueConstraints(pkg, root);
+	expect(result.ok).toBe(false);
+	expect(result.violations).toHaveLength(1);
+	expect(result.violations[0]?.message).toContain("broken.json");
+	expect(result.violations[0]?.message).toContain("invalid JSON");
+});

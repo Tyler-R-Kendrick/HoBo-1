@@ -8,7 +8,7 @@ import {
 	parseHostingerVmPowerAction,
 } from "@hobo/cloud-hostinger";
 import type { CommandResult } from "@hobo/commands";
-import type { HttpTransport } from "@hobo/core";
+import type { HttpTransport } from "@hobo-labs/core";
 
 import {
 	type CiFleetHost,

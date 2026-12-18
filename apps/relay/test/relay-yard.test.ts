@@ -3,6 +3,7 @@ import { capability } from "@hobo/core";
 import { parseYardBindings } from "@hobo/yards";
 import { describe, expect, it } from "vitest";
 import relayYard, {
+	bitwardenRelayJunction,
 	RELAY_CACHE_RESOURCE,
 	RELAY_CONFIG_SERVICE,
 	RELAY_PLACEMENT,
@@ -215,4 +216,22 @@ describe("the Yard is not deployed code", () => {
 		expect(build.include).toEqual(["src"]);
 		expect(build.compilerOptions?.rootDir).toBe("src");
 	});
+});
+
+it("binds only the Bitwarden projection for the Bitwarden deployment", () => {
+	expect(bitwardenRelayJunction.yards[0]).toBe(relayYard);
+	expect(
+		bitwardenRelayJunction.yards
+			.flatMap((yard) => yard.bindings)
+			.filter((row) => row.profile === capability.secretRef.runtimeProjection),
+	).toEqual([
+		expect.objectContaining({
+			productId: "bitwarden.secrets-manager/v1",
+			connectivityId: "vercel.oidc-projection/v1",
+			properties: {
+				capability: RELAY_CONFIG_SERVICE.capability,
+				bundledBindingFile: RELAY_CONFIG_SERVICE.bundledBindingFile,
+			},
+		}),
+	]);
 });

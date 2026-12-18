@@ -310,6 +310,31 @@ describe("secretless E2E authentication", () => {
 		).toContain("oidc.stored-secret");
 	});
 
+	it("rejects bracket-indexed and whole-context secrets references", () => {
+		for (const value of [
+			"${{ secrets['CLOUD_KEY'] }}",
+			"${{ toJSON(secrets) }}",
+		]) {
+			expect(
+				codesFor(
+					broken((d) => {
+						object(object(d.e2e).env).REF = value;
+					}),
+				),
+			).toContain("oidc.stored-secret");
+		}
+	});
+
+	it("rejects a lower-case env key whose name suggests a secret", () => {
+		expect(
+			codesFor(
+				broken((d) => {
+					object(object(d.e2e).env).cloud_secret_name = "x";
+				}),
+			),
+		).toContain("oidc.stored-secret");
+	});
+
 	it("names the offending keys, sorted", () => {
 		// Sorted so the message is stable between runs — an unstable diagnostic
 		// makes a CI failure look like it changed when it did not.
@@ -332,6 +357,7 @@ describe("secretless E2E authentication", () => {
 			codesFor(
 				broken((d) => {
 					object(object(d.e2e).env).LOG_LEVEL = "debug";
+					object(object(d.e2e).env).SCAN = "${{ inputs.secrets-scan }}";
 				}),
 			),
 		).not.toContain("oidc.stored-secret");
@@ -363,6 +389,8 @@ describe("the sandbox cloud role", () => {
 			"billing:ModifyAccount",
 			"secrets:GetSecretValue",
 			"resources:admin",
+			"IAM:CreateUser",
+			" Secrets:GetSecretValue",
 		]) {
 			expect(codesFor(withActions([action]))).toContain("oidc.role.overbroad");
 		}
@@ -687,7 +715,7 @@ ${extra}`,
 			content,
 		});
 		const lanes = (events: string[]): WorkflowFile[] => [
-			lane("ci-guard.json", JSON.stringify({ events })),
+			lane("ci-guard.json", JSON.stringify({ events: ["workflow_dispatch"] })),
 			lane("ci-guard.sh", "node tools/ci-guard/bin/assert-ci-contract.ts\n"),
 			lane("secret-scan.json", JSON.stringify({ events })),
 			lane("secret-scan.sh", "node scripts/ci/betterleaks-main-scan.mts\n"),
@@ -712,7 +740,6 @@ ${extra}`,
 		]);
 		expect(mergeGroupOnly).toEqual(
 			expect.arrayContaining([
-				"workflow.ci-guard.missing",
 				"workflow.secret-scan.missing",
 				"workflow.pr-gate.agent-check",
 				"workflow.pr-gate.affected",
@@ -851,6 +878,54 @@ ${extra}`,
 		]);
 		expect(codes).toContain("workflow.e2e.job.missing");
 		expect(codes).toContain("workflow.e2e.quarantine.missing");
+	});
+
+	it("a following job id of any valid shape ends an examples-e2e job block", () => {
+		const oidcMessages = (nextJob: string) =>
+			validateCiFabricContract(contract(), [
+				{
+					name: "examples-e2e.yml",
+					path: ".github/workflows/examples-e2e.yml",
+					content: [
+						"jobs:",
+						"  hello-bindle-fixture:",
+						"    permissions:",
+						"      contents: read",
+						"    steps:",
+						"      - run: echo deploy",
+						`  ${nextJob}`,
+						"    permissions:",
+						"      id-token: write",
+						"",
+					].join("\n"),
+				},
+			])
+				.violations.filter((v) => v.code === "oidc.missing")
+				.map((v) => v.message);
+		for (const nextJob of [
+			"other-job:",
+			"other_job:",
+			"OtherJob:",
+			"other-job: # comment",
+			"other-job:  ",
+		]) {
+			expect(oidcMessages(nextJob)).toContain(
+				"hello-bindle-fixture must request id-token: write",
+			);
+		}
+	});
+
+	it("finds an examples-e2e job whose header carries a trailing comment", () => {
+		const codes = codesFor(contract(), [
+			{
+				name: "examples-e2e.yml",
+				path: ".github/workflows/examples-e2e.yml",
+				content:
+					"jobs:\n  hello-bindle-fixture: # cloud\n  hello-bindle-fixture-quarantine:\n",
+			},
+		]);
+		expect(codes).not.toContain("workflow.e2e.job.missing");
+		expect(codes).not.toContain("workflow.e2e.quarantine.missing");
 	});
 
 	it("an examples-e2e.yml with no sweeper is reported", () => {

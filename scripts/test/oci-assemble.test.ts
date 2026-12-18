@@ -15,6 +15,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+	dockerArchiveManifest,
+	loadAssembledImage,
+} from "../release/assemble-release-image.mts";
 import { assemblyFromDockerBuild } from "../release/build-release-oci-image.mts";
 import {
 	assembleOciImage,
@@ -52,14 +56,21 @@ function writeBlob(layout: string, data: Buffer | string): BlobRef {
 	return { digest, size: bytes.length };
 }
 
-function baseLayout(): string {
+function baseLayout(compressed = true): string {
 	const work = scratch();
 	const rootfs = join(work, "rootfs");
 	mkdirSync(join(rootfs, "home", "runner"), { recursive: true });
 	mkdirSync(join(rootfs, "usr", "bin"), { recursive: true });
 	writeFileSync(join(rootfs, "usr", "bin", "tool"), "#!/bin/sh\n");
-	const layerTar = join(work, "layer.tar.gz");
-	const tar = spawnSync("tar", ["-C", rootfs, "-czf", layerTar, "home", "usr"]);
+	const layerTar = join(work, "layer.tar");
+	const tar = spawnSync("tar", [
+		"-C",
+		rootfs,
+		compressed ? "-czf" : "-cf",
+		layerTar,
+		"home",
+		"usr",
+	]);
 	expect(tar.status).toBe(0);
 	const layout = join(work, "layout");
 	const layer = writeBlob(layout, readFileSync(layerTar));
@@ -88,7 +99,10 @@ function baseLayout(): string {
 				...config,
 			},
 			layers: [
-				{ mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", ...layer },
+				{
+					mediaType: `application/vnd.oci.image.layer.v1.tar${compressed ? "+gzip" : ""}`,
+					...layer,
+				},
 			],
 		}),
 	);
@@ -138,9 +152,16 @@ function context(): string {
 	writeFileSync(join(dir, "app", "main.js.map"), "{}");
 	writeFileSync(join(dir, "app", "README.md"), "docs");
 	writeFileSync(join(dir, "app", "dist", "test", "spec.js"), "spec");
-	writeFileSync(join(dir, "app", "bin", "run"), "#!/bin/sh\n", { mode: 0o755 });
+	writeFileSync(join(dir, "app", "bin", "run"), "#!/bin/sh\n");
+	chmodSync(join(dir, "app", "bin", "run"), 0o755);
 	symlinkSync("run", join(dir, "app", "bin", "alias"));
-	for (const path of ["app", "app/bin", "app/dist", "app/dist/test"])
+	for (const path of [
+		"app",
+		"app/bin",
+		"app/bin/run",
+		"app/dist",
+		"app/dist/test",
+	])
 		chmodSync(join(dir, path), 0o755);
 	for (const path of [
 		"app/main.js",
@@ -195,6 +216,67 @@ async function assemble(
 }
 
 describe("oci-assemble", () => {
+	it("assembles an image over an uncompressed base layer exported by Docker", async () => {
+		const compressed = await assemble(context(), baseLayout());
+		const uncompressed = await assemble(context(), baseLayout(false));
+		expect(uncompressed.config.config).toEqual(compressed.config.config);
+		expect(uncompressed.listing).toEqual(compressed.listing);
+		expect(
+			dockerArchiveManifest(uncompressed.outDir, "test:candidate"),
+		).toEqual({
+			Config: `blobs/${uncompressed.image.config.replace(":", "/")}`,
+			RepoTags: ["test:candidate"],
+			Layers: uncompressed.manifest.layers.map(
+				({ digest }: BlobRef) => `blobs/${digest.replace(":", "/")}`,
+			),
+		});
+	});
+
+	it("loads the backend's archive first and requires the matching image identity", async () => {
+		const { image, outDir } = await assemble(context(), baseLayout(false));
+		const ref = "test:candidate";
+		const formats = ["legacy", "slim", "full"];
+		const drivers = [
+			{ status: "Backing Filesystem extfs", order: formats },
+			{ status: "", order: formats },
+			{
+				status: "driver-type io.containerd.snapshotter.v1",
+				order: ["slim", "full", "legacy"],
+			},
+		];
+		for (const { status, order } of drivers) {
+			for (const accepts of [...formats, "none"]) {
+				const attempts: string[] = [];
+				const loaded = loadAssembledImage(
+					outDir,
+					ref,
+					image,
+					status,
+					(dir, members, loadedRef, expected) => {
+						const format = members.includes("manifest.json")
+							? "legacy"
+							: members.includes(".")
+								? "full"
+								: "slim";
+						expect(dir).toBe(outDir);
+						expect(loadedRef).toBe(ref);
+						expect(expected).toBe(
+							format === "legacy" ? image.config : image.digest,
+						);
+						attempts.push(format);
+						return format === accepts;
+					},
+				);
+				expect(loaded).toBe(accepts !== "none");
+				expect(attempts).toEqual(
+					accepts === "none"
+						? order
+						: order.slice(0, order.indexOf(accepts) + 1),
+				);
+			}
+		}
+	});
+
 	it("applies Dockerfile metadata the way docker build does", async () => {
 		const { config, index } = await assemble(context(), baseLayout());
 		expect(config.config).toMatchObject({
@@ -409,9 +491,14 @@ describe("oci-assemble", () => {
 			try {
 				const plan = planDockerfile(
 					text,
-					new Map([["HOBO_TOOLCHAIN_IMAGE", "toolchain:x"]]),
+					new Map([
+						["HOBO_TOOLCHAIN_IMAGE", "toolchain:x"],
+						["HOBO_CLI_CANDIDATE", "cli:x"],
+					]),
 				);
-				expect(plan.stages.get("")).toBe("toolchain:x");
+				expect(plan.stages.get("")).toBe(
+					id === "hobo-mcp" ? "cli:x" : "toolchain:x",
+				);
 			} catch (error) {
 				expect(error).toBeInstanceOf(UnsupportedDockerfile);
 			}

@@ -104,7 +104,7 @@ export async function promoteVerifiedRelease(input: {
 		checkpoint = await journal.load();
 		current = await provider.current();
 		if (checkpoint === undefined) {
-			if (current === "" || current === deploymentId)
+			if (current === "" || current === deploymentId || now() >= input.deadline)
 				return fail("candidate-invalid");
 			const reserved = await journal.reserve({
 				deploymentId,
@@ -178,6 +178,7 @@ export async function promoteVerifiedRelease(input: {
 		try {
 			if ((await provider.current()) !== previous)
 				return fail("concurrent-change");
+			if (now() >= input.deadline) return fail("candidate-invalid");
 			await provider.promote(deploymentId);
 		} catch {
 			promotionFailed = true;
@@ -198,6 +199,7 @@ export async function promoteVerifiedRelease(input: {
 				if ((await provider.current()) !== deploymentId)
 					return fail("concurrent-change");
 				try {
+					if (now() >= input.deadline) break;
 					await journal.save({ ...reservation, state: "verified" });
 				} catch {
 					return rollback("journal-failed");

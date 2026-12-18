@@ -875,7 +875,7 @@ async function browserWasmRegistry(): Promise<
 	// SAFETY: the provider entry point exports browserWasmResolverRegistry.
 	const module = (await import(
 		new URL(
-			"../../../packages/providers/cloud/browser-wasm/src/index.ts",
+			"../../../packages/internal/providers/cloud/browser-wasm/src/index.ts",
 			import.meta.url,
 		).href
 	)) as {

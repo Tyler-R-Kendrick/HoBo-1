@@ -83,6 +83,40 @@ describe("durable native shared-parent mutation serialization", () => {
 		).rejects.toThrow("uncertain");
 		expect(effects).toBe(0);
 	});
+	it("keeps a matching active writer, a different claim and an unconfirmed send fenced", async () => {
+		const connect = fixture();
+		const operation = {
+			mutationId: "publish",
+			requestDigest: `sha256:${"b".repeat(64)}`,
+		};
+		const bound = { ...scope, operation };
+		await expect(
+			connect().run(bound, async () => {
+				await expect(connect().reconcile?.(bound)).rejects.toThrow(
+					"active operation",
+				);
+				throw new Error("lost provider");
+			}),
+		).rejects.toThrow("lost provider");
+		await expect(
+			connect().reconcile?.({
+				...bound,
+				operation: { ...operation, mutationId: "other" },
+			}),
+		).rejects.toThrow("another");
+		await expect(
+			connect().reconcile?.({
+				...bound,
+				operation: { ...operation, requestDigest: `sha256:${"c".repeat(64)}` },
+			}),
+		).rejects.toThrow("another");
+		await expect(connect().reconcile?.(bound)).rejects.toThrow(
+			"verified receipt",
+		);
+		await expect(connect().run(scope, async () => "next")).rejects.toThrow(
+			"uncertain",
+		);
+	});
 	it("releases the scope and rethrows the refusal when the provider proves nothing was sent", async () => {
 		const connect = fixture();
 		const refusal = new Error("store differs from the desired settings");

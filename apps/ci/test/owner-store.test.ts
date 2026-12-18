@@ -147,42 +147,43 @@ describe("owner store continuity", () => {
 		expect(storeWriteUncertain(error)).toBe(uncertain);
 	});
 
-	it.each(
-		UNCERTAIN_WRITES,
-	)("latches the owner session for %s only when the provider may have taken it", async (_case, error, uncertain) => {
-		let marked = false;
-		const store: OpenedSecretStore = {
-			id: "infisical",
-			port: {
-				...createMemorySecretsPort({ id: "memory" }),
-				put: async () => {
-					throw error;
+	it.each(UNCERTAIN_WRITES)(
+		"latches the owner session for %s only when the provider may have taken it",
+		async (_case, error, uncertain) => {
+			let marked = false;
+			const store: OpenedSecretStore = {
+				id: "infisical",
+				port: {
+					...createMemorySecretsPort({ id: "memory" }),
+					put: async () => {
+						throw error;
+					},
 				},
-			},
-			reference: (name) => `infisical://project/prod/hobo-cd/${name}`,
-		};
-		const vault = createTrustedVault();
-		vault.put("INFISICAL_TOKEN", "synthetic-infisical-token");
-		const opened = await ownerStore("cd", vault, {
-			locator: {
-				hasSessionChoice: () => true,
-				assertCurrent: () => undefined,
-				read: async () => ({
-					HOBO_SECRET_STORE: "infisical",
-					INFISICAL_PROJECT_ID: "project",
-				}),
-				write: async () => undefined,
-				markUncertainWrite: () => {
-					marked = true;
+				reference: (name) => `infisical://project/prod/hobo-cd/${name}`,
+			};
+			const vault = createTrustedVault();
+			vault.put("INFISICAL_TOKEN", "synthetic-infisical-token");
+			const opened = await ownerStore("cd", vault, {
+				locator: {
+					hasSessionChoice: () => true,
+					assertCurrent: () => undefined,
+					read: async () => ({
+						HOBO_SECRET_STORE: "infisical",
+						INFISICAL_PROJECT_ID: "project",
+					}),
+					write: async () => undefined,
+					markUncertainWrite: () => {
+						marked = true;
+					},
 				},
-			},
-			openStore: async () => ({ ok: true, store }),
-		});
-		await expect(opened.opened?.port.put("NAME", "value")).rejects.toThrow(
-			error,
-		);
-		expect(marked).toBe(uncertain);
-	});
+				openStore: async () => ({ ok: true, store }),
+			});
+			await expect(opened.opened?.port.put("NAME", "value")).rejects.toThrow(
+				error,
+			);
+			expect(marked).toBe(uncertain);
+		},
+	);
 
 	it("latches the owner session for a write that fails without an Error", async () => {
 		let marked = false;

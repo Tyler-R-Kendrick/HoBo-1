@@ -5,7 +5,7 @@ description: Build and test EffectTS + Alchemy v2 systems and @alchemy.run/domai
 
 # EffectTS + Alchemy v2 + Alchemy Domain BDD + Rivet
 
-Follow the repository rules in `AGENTS.md`: self-documenting code with zero explanatory comments, no planning or design documents, no stored secrets (`owner://<NAME>` only), and strictly impacted-only tests.
+Follow the repository rules in `AGENTS.md`: self-documenting code with zero explanatory comments, planning and design documents only in approved external tools, no stored secrets (`owner://<NAME>` only), and strictly impacted-only tests.
 
 ## 1. Documentation lookup (never guess URLs)
 
@@ -20,7 +20,7 @@ Follow the repository rules in `AGENTS.md`: self-documenting code with zero expl
 - `tsconfig.base.json` enables `@effect/language-service` via `@effect/tsgo`.
 - After any Effect or Alchemy TypeScript edit, run impact-scoped `@effect/tsgo` diagnostics:
   - `pnpm run typecheck:effect -- --staged` (or `--packages=ci,cd,stations`)
-  - Or directly: `pnpm exec effect-tsgo tsc -p <pkg>/tsconfig.json --noEmit`
+  - Or use `pnpm run typecheck:effect -- --packages=<pkg>` for an explicit package.
 - Make invalid states unrepresentable at compile time and schema decode boundaries:
   - Brand every domain identifier, digest, reason, and bounded numeric invariant (`Schema.NonEmptyString`, `Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))`, `Schema.isPattern(...)`, `Schema.NonEmptyArray(...)` with uniqueness filters) instead of clamping with `Math.max` inside `decide`.
   - Model every stateful aggregate AND view as a discriminated union of `Schema.TaggedStruct(...)` variants — avoid flat nullable field bags.
@@ -49,10 +49,10 @@ Model stateful HoBo control planes (`CiFleet`, `CdRelease`, `StationRouting`, `D
 
 Every package declaring `Domain.Model(...)` and a `src/host/` layer MUST cover:
 
-1. **Static model verification:** `expect(Domain.verify(Model)).toEqual([])` plus compile-time `@ts-expect-error` negative proofs verified via `tsconfig.domain-tests.json`.
+1. **Model verification** runs `await Effect.runPromise(story())` to build the model layer and surface all definition errors, plus compile-time `@ts-expect-error` negative proofs verified via `tsconfig.domain-tests.json`.
 2. **Executable BDD stories (`Story.make(Model, { layer, stub })`):**
    - `Story.given(ref, ...events)` seeds prior history without firing policies.
-   - `Story.when(ref, command)` sends a command and runs all policies, sagas, and projections until settled.
+   - `Story.when(command)` sends a command and runs all policies, sagas, and projections until settled.
    - `Story.then(ref, ...events)`, `Story.rejected(...)`, `Story.replied(...)`, `Story.state(...)`, `Story.view(...)`, `Story.query(...)`.
    - `Story.call(op, match)` + `Story.succeed(op, value)` / `Story.fail(op, error)` / `Story.die(op, defect)` to verify external ports and fail-closed rollback/compensation branches.
    - `Story.clock(...)` and `Story.advance(...)` to test deadlines, leases, and cooldowns deterministically.
@@ -65,8 +65,8 @@ Every package declaring `Domain.Model(...)` and a `src/host/` layer MUST cover:
    - Test over real HTTP using `NodeHttpServer.layerTest` + `HttpServer.serve()(api.fetch)` + `Domain.protocolHttp("")` + `Api.client` (the same HTTP protocol used by `@alchemy.run/domain/Rivet`).
    - Test restart durability against `@hobo/data-eventstore-sqlite` (`createSqliteDomainPlatform` + `createNodeSqliteDriver({ path })`).
 5. **Rivet hosting & RivetKit actor tests (`https://alchemy.run/domain/rivet`, `https://rivet.dev/actors/docs/testing/`):**
-   - Keep Rivet composition in `packages/<family>/<member>/src/host/` (exported as `./host`) with `@alchemy.run/rivet` and `rivetkit` as optional `peerDependencies` + `devDependencies` (never `dependencies` on publishable packages, preserving license hygiene and lean installs).
-   - Compose `Model.layer(Handlers)` over `DomainRivet.layerDurableObjects({ name, main, handler, pool })` alongside `Domain.InMemory` and `createSqliteDomainPlatform`.
+   - Keep Rivet composition in `packages/internal/<family>/<member>/src/host/` (exported as `./host`) with `@alchemy.run/rivet` and `rivetkit` as optional `peerDependencies` + `devDependencies` (never `dependencies` on publishable packages, preserving license hygiene and lean installs).
+   - Compose `Model.layer(Handlers)` over `DomainRivet.layerDurableObjects().pipe(Layer.provide(Rivet.layerObjectHost(name, { main, pool })))` alongside `Domain.InMemory` and `createSqliteDomainPlatform`.
    - Test RivetKit SQLite actors using official `setupTest(testCtx, registry)` from `rivetkit/test` against an ephemeral loopback Rivet engine (`@rivetkit/engine-cli`, pinned with `/usr/bin/taskset -c 0` on Linux to avoid virtualized multi-core `CLOCK_BOOTTIME` monotonic jitter).
    - Call actions on the open connection (`conn`) before asserting `conn.on(...)` broadcasts with `vi.waitFor`.
    - Verify scheduled callbacks (`c.schedule.after`) with bounded `expect.poll(..., { timeout, interval })` — never `vi.useFakeTimers()`, because RivetKit's scheduler runs outside Vitest's JS timer queue.
@@ -76,6 +76,6 @@ Every package declaring `Domain.Model(...)` and a `src/host/` layer MUST cover:
 
 1. `pnpm --filter <pkg> run typecheck` (includes `tsconfig.domain-tests.json`)
 2. `pnpm --filter <pkg> exec vitest run <domain-and-host-tests>`
-3. `pnpm run lint:domain-boundaries` (verifies no raw I/O in `src/domain/`, no secret-shaped schema fields, `Domain.verify`, and `Story.make` BDD coverage)
+3. `pnpm run lint:domain-boundaries` (verifies no raw I/O in `src/domain/`, no secret-shaped schema fields, `await Effect.runPromise(story())`, and `Story.make` BDD coverage)
 4. `pnpm run typecheck:effect -- --packages=<pkg>`
 5. `pnpm run lint:slop:changed -- --staged`

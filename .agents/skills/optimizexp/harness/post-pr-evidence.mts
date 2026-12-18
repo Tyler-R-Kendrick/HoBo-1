@@ -2,7 +2,6 @@
 /**
  * Post OptimizeXP feature evidence to a GitHub PR (size-aware, multi-comment).
  *
- * node --import tsx .agents/skills/optimizexp/harness/post-pr-evidence.mts --feature <id> [--pr N]
  */
 import {
 	existsSync,

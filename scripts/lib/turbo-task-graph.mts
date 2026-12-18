@@ -86,9 +86,9 @@ function quoted(text: string, start: number): [string, number] {
 	let value = "";
 	let i = start + 1;
 	while (i < text.length) {
-		const char = text[i]!;
+		const char = text.charAt(i);
 		if (char === "\n" || char === "\r") {
-			while (i < text.length && /\s/u.test(text[i]!)) i += 1;
+			while (i < text.length && /\s/u.test(text.charAt(i))) i += 1;
 			value += " ";
 		} else if (quote === "'" && char === "'" && text[i + 1] === "'") {
 			value += "'";
@@ -118,7 +118,8 @@ function yamlTokens(text: string): YamlToken[] {
 		char === "\n";
 	const mapping = (at: number) =>
 		text[at] === ":" &&
-		(isSpace(text[at + 1]) || (flow > 0 && /[,}\]]/u.test(text[at + 1]!)));
+		(isSpace(text[at + 1]) ||
+			(flow > 0 && /[,}\]]/u.test(text.charAt(at + 1))));
 	const push = (
 		kind: YamlToken["kind"],
 		value: string,
@@ -132,7 +133,7 @@ function yamlTokens(text: string): YamlToken[] {
 			column: at - lineStart,
 		});
 	while (i < text.length) {
-		const char = text[i]!;
+		const char = text.charAt(i);
 		const start = i;
 		if (char === "\n") {
 			push("newline", "", i);
@@ -168,7 +169,7 @@ function yamlTokens(text: string): YamlToken[] {
 				i < text.length &&
 				text[i] !== "\n" &&
 				!mapping(i) &&
-				!(flow > 0 && /[,}\]]/u.test(text[i]!)) &&
+				!(flow > 0 && /[,}\]]/u.test(text.charAt(i))) &&
 				!(text[i] === "#" && isSpace(text[i - 1]))
 			)
 				i += 1;
@@ -180,7 +181,7 @@ function yamlTokens(text: string): YamlToken[] {
 
 function unread(token: YamlToken, next: YamlToken | undefined, first: boolean) {
 	if (token.kind !== "scalar" || token.quoted) return undefined;
-	const word = token.text.split(/\s/u)[0]!;
+	const word = token.text.split(/\s/u)[0] ?? "";
 	if (word.startsWith("&")) return `an anchor (${word})`;
 	if (word.startsWith("*")) return `an alias (${word})`;
 	if (word.startsWith("!") && word !== "!!str") return `a tag (${word})`;
@@ -346,8 +347,8 @@ export class TurboTaskGraph {
 		const builds = new Set<string>();
 		const seen = new Set<string>();
 		const queue: [string, string][] = [[name, task]];
-		while (queue.length > 0) {
-			const [current, currentTask] = queue.pop()!;
+		for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+			const [current, currentTask] = next;
 			const id = `${current}#${currentTask}`;
 			if (seen.has(id)) continue;
 			seen.add(id);

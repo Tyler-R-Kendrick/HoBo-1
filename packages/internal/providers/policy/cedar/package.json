@@ -1,0 +1,34 @@
+{
+	"name": "@hobo/policy-cedar",
+	"hobo": {
+		"delivery": "refused"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/contracts": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"description": "HoBo Cedar policy-engine gate-plane adapter extracted from @hobo/economics-broker: Policy IR request onto cedar-agent is_authorized, fail-closed, governed-by-default policy.Decided facts."
+}

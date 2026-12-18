@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createHoboCli } from "@hobo/commands";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { JsonObject } from "../src/json.js";
@@ -28,8 +29,6 @@ async function serve(
 		readonly hoboHome?: string;
 		readonly port?: number;
 		readonly host?: string;
-		readonly demo?: boolean;
-		readonly demoSeed?: number;
 	} = {},
 ) {
 	const lines: string[] = [];
@@ -53,6 +52,17 @@ describe("the command module", () => {
 });
 
 describe("target selection", () => {
+	it("does not downgrade the release host to an unauthenticated simulation", async () => {
+		const { result, lines } = await serve(["cd"], {
+			env: { HOBO_CD_RELEASE_HOST: "enabled" },
+			flags: { simulate: true },
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			code: "cd-operator-host-refused",
+		});
+		expect(lines).toEqual([]);
+	});
 	it("serves the control plane", async () => {
 		const { result } = await serve(["control"]);
 		expect(result.ok).toBe(true);
@@ -101,31 +111,11 @@ describe("the startup line", () => {
 		expect(lines[0]).toContain(`HOBO_HOME=${dir}`);
 	});
 
-	it("advertises the yard, stream, world and otlp routes", async () => {
+	it("advertises the yard and stream routes", async () => {
 		const { lines } = await serve(["control"]);
-		for (const route of [
-			"/v1/yard/snapshot",
-			"/v1/yard/stream",
-			"/v1/world/snapshot",
-			"/v1/otlp",
-		]) {
+		for (const route of ["/v1/yard/snapshot", "/v1/yard/stream"]) {
 			expect(lines[0]).toContain(route);
 		}
-	});
-
-	it("says nothing about demo mode when demo is off", async () => {
-		const { lines } = await serve(["control"]);
-		expect(lines[0]).not.toContain("demo=");
-	});
-
-	it("says demo is on when it is", async () => {
-		const { lines } = await serve(["control"], { demo: true });
-		expect(lines[0]).toContain("demo=on");
-	});
-
-	it("prints the seed the simulator actually used", async () => {
-		const { lines } = await serve(["control"], { demo: true, demoSeed: 42 });
-		expect(lines[0]).toContain("seed=42");
 	});
 });
 
@@ -274,21 +264,20 @@ describe("home resolution", () => {
 
 describe("ambient defaults", () => {
 	it("reads the real process environment when none is injected", async () => {
-		const previous = process.env.HOBO_CONTROL_DEMO;
-		process.env.HOBO_CONTROL_DEMO = "1";
+		const previous = process.env.HOBO_CONTROL_PORT;
+		process.env.HOBO_CONTROL_PORT = "0";
 		try {
 			const lines: string[] = [];
 			const command = createServeControlCommand({
 				hoboHome: home(),
-				port: 0,
 				once: true,
 				log: (line) => lines.push(line),
 			});
 			await command.run({ args: ["control"], flags: {} } as never);
-			expect(lines[0]).toContain("demo=on");
+			expect(lines[0]).toContain("http://127.0.0.1:");
 		} finally {
-			if (previous === undefined) delete process.env.HOBO_CONTROL_DEMO;
-			else process.env.HOBO_CONTROL_DEMO = previous;
+			if (previous === undefined) delete process.env.HOBO_CONTROL_PORT;
+			else process.env.HOBO_CONTROL_PORT = previous;
 		}
 	});
 
@@ -313,26 +302,26 @@ describe("ambient defaults", () => {
 });
 
 describe("holding the process open", () => {
-	it.each([
-		"SIGINT",
-		"SIGTERM",
-	] as const)("stops on %s and reports it stopped", async (signal) => {
-		const command = createServeControlCommand({
-			hoboHome: home(),
-			env: {},
-			port: 0,
-			log: () => {},
-		});
-		const running = command.run({
-			args: ["control"],
-			flags: {},
-		} as never);
-		await new Promise((resolve) => setImmediate(resolve));
-		process.emit(signal as never);
-		const result = await running;
-		expect(result.ok).toBe(true);
-		expect(String(result.message)).toContain("stopped");
-	});
+	it.each(["SIGINT", "SIGTERM"] as const)(
+		"stops on %s and reports it stopped",
+		async (signal) => {
+			const command = createServeControlCommand({
+				hoboHome: home(),
+				env: {},
+				port: 0,
+				log: () => {},
+			});
+			const running = command.run({
+				args: ["control"],
+				flags: {},
+			} as never);
+			await new Promise((resolve) => setImmediate(resolve));
+			process.emit(signal as never);
+			const result = await running;
+			expect(result.ok).toBe(true);
+			expect(String(result.message)).toContain("stopped");
+		},
+	);
 
 	it("still reports the url it had been serving", async () => {
 		const command = createServeControlCommand({
@@ -352,69 +341,18 @@ describe("holding the process open", () => {
 	});
 });
 
-describe("demo mode", () => {
-	it("is off unless asked for", async () => {
-		const { lines } = await serve(["control"], { env: {} });
-		expect(lines[0]).not.toContain("demo=on");
+it("refuses listener settings carried by mounts before binding", async () => {
+	const invalid = {
+		operations: { resolve: async () => undefined },
+		port: 1234,
+	};
+	const command = createServeControlCommand({
+		controlMounts: invalid,
+		hoboHome: home(),
+		once: true,
 	});
-
-	it("turns on with the --demo flag", async () => {
-		const { lines } = await serve(["control"], { flags: { demo: true } });
-		expect(lines[0]).toContain("demo=on");
-	});
-
-	it("turns on with the environment variable", async () => {
-		const { lines } = await serve(["control"], {
-			env: { HOBO_CONTROL_DEMO: "1" },
-		});
-		expect(lines[0]).toContain("demo=on");
-	});
-
-	it("requires exactly 1 in the environment, not any truthy string", async () => {
-		const { lines } = await serve(["control"], {
-			env: { HOBO_CONTROL_DEMO: "0" },
-		});
-		expect(lines[0]).not.toContain("demo=on");
-	});
-
-	it("requires the flag to be true, not merely present", async () => {
-		const { lines } = await serve(["control"], { flags: { demo: "yes" } });
-		expect(lines[0]).not.toContain("demo=on");
-	});
-
-	it("takes the seed from the flag", async () => {
-		const { lines } = await serve(["control"], {
-			flags: { demo: true, demoSeed: "7" },
-		});
-		expect(lines[0]).toContain("seed=7");
-	});
-
-	it("takes the seed from the environment when no flag is given", async () => {
-		const { lines } = await serve(["control"], {
-			flags: { demo: true },
-			env: { HOBO_CONTROL_DEMO_SEED: "11" },
-		});
-		expect(lines[0]).toContain("seed=11");
-	});
-
-	it("prefers the flag seed over the environment", async () => {
-		const { lines } = await serve(["control"], {
-			flags: { demo: true, demoSeed: "7" },
-			env: { HOBO_CONTROL_DEMO_SEED: "11" },
-		});
-		expect(lines[0]).toContain("seed=7");
-	});
-
-	it("ignores a non-numeric seed flag rather than seeding with NaN", async () => {
-		const { lines } = await serve(["control"], {
-			flags: { demo: true, demoSeed: "banana" },
-			env: { HOBO_CONTROL_DEMO_SEED: "11" },
-		});
-		expect(lines[0]).toContain("seed=11");
-	});
-
-	it("still runs with no seed anywhere", async () => {
-		const { result } = await serve(["control"], { flags: { demo: true } });
-		expect(result.ok).toBe(true);
-	});
+	const cli = createHoboCli({ commands: { serve: command } });
+	const result = await cli.run(["serve", "control", "--json"]);
+	expect(result.exitCode).not.toBe(0);
+	expect(result.stdout + result.stderr).toContain("Unknown control API mount");
 });

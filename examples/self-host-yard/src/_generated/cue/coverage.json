@@ -1,0 +1,36 @@
+{
+  "supported": 5,
+  "total": 5,
+  "definitions": [
+    {
+      "name": "Health",
+      "file": "status.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ComponentStatus",
+      "file": "status.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "StatusPage",
+      "file": "status.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "IncidentReport",
+      "file": "status.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "IncidentAck",
+      "file": "status.cue",
+      "line": 21,
+      "supported": true
+    }
+  ]
+}

@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createFileOneTimeActionStore } from "../src/one-time-action-store-file.js";
 import {
 	CLAIM_ACTION_KEY,
-	loadOwnerKeys,
-	ownerKeysFor,
+	ownerKeys,
 	PULUMI_STATE_KEY,
-} from "../src/owner-keys.js";
+} from "../src/owner-key-vault.js";
+import { loadOwnerKeys, ownerKeysFor } from "../src/owner-keys.js";
 
 // The owner's keys live in their secret store and reach the composed process
 // only through its trusted vault: provisioned once and reused by later runs,
@@ -19,6 +19,7 @@ import {
 
 const directories: string[] = [];
 afterEach(async () => {
+	ownerKeys.clear();
 	for (const dir of directories.splice(0))
 		await rm(dir, { recursive: true, force: true });
 });
@@ -289,24 +290,29 @@ describe("loadOwnerKeys", () => {
 });
 
 describe("the claim action store's key", () => {
-	it("seals with the store's key and writes no key file", async () => {
-		const home = await mkdtemp(path.join(tmpdir(), "hobo-owner-claims-"));
-		directories.push(home);
-		const vault = createTrustedVault();
-		const { open, port } = memoryStore();
-		await port.put(CLAIM_ACTION_KEY, Buffer.alloc(32, 7).toString("base64"));
-		await loadOwnerKeys({
-			env: {},
-			cwd: home,
-			verb: "claim",
-			subcommand: "open",
-			open,
-			vault,
-		});
-		const key = vault.reveal(CLAIM_ACTION_KEY);
-		expect(key).toBeDefined();
-		createFileOneTimeActionStore({ home, key });
-		const { existsSync } = await import("node:fs");
-		expect(existsSync(path.join(home, "claims", "action-key"))).toBe(false);
-	});
+	it.each(["shared", "injected"])(
+		"seals with the %s vault's key and writes no key file",
+		async (mode) => {
+			const home = await mkdtemp(path.join(tmpdir(), "hobo-owner-claims-"));
+			directories.push(home);
+			const { open, port } = memoryStore();
+			const injected = mode === "injected";
+			const vault = injected ? createTrustedVault() : ownerKeys;
+			const material = Buffer.alloc(32, 7).toString("base64");
+			await port.put(CLAIM_ACTION_KEY, material);
+			const input = {
+				env: {},
+				cwd: home,
+				verb: "claim",
+				subcommand: "open",
+				open,
+			};
+			await loadOwnerKeys(injected ? { ...input, vault } : input);
+			const key = vault.reveal(CLAIM_ACTION_KEY);
+			expect(key).toBe(material);
+			createFileOneTimeActionStore(injected ? { home, key } : { home });
+			const { existsSync } = await import("node:fs");
+			expect(existsSync(path.join(home, "claims", "action-key"))).toBe(false);
+		},
+	);
 });

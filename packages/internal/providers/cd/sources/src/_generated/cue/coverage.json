@@ -1,0 +1,12 @@
+{
+  "supported": 1,
+  "total": 1,
+  "definitions": [
+    {
+      "name": "CloudWatchMetricStat",
+      "file": "metrics.cue",
+      "line": 3,
+      "supported": true
+    }
+  ]
+}

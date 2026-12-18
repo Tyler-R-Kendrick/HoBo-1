@@ -1,4 +1,5 @@
 import {
+	chmodSync,
 	cpSync,
 	existsSync,
 	lstatSync,
@@ -11,16 +12,19 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "esbuild";
 import { z } from "zod";
+import { packageDirsByName } from "../lib/workspace-packages.mts";
 
 const repoRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 export const WORKER_ENTRIES = [
 	"apps/cli/dist/local-deployment-worker.js",
-	"packages/runtime/local/dist/eventstore/storage-worker.js",
+	"apps/cli/dist/typescript-loader.js",
+	"packages/internal/runtime/local/dist/eventstore/storage-worker.js",
+	"packages/internal/providers/data/node-sqlite/dist/install.js",
 	"apps/ci/dist/isolated-owner-fetch-child.js",
 ];
 
@@ -29,8 +33,8 @@ export const EXTERNAL = [
 	"@effect/platform-bun/*",
 	"react-devtools-core",
 	"@bitwarden/sdk-napi*",
-	"*.node",
 	"esbuild",
+	"oxc-transform",
 ];
 
 export const OPTIONAL_EXTERNAL = new Set([
@@ -152,30 +156,63 @@ const OverlayManifest = z.array(
 	z.object({ name: z.string(), workspace: z.string() }),
 );
 
+const OverlayProvenance = z.object({
+	packages: z.record(z.string(), z.object({ path: z.string() })),
+});
+
 interface OverlayPackage {
 	readonly names: readonly string[];
 	readonly directory: string;
 	readonly workspaceDir: string;
+	readonly origins?: ReadonlyMap<string, string>;
 }
 
 export function readOverlay(
 	overlay: string,
 	root = repoRoot,
 ): OverlayPackage[] {
-	const directories = workspaceDirectories(root);
+	const directories = existsSync(join(root, "pnpm-workspace.yaml"))
+		? packageDirsByName(root)
+		: workspaceDirectories(root);
+	const base = realpathSync(root);
+	const modules = join(realpathSync(overlay), "node_modules");
+	function verifiedWorkspace(workspace: string, path?: string) {
+		const directory = directories.get(workspace);
+		if (
+			!directory ||
+			(path !== undefined && directory !== path) ||
+			!resolve(base, directory).startsWith(base + sep) ||
+			realpathSync(join(base, directory)) !== join(base, directory)
+		)
+			throw new Error(`unverified overlay workspace ${workspace}`);
+		return directory;
+	}
 	return OverlayManifest.parse(
 		JSON.parse(readFileSync(join(overlay, "sdk-overlay.json"), "utf8")),
 	).map(({ name, workspace }) => {
-		const workspaceDir = directories.get(workspace);
-		if (workspaceDir === undefined)
-			throw new Error(`overlay package ${name} has no workspace ${workspace}`);
-		return {
-			names: [name, workspace],
-			directory: realpathSync(
-				join(overlay, "node_modules", ...name.split("/")),
-			),
-			workspaceDir,
+		const directory = join(modules, name);
+		if (
+			!directory.startsWith(modules + sep) ||
+			realpathSync(directory) !== directory
+		)
+			throw new Error(`invalid overlay package ${name}`);
+		const owner = {
+			names: [name],
+			directory,
+			workspaceDir: verifiedWorkspace(workspace),
 		};
+		const provenance = join(directory, "BUNDLE-PROVENANCE.json");
+		if (!existsSync(provenance)) return owner;
+		const { packages } = OverlayProvenance.parse(
+			JSON.parse(readFileSync(provenance, "utf8")),
+		);
+		const origins = new Map<string, string>();
+		for (const [source, { path }] of Object.entries(packages))
+			origins.set(
+				join(directory, "dist", path),
+				verifiedWorkspace(source, path),
+			);
+		return { ...owner, origins };
 	});
 }
 
@@ -183,11 +220,32 @@ export function overlayOwner(
 	packages: readonly OverlayPackage[],
 	file: string,
 ): OverlayPackage | undefined {
-	return packages.find(
+	const owner = packages.find(
 		(candidate) =>
 			file === candidate.directory ||
-			file.startsWith(`${candidate.directory}${sep}`),
+			file.startsWith(candidate.directory + sep),
 	);
+	if (!owner || file === owner.directory) return owner;
+	if (resolve(file) !== file)
+		throw new Error(`noncanonical SDK workspace path ${file}`);
+	if (!owner.origins) {
+		if (
+			!/^dist\/(?:apps|packages|tools|external)\//u.test(
+				relative(owner.directory, file).split(sep).join("/"),
+			)
+		)
+			return owner;
+	} else {
+		for (
+			let dir = dirname(file);
+			dir.startsWith(owner.directory + sep);
+			dir = dirname(dir)
+		) {
+			const workspaceDir = owner.origins.get(dir);
+			if (workspaceDir) return { ...owner, workspaceDir };
+		}
+	}
+	throw new Error(`unverified SDK workspace for ${file}`);
 }
 
 function sdkOverlay(
@@ -208,13 +266,15 @@ function sdkOverlay(
 				if (!fromOverlay && owner === undefined) return undefined;
 				const directories = fromOverlay
 					? [overlay]
-					: [
-							join(root, owner?.workspaceDir ?? packageDir),
-							join(root, packageDir),
-							...packages.map((candidate) =>
-								join(root, candidate.workspaceDir),
-							),
-						];
+					: owner?.origins
+						? [join(root, owner.workspaceDir)]
+						: [
+								join(root, owner?.workspaceDir ?? packageDir),
+								join(root, packageDir),
+								...packages.map((candidate) =>
+									join(root, candidate.workspaceDir),
+								),
+							];
 				let resolved = await context.resolve(args.path, {
 					kind: args.kind,
 					resolveDir: directories[0] ?? overlay,
@@ -285,10 +345,21 @@ export function shippedFiles(directory: string, root = repoRoot): string[] {
 }
 
 function packageOf(file: string, root: string): string {
-	let directory = dirname(resolve(root, file));
-	while (!existsSync(join(directory, "package.json")))
-		directory = dirname(directory);
-	return relative(root, directory).split(sep).join("/");
+	const path = relative(root, dirname(resolve(root, file)));
+	const parts = path.split(sep);
+	if (!path || isAbsolute(path) || parts[0] === "..")
+		throw new Error(`no workspace package for ${file}`);
+	while (parts.length > 0) {
+		const manifest = join(root, ...parts, "package.json");
+		const entry = lstatSync(manifest, { throwIfNoEntry: false });
+		if (entry) {
+			if (!entry.isFile() || realpathSync(manifest) !== manifest)
+				throw new Error(`invalid workspace manifest for ${file}`);
+			return parts.join("/");
+		}
+		parts.pop();
+	}
+	throw new Error(`no workspace package for ${file}`);
 }
 
 function packageRootOf(resolved: string, name: string): string {
@@ -501,17 +572,58 @@ function bundleManifest(
 export async function bundleWorkspaceApp(
 	options: BundleOptions,
 ): Promise<BundleSummary> {
-	const root = options.root ?? repoRoot;
+	const root = realpathSync(options.root ?? repoRoot);
 	const { packageDir, outdir } = options;
 	rmSync(outdir, { recursive: true, force: true });
 	const closure = workspaceClosure(packageDir, root);
 	const entries = [
 		...options.entries.map((entry) => join(packageDir, entry)),
-		...WORKER_ENTRIES.filter((entry) => closure.has(packageOf(entry, root))),
-	].filter((entry) => existsSync(join(root, entry)));
+		...WORKER_ENTRIES.filter((entry) => {
+			const file = join(root, entry);
+			const worker = lstatSync(file, { throwIfNoEntry: false });
+			if (!worker) return false;
+			if (!worker.isFile() || realpathSync(file) !== file)
+				throw new Error(`invalid worker entry ${entry}`);
+			return closure.has(packageOf(entry, root));
+		}),
+	];
+	const [{ createRequire: createNodeRequire }, { statSync: statPathSync }] =
+		await Promise.all([import("node:module"), import("node:fs")]);
 	const overlayPackages =
 		options.overlay === undefined ? [] : readOverlay(options.overlay, root);
 	const plugins = [workspaceUrls(root, packageDir)];
+	plugins.push({
+		name: "native-node-addons",
+		setup(pluginBuild) {
+			pluginBuild.onResolve({ filter: /\.node(?:[?#].*)?$/ }, (args) => {
+				const cleanPath = args.path.replace(/[?#].*$/u, "");
+				if (args.resolveDir) {
+					try {
+						const resolved = createNodeRequire(
+							args.importer || join(args.resolveDir, "__resolve__.cjs"),
+						).resolve(cleanPath);
+						if (!resolved.endsWith(".node")) return { path: resolved };
+					} catch {
+						if (
+							cleanPath.startsWith(".") &&
+							!statPathSync(join(args.resolveDir, cleanPath), {
+								throwIfNoEntry: false,
+							})?.isFile()
+						) {
+							for (const ext of [".mjs", ".cjs", ".js"]) {
+								const candidate = join(args.resolveDir, `${cleanPath}${ext}`);
+								if (
+									statPathSync(candidate, { throwIfNoEntry: false })?.isFile()
+								)
+									return { path: candidate };
+							}
+						}
+					}
+				}
+				return { path: args.path, external: true };
+			});
+		},
+	});
 	if (options.overlay !== undefined)
 		plugins.unshift(
 			sdkOverlay(root, packageDir, options.overlay, overlayPackages),
@@ -659,7 +771,23 @@ export function stagePluginClosure(
 		packageRoots.set(name, installed);
 	}
 	rmSync(pluginDir, { recursive: true, force: true });
-	return copyDependencyClosure(packageRoots, pluginDir);
+	const count = copyDependencyClosure(packageRoots, pluginDir);
+	makePluginReadable(pluginDir);
+	return count;
+}
+
+export function makePluginReadable(path: string): void {
+	const entry = lstatSync(path);
+	if (entry.isSymbolicLink()) return;
+	if (entry.isDirectory()) {
+		chmodSync(path, (entry.mode & 0o777) | 0o055);
+		for (const name of readdirSync(path)) makePluginReadable(join(path, name));
+	} else if (entry.isFile()) {
+		chmodSync(
+			path,
+			(entry.mode & 0o777) | 0o044 | (entry.mode & 0o111 ? 0o011 : 0),
+		);
+	}
 }
 
 interface ParsedBundleArgs {

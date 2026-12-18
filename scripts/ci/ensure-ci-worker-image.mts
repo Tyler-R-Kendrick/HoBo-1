@@ -803,13 +803,13 @@ export function ensureCiWorkerImage(): string {
 		[
 			String(buildBudgetSec),
 			"bash",
-			"packages/providers/ci/gh-actions/deploy/ci-runner/build.sh",
+			"packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh",
 		],
 		{ cwd: root, env: process.env, stdio: "inherit" },
 	);
 	if (build.status !== 0) {
 		throw new Error(
-			`packages/providers/ci/gh-actions/deploy/ci-runner/build.sh failed or timed out (${build.status})`,
+			`packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh failed or timed out (${build.status})`,
 		);
 	}
 	if (

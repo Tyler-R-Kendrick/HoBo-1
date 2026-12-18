@@ -33,8 +33,8 @@ function probe(jobs: Job[]) {
 			`#!/usr/bin/env bash\necho "$2" >> "${dir}/calls"\ncase "$2" in *'/jobs?'*) cat "${dir}/jobs.json";; *) echo 1;; esac\n`,
 		);
 		chmodSync(join(dir, "gh"), 0o755);
-		writeFileSync(join(dir, "jq"), "#!/usr/bin/env bash\nexit 127\n");
-		chmodSync(join(dir, "jq"), 0o755);
+		writeFileSync(join(dir, "sjq"), "#!/usr/bin/env bash\nexit 127\n");
+		chmodSync(join(dir, "sjq"), 0o755);
 		const output = join(dir, "output");
 		writeFileSync(output, "");
 		const result = spawnSync("bash", [script], {

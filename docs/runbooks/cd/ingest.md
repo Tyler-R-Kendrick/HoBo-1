@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Freight ingest"
-description: "OIDC trusted publishing and attestation pushes. Assembled from the Runbook section of packages/cd/core/src/ingest/README.md."
+description: "OIDC trusted publishing and attestation pushes. Assembled from the Runbook section of packages/internal/cd/core/src/ingest/README.md."
 tags: [hobo, cd, runbook, ingest]
 ---
 
 # HoBo.CD runbook: Freight ingest
 
-OIDC trusted publishing and attestation pushes. This page is assembled from the **Runbook** section of `packages/cd/core/src/ingest/README.md`,
+OIDC trusted publishing and attestation pushes. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/ingest/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

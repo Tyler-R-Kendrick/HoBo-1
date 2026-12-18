@@ -1,7 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
 
 import { provisionClawdship } from "./clawdship.mts";
 import { AnonContainerHostError } from "./types.mts";
@@ -27,8 +27,7 @@ export async function provisionConvexBackendViaClawdship(input: {
 	const image = input.image?.trim() || CONVEX_DEFAULT_OCI;
 	const port = input.port ?? 3210;
 	const adminKey =
-		input.adminKey?.trim() ||
-		`hobo-temp-${randomBytes(16).toString("hex")}`;
+		input.adminKey?.trim() || `hobo-temp-${randomBytes(16).toString("hex")}`;
 
 	if (input.mock) {
 		return {

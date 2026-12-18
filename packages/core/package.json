@@ -1,0 +1,80 @@
+{
+	"name": "@hobo-labs/core",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Use the shared provider-independent contracts and utilities.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./envelope": {
+			"types": "./dist/envelope/index.d.ts",
+			"default": "./dist/envelope/index.js"
+		},
+		"./eventstore": {
+			"types": "./dist/eventstore/index.d.ts",
+			"default": "./dist/eventstore/index.js"
+		},
+		"./json": {
+			"types": "./dist/json/index.d.ts",
+			"default": "./dist/json/index.js"
+		},
+		"./json-value": {
+			"types": "./dist/json-value/index.d.ts",
+			"default": "./dist/json-value/index.js"
+		},
+		"./job": {
+			"types": "./dist/job/index.d.ts",
+			"default": "./dist/job/index.js"
+		},
+		"./sqlite": {
+			"types": "./dist/sqlite/index.d.ts",
+			"default": "./dist/sqlite/index.js"
+		},
+		"./notification": {
+			"types": "./dist/notification/index.d.ts",
+			"default": "./dist/notification/index.js"
+		},
+		"./config-sensitivity": {
+			"types": "./dist/config-sensitivity/index.d.ts",
+			"default": "./dist/config-sensitivity/index.js"
+		},
+		"./total-access": {
+			"types": "./dist/total-access/index.d.ts",
+			"default": "./dist/total-access/index.js"
+		},
+		"./delivery-coverage": {
+			"types": "./dist/delivery-coverage/index.d.ts",
+			"default": "./dist/delivery-coverage/index.js"
+		},
+		"./iac-program": {
+			"types": "./dist/iac-program/index.d.ts",
+			"default": "./dist/iac-program/index.js"
+		},
+		"./provider-mapping": {
+			"types": "./dist/provider-mapping/index.d.ts",
+			"default": "./dist/provider-mapping/index.js"
+		},
+		"./cue": {
+			"types": "./dist/cue/index.d.ts",
+			"default": "./dist/cue/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts test/"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	}
+}

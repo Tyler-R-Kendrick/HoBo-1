@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/cloud-local",
+	"hobo": {
+		"delivery": "refused"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo local provider: definitions-only ResourceDefinition semantics for the localhost Yard seed products that @hobo/runtime-local engines actually back. No engine, no driver, no cloud calls; products without a local engine are named gaps, never claimed.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"typecheck:test": "tsrs -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../../vitest.config.ts test/"
+	}
+}

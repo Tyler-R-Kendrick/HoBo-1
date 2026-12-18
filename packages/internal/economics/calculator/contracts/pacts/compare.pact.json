@@ -1,0 +1,151 @@
+{
+  "consumer": {
+    "name": "workload-estimator"
+  },
+  "provider": {
+    "name": "economics-calculator"
+  },
+  "interactions": [
+    {
+      "description": "compare a million input tokens on cash and prepaid plans",
+      "request": {
+        "method": "POST",
+        "path": "/estimate",
+        "body": {
+          "at": 100,
+          "budget": "4",
+          "usage": [
+            {
+              "dimension": "llm.input",
+              "unit": "token",
+              "quantity": "1000000"
+            }
+          ],
+          "offers": [
+            {
+              "id": "direct",
+              "currency": "USD",
+              "fixed": "0",
+              "rates": [
+                {
+                  "dimension": "llm.input",
+                  "unit": "token",
+                  "mode": "graduated",
+                  "settlement": "cash",
+                  "baseline": "0",
+                  "per": "1000000",
+                  "bands": [
+                    {
+                      "from": "0",
+                      "price": "5",
+                      "flat": "0"
+                    },
+                    {
+                      "from": "500000",
+                      "price": "3",
+                      "flat": "0"
+                    }
+                  ],
+                  "adjustments": []
+                }
+              ],
+              "adjustments": [],
+              "reserves": [],
+              "balances": [
+                {
+                  "asset": "credits",
+                  "amount": "0"
+                }
+              ],
+              "bundles": []
+            },
+            {
+              "id": "prepaid",
+              "currency": "USD",
+              "fixed": "0",
+              "rates": [
+                {
+                  "dimension": "llm.input",
+                  "unit": "token",
+                  "mode": "graduated",
+                  "settlement": "credits",
+                  "baseline": "0",
+                  "per": "1000000",
+                  "bands": [
+                    {
+                      "from": "0",
+                      "price": "13",
+                      "flat": "0"
+                    }
+                  ],
+                  "adjustments": []
+                }
+              ],
+              "adjustments": [],
+              "reserves": [],
+              "balances": [
+                {
+                  "asset": "credits",
+                  "amount": "1"
+                }
+              ],
+              "bundles": [
+                {
+                  "id": "small",
+                  "price": "2",
+                  "limit": 2,
+                  "purchased": 0,
+                  "stages": [
+                    {
+                      "after": 0,
+                      "discountBps": 0,
+                      "rewards": [
+                        {
+                          "asset": "credits",
+                          "amount": "7"
+                        }
+                      ]
+                    },
+                    {
+                      "after": 1,
+                      "discountBps": 2500,
+                      "rewards": [
+                        {
+                          "asset": "credits",
+                          "amount": "5"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": [
+          {
+            "id": "prepaid",
+            "cash": "3.5",
+            "usage": {
+              "credits": "13"
+            },
+            "remaining": {
+              "credits": "0"
+            }
+          },
+          {
+            "id": "direct",
+            "cash": "4",
+            "usage": {},
+            "remaining": {
+              "credits": "0"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

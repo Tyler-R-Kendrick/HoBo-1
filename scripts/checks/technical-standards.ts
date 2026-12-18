@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { GIT_OUTPUT_MAX_BUFFER } from "../lib/git-output.ts";
+import { trackedTsxFindings } from "./tsx-runner.mts";
 
 type Mode = "worktree" | "staged";
 
@@ -15,7 +16,7 @@ for (const arg of process.argv.slice(2)) {
 	} else if (arg.startsWith("--base=")) {
 		base = arg.slice("--base=".length);
 	} else if (arg === "--help" || arg === "-h") {
-		console.log(`Usage: node --import tsx scripts/checks/technical-standards.ts [--staged] [--base=<git-ref>]
+		console.log(`Usage: node scripts/checks/technical-standards.ts [--staged] [--base=<git-ref>]
 
 Enforces HoBo's compile-time-first technical standards on changed files:
 - TypeScript toolchain is declared in package metadata.
@@ -23,7 +24,8 @@ Enforces HoBo's compile-time-first technical standards on changed files:
 - Common agent rules keep the Protobuf, CUE, parse-don't-validate,
   and PACT guidance present.
 - Repository-wide data-model catalogs stay forbidden; CUE-backed data models
-  live beside the package/project that owns the type.`);
+  live beside the package/project that owns the type.
+- No tracked file depends on or runs the tsx runner.`);
 		process.exit(0);
 	}
 }
@@ -250,6 +252,18 @@ const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
 if (packageJson.scripts?.["contracts:data-models"]) {
 	fail(
 		"package.json must not define contracts:data-models; do not regenerate a central data-model catalog",
+	);
+}
+
+const tsxFindings = trackedTsxFindings(mode === "staged");
+if (tsxFindings.length > 0) {
+	fail(
+		[
+			"HoBo does not use the tsx runner. Run TypeScript with plain `node` (type stripping), or `node --import ./scripts/lib/ts-loader.mts` when a file needs a transform (enums, parameter properties, namespaces, decorators, `.js` specifiers for `.ts` files); Vitest runs tests itself:",
+			...tsxFindings.map(
+				(finding) => `- ${finding.file}:${finding.line}: ${finding.text}`,
+			),
+		].join("\n"),
 	);
 }
 

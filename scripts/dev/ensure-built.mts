@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-if (process.env["TURBO_HASH"]) {
+if (process.env.TURBO_HASH) {
 	process.exit(0);
 }
 

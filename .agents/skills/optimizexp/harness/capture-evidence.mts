@@ -2,7 +2,6 @@
 /**
  * OptimizeXP evidence harness — drive scenarios and capture persona-visible evidence.
  *
- * node --import tsx .agents/skills/optimizexp/harness/capture-evidence.mts --help
  * node --experimental-strip-types .agents/skills/optimizexp/harness/capture-evidence.mts --help
  */
 import {
@@ -318,10 +317,10 @@ function captureCommandDirectory(input: {
 	root: string;
 	location: FeatureLocation;
 	meta: FeatureMeta;
-	projects?: string;
-	command?: string;
+	projects?: string | undefined;
+	command?: string | undefined;
 	explicitCommand: boolean;
-	override?: string;
+	override?: string | undefined;
 }): { absolute: string; relative: string } {
 	if (input.override !== undefined && input.override !== "root" && input.override !== "project") {
 		throw new Error("--cwd must be root or project");

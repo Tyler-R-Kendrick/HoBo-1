@@ -1,54 +1,60 @@
 # hello-bindle
 
-Barebones HoBo hello-world: private `api` + public `web`.
-
-```ts
-// src/bindle.ts — one line to set, two .with() to inject
-const campEnv = env({ GREETING_PREFIX: "howdy", APP_TITLE: "howdy" });
-
-export default bindle("hello-bindle", (b) => {
-  const a = b.api(honoEntrypoint(api)).with(campEnv);
-  const w = b.web(honoEntrypoint(web)).with(campEnv).dependsOn(a);
-  return { api: a, web: w };
-});
-```
-
-`api` reads `GREETING_PREFIX`; `web` reads `APP_TITLE`. When you `hobo up` / `hobo dev`,
-outputs say **howdy** (not the process defaults) — proof the camp is running the apps.
-
-| File | Role |
-|------|------|
-| `src/api.ts` | Hono `GET /hello` (also compiled to wasm for the `wasm` component host) |
-| `src/webapp.ts` | Hono `GET /` → calls api via `services__api__http__0` |
-| `src/bindle.ts` | Topology + `env()` injection (api private, web public) |
-| `test/` | Golden definition + collected `hobo.manifest/v1`, plus handler smoke |
-| `@hobo/bindles-hono` | Shared package: Hono → bindle entrypoint |
-
-Barebones on purpose: no `contracts/`, `data-models/`, `deploy/`, or fixture trees in this example.
-Generated wasm/sandbox outputs live under `$HOBO_HOME` (default `~/.hobo`) or a project-local `.hobo/` (gitignored) — never committed.
-
-No separate wasm guest file — `hobo` bundles `src/api.ts` into a wasi:http component when `componentHost=wasm`.
-Cloud/Vercel deploy defaults ship as package fixtures under `apps/cli/fixtures/deploy/`.
+One public page, one private API, one greeting. Run the commands below
+from the repository root after [installing the workspace](../../README.md#quickstart).
+You can skip the Docker routing demo for this example.
 
 ## Run
 
-This example **does** `hobo up` / `hobo dev` on the local lane. `pnpm hobo`
-(the root script) builds `@hobo/cli` + `@hobo/bindles-hono` on first use.
-After installing dependencies as described in the [root quickstart](../../README.md#quickstart), run:
-
-```bash
-pnpm hobo dev --cwd examples/hello-bindle --serve
+```sh
+pnpm hobo dev --serve --cwd examples/hello-bindle
 ```
 
-Open the printed local URL (normally `http://127.0.0.1:4000/?name=HoBo`)
-to see `howdy, HoBo`. Press Ctrl-C to stop the server. `--serve` also keeps
-the server running in a non-interactive terminal; without it, a non-interactive
-invocation probes once and exits. In another terminal, run the example tests:
+Use the URL after `listening on`. The page heading is **howdy**.
+Try these paths on the same server.
 
-```bash
+| Path | Greeting |
+| --- | --- |
+| `/` | howdy, world |
+| `/?name=Bo` | howdy, Bo |
+| `/?name=Bo%20and%20friends` | howdy, Bo and friends |
+
+Press <kbd>Ctrl</kbd> + <kbd>C</kbd> when you’re done.
+If you see `EADDRINUSE`, rerun with `--port 4100`. If the CLI reports
+a missing submodule, [restore the pinned checkout](../../README.md#how-to-work-in-this-repo).
+
+## Change the greeting
+
+In [`src/bindle.ts`](src/bindle.ts), find the shared settings.
+
+```ts
+const campEnv = env({ GREETING_PREFIX: "howdy", APP_TITLE: "howdy" });
+```
+
+Change just `GREETING_PREFIX` to `"ahoy"`, restart the command and visit
+`/?name=Bo` again. The heading stays **howdy** and the greeting changes to
+**ahoy, Bo**. Restore `"howdy"` before running the tests, which check the
+original settings.
+
+## Follow the request
+
+1. The [Bindle](src/bindle.ts) attaches the settings to both Hono handlers
+   with `.with(campEnv)`. The web service declares `.dependsOn(a)`, where
+   `a` is the private API.
+2. The [web handler](src/webapp.ts) reads `APP_TITLE` and uses the address
+   the Camp provides in `services__api__http__0` to call `/hello?name=Bo`.
+3. The [API](src/api.ts) reads `GREETING_PREFIX` and returns JSON. The page
+   renders the message. Only the web service needs a public port.
+
+## Check it from a terminal
+
+Stop the foreground server first. The first command probes the page once
+and exits. Look for `-> 200`. The [tests](test/) also check the Bindle,
+the collected manifest and both handlers.
+
+```sh
+pnpm hobo dev --once --cwd examples/hello-bindle
 pnpm --filter @hobo/example-hello-bindle test
 ```
 
-(`hobo yard init` is not needed — the composed lane initializes its own Yard.
-`pnpm --filter @hobo/cli exec hobo …` does **not** work: pnpm never links a
-package's own bin into its own `node_modules/.bin`.)
+[More examples](../README.md) · [Get help](../../SUPPORT.md)

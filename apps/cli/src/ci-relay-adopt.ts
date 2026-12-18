@@ -24,8 +24,8 @@ import {
 	createBoundedFetchTransport,
 	guardTransport,
 	type HttpTransport,
-} from "@hobo/core";
-import { relayServiceOf } from "@hobo/yard-vercel";
+} from "@hobo-labs/core";
+import { relayServiceOf } from "@hobo-labs/platform-sdk/providers/vercel";
 import type { DeliveryModule } from "./cd-delivery-module.js";
 import { loadDeliveryFile } from "./cd-delivery-module.js";
 import { envCredentials } from "./cd-runtime.js";

@@ -1,0 +1,26 @@
+{
+	"consumer": {
+		"name": "@hobo/commands"
+	},
+	"provider": {
+		"name": "@hobo/cli-shell"
+	},
+	"interactions": [
+		{
+			"description": "uses failure defaults when a verb fails without a code",
+			"request": {
+				"verb": "plan",
+				"result": {
+					"ok": false
+				}
+			},
+			"response": {
+				"body": {
+					"ok": false,
+					"status": "error",
+					"code": "HOBO_CLI_ERROR"
+				}
+			}
+		}
+	]
+}

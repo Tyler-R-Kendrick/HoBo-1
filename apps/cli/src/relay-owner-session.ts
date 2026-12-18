@@ -21,6 +21,8 @@ import {
 	type OwnerStoreSessions,
 } from "./owner-store-session.js";
 
+export const DEFAULT_RELAY = "https://hobo-ci.vercel.app";
+
 export type RelayLoginCode =
 	| "HOBO_RELAY_LOGIN_UNREACHABLE"
 	| "HOBO_RELAY_LOGIN_NOT_CONFIGURED"
@@ -260,14 +262,20 @@ export async function signInToRelay(input: {
 	} catch {
 		throw unreachable(origin);
 	}
-	if (authorization.verificationUri !== "https://github.com/login/device")
+	if (
+		authorization.verificationUri !== "https://github.com/login/device" ||
+		!/^[A-Z0-9-]{4,32}$/u.test(authorization.userCode) ||
+		!authorization.deviceCode ||
+		authorization.expiresIn === 0 ||
+		authorization.expiresIn > 1800
+	)
 		throw unreachable(origin);
+	const deadline = deps.now() + authorization.expiresIn * 1000;
 	await input.present({
 		verificationUri: authorization.verificationUri,
 		userCode: authorization.userCode,
 		expiresInSeconds: authorization.expiresIn,
 	});
-	const deadline = deps.now() + authorization.expiresIn * 1000;
 	let interval = Math.max(1, authorization.interval) * 1000;
 	const poll = toJson(
 		RelayOwnerTokenRequestSchema,
@@ -288,6 +296,8 @@ export async function signInToRelay(input: {
 			} catch {
 				throw unreachable(origin);
 			}
+			if (!session.sessionToken || !session.expiresIn || deps.now() >= deadline)
+				throw unreachable(origin);
 			const expiresAt = deps.now() + session.expiresIn * 1000;
 			return Object.freeze({
 				origin,
@@ -364,12 +374,32 @@ export function createRelayOwnerSessions(
 					origin,
 					deps,
 					present: async (confirmation) => {
-						if (mine === attempt) pending = confirmation;
+						if (mine !== attempt) throw refusedLogin(origin, "access_denied");
+						pending = confirmation;
 						await present(confirmation);
 					},
 				});
-				if (mine === attempt) session = signedIn;
-				return signedIn;
+				if (mine !== attempt) throw refusedLogin(origin, "access_denied");
+				session = Object.freeze({
+					...signedIn,
+					credentials: {
+						async resolve(ref: string, scope: string) {
+							if (mine !== attempt)
+								throw new OwnerCredentialUnavailable(
+									ref,
+									"relay-session-expired",
+								);
+							const result = await signedIn.credentials.resolve(ref, scope);
+							if (mine !== attempt || !live())
+								throw new OwnerCredentialUnavailable(
+									ref,
+									"relay-session-expired",
+								);
+							return result;
+						},
+					},
+				});
+				return session;
 			} catch (error) {
 				if (mine === attempt && error instanceof RelayLoginError)
 					failure = error;
@@ -395,7 +425,7 @@ export function relayCredentialsOnDemand(input: {
 	let signingIn: Promise<RelayOwnerSession> | undefined;
 	const signedIn = async (ref: string) => {
 		const held = input.sessions.held();
-		if (held !== undefined) return held;
+		if (held?.origin === input.origin) return held;
 		signingIn ??= input.sessions
 			.begin({ origin: input.origin, present: input.present })
 			.finally(() => {
@@ -419,32 +449,21 @@ export function relayCredentialsOnDemand(input: {
 }
 
 export function relayFlagOf(args: readonly string[]): string | undefined {
+	let value: string | undefined;
 	for (let index = 0; index < args.length; index += 1) {
 		const token = args[index];
-		if (token === "--") return undefined;
-		if (token === "--relay") return args[index + 1];
-		if (token?.startsWith("--relay=")) return token.slice("--relay=".length);
+		if (token === "--") break;
+		if (token !== "--relay" && !token?.startsWith("--relay=")) continue;
+		if (value !== undefined) return "";
+		value =
+			token === "--relay"
+				? (args[index + 1] ?? "")
+				: token.slice("--relay=".length);
 	}
-	return undefined;
+	return value;
 }
 
-export function withoutRelayFlag(args: readonly string[]): string[] {
-	const kept: string[] = [];
-	for (let index = 0; index < args.length; index += 1) {
-		const token = args[index] ?? "";
-		if (token === "--") {
-			kept.push(...args.slice(index));
-			break;
-		}
-		if (token === "--relay") {
-			index += 1;
-			continue;
-		}
-		if (token.startsWith("--relay=")) continue;
-		kept.push(token);
-	}
-	return kept;
-}
+export { withoutRelayFlag } from "./relay-args.js";
 
 export function relayOnlyOwnerSession(input: {
 	readonly sessions: RelayOwnerSessions;

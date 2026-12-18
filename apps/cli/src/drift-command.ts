@@ -12,9 +12,9 @@ import {
 	deploymentViewProjection,
 	type IacProgram,
 } from "@hobo/control-plane";
-import type { CloudProvider, EventInput, PrincipalRef } from "@hobo/core";
-import { must } from "@hobo/core/total-access";
-import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo/iac-pulumi";
+import type { CloudProvider, EventInput, PrincipalRef } from "@hobo-labs/core";
+import { must } from "@hobo-labs/core/total-access";
+import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo-labs/platform-sdk/provisioning/pulumi";
 import type { CloudflareFetch } from "./cloudflare-client.js";
 import {
 	deployEnvironment,

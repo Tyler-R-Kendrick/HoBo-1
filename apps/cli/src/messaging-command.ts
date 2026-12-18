@@ -4,11 +4,11 @@ import {
 	localRedpandaCluster,
 } from "@hobo/cloud-kafka";
 import type { CommandModule } from "@hobo/commands";
-import { DURABLE_MESSAGING_WIT_INTERFACE } from "@hobo/core";
 import {
 	createDaprRuntimeHost,
 	diagnoseDaprReadiness,
 } from "@hobo/runtime-dapr";
+import { DURABLE_MESSAGING_WIT_INTERFACE } from "@hobo-labs/core";
 import { cloneAsJson, isJsonString } from "./json.js";
 
 export interface MessagingCommandDeps {

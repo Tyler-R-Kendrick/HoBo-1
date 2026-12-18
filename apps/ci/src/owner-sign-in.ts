@@ -1,4 +1,4 @@
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import { ensureBitwardenSignIn } from "./bitwarden-sign-in.js";
 import {
@@ -138,7 +138,7 @@ export async function signInOwnerStore(
 		!plainEnv.OP_CONNECT_HOST
 	) {
 		const saved = await locator.read();
-		const vaultId = plainEnv.OP_VAULT_ID ?? saved.OP_VAULT_ID;
+		const vaultId = plainEnv.OP_VAULT_ID || saved.OP_VAULT_ID;
 		if (
 			vaultId !== undefined &&
 			vaultId !== "" &&

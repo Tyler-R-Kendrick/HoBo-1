@@ -44,7 +44,6 @@ export const COVERED_JOBS = [
 	"artifact-trust",
 	"ci-guard",
 	"secret-scan",
-	"release-contract",
 ] as const;
 export type CoveredJob = (typeof COVERED_JOBS)[number];
 
@@ -634,8 +633,7 @@ export function verifyAttestation(input: {
 	);
 	const scripts = results.get("scripts-tests");
 	if (
-		!scripts ||
-		scripts.executionMode !== "each-step-v1" ||
+		scripts?.executionMode !== "each-step-v1" ||
 		(event === "merge_group" && statement.testedCommit !== input.head) ||
 		(scripts.eventChecks?.[event] ?? 0) < 4 ||
 		scripts.commands <

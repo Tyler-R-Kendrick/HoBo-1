@@ -6,7 +6,7 @@ import {
 	type ResourceMutationJournal,
 	type ResourceMutationJournalEntry,
 	ResourceMutationJournalEntrySchema,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 
 export function createDurableHostingMutationJournal(options: {
 	readonly store: DurableEventStore;

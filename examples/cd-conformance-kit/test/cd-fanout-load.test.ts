@@ -1,4 +1,8 @@
-import { CD_FANOUT_LOAD_DEFAULTS, cdPercentile, runFanoutLoad } from "@hobo/testing-conformance";
+import {
+	CD_FANOUT_LOAD_DEFAULTS,
+	cdPercentile,
+	runFanoutLoad,
+} from "@hobo/testing-conformance";
 import { describe, expect, it } from "vitest";
 import { refLoadHarness } from "../src/index.js";
 import { failed, summary } from "./report.js";
@@ -8,15 +12,23 @@ describe("CD fan-out load", () => {
 		const report = await runFanoutLoad(refLoadHarness());
 		expect(summary(report)).toBe("");
 		expect(CD_FANOUT_LOAD_DEFAULTS.camps).toBe(10_000);
-		expect(report.stats.p99Ms).toBeLessThan(CD_FANOUT_LOAD_DEFAULTS.p99TickBudgetMs);
+		expect(report.stats.p99Ms).toBeLessThan(
+			CD_FANOUT_LOAD_DEFAULTS.p99TickBudgetMs,
+		);
 		expect(report.stats.ticks).toBeGreaterThan(1);
 	});
 	it("fails a controller whose tick scans the fleet", async () => {
-		const report = await runFanoutLoad(refLoadHarness("scans-fleet-quadratically"), { camps: 2_000, p99TickBudgetMs: 0.01 });
+		const report = await runFanoutLoad(
+			refLoadHarness("scans-fleet-quadratically"),
+			{ camps: 2_000, p99TickBudgetMs: 0.01 },
+		);
 		expect(failed(report)).toEqual(["p99TickUnderBudget"]);
 	});
 	it("fails a fan-out that never completes within the tick bound", async () => {
-		const report = await runFanoutLoad(refLoadHarness(), { camps: 100, maxTicks: 2 });
+		const report = await runFanoutLoad(refLoadHarness(), {
+			camps: 100,
+			maxTicks: 2,
+		});
 		expect(failed(report)).toEqual(["fanoutCompletes"]);
 	});
 	it("computes nearest-rank percentiles", () => {

@@ -420,7 +420,7 @@ describe("durable core hosting financial authority composition", () => {
 			JSON.parse(
 				readFileSync(
 					new URL(
-						"../../../packages/core/control-plane/contracts/hosting-transition-fixtures/valid-plan.json",
+						"../../../packages/internal/core/control-plane/contracts/hosting-transition-fixtures/valid-plan.json",
 						import.meta.url,
 					),
 					"utf8",

@@ -1,0 +1,31 @@
+{
+	"name": "@hobo/runners-blacksmith",
+	"hobo": {
+		"delivery": "refused"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/runners-github": "workspace:*"
+	},
+	"description": "HoBo Blacksmith.sh execution-host adapter: fast-runner RunnerProvider (hobo:runner) + cache-accelerated BuildMachineProvider (hobo:build-machine) substituting the runs-on substrate of the GitHub Actions job model (HOBO-719, ADR-0071)."
+}

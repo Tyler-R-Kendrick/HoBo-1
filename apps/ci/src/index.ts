@@ -168,6 +168,7 @@ export {
 } from "./owner-sign-in.js";
 export {
 	type KeptStoreSignIn,
+	OwnerSelectionInvalidError,
 	type OwnerSignInCache,
 	type OwnerSignInCacheOptions,
 	OwnerSignInCacheUnavailableError,

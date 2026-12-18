@@ -1,6 +1,7 @@
 import { create, toJson } from "@bufbuild/protobuf";
 
 import {
+	type OrderAccepted,
 	OrderAcceptedSchema,
 	type OrderRequest,
 	OrderRequestSchema,
@@ -31,13 +32,7 @@ const catalog = create(ProductListSchema, {
  * `TypeError`.
  */
 type JsonObject = { readonly [key: string]: JsonValue };
-type JsonValue =
-	| string
-	| number
-	| boolean
-	| null
-	| JsonValue[]
-	| JsonObject;
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 
 function isJsonObject(value: JsonValue): value is JsonObject {
 	return (
@@ -70,34 +65,64 @@ export function parseOrderRequest(raw: JsonValue): OrderRequest {
 	return create(OrderRequestSchema, { sku: sku.trim(), quantity });
 }
 
-let orderCounter = 0;
+export function createShopApi() {
+	const orders: OrderAccepted[] = [];
+	const keyedOrders = new Map<string, OrderAccepted>();
 
-export async function shopApi(request: Request): Promise<Response> {
-	const url = new URL(request.url);
+	async function handle(request: Request): Promise<Response> {
+		const url = new URL(request.url);
 
-	if (request.method === "GET" && url.pathname === "/products") {
-		return Response.json(toJson(ProductListSchema, catalog));
-	}
-
-	if (request.method === "POST" && url.pathname === "/orders") {
-		let order: OrderRequest;
-		try {
-			const body = await request.json();
-			order = parseOrderRequest(body as JsonValue);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			return Response.json({ error: message }, { status: 400 });
+		if (request.method === "GET" && url.pathname === "/products") {
+			return Response.json(toJson(ProductListSchema, catalog));
 		}
-		orderCounter += 1;
-		const accepted = create(OrderAcceptedSchema, {
-			orderId: `order-${orderCounter}`,
-			sku: order.sku,
-			quantity: order.quantity,
-		});
-		return Response.json(toJson(OrderAcceptedSchema, accepted), {
-			status: 202,
-		});
+
+		if (request.method === "POST" && url.pathname === "/orders") {
+			let order: OrderRequest;
+			try {
+				const body = await request.json();
+				order = parseOrderRequest(body as JsonValue);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				return Response.json({ error: message }, { status: 400 });
+			}
+			const key = request.headers.get("idempotency-key");
+			if (key !== null && !/^[a-zA-Z0-9_-]{1,64}$/u.test(key)) {
+				return Response.json(
+					{ error: "invalid idempotency key" },
+					{ status: 400 },
+				);
+			}
+			const existing = key === null ? undefined : keyedOrders.get(key);
+			if (existing) {
+				if (
+					existing.sku !== order.sku ||
+					existing.quantity !== order.quantity
+				) {
+					return Response.json(
+						{ error: "key already used for a different order" },
+						{ status: 409 },
+					);
+				}
+				return Response.json(toJson(OrderAcceptedSchema, existing), {
+					status: 202,
+				});
+			}
+			const accepted = create(OrderAcceptedSchema, {
+				orderId: `order-${orders.length + 1}`,
+				sku: order.sku,
+				quantity: order.quantity,
+			});
+			orders.push(accepted);
+			if (key !== null) keyedOrders.set(key, accepted);
+			return Response.json(toJson(OrderAcceptedSchema, accepted), {
+				status: 202,
+			});
+		}
+
+		return Response.json({ error: "not found" }, { status: 404 });
 	}
 
-	return Response.json({ error: "not found" }, { status: 404 });
+	return { handle, queuedOrders: () => orders.length };
 }
+
+export const shopApi = createShopApi().handle;

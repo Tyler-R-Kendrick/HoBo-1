@@ -1,5 +1,5 @@
 import type { OpenedSecretStore, SecretStoreOpening } from "@hobo/ci";
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import type { SavedSettings } from "@hobo/ui-connect";
 import { describe, expect, it } from "vitest";

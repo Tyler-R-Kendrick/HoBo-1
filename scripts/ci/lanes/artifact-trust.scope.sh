@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [ "${EVENT_NAME:-}" != "pull_request" ]; then
-  echo "pull requests only: the old job ran only behind relay-artifact-trust, which is pull_request-only"
+if [ "${EVENT_NAME:-}" != "pull_request" ] && [ "${EVENT_NAME:-}" != "merge_group" ]; then
+  echo "signed-artifact contract checks run for pull requests and merge groups"
   exit 78
 fi
 if [ "${ROUTE_ATTESTED:-}" = "true" ] && [[ "${ROUTE_ATTESTED_JOBS:-}" == *'"artifact-trust"'* ]]; then

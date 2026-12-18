@@ -8,9 +8,9 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const hook = fileURLToPath(
-	new URL("../agent/completion_hook.py", import.meta.url),
+	new URL("../agent/completion-hook.mts", import.meta.url),
 );
-const python = process.platform === "win32" ? "python" : "python3";
+const node = process.execPath;
 
 function observe(prompt: string, active: boolean) {
 	const directory = mkdtempSync(join(tmpdir(), "hobo-completion-test-"));
@@ -23,23 +23,38 @@ function observe(prompt: string, active: boolean) {
 	const env = { ...process.env, TMPDIR: directory };
 	try {
 		mkdirSync(state, { mode: 0o700 });
-		const record = spawnSync(python, [hook, "record", state, token, "ready"], {
-			encoding: "utf8",
-			env,
-		});
+		const record = spawnSync(
+			node,
+			["--experimental-strip-types", hook, "record", state, token, "ready"],
+			{
+				encoding: "utf8",
+				env,
+			},
+		);
 		assert.equal(record.status, 0, record.stderr);
-		const observed = spawnSync(python, [hook, "prompt"], {
-			encoding: "utf8",
-			env,
-			input: JSON.stringify({ session_id: session, prompt }),
-		});
+		const observed = spawnSync(
+			node,
+			["--experimental-strip-types", hook, "prompt"],
+			{
+				encoding: "utf8",
+				env,
+				input: JSON.stringify({ session_id: session, prompt }),
+			},
+		);
 		assert.equal(observed.status, 0, observed.stderr);
 		const ready = existsSync(join(state, `${token}.ready`));
-		const stopped = spawnSync(python, [hook, "stop"], {
-			encoding: "utf8",
-			env,
-			input: JSON.stringify({ session_id: session, stop_hook_active: active }),
-		});
+		const stopped = spawnSync(
+			node,
+			["--experimental-strip-types", hook, "stop"],
+			{
+				encoding: "utf8",
+				env,
+				input: JSON.stringify({
+					session_id: session,
+					stop_hook_active: active,
+				}),
+			},
+		);
 		assert.equal(stopped.status, 0, stopped.stderr);
 		return { ready, output: stopped.stdout };
 	} finally {

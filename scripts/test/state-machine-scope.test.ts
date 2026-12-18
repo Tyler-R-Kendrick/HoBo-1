@@ -16,13 +16,12 @@ import { testRunner } from "./support/test-runner.ts";
 const { describe, it } = await testRunner();
 
 const builtDirs = new Map([
-	["@hobo/cli", "apps/cli"],
-	["@hobo/economics-dispatcher", "packages/economics/dispatcher"],
-	["@hobo/ci-core", "packages/ci/core"],
-	["@hobo/cd-core", "packages/cd/core"],
-	["@hobo/identity-core", "packages/identity/core"],
-	["@hobo/data-eventstore-sqlite", "packages/data/eventstore-sqlite"],
-	["@hobo/runtime-core", "packages/runtime/core"],
+	["@hobo/economics-dispatcher", "packages/internal/economics/dispatcher"],
+	["@hobo/ci-core", "packages/internal/ci/core"],
+	["@hobo/cd-core", "packages/internal/cd/core"],
+	["@hobo/identity-core", "packages/internal/identity/core"],
+	["@hobo/data-eventstore-sqlite", "packages/internal/data/eventstore-sqlite"],
+	["@hobo/runtime-core", "packages/internal/runtime/core"],
 ]);
 
 const baseWorkspaces: readonly Workspace[] = [
@@ -32,25 +31,29 @@ const baseWorkspaces: readonly Workspace[] = [
 		dependencies: name === "@hobo/cd-core" ? ["@hobo/data-events", "zod"] : [],
 	})),
 	{
-		dir: "packages/data/events",
+		dir: "packages/internal/data/events",
 		name: "@hobo/data-events",
 		dependencies: ["@hobo/wire"],
 	},
 	{ dir: "packages/wire", name: "@hobo/wire", dependencies: [] },
 	{
-		dir: "packages/economics/pricing",
+		dir: "packages/internal/economics/pricing",
 		name: "@hobo/economics-pricing",
 		dependencies: [],
 	},
 	{
-		dir: "packages/economics/broker",
+		dir: "packages/internal/economics/broker",
 		name: "@hobo/economics-broker",
 		dependencies: [],
 	},
-	{ dir: "packages/core/kernel", name: "@hobo/core", dependencies: [] },
+	{
+		dir: "packages/internal/core/kernel",
+		name: "@hobo/core",
+		dependencies: [],
+	},
 	{ dir: "packages/site", name: "@hobo/site", dependencies: [] },
 	{
-		dir: "packages/providers/provider-x",
+		dir: "packages/internal/providers/provider-x",
 		name: "@hobo/provider-x",
 		dependencies: [],
 	},
@@ -58,16 +61,16 @@ const baseWorkspaces: readonly Workspace[] = [
 
 const baseFiles = {
 	...Object.fromEntries(DRIVERS.map((path) => [path, "#!/usr/bin/env bash\n"])),
-	".agents/skills/verify-a/SKILL.md": [
+	".agents/skills/verify-a/VERIFY.md": [
 		"## Covered code",
-		"- `packages/economics/pricing/src/{quote,state}.ts`: selection.",
+		"- `packages/internal/economics/pricing/src/{quote,state}.ts`: selection.",
 		"- `src/quote.ts` relative to its package.",
 		"- `scripts/lib/helper.sh` and `scripts/fixtures/` hold the fixtures.",
 	].join("\n"),
 	".agents/skills/verify-a/tests/check.mts": [
 		"import { spawnSync } from 'node:child_process';",
 		"import { load } from './lib/load.mts';",
-		"const source = path.resolve('packages/economics/broker/src/budget.ts');",
+		"const source = path.resolve('packages/internal/economics/broker/src/budget.ts');",
 		"const { x } = await import(pathToFileURL(source).href);",
 		"const model = new URL('../models/A.tla', import.meta.url);",
 		"spawnSync('bash', ['scripts/run-it.sh']);",
@@ -82,7 +85,7 @@ const baseFiles = {
 	"scripts/lib/run-lib.sh": "echo ok\n",
 	"scripts/lib/helper.sh": "echo help\n",
 	"scripts/fixtures/a.json": "{}",
-	"packages/economics/pricing/src/quote.ts": "export {};",
+	"packages/internal/economics/pricing/src/quote.ts": "export {};",
 	"AGENTS.md": "# rules",
 } satisfies Record<string, string>;
 
@@ -92,7 +95,7 @@ const baseDirs = [
 	"scripts/lib",
 	"scripts/fixtures",
 	"src",
-	"packages/economics/pricing/src",
+	"packages/internal/economics/pricing/src",
 ];
 
 function memoryTree(
@@ -124,17 +127,16 @@ describe("state-machine-scope", () => {
 		const reached = stateMachineReach(memoryTree());
 		assert.ok(!("unscoped" in reached), JSON.stringify(reached));
 		assert.deepEqual([...reached.packages].sort(), [
-			"apps/cli",
-			"packages/cd/core",
-			"packages/ci/core",
-			"packages/core/kernel",
-			"packages/data/events",
-			"packages/data/eventstore-sqlite",
-			"packages/economics/broker",
-			"packages/economics/dispatcher",
-			"packages/economics/pricing",
-			"packages/identity/core",
-			"packages/runtime/core",
+			"packages/internal/cd/core",
+			"packages/internal/ci/core",
+			"packages/internal/core/kernel",
+			"packages/internal/data/events",
+			"packages/internal/data/eventstore-sqlite",
+			"packages/internal/economics/broker",
+			"packages/internal/economics/dispatcher",
+			"packages/internal/economics/pricing",
+			"packages/internal/identity/core",
+			"packages/internal/runtime/core",
 			"packages/wire",
 		]);
 		for (const file of [
@@ -152,7 +154,7 @@ describe("state-machine-scope", () => {
 
 	it("needs verification for every input the skills exercise", () => {
 		for (const path of [
-			".agents/skills/verify-a/SKILL.md",
+			".agents/skills/verify-a/VERIFY.md",
 			".agents/skills/verify-new/tests/check.mts",
 			"scripts/checks/all-state-machines.sh",
 			"scripts/checks/state-machine.sh",
@@ -175,10 +177,10 @@ describe("state-machine-scope", () => {
 			"tools/pins/siblings.json",
 			"external/ts-autocode",
 			"vitest.config.ts",
-			"packages/cd/core/src/fanout/schedule.ts",
+			"packages/internal/cd/core/src/fanout/schedule.ts",
 			"packages/wire/src/index.ts",
-			"packages/economics/pricing/README.md",
-			"packages/core/kernel/src/index.ts",
+			"packages/internal/economics/pricing/README.md",
+			"packages/internal/core/kernel/src/index.ts",
 			"AGENTS.md",
 		])
 			assert.equal(stateMachineScope([path], memoryTree()).needed, true, path);
@@ -192,7 +194,7 @@ describe("state-machine-scope", () => {
 				".github/workflows/release-hobo.yml",
 				".claude/skills/impeccable/SKILL.md",
 				"packages/site/src/a.ts",
-				"packages/providers/provider-x/src/a.ts",
+				"packages/internal/providers/provider-x/src/a.ts",
 				"scripts/ci/proven-tree.mts",
 			],
 			memoryTree(),
@@ -200,10 +202,37 @@ describe("state-machine-scope", () => {
 		assert.equal(scope.needed, false, scope.reason);
 	});
 
+	it("follows a generated workspace module from source on cold and warm runners", () => {
+		const driver = ".agents/skills/verify-a/tests/install.mts";
+		const dir = "packages/internal/providers/provider-x";
+		const source = `${dir}/src/install.ts`;
+		const output = `${dir}/dist/install.js`;
+		const fixtures = {
+			[driver]: `new URL("../../../../${output}", import.meta.url);`,
+			[source]: "export {};",
+		};
+		const cold = memoryTree(fixtures);
+		const warm = memoryTree({ ...fixtures, [output]: "export {};" });
+		for (const tree of [cold, warm]) {
+			assert.deepEqual(stateMachineSelection([source], tree).skills, [
+				"verify-a",
+			]);
+			assert.deepEqual(stateMachineSelection(["docs/a.md"], tree).skills, []);
+		}
+		assert.equal(
+			stateMachineSelection(
+				["docs/a.md"],
+				memoryTree({ ...fixtures, [source]: undefined }),
+			).skills,
+			"all",
+		);
+	});
+
 	it("needs verification whenever the walk cannot be sure", () => {
 		assert.equal(stateMachineScope([], memoryTree()).needed, true, "empty");
 		assert.equal(
-			stateMachineScope(["packages/ci/gone/src/a.ts"], memoryTree()).needed,
+			stateMachineScope(["packages/internal/ci/gone/src/a.ts"], memoryTree())
+				.needed,
 			true,
 			"removed package",
 		);
@@ -249,24 +278,26 @@ describe("state-machine-scope", () => {
 
 	it("selects only the skills a change reaches", () => {
 		const tree = memoryTree({
-			".agents/skills/verify-b/SKILL.md":
-				"- `packages/providers/provider-x/src/a.ts`: routing.",
+			".agents/skills/verify-b/VERIFY.md":
+				"- `packages/internal/providers/provider-x/src/a.ts`: routing.",
 			".agents/skills/verify-b/models/B.tla": "---- MODULE B ----",
 		});
 		const pick = (paths: string[]) => stateMachineSelection(paths, tree).skills;
-		assert.deepEqual(pick(["packages/providers/provider-x/src/a.ts"]), [
-			"verify-b",
-		]);
-		assert.deepEqual(pick(["packages/economics/pricing/src/quote.ts"]), [
-			"verify-a",
-		]);
+		assert.deepEqual(
+			pick(["packages/internal/providers/provider-x/src/a.ts"]),
+			["verify-b"],
+		);
+		assert.deepEqual(
+			pick(["packages/internal/economics/pricing/src/quote.ts"]),
+			["verify-a"],
+		);
 		assert.deepEqual(pick([".agents/skills/verify-b/models/B.tla"]), [
 			"verify-b",
 		]);
 		assert.deepEqual(
 			pick([
-				"packages/providers/provider-x/src/a.ts",
-				"packages/economics/broker/src/budget.ts",
+				"packages/internal/providers/provider-x/src/a.ts",
+				"packages/internal/economics/broker/src/budget.ts",
 			]),
 			["verify-a", "verify-b"],
 		);
@@ -275,14 +306,14 @@ describe("state-machine-scope", () => {
 
 	it("selects every skill when a change reaches no single one or is shared", () => {
 		const tree = memoryTree({
-			".agents/skills/verify-b/SKILL.md":
-				"- `packages/providers/provider-x/src/a.ts`: routing.",
+			".agents/skills/verify-b/VERIFY.md":
+				"- `packages/internal/providers/provider-x/src/a.ts`: routing.",
 		});
 		for (const paths of [
 			[],
 			[DRIVERS[0] ?? ""],
 			["package.json"],
-			["apps/cli/src/main.ts"],
+			["packages/internal/runtime/core/src/workflow.ts"],
 		])
 			assert.equal(
 				stateMachineSelection(paths, tree).skills,
@@ -293,7 +324,7 @@ describe("state-machine-scope", () => {
 
 	it("widens a named path that is in no reached package to its nearest existing directory", () => {
 		const tree = memoryTree({
-			".agents/skills/verify-a/SKILL.md": "- `src/absent/thing.ts`",
+			".agents/skills/verify-a/VERIFY.md": "- `src/absent/thing.ts`",
 		});
 		const reached = stateMachineReach(tree);
 		assert.ok(!("unscoped" in reached));
@@ -301,19 +332,51 @@ describe("state-machine-scope", () => {
 		assert.equal(stateMachineScope(["src/other/x.ts"], tree).needed, true);
 	});
 
-	it("builds the packages the scope starts from", () => {
+	it("tracks a named file glob, including additions, removals and transitive imports", () => {
+		const tree = memoryTree({
+			".agents/skills/verify-a/VERIFY.md":
+				"- `scripts/test/routing-regression.*.property.test.ts`",
+			"scripts/test/routing-regression.live.property.test.ts":
+				"import './support/routing-helper.ts';",
+			"scripts/test/support/routing-helper.ts": "export {};",
+			"scripts/test/build-agent-plugin-ci.test.ts": "export {};",
+		});
+		for (const path of [
+			"scripts/test/routing-regression.live.property.test.ts",
+			"scripts/test/routing-regression.absent.property.test.ts",
+			"scripts/test/support/routing-helper.ts",
+		]) {
+			assert.deepEqual(stateMachineSelection([path], tree).skills, [
+				"verify-a",
+			]);
+		}
+		assert.deepEqual(
+			stateMachineSelection(
+				["scripts/test/build-agent-plugin-ci.test.ts"],
+				tree,
+			).skills,
+			[],
+		);
+	});
+
+	it("keeps unrelated plugin tests out of the routing, bootstrap and Yard proofs", () => {
+		const changed = [
+			"apps/agent-plugin/README.md",
+			"apps/agent-plugin/plugin.json",
+			"scripts/agent/build-plugin.mts",
+			"scripts/test/build-agent-plugin-ci.test.ts",
+		];
+		assert.deepEqual(
+			stateMachineSelection(changed, diskSkillTree()).skills,
+			[],
+		);
+	});
+
+	it("asks its scope before building the package closure", () => {
 		const lane = readFileSync(
 			"scripts/ci/lanes/state-machine-verification.sh",
 			"utf8",
 		);
-		const build = lane.slice(
-			lane.indexOf("pnpm exec turbo run build"),
-			lane.indexOf("--output-logs"),
-		);
-		const filters = [...build.matchAll(/--filter=(\S+)/gu)].map(
-			(match) => match[1],
-		);
-		assert.deepEqual([...filters].sort(), [...BUILT_PACKAGES].sort());
 		assert.ok(
 			lane.indexOf("state-machine-verification.scope.sh") <
 				lane.indexOf("pnpm exec turbo run build"),
@@ -357,9 +420,9 @@ describe("state-machine-scope", () => {
 			assert.ok(reached.packages.has(dirOf.get(name) ?? name), name);
 		const named = new Set<string>();
 		for (const path of tree.list(".agents/skills"))
-			if (/^\.agents\/skills\/verify-[^/]+\/SKILL\.md$/u.test(path))
+			if (/^\.agents\/skills\/verify-[^/]+\/VERIFY\.md$/u.test(path))
 				for (const match of (tree.read(path) ?? "").matchAll(
-					/`(packages\/[^/`]+(?:\/[^/`]+)?)\//gu,
+					/`((?:packages|apps)\/[^`\s]+)\//gu,
 				)) {
 					const prefix = match[1] ?? "";
 					const ws = tree.workspaces.find(
@@ -384,8 +447,10 @@ describe("state-machine-scope", () => {
 			false,
 		);
 		assert.equal(
-			stateMachineScope(["packages/cd/core/src/fanout/schedule.ts"], tree)
-				.needed,
+			stateMachineScope(
+				["packages/internal/cd/core/src/fanout/schedule.ts"],
+				tree,
+			).needed,
 			true,
 		);
 	});

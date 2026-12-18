@@ -1,0 +1,124 @@
+{
+	"name": "@hobo/yard-cloudflare",
+	"version": "0.0.1",
+	"license": "MIT",
+	"publishConfig": { "access": "public" },
+	"type": "module",
+	"description": "Alchemy Yard configuration and resource mappings for cloudflare.",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./container-mapper": {
+			"types": "./dist/cloudflare-container-mapper.d.ts",
+			"default": "./dist/cloudflare-container-mapper.js"
+		},
+		"./d1-queue": {
+			"types": "./dist/cloudflare-d1-queue.d.ts",
+			"default": "./dist/cloudflare-d1-queue.js"
+		},
+		"./d1-queue-mapper": {
+			"types": "./dist/cloudflare-d1-queue-mapper.d.ts",
+			"default": "./dist/cloudflare-d1-queue-mapper.js"
+		},
+		"./d1-document": {
+			"types": "./dist/cloudflare-d1-document.d.ts",
+			"default": "./dist/cloudflare-d1-document.js"
+		},
+		"./d1-document-mapper": {
+			"types": "./dist/cloudflare-d1-document-mapper.d.ts",
+			"default": "./dist/cloudflare-d1-document-mapper.js"
+		},
+		"./static-schedule": {
+			"types": "./dist/cloudflare-static-schedule.d.ts",
+			"default": "./dist/cloudflare-static-schedule.js"
+		},
+		"./d1-topic-bus": {
+			"types": "./dist/cloudflare-d1-topic-bus.d.ts",
+			"default": "./dist/cloudflare-d1-topic-bus.js"
+		},
+		"./d1-topic-bus/runtime": {
+			"types": "./dist/cloudflare-d1-topic-bus-runtime.d.ts",
+			"default": "./dist/cloudflare-d1-topic-bus-runtime.js"
+		},
+		"./mappers": {
+			"types": "./dist/cloudflare.d.ts",
+			"default": "./dist/cloudflare.js"
+		},
+		"./flagship-host": {
+			"types": "./dist/cloudflare-flagship-host.d.ts",
+			"default": "./dist/cloudflare-flagship-host.js"
+		},
+		"./runtime": {
+			"types": "./dist/cloudflare-runtime.d.ts",
+			"default": "./dist/cloudflare-runtime.js"
+		},
+		"./kv": {
+			"types": "./dist/cloudflare-native-kv.d.ts",
+			"default": "./dist/cloudflare-native-kv.js"
+		},
+		"./r2": {
+			"types": "./dist/cloudflare-native-r2.d.ts",
+			"default": "./dist/cloudflare-native-r2.js"
+		},
+		"./git": {
+			"types": "./dist/git-host.d.ts",
+			"default": "./dist/git-host.js"
+		},
+		"./notification": {
+			"types": "./dist/cloudflare-notification.d.ts",
+			"default": "./dist/cloudflare-notification.js"
+		},
+		"./notification-mapper": {
+			"types": "./dist/cloudflare-notification-mapper.d.ts",
+			"default": "./dist/cloudflare-notification-mapper.js"
+		},
+		"./notification-wit": {
+			"types": "./dist/cloudflare-notification-wit.d.ts",
+			"default": "./dist/cloudflare-notification-wit.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && tsrs --noEmit -p tsconfig.cloudflare-storage-tests.json",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@alchemy.run/git": "2.0.0-beta.88",
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/iac-alchemy-contracts": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/runtime-wit": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@hobo/yards": "workspace:*"
+	},
+	"devDependencies": {
+		"@alchemy.run/cloudflare-runtime": "2.0.0-beta.88",
+		"@distilled.cloud/cloudflare": "1.0.0-rc.23",
+		"@effect/platform-node": "4.2.1",
+		"@types/node": "^24.13.2",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1",
+		"esbuild": "0.28.2",
+		"miniflare": "5.20261208.1",
+		"vitest": "^5.1.2",
+		"ws": "8.23.2"
+	},
+	"peerDependencies": {
+		"alchemy": "2.0.0-beta.88",
+		"effect": "~4.2.0"
+	}
+}

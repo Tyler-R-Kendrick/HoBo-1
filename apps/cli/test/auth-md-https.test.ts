@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
-import { createSelfHostedHttpsFixture } from "../../../packages/identity/auth-md/test/https-fixture.js";
+import { createSelfHostedHttpsFixture } from "../../../packages/internal/identity/auth-md/test/https-fixture.js";
 import { cueBinary } from "../../../tools/stage-gate/test/helpers/cue-binary.js";
 import {
 	createComposedHoboCli,
@@ -36,7 +36,7 @@ function cueBinaryForRepo(): string {
 			}
 		}
 		throw new Error(
-			"cue v0.14.0 not found: set HOBO_CUE_BIN, run root test:schema, install cue via mise, or put cue on PATH",
+			"cue v0.18.0 not found: set HOBO_CUE_BIN, run root test:schema, install cue via mise, or put cue on PATH",
 		);
 	}
 }
@@ -473,7 +473,7 @@ it("executes auth.md discovery, registration, scoped proof, temporary placement,
 				"#StoredCliAuthMdStateRecord",
 				fileURLToPath(
 					new URL(
-						"../../../packages/identity/auth-md/data-models/cli-state/schema.cue",
+						"../../../packages/internal/identity/auth-md/data-models/cli-state/schema.cue",
 						import.meta.url,
 					),
 				),

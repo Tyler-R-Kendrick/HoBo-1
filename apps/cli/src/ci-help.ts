@@ -7,6 +7,8 @@ Usage:
   hobo ci enable [--remote <name>] [--relay <https-origin>]
   hobo ci connect                  Alias of enable
   hobo ci connect github           Register, authorize and install the GitHub App
+  hobo ci connect agent37          Preview or configure a disabled Agent37 pool
+                                   [--environment <name>] [--pool-settings <file>] [--dry-run]
   hobo ci connect <provider>       Add a runner integration: blacksmith, depot, jog (usejog), boat
   hobo ci github import-key        Import or rotate a self-hosted GitHub App key
   hobo ci github key-status        Check the self-hosted App key configuration

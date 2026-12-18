@@ -1,0 +1,52 @@
+{
+  "supported": 2,
+  "total": 4,
+  "definitions": [
+    {
+      "name": "ResourceScope",
+      "file": "alchemy_iac.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Target",
+      "file": "alchemy_iac.cue",
+      "line": 11,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "alchemy_iac.cue:20:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "alchemy_iac.cue:21:2"
+        }
+      ]
+    },
+    {
+      "name": "AlchemyIac",
+      "file": "alchemy_iac.cue",
+      "line": 30,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "alchemy_iac.cue:20:2",
+          "via": "#Target"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "alchemy_iac.cue:21:2",
+          "via": "#Target"
+        }
+      ]
+    },
+    {
+      "name": "IssuerBootstrapCompletedPayload",
+      "file": "alchemy_iac.cue",
+      "line": 32,
+      "supported": true
+    }
+  ]
+}

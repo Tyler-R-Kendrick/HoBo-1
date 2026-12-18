@@ -1,9 +1,9 @@
-import type { BindleDefinition } from "@hobo/bindles";
 import {
 	applySessionReplayToEntrypoints,
 	type BindleSessionReplayPlan,
 	type DualFixtureStore,
 } from "@hobo/observability-replay";
+import type { BindleDefinition } from "@hobo-labs/sdk";
 import { isJsonBoolean, type JsonObject, type JsonValue } from "./json.js";
 
 export type FetchHandler = (input: Request) => Response | Promise<Response>;

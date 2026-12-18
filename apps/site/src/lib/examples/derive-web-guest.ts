@@ -1,10 +1,10 @@
 import type { BindleDefinition } from "@hobo/bindles";
 
-import {
-	isInspectableFunction,
-	type Inspectable,
-} from "../json-inspect.js";
-import type { ExampleRuntimeDescriptor, RuntimeAction } from "./catalog-contract.js";
+import { type Inspectable, isInspectableFunction } from "../json-inspect.js";
+import type {
+	ExampleRuntimeDescriptor,
+	RuntimeAction,
+} from "./catalog-contract.js";
 import { synthesizeTryRuntimeFromDeclared } from "./synthesize-try-runtime.js";
 
 export type WebGuestFromBindle = {
@@ -69,7 +69,10 @@ export function deriveWebGuestFromBindle(
 		);
 	}
 
-	if (kvName && customActions.every((action) => KV_BACKED_ACTIONS.has(action))) {
+	if (
+		kvName &&
+		customActions.every((action) => KV_BACKED_ACTIONS.has(action))
+	) {
 		return {
 			runtime: synthesizeKvBackedRuntime(kvName, customActions),
 			guestHandlersSource: "",

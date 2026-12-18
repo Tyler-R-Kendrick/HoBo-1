@@ -68,6 +68,21 @@ interface Note {
 	readonly value: () => string;
 }
 
+function createdAt(note: Pick<Note, "creationDate">): number {
+	const at = Date.parse(note.creationDate);
+	return Number.isFinite(at) ? at : Number.POSITIVE_INFINITY;
+}
+
+export function oldestNoteFirst(
+	a: Pick<Note, "id" | "creationDate">,
+	b: Pick<Note, "id" | "creationDate">,
+): number {
+	const first = createdAt(a);
+	const second = createdAt(b);
+	if (first !== second) return first < second ? -1 : 1;
+	return a.id.localeCompare(b.id);
+}
+
 export function createBitwardenVaultSecretsPort(
 	options: BitwardenVaultPortOptions,
 ): SecretsPort {
@@ -162,13 +177,7 @@ export function createBitwardenVaultSecretsPort(
 	};
 
 	const named = async (name: string) =>
-		(await notes())
-			.filter((note) => note.name === name)
-			.sort(
-				(a, b) =>
-					Date.parse(a.creationDate) - Date.parse(b.creationDate) ||
-					a.id.localeCompare(b.id),
-			);
+		(await notes()).filter((note) => note.name === name).sort(oldestNoteFirst);
 
 	const find = async (name: string) => (await named(name))[0];
 

@@ -1,0 +1,18 @@
+{
+  "supported": 2,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "FleetNatsConfig",
+      "file": "fleet_nats.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "FleetNats",
+      "file": "fleet_nats.cue",
+      "line": 13,
+      "supported": true
+    }
+  ]
+}

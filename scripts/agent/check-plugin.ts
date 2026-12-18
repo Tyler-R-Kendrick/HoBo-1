@@ -7,9 +7,10 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import {
+	checkHoboOwnedSkillFrontmatter,
 	checkHoboRepoSkillsConformance,
-	HOBO_OWNED_ALLOWED_FIELDS,
 	HOBO_PORTABLE_PLUGIN_SYNCED_SKILLS,
+	parseSkillFrontmatter,
 } from "@hobo/agent-skills";
 import { z } from "zod";
 
@@ -73,7 +74,6 @@ const SECRET_KEY_PATTERN =
 export const SECRET_VALUE_PATTERN =
 	/(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|sk-ant-[A-Za-z0-9_-]{16,}|sk-or-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,}|sk-[A-Za-z0-9]{16,}|glpat-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{16,}|npm_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{12,}|ASIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})/u;
 
-export const PLUGIN_ALLOWED_SKILL_FIELDS = HOBO_OWNED_ALLOWED_FIELDS;
 export const SYNCED_SKILLS = HOBO_PORTABLE_PLUGIN_SYNCED_SKILLS;
 
 const CI_ACTIVITY_ENV_NAMES: readonly string[] = [
@@ -463,7 +463,7 @@ function requiredExactReleaseTrainPin(
 
 export function releaseTrainPinOutcome(
 	version: string,
-	versionFromReleaseTrain: string,
+	versionFromReleaseTrain: string | undefined,
 	scope: PluginVersionScope = EXACT_PLUGIN_VERSION_SCOPE,
 ): AgentPluginReport {
 	if (!/^0\.0\.0-alpha\.(?:0|[1-9]\d*)$/u.test(version)) {
@@ -475,6 +475,16 @@ export function releaseTrainPinOutcome(
 				},
 			],
 			notes: [],
+		};
+	}
+	if (versionFromReleaseTrain === undefined) {
+		if (scope.kind !== "inherited")
+			throw new Error("Expected a computed release-train version");
+		return {
+			issues: [],
+			notes: [
+				`agent-plugin:check: version ${version} is inherited from ${scope.base}`,
+			],
 		};
 	}
 	const matchesTrain =
@@ -822,21 +832,6 @@ export function checkMarkdownLinks(
 	return issues;
 }
 
-export function parseFrontmatterBlock(
-	markdown: string,
-): Map<string, string> | undefined {
-	const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(markdown);
-	if (!match || match[1] === undefined) return undefined;
-	const fields = new Map<string, string>();
-	for (const line of match[1].split(/\r?\n/u)) {
-		const field = /^([A-Za-z][\w-]*):\s*(.*)$/u.exec(line);
-		if (field && field[1] !== undefined && field[2] !== undefined) {
-			fields.set(field[1], field[2].trim());
-		}
-	}
-	return fields;
-}
-
 export function bodyAfterFrontmatter(markdown: string): string {
 	const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n/u.exec(markdown);
 	return match ? markdown.slice(match[0].length) : markdown;
@@ -1032,26 +1027,8 @@ function skillIssues(
 		return issues;
 	}
 	const pluginMarkdown = readFileSync(pluginFile, "utf8");
-	const fields = parseFrontmatterBlock(pluginMarkdown);
-	if (fields === undefined) {
-		issues.push({ file: relativeFile, message: "has no frontmatter block" });
-		return issues;
-	}
-	for (const field of fields.keys()) {
-		if (!PLUGIN_ALLOWED_SKILL_FIELDS.includes(field)) {
-			issues.push({
-				file: relativeFile,
-				message: `frontmatter field "${field}" is not allowed (allowed: ${PLUGIN_ALLOWED_SKILL_FIELDS.join(", ")})`,
-			});
-		}
-	}
-	const name = fields.get("name");
-	if (name !== skill) {
-		issues.push({
-			file: relativeFile,
-			message: `frontmatter name must equal the folder name "${skill}"`,
-		});
-	}
+	for (const issue of checkHoboOwnedSkillFrontmatter(skill, pluginMarkdown))
+		issues.push({ file: relativeFile, message: issue.message });
 	const repoFile = path.join(repoSkillsRoot, skill, "SKILL.md");
 	if (!existsSync(repoFile)) {
 		issues.push({
@@ -1061,15 +1038,23 @@ function skillIssues(
 		return issues;
 	}
 	const repoMarkdown = readFileSync(repoFile, "utf8");
-	const repoFields = parseFrontmatterBlock(repoMarkdown);
-	for (const field of ["name", "description"]) {
-		if (fields.get(field) !== repoFields?.get(field)) {
-			issues.push({
-				file: relativeFile,
-				message: `${field} drifted from .agents/skills/${skill}/SKILL.md; copy the repo frontmatter value`,
-			});
+	try {
+		const fields = parseSkillFrontmatter(pluginMarkdown);
+		const repoFields = parseSkillFrontmatter(repoMarkdown);
+		for (const field of ["name", "description"] as const) {
+			if (fields[field] !== repoFields[field]) {
+				issues.push({
+					file: relativeFile,
+					message: `${field} drifted from .agents/skills/${skill}/SKILL.md; copy the repo frontmatter value`,
+				});
+			}
 		}
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		if (!issues.some((issue) => issue.message === message))
+			issues.push({ file: relativeFile, message });
 	}
+
 	if (
 		bodyAfterFrontmatter(pluginMarkdown) !== bodyAfterFrontmatter(repoMarkdown)
 	) {
@@ -1292,14 +1277,17 @@ export async function checkAgentPlugin(input: {
 	issues.push(...githubHeadShaMismatchIssues(repoRoot));
 	issues.push(...pluginManifestStagedGitIssues(repoRoot));
 
-	if (input.versionFromReleaseTrain === undefined && agentPluginCiActive()) {
+	const hasVersionEvidence =
+		input.versionFromReleaseTrain !== undefined ||
+		input.versionScope?.kind === "inherited";
+	if (!hasVersionEvidence && agentPluginCiActive()) {
 		issues.push({
 			file: "plugin.json",
 			message:
 				"release-train version could not be computed in CI; fix version.json/nbgv or unset HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN",
 		});
 	}
-	if (input.versionFromReleaseTrain === undefined && !agentPluginCiActive()) {
+	if (!hasVersionEvidence && !agentPluginCiActive()) {
 		notes.push(
 			"agent-plugin:check: skipped release-train comparison outside CI (set CI plus GitHub/Azure flags or unset HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN to measure the train locally)",
 		);
@@ -1310,7 +1298,7 @@ export async function checkAgentPlugin(input: {
 		issues.push(...manifest.issues);
 		if (manifest.value !== undefined) {
 			issues.push(...manifestSemanticIssues(manifest.value));
-			if (input.versionFromReleaseTrain !== undefined) {
+			if (hasVersionEvidence) {
 				const pin = releaseTrainPinOutcome(
 					manifest.value.version,
 					input.versionFromReleaseTrain,
@@ -2061,11 +2049,7 @@ export function pluginVersionScope(repoRoot: string): PluginVersionScope {
 		: { kind: "exact", parentVersion };
 }
 
-export function releaseTrainSemverForPluginCheck(
-	repoRoot: string,
-	nbgv: NbgvRunner = defaultNbgvRunner(repoRoot),
-): string {
-	const config = loadVersionJsonHeightConfig(repoRoot);
+function pluginReleaseTrainCommit(repoRoot: string): string {
 	const shallow = spawnSync("git", ["rev-parse", "--is-shallow-repository"], {
 		cwd: repoRoot,
 		encoding: "utf8",
@@ -2086,12 +2070,22 @@ export function releaseTrainSemverForPluginCheck(
 			`cannot inspect staged plugin.json for release-train bump at ${commitIsh}`,
 		);
 	}
-	const height = versionHeightAt(nbgv, commitIsh);
+	return commitIsh;
+}
+
+export function releaseTrainSemverForPluginCheck(
+	repoRoot: string,
+	nbgv?: NbgvRunner,
+): string {
+	const config = loadVersionJsonHeightConfig(repoRoot);
+	const commitIsh = pluginReleaseTrainCommit(repoRoot);
+	const run = nbgv ?? defaultNbgvRunner(repoRoot);
+	const height = versionHeightAt(run, commitIsh);
 	if (commitIsh === "HEAD" && !agentPluginCiActive()) {
 		const mergeHead = gitResolvedCommit(repoRoot, "MERGE_HEAD");
 		if (mergeHead !== undefined) {
 			return fixedTrainAlphaSemver(
-				Math.max(height, versionHeightAt(nbgv, mergeHead)) + 1,
+				Math.max(height, versionHeightAt(run, mergeHead)) + 1,
 				config,
 			);
 		}
@@ -2114,7 +2108,8 @@ function versionHeightAt(nbgv: NbgvRunner, commitIsh: string): number {
 
 export function releaseTrainVersionForPluginGate(
 	repoRoot: string,
-	nbgv: NbgvRunner = defaultNbgvRunner(repoRoot),
+	nbgv?: NbgvRunner,
+	scope: PluginVersionScope = EXACT_PLUGIN_VERSION_SCOPE,
 ): string | undefined {
 	if (
 		agentPluginCiActive() &&
@@ -2123,6 +2118,11 @@ export function releaseTrainVersionForPluginGate(
 		throw new Error(
 			"HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN is not allowed in CI",
 		);
+	}
+	if (scope.kind === "inherited") {
+		loadVersionJsonHeightConfig(repoRoot);
+		pluginReleaseTrainCommit(repoRoot);
+		return undefined;
 	}
 	try {
 		return releaseTrainSemverForPluginCheck(repoRoot, nbgv);
@@ -2163,8 +2163,17 @@ function agentPluginCheckPreflight(): void {
 async function main(): Promise<void> {
 	const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 	agentPluginCheckPreflight();
-	const versionFromReleaseTrain = releaseTrainVersionForPluginGate(repoRoot);
-	if (versionFromReleaseTrain === undefined) {
+	const versionScope = pluginVersionScope(repoRoot);
+	const event = process.env.GITHUB_EVENT_NAME?.trim();
+	const reuseInherited =
+		versionScope.kind === "inherited" &&
+		(event === "pull_request" || event === "merge_group");
+	const versionFromReleaseTrain = releaseTrainVersionForPluginGate(
+		repoRoot,
+		undefined,
+		reuseInherited ? versionScope : EXACT_PLUGIN_VERSION_SCOPE,
+	);
+	if (versionFromReleaseTrain === undefined && !reuseInherited) {
 		if (agentPluginCiActive()) {
 			console.error(
 				"agent-plugin:check: release-train version is required in CI; unset HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN",
@@ -2179,6 +2188,10 @@ async function main(): Promise<void> {
 		pluginRoot: path.join(repoRoot, "apps/agent-plugin"),
 		repoRoot,
 		versionFromReleaseTrain,
+		versionScope:
+			versionFromReleaseTrain !== undefined || reuseInherited
+				? versionScope
+				: undefined,
 		verifyAttestation: verifyAgentPluginAttestation,
 	});
 	const conformance = await checkHoboRepoSkillsConformance(repoRoot);

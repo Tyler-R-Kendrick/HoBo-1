@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package hobo.data.wasm_sqlite;
+
+message WasmSqliteProvider {
+  string provider_id = 1;
+  string contract_version = 2;
+  string sqlite_version = 3;
+  string storage = 4;
+  string vfs = 5;
+}
+
+message WasmSqliteBenchmark {
+  string provider_id = 1;
+  string storage = 2;
+  string workload = 3;
+  int64 per_second = 4;
+}

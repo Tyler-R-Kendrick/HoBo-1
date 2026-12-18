@@ -4,7 +4,7 @@ import { collectBindleManifest } from "@hobo/bindles";
 import { targetFromBindleDefinition } from "@hobo/commands";
 import { describe, expect, it } from "vitest";
 
-import { shopApi } from "../src/api.js";
+import { createShopApi, shopApi } from "../src/api.js";
 import definition from "../src/bindle.js";
 import { storefront } from "../src/webapp.js";
 
@@ -76,6 +76,28 @@ describe("multi-cloud-shop", () => {
 			}),
 		);
 		expect(refused.status).toBe(400);
+	});
+
+	it("queues one fixture order across matching retries and refuses a changed order", async () => {
+		const shop = createShopApi();
+		const order = (quantity: number) =>
+			shop.handle(
+				new Request("http://multi-cloud-shop.test/orders", {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						"idempotency-key": "demo-order",
+					},
+					body: JSON.stringify({ sku: "mug-01", quantity }),
+				}),
+			);
+		const [first, retry] = await Promise.all([order(1), order(1)]);
+		expect(first.status).toBe(202);
+		expect(retry.status).toBe(202);
+		expect(await retry.json()).toEqual(await first.json());
+		expect((await order(2)).status).toBe(409);
+		expect(shop.queuedOrders()).toBe(1);
+		expect(createShopApi().queuedOrders()).toBe(0);
 	});
 
 	it("serves the storefront page", async () => {

@@ -157,6 +157,7 @@ export function agentPluginBuildIsNonPublishing(
 export function agentPluginBuildAttestationIssue(
 	env: NodeJS.ProcessEnv = process.env,
 	headSha: string | undefined,
+	checkedOutTreeMatchesEventCommit = false,
 ): string | undefined {
 	if (agentPluginLocalBuildAllowed(env)) return undefined;
 	if (!agentPluginCiActive(env)) {
@@ -209,7 +210,10 @@ export function agentPluginBuildAttestationIssue(
 	if (headSha === undefined || !commitPattern.test(headSha)) {
 		return "could not resolve the checked-out HEAD commit";
 	}
-	if (headSha.toLowerCase() !== env.GITHUB_SHA?.trim().toLowerCase()) {
+	if (
+		headSha.toLowerCase() !== env.GITHUB_SHA?.trim().toLowerCase() &&
+		!(nonPublishing && checkedOutTreeMatchesEventCommit)
+	) {
 		return "GITHUB_SHA does not match the checked-out commit";
 	}
 	if (nonPublishing) return undefined;
@@ -285,9 +289,21 @@ export async function buildAgentPlugin(
 	const targetOutdir = path.join(targetPluginRoot, "bin");
 	const targetOutfile = path.join(targetOutdir, "hobo-mcp.mjs");
 	const targetFixtures = path.join(targetPluginRoot, "fixtures/deploy");
+	const headSha = gitOutput(["rev-parse", "HEAD"]);
+	const eventSha = process.env.GITHUB_SHA?.trim().toLowerCase() ?? "";
+	const headTreeSha =
+		headSha !== undefined &&
+		headSha.toLowerCase() !== eventSha &&
+		/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu.test(eventSha)
+			? gitOutput(["rev-parse", "HEAD^{tree}"])
+			: undefined;
+	const checkedOutTreeMatchesEventCommit =
+		headTreeSha !== undefined &&
+		headTreeSha === gitOutput(["rev-parse", `${eventSha}^{tree}`]);
 	const attestationIssue = agentPluginBuildAttestationIssue(
 		process.env,
-		gitOutput(["rev-parse", "HEAD"]),
+		headSha,
+		checkedOutTreeMatchesEventCommit,
 	);
 	if (attestationIssue !== undefined) {
 		console.error(`agent-plugin:build: ${attestationIssue}`);
@@ -363,6 +379,7 @@ export async function buildAgentPlugin(
 			"tsx/*",
 			"@pulumi/pulumi",
 			"@pulumi/pulumi/*",
+			"@earendil-works/pi-coding-agent",
 		],
 		banner: {
 			js: 'import { createRequire as __hoboCreateRequire } from "node:module";const require = __hoboCreateRequire(import.meta.url);',

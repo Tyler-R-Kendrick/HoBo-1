@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" class="art" viewBox="0 0 320 280" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(254 247) rotate(5) scale(1.5)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(41 249) rotate(-4) scale(1.08)">
+<use href="#ridge-shape-1"/>
+</g>
+<path d="M10 247Q83 237 114 244Q205 228 274 244L311 247Q308 263 197 260L59 264Z" fill="var(--ink)" stroke-width="3"/>
+<path d="M26 270H90M126 268L173 267M227 271L274 270" fill="none" stroke-width="3"/>
+<path d="M78 238L75 106H100L104 249H72Z" fill="var(--bg)" stroke-width="6"/>
+<path d="M235 247V158H247V247Z" fill="var(--ink)" stroke-width="4"/>
+<g transform="rotate(-4 160 180)">
+<path d="M23 139H290V182H23Z" fill="var(--bg)" stroke-width="6"/>
+<g transform="translate(27 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(64 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(101 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(138 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(175 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(212 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(249 143)">
+<path d="M0 35L15 0H34L18 35Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<circle cx="57" cy="160" r="8" fill="var(--bg)" stroke-width="3"/>
+</g>
+<path d="M33 72L52 43H119L143 74V114L123 139H51L33 110Z" fill="var(--bg)" stroke-width="6"/>
+<circle cx="88" cy="91" r="36" fill="var(--ink)" stroke-width="0"/>
+<path d="M61 84H114V98H61Z" fill="var(--bg)" stroke-width="0"/>
+<g transform="translate(63 250) scale(1)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(116 251) scale(0.85)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(242 245) scale(0.71)">
+<use href="#ridge-shape-2"/>
+</g>
+</svg>

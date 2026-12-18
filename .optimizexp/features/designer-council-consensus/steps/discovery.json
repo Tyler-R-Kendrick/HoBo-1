@@ -4,7 +4,7 @@
     {
       "kind": "repo-cli",
       "id": "optimizexp:consensus-loop",
-      "command": "node --import tsx .agents/skills/optimizexp/workflows/cross-agent/consensus-loop.mts --mode validate",
+      "command": "node .agents/skills/optimizexp/workflows/cross-agent/consensus-loop.mts --mode validate",
       "confidence": "high",
       "reason": "the dedicated consensus CLI is the reviewed surface"
     }

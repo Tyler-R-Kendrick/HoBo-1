@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Rollout"
-description: "Capability lowering, ramps and traffic. Assembled from the Runbook section of packages/cd/core/src/rollout/README.md."
+description: "Capability lowering, ramps and traffic. Assembled from the Runbook section of packages/internal/cd/core/src/rollout/README.md."
 tags: [hobo, cd, runbook, rollout]
 ---
 
 # HoBo.CD runbook: Rollout
 
-Capability lowering, ramps and traffic. This page is assembled from the **Runbook** section of `packages/cd/core/src/rollout/README.md`,
+Capability lowering, ramps and traffic. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/rollout/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

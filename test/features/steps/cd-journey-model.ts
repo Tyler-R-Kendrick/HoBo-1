@@ -12,22 +12,38 @@
 
 // ── Mann–Whitney U, two-sided, normal approximation with tie correction ─────
 
-export const SENSITIVITY_ALPHA = Object.freeze({ LOW: 0.01, MEDIUM: 0.05, HIGH: 0.1 } as const);
+export const SENSITIVITY_ALPHA = Object.freeze({
+	LOW: 0.01,
+	MEDIUM: 0.05,
+	HIGH: 0.1,
+} as const);
 export type Sensitivity = keyof typeof SENSITIVITY_ALPHA;
 
 function erf(x: number): number {
 	// Abramowitz–Stegun 7.1.26, |error| < 1.5e-7.
 	const sign = x < 0 ? -1 : 1;
 	const t = 1 / (1 + 0.3275911 * Math.abs(x));
-	const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+	const y =
+		1 -
+		((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
+			t +
+			0.254829592) *
+			t *
+			Math.exp(-x * x);
 	return sign * y;
 }
 
 export type MannWhitney = Readonly<{ u: number; z: number; p: number }>;
 
 /** Two-sided Mann–Whitney U of `a` vs `b` (normal approximation, tie-corrected). */
-export function mannWhitney(a: readonly number[], b: readonly number[]): MannWhitney {
-	const all = [...a.map((v) => ({ v, g: 0 })), ...b.map((v) => ({ v, g: 1 }))].sort((x, y) => x.v - y.v);
+export function mannWhitney(
+	a: readonly number[],
+	b: readonly number[],
+): MannWhitney {
+	const all = [
+		...a.map((v) => ({ v, g: 0 })),
+		...b.map((v) => ({ v, g: 1 })),
+	].sort((x, y) => x.v - y.v);
 	const ranks: number[] = Array.from({ length: all.length }, () => 0);
 	let tie = 0;
 	for (let i = 0; i < all.length; ) {
@@ -41,7 +57,10 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): MannWhi
 	}
 	const n1 = a.length;
 	const n2 = b.length;
-	const r1 = all.reduce((sum, item, i) => (item.g === 0 ? sum + (ranks[i] ?? 0) : sum), 0);
+	const r1 = all.reduce(
+		(sum, item, i) => (item.g === 0 ? sum + (ranks[i] ?? 0) : sum),
+		0,
+	);
 	const u = r1 - (n1 * (n1 + 1)) / 2;
 	const n = n1 + n2;
 	const sigma = Math.sqrt(((n1 * n2) / 12) * (n + 1 - tie / (n * (n - 1))));
@@ -51,8 +70,14 @@ export function mannWhitney(a: readonly number[], b: readonly number[]): MannWhi
 }
 
 /** D9: FAIL only when the canary is significantly worse (higher is worse); no data is FAIL. */
-export function compareCanary(canary: readonly number[], baseline: readonly number[], sensitivity: Sensitivity, minObservations = 3): "PASS" | "FAIL" {
-	if (canary.length < minObservations || baseline.length < minObservations) return "FAIL";
+export function compareCanary(
+	canary: readonly number[],
+	baseline: readonly number[],
+	sensitivity: Sensitivity,
+	minObservations = 3,
+): "PASS" | "FAIL" {
+	if (canary.length < minObservations || baseline.length < minObservations)
+		return "FAIL";
 	const { z, p } = mannWhitney(canary, baseline);
 	return p < SENSITIVITY_ALPHA[sensitivity] && z > 0 ? "FAIL" : "PASS";
 }
@@ -66,7 +91,13 @@ export type PromotionResult =
 	| Readonly<{ status: "awaiting-window" }>
 	| Readonly<{ status: "refused"; code: string; remediation: string }>;
 
-type NodeSpec = { name: string; camp: string; upstream?: string; window?: string; soakMs: number };
+type NodeSpec = {
+	name: string;
+	camp: string;
+	upstream?: string;
+	window?: string;
+	soakMs: number;
+};
 
 export class DeliveryModel {
 	now = 1_000_000;
@@ -83,7 +114,13 @@ export class DeliveryModel {
 	readonly journal: string[] = [];
 	readonly drift = new Set<string>();
 
-	node(name: string, camp: string, upstream?: string, soakMs = 0, window?: string): void {
+	node(
+		name: string,
+		camp: string,
+		upstream?: string,
+		soakMs = 0,
+		window?: string,
+	): void {
 		const spec: NodeSpec = { name, camp, soakMs };
 		if (upstream !== undefined) spec.upstream = upstream;
 		if (window !== undefined) spec.window = window;
@@ -107,32 +144,60 @@ export class DeliveryModel {
 	available(freightId: string, node: NodeSpec): boolean {
 		if (!node.upstream) return true;
 		const qualifiedAt = this.qualified.get(`${freightId}@${node.upstream}`);
-		if (qualifiedAt !== undefined && this.now - qualifiedAt >= node.soakMs) return true;
+		if (qualifiedAt !== undefined && this.now - qualifiedAt >= node.soakMs)
+			return true;
 		return (this.approvals.get(`${freightId}@${node.name}`) ?? 0) > this.now;
 	}
 
-	promote(freightId: string, nodeName: string, principal: Principal): PromotionResult {
+	promote(
+		freightId: string,
+		nodeName: string,
+		principal: Principal,
+	): PromotionResult {
 		const node = this.nodes.get(nodeName);
-		if (!node) return { status: "refused", code: "pipeline-node-unknown", remediation: "apply the pipeline first" };
-		if (!this.freight.has(freightId) || this.yanked.has(freightId)) return { status: "refused", code: "freight-unusable", remediation: "promote usable Freight" };
+		if (!node)
+			return {
+				status: "refused",
+				code: "pipeline-node-unknown",
+				remediation: "apply the pipeline first",
+			};
+		if (!this.freight.has(freightId) || this.yanked.has(freightId))
+			return {
+				status: "refused",
+				code: "freight-unusable",
+				remediation: "promote usable Freight",
+			};
 		if (!this.available(freightId, node)) {
-			return { status: "refused", code: "lineage-unsatisfied", remediation: `qualify the Freight upstream in ${node.upstream} or record an unexpired approval` };
+			return {
+				status: "refused",
+				code: "lineage-unsatisfied",
+				remediation: `qualify the Freight upstream in ${node.upstream} or record an unexpired approval`,
+			};
 		}
 		if (principal.kind === "agent") {
 			const proposalId = `proposal-${this.proposals.length + 1}`;
 			this.proposals.push(proposalId);
 			this.proposers.set(proposalId, principal.id);
-			this.journal.push(`env.PromoteRequested ${freightId} ${nodeName} proposal`);
+			this.journal.push(
+				`env.PromoteRequested ${freightId} ${nodeName} proposal`,
+			);
 			return { status: "proposed", proposalId };
 		}
 		if (!this.windowOpen(node.window)) return { status: "awaiting-window" };
 		const history = this.sets.get(node.camp) ?? [];
 		this.sets.set(node.camp, [...history, freightId]);
 		this.journal.push(`delta.Applied ${node.camp} ${freightId}`);
-		return { status: "promoted", setId: `set-${node.camp}-${history.length + 1}` };
+		return {
+			status: "promoted",
+			setId: `set-${node.camp}-${history.length + 1}`,
+		};
 	}
 
-	qualify(freightId: string, nodeName: string, verdict: "PASS" | "FAIL"): boolean {
+	qualify(
+		freightId: string,
+		nodeName: string,
+		verdict: "PASS" | "FAIL",
+	): boolean {
 		if (verdict !== "PASS") return false;
 		this.qualified.set(`${freightId}@${nodeName}`, this.now);
 		this.journal.push(`freight.Qualified ${freightId} ${nodeName}`);
@@ -150,7 +215,12 @@ export class DeliveryModel {
 		return previous;
 	}
 
-	approve(freightId: string, nodeName: string, ttlMs: number, maxMs: number): boolean {
+	approve(
+		freightId: string,
+		nodeName: string,
+		ttlMs: number,
+		maxMs: number,
+	): boolean {
 		if (ttlMs > maxMs) return false;
 		this.approvals.set(`${freightId}@${nodeName}`, this.now + ttlMs);
 		this.journal.push(`freight.Approved ${freightId} ${nodeName}`);
@@ -160,7 +230,12 @@ export class DeliveryModel {
 	/** I10: a proposal is approved by a human principal other than its proposer. */
 	approveProposal(proposalId: string, principal: Principal): boolean {
 		const proposer = this.proposers.get(proposalId);
-		if (proposer === undefined || principal.kind === "agent" || principal.id === proposer) return false;
+		if (
+			proposer === undefined ||
+			principal.kind === "agent" ||
+			principal.id === proposer
+		)
+			return false;
 		this.journal.push(`approval.Granted ${proposalId} ${principal.id}`);
 		return true;
 	}
@@ -215,7 +290,9 @@ export class Previews {
 		this.live.set(id, nowMs + ttlMs);
 	}
 	expire(nowMs: number): readonly string[] {
-		const gone = [...this.live].filter(([, until]) => until <= nowMs).map(([id]) => id);
+		const gone = [...this.live]
+			.filter(([, until]) => until <= nowMs)
+			.map(([id]) => id);
 		for (const id of gone) this.live.delete(id);
 		return gone;
 	}

@@ -1,4 +1,4 @@
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import {
 	type BitwardenApiKey,

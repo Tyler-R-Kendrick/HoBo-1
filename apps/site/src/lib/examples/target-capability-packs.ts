@@ -1,4 +1,3 @@
-
 import type { ResourceClass } from "./policy-planner.js";
 
 export type TargetCapabilityPack = {

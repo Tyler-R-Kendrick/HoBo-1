@@ -464,7 +464,7 @@ const chooseArgs: JsonObject = {
 	reselect: {
 		type: "boolean",
 		description:
-			"Ask the owner to choose again even when a store is already chosen.",
+			"Ask the owner to choose independent sign-in and vault settings for this family, even when access can be reused.",
 	},
 };
 
@@ -476,6 +476,10 @@ export function createStoreChoiceApp(
 			family: "ci" | "cd",
 		) => OwnerSettingsStore;
 		readonly sessions?: OwnerStoreSessions;
+		readonly reuse?: (
+			cwd: string,
+			family: "ci" | "cd",
+		) => Promise<OwnerSessionState | undefined>;
 		readonly relayLogin?: RelayLoginTool;
 	} = {},
 ): StoreChoiceApp {
@@ -775,6 +779,14 @@ export function createStoreChoiceApp(
 			if (locator === undefined) return ownerSetupUnavailable();
 			const key = `${family}\u0000${cwd}`;
 			const parsedCall = callArgs.parse(args);
+			if (parsedCall.reselect !== true && options.reuse) {
+				try {
+					const reused = await options.reuse(cwd, family);
+					if (reused) return sessionResult(reused, family);
+				} catch {
+					return stale();
+				}
+			}
 			const canAskOwner =
 				(support.formElicitation && request !== undefined) || support.apps;
 			if (

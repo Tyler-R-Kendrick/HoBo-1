@@ -338,8 +338,10 @@ export function expressionText(value: ExprValue): string {
 /** Gives a context path such as `github.event_name` its value; throws for one it does not know. */
 export type ContextLookup = (path: string) => ExprValue;
 
+export type StatusFunctions = ReadonlyMap<string, boolean>;
+
 /** A local run reaches a step only after everything before it passed. */
-const STATUS_FUNCTIONS = new Map([
+const STATUS_FUNCTIONS: StatusFunctions = new Map([
 	["always", true],
 	["success", true],
 	["cancelled", false],
@@ -357,6 +359,7 @@ const STATUS_FUNCTIONS = new Map([
 export function evaluateExpression(
 	source: string,
 	lookup: ContextLookup,
+	status: StatusFunctions = STATUS_FUNCTIONS,
 ): ExprValue {
 	const tokens = tokenize(source);
 	let at = 0;
@@ -370,8 +373,8 @@ export function evaluateExpression(
 	};
 
 	const call = (name: string, args: readonly ExprValue[]): ExprValue => {
-		const status = STATUS_FUNCTIONS.get(name.toLowerCase());
-		if (status !== undefined) return status;
+		const known = status.get(name.toLowerCase());
+		if (known !== undefined) return known;
 		if (name.toLowerCase() === "contains") {
 			const [haystack = null, needle = null] = args;
 			const list = asList(haystack);

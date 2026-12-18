@@ -1,0 +1,78 @@
+{
+  "supported": 12,
+  "total": 12,
+  "definitions": [
+    {
+      "name": "Https",
+      "file": "fleet_authority.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Principal",
+      "file": "fleet_authority.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "SecretName",
+      "file": "fleet_authority.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "SignInProviderConfig",
+      "file": "fleet_authority.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "DirectoryEntryConfig",
+      "file": "fleet_authority.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "ClaimRuleConfig",
+      "file": "fleet_authority.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "PinnedIssuerConfig",
+      "file": "fleet_authority.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "AccountConfig",
+      "file": "fleet_authority.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "OverlayProviderConfig",
+      "file": "fleet_authority.cue",
+      "line": 46,
+      "supported": true
+    },
+    {
+      "name": "SecretStoreConfig",
+      "file": "fleet_authority.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "FleetAuthorityConfig",
+      "file": "fleet_authority.cue",
+      "line": 62,
+      "supported": true
+    },
+    {
+      "name": "FleetAuthority",
+      "file": "fleet_authority.cue",
+      "line": 86,
+      "supported": true
+    }
+  ]
+}

@@ -21,7 +21,7 @@ endpoint**, as the `sftp-static` reference component does, or the pipeline uses
 a typed `RUNBOOK` hook.
 
 The package reference, including every host guarantee, is
-`packages/cd/resolver-components/README.md`.
+`packages/internal/cd/resolver-components/README.md`.
 
 ## What the host guarantees, so you don't have to
 
@@ -47,7 +47,7 @@ The package reference, including every host guarantee, is
 
 1. **Implement the guest.** Use `@hobo/cd-resolver-components/guest`
    (`defineResolverGuest`) against the WIT world
-   (`packages/cd/resolver-components/wit/resolver.wit`). Export `describe`,
+   (`packages/internal/cd/resolver-components/wit/resolver.wit`). Export `describe`,
    `reconcile`, `read`, `delete` and `instances`.
    - `reconcile` must converge and be idempotent: `create` or `adopt` the
      first time, `noop` afterwards.

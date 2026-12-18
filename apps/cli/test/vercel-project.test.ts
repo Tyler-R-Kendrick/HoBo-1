@@ -146,22 +146,23 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 	// answer: too deep to walk recursively, or to write back out with
 	// `JSON.stringify` (plain node gives up near 3000 levels, a test worker
 	// further on). It is still Vercel's not_found, so the project is made.
-	it.each([
-		5000, 100_000,
-	])("on a missing project whose 404 body nests %i deep: create, deploy again", async (depth) => {
-		const deep = `${"[".repeat(depth)}"tok"${"]".repeat(depth)}`;
-		const body = `{"error":{"code":"not_found","message":"Project not found"},"trace":${deep}}`;
-		const { fetch, routes } = scripted({
-			[DEPLOY]: [plainReply(404, body), DEPLOYED],
-			[CREATE]: [CREATED],
-		});
-		const provider = fixtureProvider({ token: "tok", fetch });
+	it.each([5000, 100_000])(
+		"on a missing project whose 404 body nests %i deep: create, deploy again",
+		async (depth) => {
+			const deep = `${"[".repeat(depth)}"tok"${"]".repeat(depth)}`;
+			const body = `{"error":{"code":"not_found","message":"Project not found"},"trace":${deep}}`;
+			const { fetch, routes } = scripted({
+				[DEPLOY]: [plainReply(404, body), DEPLOYED],
+				[CREATE]: [CREATED],
+			});
+			const provider = fixtureProvider({ token: "tok", fetch });
 
-		const outputs = await provider.apply(programFor("dep-1"));
+			const outputs = await provider.apply(programFor("dep-1"));
 
-		expect(routes()).toEqual([DEPLOY, CREATE, DEPLOY]);
-		expect(outputs).toMatchObject({ projectCreated: "true" });
-	});
+			expect(routes()).toEqual([DEPLOY, CREATE, DEPLOY]);
+			expect(outputs).toMatchObject({ projectCreated: "true" });
+		},
+	);
 
 	it("on a missing project: deploy 404, create the project, deploy again", async () => {
 		const { fetch, sent, routes } = scripted({
@@ -216,26 +217,29 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 		["blank", "", "", "token-default"],
 		["spaces only", "   ", "", "token-default"],
 		["padded", " team_x ", "?teamId=team_x", "team_x"],
-	])("takes a %s teamId the way selectIacProvider does: trimmed, and blank as none", async (_case, teamId, query, scope) => {
-		const { fetch, sent } = scripted({
-			[DEPLOY]: [PROJECT_NOT_FOUND, DEPLOYED],
-			[CREATE]: [CREATED],
-		});
-		const provider = fixtureProvider({
-			token: "tok",
-			fetch,
-			teamId,
-		});
+	])(
+		"takes a %s teamId the way selectIacProvider does: trimmed, and blank as none",
+		async (_case, teamId, query, scope) => {
+			const { fetch, sent } = scripted({
+				[DEPLOY]: [PROJECT_NOT_FOUND, DEPLOYED],
+				[CREATE]: [CREATED],
+			});
+			const provider = fixtureProvider({
+				token: "tok",
+				fetch,
+				teamId,
+			});
 
-		const outputs = await provider.apply(programFor("dep-1"));
+			const outputs = await provider.apply(programFor("dep-1"));
 
-		expect(sent.map(({ url }) => new URL(url).search)).toEqual([
-			query,
-			query,
-			query,
-		]);
-		expect(outputs.scope).toBe(scope);
-	});
+			expect(sent.map(({ url }) => new URL(url).search)).toEqual([
+				query,
+				query,
+				query,
+			]);
+			expect(outputs.scope).toBe(scope);
+		},
+	);
 
 	// The project lives in team_acme, but the provider was given no teamId, so
 	// Vercel looks for it in the token's own scope, answers "Project not found",
@@ -356,26 +360,29 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 		[409, "conflict", "The deployment is already in progress."],
 		[429, "rate_limited", "Rate limit exceeded"],
 		[500, "internal_server_error", "An unexpected error happened."],
-	])("propagates a deploy answered %i as a VercelApiError with its status, code and message", async (status, code, message) => {
-		const { fetch, routes } = scripted({
-			[DEPLOY]: [reply(status, { error: { code, message } })],
-		});
-		const provider = fixtureProvider({ token: "tok", fetch });
+	])(
+		"propagates a deploy answered %i as a VercelApiError with its status, code and message",
+		async (status, code, message) => {
+			const { fetch, routes } = scripted({
+				[DEPLOY]: [reply(status, { error: { code, message } })],
+			});
+			const provider = fixtureProvider({ token: "tok", fetch });
 
-		const pending = provider.apply(programFor("dep-1"));
+			const pending = provider.apply(programFor("dep-1"));
 
-		await expect(pending).rejects.toBeInstanceOf(VercelApiError);
-		await expect(pending).rejects.toMatchObject({
-			name: "VercelApiError",
-			status,
-			code,
-			apiMessage: message,
-			message: expect.stringContaining(
-				`create deployment failed (HTTP ${status})`,
-			),
-		});
-		expect(routes()).toEqual([DEPLOY]);
-	});
+			await expect(pending).rejects.toBeInstanceOf(VercelApiError);
+			await expect(pending).rejects.toMatchObject({
+				name: "VercelApiError",
+				status,
+				code,
+				apiMessage: message,
+				message: expect.stringContaining(
+					`create deployment failed (HTTP ${status})`,
+				),
+			});
+			expect(routes()).toEqual([DEPLOY]);
+		},
+	);
 
 	it("propagates a create answered 409 with another code, and deploys no more", async () => {
 		const { fetch, routes } = scripted({
@@ -778,23 +785,24 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expect(inJson.apiMessage?.length).toBeLessThanOrEqual(501);
 	});
 
-	it.each([
-		5000, 100_000,
-	])("carries no token in a body nested %i deep", async (depth) => {
-		const deep = `${"[".repeat(depth)}"${TOKEN}"${"]".repeat(depth)}`;
-		const body = `{"echo":"you sent ${TOKEN}","error":{"code":"forbidden","message":"Not authorized: ${TOKEN}"},"trace":${deep}}`;
-		const error = await refusedBy(() => plainReply(403, body));
+	it.each([5000, 100_000])(
+		"carries no token in a body nested %i deep",
+		async (depth) => {
+			const deep = `${"[".repeat(depth)}"${TOKEN}"${"]".repeat(depth)}`;
+			const body = `{"echo":"you sent ${TOKEN}","error":{"code":"forbidden","message":"Not authorized: ${TOKEN}"},"trace":${deep}}`;
+			const error = await refusedBy(() => plainReply(403, body));
 
-		expectNoToken(error, TOKEN, []);
-		expect(error).toMatchObject({
-			status: 403,
-			code: "forbidden",
-			apiMessage: "Not authorized: [redacted]",
-		});
-		expect(error.message).toMatch(
-			/^vercel-client: create deployment failed \(HTTP 403\): \{"echo":"you sent \[redacted\]","error"/u,
-		);
-	});
+			expectNoToken(error, TOKEN, []);
+			expect(error).toMatchObject({
+				status: 403,
+				code: "forbidden",
+				apiMessage: "Not authorized: [redacted]",
+			});
+			expect(error.message).toMatch(
+				/^vercel-client: create deployment failed \(HTTP 403\): \{"echo":"you sent \[redacted\]","error"/u,
+			);
+		},
+	);
 
 	// Writing a body back out costs the square of its depth (JSON.stringify
 	// checks each container against all it is inside), so past 64 levels the
@@ -802,18 +810,21 @@ describe("a refusal's text (scripted transport, no network)", () => {
 	it.each([
 		[64, "written back out"],
 		[65, "shown as sent"],
-	])("a body %i levels deep is %s, its token taken out", async (levels, how) => {
-		const deep = `${"[ ".repeat(levels - 1)}"${TOKEN}"${" ]".repeat(levels - 1)}`;
-		const body = `{ "echo" : "you sent ${TOKEN}", "trace" : ${deep} }`;
-		const error = await refusedBy(() => plainReply(403, body));
+	])(
+		"a body %i levels deep is %s, its token taken out",
+		async (levels, how) => {
+			const deep = `${"[ ".repeat(levels - 1)}"${TOKEN}"${" ]".repeat(levels - 1)}`;
+			const body = `{ "echo" : "you sent ${TOKEN}", "trace" : ${deep} }`;
+			const error = await refusedBy(() => plainReply(403, body));
 
-		expectNoToken(error, TOKEN, []);
-		expect(error.message).toMatch(
-			how === "written back out"
-				? /\(HTTP 403\): \{"echo":"you sent \[redacted\]","trace":\[\[/u
-				: /\(HTTP 403\): \{ "echo" : "you sent \[redacted\]", "trace" : \[ \[/u,
-		);
-	});
+			expectNoToken(error, TOKEN, []);
+			expect(error.message).toMatch(
+				how === "written back out"
+					? /\(HTTP 403\): \{"echo":"you sent \[redacted\]","trace":\[\[/u
+					: /\(HTTP 403\): \{ "echo" : "you sent \[redacted\]", "trace" : \[ \[/u,
+			);
+		},
+	);
 
 	it("keeps a __proto__ key in the body as a key, its token taken out", async () => {
 		const body = `{"__proto__":{"echo":"you sent ${TOKEN}"},"error":{"code":"forbidden","message":"Not authorized"}}`;
@@ -874,20 +885,27 @@ describe("a refusal's text (scripted transport, no network)", () => {
 			// Searched to the end of the JWT the cut falls in, so nothing is cut.
 			false,
 		],
-	])("leaves nothing of %s the window cuts through", async (_case, body, parts, cut) => {
-		const raw = await refusedBy(() => plainReply(404, body));
-		const inJson = await refusedBy(() =>
-			plainReply(
-				404,
-				JSON.stringify({ error: { code: "not_found", message: body } }),
-			),
-		);
+	])(
+		"leaves nothing of %s the window cuts through",
+		async (_case, body, parts, cut) => {
+			const raw = await refusedBy(() => plainReply(404, body));
+			const inJson = await refusedBy(() =>
+				plainReply(
+					404,
+					JSON.stringify({ error: { code: "not_found", message: body } }),
+				),
+			);
 
-		for (const text of [raw.message, inJson.message, inJson.apiMessage ?? ""]) {
-			for (const part of parts) expect(text).not.toContain(part);
-			expect(text.endsWith("…")).toBe(cut);
-		}
-	});
+			for (const text of [
+				raw.message,
+				inJson.message,
+				inJson.apiMessage ?? "",
+			]) {
+				for (const part of parts) expect(text).not.toContain(part);
+				expect(text.endsWith("…")).toBe(cut);
+			}
+		},
+	);
 
 	// A JSON refusal body of many small values: each string and key is
 	// searched, so the walk must not pay a full search for every one of them.
@@ -1175,16 +1193,19 @@ describe("a refusal's text (scripted transport, no network)", () => {
 	it.each([
 		["valid", "}"],
 		["cut off", ""],
-	])("carries no token in a JSON-escaped key, the JSON %s", async (_case, end) => {
-		const key = eachChar(TOKEN, (char, at) =>
-			at % 2 === 0 ? jsonEscaped(char) : char,
-		);
-		const body = `{"${key}":true,"error":{"code":"not_found","message":"Not found"}${end}`;
-		const error = await refusedBy(() => plainReply(404, body));
+	])(
+		"carries no token in a JSON-escaped key, the JSON %s",
+		async (_case, end) => {
+			const key = eachChar(TOKEN, (char, at) =>
+				at % 2 === 0 ? jsonEscaped(char) : char,
+			);
+			const body = `{"${key}":true,"error":{"code":"not_found","message":"Not found"}${end}`;
+			const error = await refusedBy(() => plainReply(404, body));
 
-		expectNoToken(error, TOKEN, [key]);
-		expect(error.message).toContain('{"[redacted]":true');
-	});
+			expectNoToken(error, TOKEN, [key]);
+			expect(error.message).toContain('{"[redacted]":true');
+		},
+	);
 
 	it("carries no token JSON-escaped in JSON a raw newline makes invalid", async () => {
 		const escapedToken = eachChar(TOKEN, (char) => jsonEscaped(char));
@@ -1440,25 +1461,33 @@ describe("a transport failure (scripted transport, no network)", () => {
 		["the token at its start", `${TOKEN} and the rest`],
 		["the token after a few characters", `<p>${TOKEN}</p>`],
 		["the token split across the quote's cut", `<html>${TOKEN.repeat(3)}`],
-	])("names no part of a 2xx body that is not JSON: %s", async (_case, body) => {
-		const error = await failedBy(async () => ({
-			ok: true,
-			status: 200,
-			async text() {
-				return body;
-			},
-			async json() {
-				return JSON.parse(body);
-			},
-		}));
+	])(
+		"names no part of a 2xx body that is not JSON: %s",
+		async (_case, body) => {
+			const error = await failedBy(async () => ({
+				ok: true,
+				status: 200,
+				async text() {
+					return body;
+				},
+				async json() {
+					return JSON.parse(body);
+				},
+			}));
 
-		expectNothingLeaks(error);
-		expect(error.message).toBe(
-			"vercel-client: create deployment answered HTTP 200, and its body could not be read: response body was not JSON",
-		);
-		for (const part of [TOKEN.slice(0, 6), TOKEN.slice(4, 10), "<p>", "<html>"])
-			expect(error.message).not.toContain(part);
-	});
+			expectNothingLeaks(error);
+			expect(error.message).toBe(
+				"vercel-client: create deployment answered HTTP 200, and its body could not be read: response body was not JSON",
+			);
+			for (const part of [
+				TOKEN.slice(0, 6),
+				TOKEN.slice(4, 10),
+				"<p>",
+				"<html>",
+			])
+				expect(error.message).not.toContain(part);
+		},
+	);
 
 	it.each([
 		["LF", "\n"],
@@ -1469,24 +1498,27 @@ describe("a transport failure (scripted transport, no network)", () => {
 		["a zero-width space", "\u200b"],
 		["a variation selector (U+FE0F)", "\ufe0f"],
 		["a variation selector supplement (U+E0100)", "\u{e0100}"],
-	])("refuses a token holding %s before any request, not saying it", (_case, char) => {
-		const token = `${TOKEN.slice(0, 10)}${char}${TOKEN.slice(10)}`;
-		const { fetch, sent } = scripted({});
+	])(
+		"refuses a token holding %s before any request, not saying it",
+		(_case, char) => {
+			const token = `${TOKEN.slice(0, 10)}${char}${TOKEN.slice(10)}`;
+			const { fetch, sent } = scripted({});
 
-		let refusal: unknown;
-		try {
-			fixtureProvider({ token, fetch });
-		} catch (error) {
-			refusal = error;
-		}
+			let refusal: unknown;
+			try {
+				fixtureProvider({ token, fetch });
+			} catch (error) {
+				refusal = error;
+			}
 
-		expect(refusal).toBeInstanceOf(TypeError);
-		const message = refusal instanceof Error ? refusal.message : "";
-		expect(message).toMatch(/^createVercelClient: the token holds /u);
-		expect(message).not.toContain(TOKEN.slice(0, 10));
-		expect(message).not.toContain(TOKEN.slice(10));
-		expect(sent).toEqual([]);
-	});
+			expect(refusal).toBeInstanceOf(TypeError);
+			const message = refusal instanceof Error ? refusal.message : "";
+			expect(message).toMatch(/^createVercelClient: the token holds /u);
+			expect(message).not.toContain(TOKEN.slice(0, 10));
+			expect(message).not.toContain(TOKEN.slice(10));
+			expect(sent).toEqual([]);
+		},
+	);
 });
 
 // The deployment read and delete main added (`getDeployment`,
@@ -1520,23 +1552,26 @@ describe("production promotion", () => {
 			"a non-object production target",
 			{ id: "prj_relay", targets: { production: "dpl_current" } },
 		],
-	])("refuses to read a current production deployment when the project has %s", async (_case, body) => {
-		const transport = scripted({
-			"GET /v9/projects/hobo-ci": [reply(200, body)],
-		});
-		const client = createVercelClient({
-			token: "test-token",
-			fetch: transport.fetch,
-		});
-		const pending = client.getProductionDeploymentId("hobo-ci");
-		await expect(pending).rejects.toBeInstanceOf(
-			VercelProductionDeploymentMissingError,
-		);
-		await expect(pending).rejects.toMatchObject({
-			name: "VercelProductionDeploymentMissingError",
-		});
-		expect(transport.routes()).toEqual(["GET /v9/projects/hobo-ci"]);
-	});
+	])(
+		"refuses to read a current production deployment when the project has %s",
+		async (_case, body) => {
+			const transport = scripted({
+				"GET /v9/projects/hobo-ci": [reply(200, body)],
+			});
+			const client = createVercelClient({
+				token: "test-token",
+				fetch: transport.fetch,
+			});
+			const pending = client.getProductionDeploymentId("hobo-ci");
+			await expect(pending).rejects.toBeInstanceOf(
+				VercelProductionDeploymentMissingError,
+			);
+			await expect(pending).rejects.toMatchObject({
+				name: "VercelProductionDeploymentMissingError",
+			});
+			expect(transport.routes()).toEqual(["GET /v9/projects/hobo-ci"]);
+		},
+	);
 
 	it("reads the current production deployment id", async () => {
 		const transport = scripted({
@@ -1642,19 +1677,22 @@ describe("production promotion", () => {
 			"a production target holding no id",
 			{ id: "prj_relay", targets: { production: {} } },
 		],
-	])("refuses to read the current production deployment when it holds %s", async (_case, body) => {
-		const transport = scripted({
-			"GET /v9/projects/hobo-ci": [reply(200, body)],
-		});
-		const client = createVercelClient({
-			token: "test-token",
-			fetch: transport.fetch,
-		});
-		await expect(client.getProductionDeploymentId("hobo-ci")).rejects.toThrow(
-			"invalid production deployment identity",
-		);
-		expect(transport.routes()).toEqual(["GET /v9/projects/hobo-ci"]);
-	});
+	])(
+		"refuses to read the current production deployment when it holds %s",
+		async (_case, body) => {
+			const transport = scripted({
+				"GET /v9/projects/hobo-ci": [reply(200, body)],
+			});
+			const client = createVercelClient({
+				token: "test-token",
+				fetch: transport.fetch,
+			});
+			await expect(client.getProductionDeploymentId("hobo-ci")).rejects.toThrow(
+				"invalid production deployment identity",
+			);
+			expect(transport.routes()).toEqual(["GET /v9/projects/hobo-ci"]);
+		},
+	);
 });
 
 describe("createVercelClient's deployment read and delete (scripted transport, no network)", () => {
@@ -1713,16 +1751,19 @@ describe("createVercelClient's teamId (scripted transport, no network)", () => {
 		["blank", " ", ""],
 		["empty", "", ""],
 		["padded", " team_x ", "?teamId=team_x"],
-	])("takes a %s teamId as the provider does: trimmed, and blank as none", async (_case, teamId, query) => {
-		const { fetch, sent } = scripted({
-			[CREATE]: [reply(200, { id: "prj_fresh", name: "fresh" })],
-		});
-		const client = createVercelClient({ token: "tok", fetch, teamId });
+	])(
+		"takes a %s teamId as the provider does: trimmed, and blank as none",
+		async (_case, teamId, query) => {
+			const { fetch, sent } = scripted({
+				[CREATE]: [reply(200, { id: "prj_fresh", name: "fresh" })],
+			});
+			const client = createVercelClient({ token: "tok", fetch, teamId });
 
-		await client.createProject("fresh");
+			await client.createProject("fresh");
 
-		expect(new URL(first(sent).url).search).toBe(query);
-	});
+			expect(new URL(first(sent).url).search).toBe(query);
+		},
+	);
 });
 
 describe("createVercelClient.createProject (scripted transport, no network)", () => {
@@ -1763,19 +1804,22 @@ describe("createVercelClient.createProject (scripted transport, no network)", ()
 			"project_transfer_in_progress",
 		],
 		["a body that is not JSON", plainReply(409, "Conflict"), undefined],
-	])("refuses a 409 with %s as a VercelApiError", async (_case, answer, code) => {
-		const { fetch } = scripted({ [CREATE]: [answer] });
-		const client = createVercelClient({ token: "tok", fetch });
+	])(
+		"refuses a 409 with %s as a VercelApiError",
+		async (_case, answer, code) => {
+			const { fetch } = scripted({ [CREATE]: [answer] });
+			const client = createVercelClient({ token: "tok", fetch });
 
-		const pending = client.createProject("held");
+			const pending = client.createProject("held");
 
-		await expect(pending).rejects.toBeInstanceOf(VercelApiError);
-		await expect(pending).rejects.toMatchObject({
-			status: 409,
-			code,
-			message: expect.stringContaining("create project failed (HTTP 409)"),
-		});
-	});
+			await expect(pending).rejects.toBeInstanceOf(VercelApiError);
+			await expect(pending).rejects.toMatchObject({
+				status: 409,
+				code,
+				message: expect.stringContaining("create project failed (HTTP 409)"),
+			});
+		},
+	);
 });
 
 describe("the default transport", () => {

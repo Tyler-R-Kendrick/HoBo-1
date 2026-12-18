@@ -129,7 +129,10 @@ function nextSteps(entry: RunnerIntegration): string[] {
 	}
 }
 
-async function writeAtomic(path: string, text: string): Promise<void> {
+export async function writeCiConnectConfig(
+	path: string,
+	text: string,
+): Promise<void> {
 	const temp = join(dirname(path), `.ci.json.${randomUUID()}.tmp`);
 	await mkdir(dirname(path), { recursive: true });
 	try {
@@ -213,7 +216,7 @@ export async function runCiConnect(
 	parseCiRunnerIntegrations(text);
 	const steps = nextSteps(entry);
 	const dryRun = options.values["dry-run"] === true;
-	if (!dryRun) await writeAtomic(path, text);
+	if (!dryRun) await writeCiConnectConfig(path, text);
 	let ceremony: string | undefined;
 	const profile: RunnerProviderProfile = RUNNER_PROVIDER_PROFILES[provider];
 	if (

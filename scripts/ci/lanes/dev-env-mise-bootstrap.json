@@ -5,7 +5,7 @@
     ".github/workflows/dev-env-smoke.yml#mise-bootstrap"
   ],
   "events": [
-    "pull_request"
+    "workflow_dispatch"
   ],
   "paths": [
     "mise.toml",
@@ -23,7 +23,6 @@
     "install": false,
     "browser": false,
     "java": false,
-    "python": false,
     "docker": false,
     "tools_all": false
   },

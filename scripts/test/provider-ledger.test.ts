@@ -41,6 +41,22 @@ const config = readFileSync(
 const NOW = Date.parse("2026-12-15T12:00:00Z");
 const BLACKSMITH = "blacksmith-2vcpu-ubuntu-2404";
 const DEPOT = "depot-ubuntu-24.04";
+const DEPOT_LARGE = "depot-ubuntu-24.04-8core";
+const depotAliases = () =>
+	externalCandidates(
+		JSON.stringify({
+			integrations: [
+				{
+					id: "depot",
+					provider: "depot",
+					runsOn: [DEPOT, DEPOT_LARGE],
+					maxConcurrency: 1,
+					includedMinutesPerMonth: 2_000,
+				},
+			],
+		}),
+		[],
+	);
 
 const candidates = externalCandidates(
 	config,
@@ -158,7 +174,10 @@ describe("every enabled provider is routable or refused for a stated reason", ()
 		provider.kind === "github" ||
 		provider.kind === "agent37" ||
 		(provider.kind === "kubernetes" && provider.scaleSet !== undefined);
-	const healthyOnDemandQueue = (label: string) => {
+	const healthyOnDemandQueue = (
+		label: string,
+		extra: readonly JsonValue[] = [],
+	) => {
 		const jobs: JsonValue[] = [1, 2].map((index) => ({
 			run_id: 40,
 			status: "completed",
@@ -173,7 +192,7 @@ describe("every enabled provider is routable or refused for a stated reason", ()
 			path.includes("/actions/runners")
 				? { total_count: 0, runners: [] }
 				: path.includes("/jobs")
-					? { jobs }
+					? { jobs: [...jobs, ...extra] }
 					: {
 							workflow_runs: [
 								{
@@ -186,6 +205,54 @@ describe("every enabled provider is routable or refused for a stated reason", ()
 							],
 						};
 	};
+
+	it("counts a queued or running sibling against the label's shared concurrency limit", async () => {
+		const aliases = depotAliases();
+		const candidate = aliases.find((item) => item.label === DEPOT);
+		assert.ok(candidate);
+		const observePrepaid = providerLedgerObserver({
+			readLedger: async () =>
+				ledgerText({
+					[DEPOT]: { minutes: 0, lastPickupAtMs: NOW - 60_000 },
+					[DEPOT_LARGE]: { minutes: 5 },
+				}),
+			now: () => NOW,
+		});
+		const input = {
+			repository: "Hobo-Labs/HoBo",
+			ownRunId: 99,
+			now: () => NOW,
+			fleetLabel: undefined,
+			candidates: [candidate],
+			limits: settings.limits,
+			publicRepository: true,
+			admitOnDemand: true,
+			authorizePrepaid: async (runner: string) => runner === DEPOT,
+			observePrepaid,
+		};
+		const sibling = {
+			run_id: 40,
+			status: "in_progress",
+			labels: [DEPOT_LARGE],
+			runner_name: "depot-large",
+			created_at: new Date(NOW - 120_000).toISOString(),
+			started_at: new Date(NOW - 119_000).toISOString(),
+		};
+		assert.equal(
+			(await selfHostedLadder({ ...input, read: healthyOnDemandQueue(DEPOT) }))
+				?.runner,
+			DEPOT,
+		);
+		for (const status of ["queued", "in_progress"]) {
+			assert.equal(
+				await selfHostedLadder({
+					...input,
+					read: healthyOnDemandQueue(DEPOT, [{ ...sibling, status }]),
+				}),
+				undefined,
+			);
+		}
+	});
 
 	it("keeps every policy provider enabled", () => {
 		assert.deepEqual(
@@ -390,6 +457,53 @@ describe("provider ledger", () => {
 			).minutesRemaining,
 			0,
 		);
+	});
+
+	it("subtracts all sibling labels from one included-minute balance", async () => {
+		const aliases = depotAliases();
+		const candidate = aliases.find((item) => item.label === DEPOT);
+		assert.ok(candidate);
+		assert.deepEqual(candidate.sharedLabels, [DEPOT, DEPOT_LARGE]);
+		const common = {
+			month: utcMonth(NOW),
+			observedAtMs: NOW,
+		};
+		const labels = {
+			[DEPOT]: { minutes: 700, lastPickupAtMs: NOW - 60_000 },
+			[DEPOT_LARGE]: { minutes: 1_000 },
+		};
+		assert.deepEqual(ledgerObservation(candidate, { ...common, labels }, NOW), {
+			minutesRemaining: 300 - LEDGER_RESERVE_MINUTES_PER_SLOT,
+			observedAtMs: NOW,
+			lastPickupAtMs: NOW - 60_000,
+		});
+		assert.throws(
+			() =>
+				ledgerObservation(
+					candidate,
+					{ ...common, labels: { [DEPOT]: labels[DEPOT] } },
+					NOW,
+				),
+			/depot-ubuntu-24.04-8core/u,
+		);
+		const exhausted = providerLedgerObserver({
+			readLedger: async () =>
+				ledgerText({
+					[DEPOT]: { minutes: 700 },
+					[DEPOT_LARGE]: { minutes: 1_200 },
+				}),
+			now: () => NOW,
+		});
+		for (const alias of aliases) {
+			assert.deepEqual(
+				await prepaidVerdict(alias, {
+					observe: exhausted,
+					now: () => NOW,
+					publicRepository: true,
+				}),
+				{ eligible: false, why: "exhausted" },
+			);
+		}
 	});
 
 	it("counts whole minutes on exactly one label", () => {
@@ -962,11 +1076,35 @@ describe("which runs the provider ledger reads", () => {
 		for (const path of [
 			".github/workflows/hobo-ci.yml",
 			".github/workflows/release-hobo.yml",
+			".github/workflows/actions-lock.yml",
+			".github/workflows/pricing-ci.yml",
 		])
 			assert.equal(unrouted.has(path), false, path);
-		assert.equal(unrouted.has(".github/workflows/actions-lock.yml"), true);
-		assert.equal(unrouted.has(".github/workflows/pricing-ci.yml"), true);
+		assert.equal(unrouted.has(".github/workflows/app-credentials.yml"), true);
+		assert.equal(unrouted.has(".github/workflows/hosting-evidence.yml"), false);
 		assert.ok(unrouted.size > 0);
+	});
+
+	it("counts bare and provider-selecting relays while skipping GitHub-only workflows", () => {
+		const relay = (id: string, inputs = "") =>
+			`  ${id}:\n    uses: relayrunner/actions/.github/workflows/relay.yml@${"a".repeat(40)}\n${inputs}`;
+		const github = relay(
+			"relay-hosted",
+			"    with:\n      github: ubuntu-latest\n",
+		);
+		const bare = relay("relay-default");
+		const linux = relay("relay-linux", "    with:\n      os: linux\n");
+		assert.deepEqual(
+			unroutedWorkflows(
+				[
+					{ path: "github-only", text: `jobs:\n${github}` },
+					{ path: "bare-and-github", text: `jobs:\n${bare}${github}` },
+					{ path: "linux-relay", text: `jobs:\n${linux}` },
+				],
+				[],
+			),
+			new Set(["github-only"]),
+		);
 	});
 
 	it("advances past skipped runs without reading their jobs or spending the run budget", async () => {

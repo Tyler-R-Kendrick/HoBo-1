@@ -84,18 +84,19 @@ describe("exact mode", () => {
 		expect(compareExact(BASE, signature, ["writer"])).toEqual([]);
 	});
 
-	it.each(
-		Object.entries(RENAME_MAP),
-	)("accepts the rename %s -> %s", (from, to) => {
-		const base = from.startsWith("@")
-			? `import { x } from "${from}";\nexport const y = await import("${from}");\n`
-			: `export function f(value: ${from}): ${from} { return ${from}(value); }\n`;
-		const next = base.replaceAll(from, to);
-		expect(compareExact(base, next, [])).toEqual([]);
-		expect(compareExact(base, base.replaceAll(from, `${to}X`), [])).not.toEqual(
-			[],
-		);
-	});
+	it.each(Object.entries(RENAME_MAP))(
+		"accepts the rename %s -> %s",
+		(from, to) => {
+			const base = from.startsWith("@")
+				? `import { x } from "${from}";\nexport const y = await import("${from}");\n`
+				: `export function f(value: ${from}): ${from} { return ${from}(value); }\n`;
+			const next = base.replaceAll(from, to);
+			expect(compareExact(base, next, [])).toEqual([]);
+			expect(
+				compareExact(base, base.replaceAll(from, `${to}X`), []),
+			).not.toEqual([]);
+		},
+	);
 
 	it("lets a moved file change the leading segments of a module-relative URL", () => {
 		const at = (path: string) =>
@@ -316,16 +317,16 @@ describe("the moved-test table", () => {
 				`${row.outcome} ${row.lane} ${row.mode} ${row.base} -> ${row.next} [${row.helpers === "any" ? "any" : row.helpers.join(",")}]`,
 		);
 		expect(rows).toEqual([
-			"O15 L05 exact packages/data/postgres/test/fleet-assignment.test.ts -> packages/fleet/core/test/assignment/register.test.ts [entry,writer]",
-			"O15 L05 exact packages/data/postgres/test/fleet-model.ts -> packages/fleet/core/test/assignment/fleet-model.ts []",
-			"O15 L05 exact packages/economics/backend-routing/test/ephemeral-replica.test.ts -> packages/fleet/core/test/assignment/ephemeral-replica.test.ts []",
-			"O15 L05 exact packages/economics/backend-routing/test/fixtures.ts -> packages/fleet/core/test/assignment/fixtures.ts []",
-			"O15 L05 exact packages/economics/backend-routing/test/replica-pact.test.ts -> packages/fleet/core/test/assignment/replica-pact.test.ts []",
-			"O15 L05 exact packages/economics/backend-routing/test/replica-pact.ts -> packages/fleet/core/test/assignment/replica-pact.ts []",
+			"O15 L05 exact packages/internal/data/postgres/test/fleet-assignment.test.ts -> packages/internal/fleet/core/test/assignment/register.test.ts [entry,writer]",
+			"O15 L05 exact packages/internal/data/postgres/test/fleet-model.ts -> packages/internal/fleet/core/test/assignment/fleet-model.ts []",
+			"O15 L05 exact packages/internal/economics/backend-routing/test/ephemeral-replica.test.ts -> packages/internal/fleet/core/test/assignment/ephemeral-replica.test.ts []",
+			"O15 L05 exact packages/internal/economics/backend-routing/test/fixtures.ts -> packages/internal/fleet/core/test/assignment/fixtures.ts []",
+			"O15 L05 exact packages/internal/economics/backend-routing/test/replica-pact.test.ts -> packages/internal/fleet/core/test/assignment/replica-pact.test.ts []",
+			"O15 L05 exact packages/internal/economics/backend-routing/test/replica-pact.ts -> packages/internal/fleet/core/test/assignment/replica-pact.ts []",
 			"O16 L17 exact apps/relay/test/cache-fleet.test.ts -> apps/relay/test/cache-fleet.test.ts [member,world]",
 			"O16 L17 exact apps/relay/test/cache-backend.test.ts -> apps/relay/test/cache-backend.test.ts []",
-			"O17 L21 assertions packages/data/postgres/test/fleet-policy.test.ts -> packages/data/postgres/test/fleet-policy.test.ts [any]",
-			"O17 L21 assertions packages/economics/backend-routing/test/routing.test.ts -> packages/economics/backend-routing/test/routing.test.ts [any]",
+			"O17 L21 assertions packages/internal/data/postgres/test/fleet-policy.test.ts -> packages/internal/data/postgres/test/fleet-policy.test.ts [any]",
+			"O17 L21 assertions packages/internal/economics/backend-routing/test/routing.test.ts -> packages/internal/economics/backend-routing/test/routing.test.ts [any]",
 		]);
 	});
 });
@@ -341,8 +342,9 @@ function tree(files: Record<string, string>): string {
 }
 
 describe("checkMovedTests", () => {
-	const routing = "packages/economics/backend-routing/test/routing.test.ts";
-	const policy = "packages/data/postgres/test/fleet-policy.test.ts";
+	const routing =
+		"packages/internal/economics/backend-routing/test/routing.test.ts";
+	const policy = "packages/internal/data/postgres/test/fleet-policy.test.ts";
 	const bases = new Map([
 		[routing, ROUTING_BASE],
 		[policy, ROUTING_BASE],
@@ -401,8 +403,6 @@ describe("the command", () => {
 		return spawnSync(
 			process.execPath,
 			[
-				"--import",
-				"tsx",
 				join(repoRoot, "scripts/checks/fleet-moved-tests.mts"),
 				`--root=${cwd}`,
 				...args,
@@ -412,8 +412,9 @@ describe("the command", () => {
 	}
 
 	it("compares against the base tag in git and exits by the result", () => {
-		const routing = "packages/economics/backend-routing/test/routing.test.ts";
-		const policy = "packages/data/postgres/test/fleet-policy.test.ts";
+		const routing =
+			"packages/internal/economics/backend-routing/test/routing.test.ts";
+		const policy = "packages/internal/data/postgres/test/fleet-policy.test.ts";
 		const root = tree({ [routing]: ROUTING_MOVED, [policy]: ROUTING_MOVED });
 		git(root, "init", "-q");
 		git(root, "add", "-A");

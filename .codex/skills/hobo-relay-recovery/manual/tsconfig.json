@@ -1,0 +1,32 @@
+{
+	"compilerOptions": {
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"target": "ES2023",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"jsx": "react-jsx",
+		"types": ["node"],
+		"strict": true,
+		"skipLibCheck": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"paths": {
+			"react": [
+				"../../../../packages/internal/ui/connect/node_modules/@types/react/index.d.ts"
+			],
+			"react/*": [
+				"../../../../packages/internal/ui/connect/node_modules/@types/react/*"
+			],
+			"react-dom/*": [
+				"../../../../packages/internal/ui/connect/node_modules/@types/react-dom/*"
+			],
+			"@ui-sdk/react/*": [
+				"../../../../packages/internal/ui/connect/node_modules/@ui-sdk/react/dist/*.d.ts"
+			],
+			"@hobo/secrets-claim-adapters": [
+				"../../../../packages/internal/providers/secrets/claim-adapters/dist/index.d.ts"
+			]
+		}
+	},
+	"include": ["../scripts", "../ui", "./*.mts", "./tests/*.mts"]
+}

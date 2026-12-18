@@ -9,7 +9,12 @@ import {
 	type CampTopology,
 	type TopologyReader,
 } from "@hobo/cd-core";
-import { isYard, TOPOLOGY_CONTRACT_VERSION, type Yard } from "@hobo/yards";
+import {
+	isYard,
+	TOPOLOGY_CONTRACT_VERSION,
+	type Yard,
+	yardToContract,
+} from "@hobo-labs/platform-sdk/orchestration";
 import {
 	type CdTopologyCamp,
 	CdTopologyCampSchema,
@@ -21,6 +26,7 @@ import {
 	defaultModuleImporter,
 	type ModuleImporter,
 } from "./cd-delivery-module.js";
+import { parseYardRoutes, type YardRoute } from "./cd-yard-routes.js";
 import { isJsonObject, isJsonString, type JsonObject } from "./json.js";
 
 export const CD_MANAGEMENT_LABEL = "hobo.cd/management";
@@ -143,7 +149,11 @@ export type TopologyRefusal = Readonly<{
 }>;
 
 export type TopologyOutcome =
-	| Readonly<{ ok: true; value: readonly CampTopology[] }>
+	| Readonly<{
+			ok: true;
+			value: readonly CampTopology[];
+			routes?: ReadonlyMap<string, YardRoute>;
+	  }>
 	| TopologyRefusal;
 
 const INVALID_REMEDIATION =
@@ -296,7 +306,7 @@ function parseCamp(item: unknown, at: string, stationId: string): CampTopology {
 
 export function parseTopologyExports(
 	exports: Readonly<Record<string, unknown>>,
-	options: Readonly<{ stationId: string; source: string }>,
+	options: Readonly<{ stationId: string; tenant?: string; source: string }>,
 ): TopologyOutcome {
 	const yards: unknown[] = [];
 	const camps: unknown[] = [];
@@ -312,6 +322,44 @@ export function parseTopologyExports(
 			camps.push(...arrayExport("camps", root.camps));
 		}
 		const serialized = extname(options.source) === ".json";
+		const registrations = roots.filter((root) =>
+			[
+				"station",
+				"junctions",
+				"deliveries",
+				"providers",
+				"selection",
+				"migrations",
+				"traffic",
+			].some((key) => Object.hasOwn(root, key)),
+		);
+		let registered: ReturnType<typeof parseYardRoutes> | undefined;
+		if (registrations.length > 0) {
+			if (serialized || registrations.length !== 1)
+				throw new TopologyParseError(
+					"cd-topology-invalid",
+					"Executable Yard routes require a single registration in a trusted module.",
+				);
+			try {
+				registered = parseYardRoutes(registrations[0]);
+			} catch {
+				throw new TopologyParseError(
+					"cd-topology-invalid",
+					"Export a Station, compatible Junctions and provider settings or prebuilt deliveries for products bound to the same registered Yards.",
+				);
+			}
+			const { station } = registered;
+			if (
+				station.name !== options.stationId ||
+				station.isolation.tenant !== options.tenant
+			)
+				throw new TopologyParseError(
+					"cd-topology-station-mismatch",
+					"The registered Station and tenant must match this CD runtime.",
+				);
+			for (const yard of station.yards)
+				if (!yards.includes(yard)) yards.push(yard);
+		}
 		const declared = yards.map((yard, i) => {
 			const at = `${options.source}: yards[${i}]`;
 			if (serialized) return parseSerializedYard(yard, at);
@@ -320,12 +368,30 @@ export function parseTopologyExports(
 					"cd-topology-invalid",
 					`${at} must export an imported Yard`,
 				);
-			return yard;
+			const match = registered?.station.yards.find(
+				(entry) => entry.name === yard.name,
+			);
+			if (!match) return yard;
+			if (match !== yard)
+				throw new TopologyParseError(
+					"cd-topology-invalid",
+					"A registered Yard cannot be replaced by another Yard of the same name.",
+				);
+			return { ...yard, camps: yardToContract(yard).camps };
 		});
+		const projected = yardTopology(declared, options.stationId);
+		const routes = new Map<string, YardRoute>();
+		if (registered) {
+			for (const camp of projected) {
+				const route = registered.byYard.get(camp.yardId);
+				if (route) routes.set(camp.campId, route);
+			}
+		}
 		return {
 			ok: true,
+			...(registered ? { routes } : undefined),
 			value: [
-				...yardTopology(declared, options.stationId),
+				...projected,
 				...camps.map((camp, i) =>
 					parseCamp(camp, `${options.source}: camps[${i}]`, options.stationId),
 				),
@@ -339,7 +405,7 @@ export function parseTopologyExports(
 			message: error.message,
 			remediation:
 				error.code === "cd-topology-station-mismatch"
-					? "Declare the Camp for this Station (HOBO_STATION), or leave stationId empty."
+					? "Declare the Camp for this Station (HOBO_STATION), or leave stationId empty. Match HOBO_TENANT to the registered Station."
 					: INVALID_REMEDIATION,
 		};
 	}
@@ -350,10 +416,12 @@ export async function loadTopologyFiles(
 	options: Readonly<{
 		cwd: string;
 		stationId: string;
+		tenant?: string;
 		importModule?: ModuleImporter;
 	}>,
 ): Promise<TopologyOutcome> {
 	const out: CampTopology[] = [];
+	const routes = new Map<string, YardRoute>();
 	for (const file of files) {
 		const path = resolve(options.cwd, file);
 		let exports: Readonly<Record<string, unknown>>;
@@ -377,15 +445,32 @@ export async function loadTopologyFiles(
 				code: "cd-topology-unreadable",
 				message: `${file}: ${error instanceof Error ? error.message : String(error)}`,
 				remediation:
-					"Check the path (relative to --cwd) and that the module loads with `node --import tsx`.",
+					"Check the path (relative to --cwd) and that the module and its imports load.",
 			};
 		}
 		const parsed = parseTopologyExports(exports, {
 			stationId: options.stationId,
+			...(options.tenant !== undefined
+				? { tenant: options.tenant }
+				: undefined),
 			source: file,
 		});
 		if (!parsed.ok) return parsed;
+		for (const [camp, route] of parsed.routes ?? []) {
+			if (routes.has(camp))
+				return {
+					ok: false,
+					code: "cd-topology-invalid",
+					message: "A Camp is registered for delivery more than once.",
+					remediation: INVALID_REMEDIATION,
+				};
+			routes.set(camp, route);
+		}
 		out.push(...parsed.value);
 	}
-	return { ok: true, value: out };
+	return {
+		ok: true,
+		value: out,
+		...(routes.size > 0 ? { routes } : undefined),
+	};
 }

@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgv } from "@hobo/commands";
-import fc from "fast-check";
 import { expect, it } from "vitest";
 import { initBareMetalYard } from "../src/bare-metal-yard.js";
 import { createBrokerAwareUpCommand } from "../src/broker-up-command.js";
@@ -106,46 +105,40 @@ it("keeps all budget sources from falling through to a stub preview or local sta
 		await check(false, false, false, true);
 		await check(true, false, false, false);
 		await check(true, false, false, true);
-		await fc.assert(
-			fc.asyncProperty(
-				fc.boolean(),
-				fc.boolean(),
-				fc.boolean(),
-				fc.boolean(),
-				check,
-			),
-			{ seed: 614532, numRuns: 32 },
-		);
+		for (const a of [false, true])
+			for (const b of [false, true])
+				for (const c of [false, true])
+					for (const d of [false, true]) await check(a, b, c, d);
 	});
 }, 300_000);
 
-it.each([
-	"runtime-required",
-	"default-budget",
-	"flag-budget",
-])("refuses when %s appears during local placement", async (source) => {
-	await withUncollectableBindle(async (cwd, hoboHome) => {
-		let starts = 0;
-		let changed = false;
-		const runtime: BudgetRuntimeFixture = { hostingBudgetRequired: false };
-		const input = request(cwd, hoboHome);
-		input.emitProgress = (message: string) => {
-			if (!message.includes("yard-first placement")) return;
-			changed = true;
-			if (source === "runtime-required") runtime.hostingBudgetRequired = true;
-			if (source === "default-budget")
-				runtime.defaultHostingBudgetId = "default-budget";
-			if (source === "flag-budget") input.flags.budgetId = "requested-budget";
-		};
-		const result = await command(runtime, () => {
-			starts++;
-			throw new Error("local start reached");
-		}).run(input);
-		expect(changed).toBe(true);
-		expect(result.code).toBe("HOBO_HOSTING_AUTHORITY_REQUIRED");
-		expect(starts).toBe(0);
-	});
-}, 300_000);
+it.each(["runtime-required", "default-budget", "flag-budget"])(
+	"refuses when %s appears during local placement",
+	async (source) => {
+		await withUncollectableBindle(async (cwd, hoboHome) => {
+			let starts = 0;
+			let changed = false;
+			const runtime: BudgetRuntimeFixture = { hostingBudgetRequired: false };
+			const input = request(cwd, hoboHome);
+			input.emitProgress = (message: string) => {
+				if (!message.includes("yard-first placement")) return;
+				changed = true;
+				if (source === "runtime-required") runtime.hostingBudgetRequired = true;
+				if (source === "default-budget")
+					runtime.defaultHostingBudgetId = "default-budget";
+				if (source === "flag-budget") input.flags.budgetId = "requested-budget";
+			};
+			const result = await command(runtime, () => {
+				starts++;
+				throw new Error("local start reached");
+			}).run(input);
+			expect(changed).toBe(true);
+			expect(result.code).toBe("HOBO_HOSTING_AUTHORITY_REQUIRED");
+			expect(starts).toBe(0);
+		});
+	},
+	300_000,
+);
 
 it("refuses a budget introduced while the local preview loads", async () => {
 	await withUncollectableBindle(async (cwd, hoboHome) => {

@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 import {
 	mkdir,
 	mkdtemp,
@@ -10,6 +9,7 @@ import {
 	rm,
 	writeFile,
 } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -34,19 +34,14 @@ import {
 import { loadExamplesCatalog } from "../src/lib/examples/catalog.js";
 import { buildBrowserStationGuestSource } from "../src/lib/examples/runtime/guest-source.js";
 import {
-	parseBrowserRuntimeManifest,
 	type BrowserRuntimeManifest,
+	parseBrowserRuntimeManifest,
 } from "../src/lib/examples/runtime-manifest.js";
 
 const SITE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const REPO_ROOT = path.resolve(SITE_ROOT, "..", "..");
 const WIT_DIR = path.join(REPO_ROOT, "examples", "browser-runtime", "wit");
-const OUTPUT_ROOT = path.join(
-	SITE_ROOT,
-	"public",
-	"examples",
-	"runtime",
-);
+const OUTPUT_ROOT = path.join(SITE_ROOT, "public", "examples", "runtime");
 const WIT_WORLD = "hobo:try/browser-station@0.1.0" as const;
 
 interface ToolchainModule {
@@ -80,6 +75,7 @@ interface EsbuildModule {
 			loader: "js";
 		};
 		bundle: true;
+		external: string[];
 		write: false;
 		format: "esm";
 		platform: "browser";
@@ -92,14 +88,17 @@ interface EsbuildModule {
 export async function buildBrowserWitRuntime(
 	outputRoot = OUTPUT_ROOT,
 ): Promise<{ readonly outputRoot: string; readonly componentDigest: string }> {
-	const catalog = await loadExamplesCatalog(REPO_ROOT);
+	const catalog = await loadExamplesCatalog(REPO_ROOT, "directory");
 	if (catalog.length === 0) {
 		throw new Error("No try-site examples found for the browser WIT runtime");
 	}
 	const guestSource = buildBrowserStationGuestSource(catalog);
 	const sourceDigest = sha256(new TextEncoder().encode(guestSource));
 	const toolchain = await resolveToolchain();
-	const buildDigest = await calculateBuildDigest(sourceDigest, toolchain.versions);
+	const buildDigest = await calculateBuildDigest(
+		sourceDigest,
+		toolchain.versions,
+	);
 	const forceComponentize =
 		process.env.HOBO_BROWSER_WIT_FORCE_COMPONENTIZE === "1";
 	if (!forceComponentize) {
@@ -187,14 +186,14 @@ export async function buildBrowserWitRuntime(
 			"utf8",
 		);
 		const cacheHome = process.env.XDG_CACHE_HOME;
-		let built: { component: Uint8Array };
-		built = await toolchain.componentize.componentize({
-			env: cacheHome ? { XDG_CACHE_HOME: cacheHome } : undefined,
-			sourcePath: hostSourcePath,
-			witWorld: inlineWit,
-			worldName: "browser-station",
-			disableFeatures: ["random", "clocks", "stdio", "http"],
-		});
+		const built: { component: Uint8Array } =
+			await toolchain.componentize.componentize({
+				env: cacheHome ? { XDG_CACHE_HOME: cacheHome } : undefined,
+				sourcePath: hostSourcePath,
+				witWorld: inlineWit,
+				worldName: "browser-station",
+				disableFeatures: ["random", "clocks", "stdio", "http"],
+			});
 		const componentDigest = sha256(built.component);
 		process.stderr.write("browser-wit: transpiling component for browser\n");
 		const transpiled = await toolchain.jco.transpile(built.component, {
@@ -211,7 +210,9 @@ export async function buildBrowserWitRuntime(
 			throw new Error("jco transpile did not emit station.js");
 		}
 		if (browserAssets.filter(([name]) => name.endsWith(".js")).length !== 1) {
-			throw new Error("jco transpile emitted unsupported extra JavaScript modules");
+			throw new Error(
+				"jco transpile emitted unsupported extra JavaScript modules",
+			);
 		}
 		const stationSource = new TextDecoder().decode(
 			browserAssets.find(([name]) => name === "station.js")?.[1],
@@ -224,6 +225,7 @@ export async function buildBrowserWitRuntime(
 				loader: "js",
 			},
 			bundle: true,
+			external: ["node:*"],
 			write: false,
 			format: "esm",
 			platform: "browser",
@@ -292,7 +294,10 @@ export async function buildBrowserWitRuntime(
 
 export async function reuseVerifiedRuntime(
 	outputRoot: string,
-	expected: Pick<BrowserRuntimeManifest, "sourceDigest" | "buildDigest" | "toolchain">,
+	expected: Pick<
+		BrowserRuntimeManifest,
+		"sourceDigest" | "buildDigest" | "toolchain"
+	>,
 ): Promise<string | null> {
 	try {
 		const manifestPath = path.join(outputRoot, "manifest.json");
@@ -307,10 +312,10 @@ export async function reuseVerifiedRuntime(
 			return null;
 		}
 		const assets = await Promise.all(
-			manifest.assets.map(async (name) => [
-				name,
-				await readFile(path.join(outputRoot, name)),
-			] as const),
+			manifest.assets.map(
+				async (name) =>
+					[name, await readFile(path.join(outputRoot, name))] as const,
+			),
 		);
 		for (const [name, bytes] of assets) {
 			if (manifest.assetDigests[name] !== sha256(bytes)) return null;
@@ -338,7 +343,14 @@ async function resolveToolchain(): Promise<{
 	readonly versions: BrowserRuntimeManifest["toolchain"];
 }> {
 	const runtimeRequire = createRequire(
-		path.join(REPO_ROOT, "packages", "runtime", "wasm", "package.json"),
+		path.join(
+			REPO_ROOT,
+			"packages",
+			"internal",
+			"runtime",
+			"wasm",
+			"package.json",
+		),
 	);
 	const componentizeToolchain =
 		await resolveBrowserWitComponentizeToolchain(REPO_ROOT);
@@ -374,7 +386,10 @@ async function calculateBuildDigest(
 ): Promise<`sha256:${string}`> {
 	const witFiles = (await readdir(WIT_DIR)).sort();
 	const witDigests = await Promise.all(
-		witFiles.map(async (name) => [name, sha256(await readFile(path.join(WIT_DIR, name)))]),
+		witFiles.map(async (name) => [
+			name,
+			sha256(await readFile(path.join(WIT_DIR, name))),
+		]),
 	);
 	return sha256(
 		new TextEncoder().encode(
@@ -382,7 +397,9 @@ async function calculateBuildDigest(
 				sourceDigest,
 				toolchain,
 				witDigests,
-				buildScriptDigest: sha256(await readFile(fileURLToPath(import.meta.url))),
+				buildScriptDigest: sha256(
+					await readFile(fileURLToPath(import.meta.url)),
+				),
 			}),
 		),
 	);
@@ -407,6 +424,7 @@ if (
 	scriptEntry !== undefined &&
 	pathToFileURL(path.resolve(scriptEntry)).href === import.meta.url
 ) {
-	const result = await buildBrowserWitRuntime();
-	process.stdout.write(`${JSON.stringify(result)}\n`);
+	void buildBrowserWitRuntime().then((result) => {
+		process.stdout.write(`${JSON.stringify(result)}\n`);
+	});
 }

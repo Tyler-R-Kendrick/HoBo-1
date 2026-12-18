@@ -14,7 +14,6 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const script = join(root, "scripts/checks/docs-freshness.ts");
-const tsx = import.meta.resolve("tsx");
 
 function write(path: string, contents: string): void {
 	mkdirSync(dirname(path), { recursive: true });
@@ -35,7 +34,7 @@ function git(cwd: string, args: string[]): void {
 }
 
 function runFreshness(cwd: string) {
-	return spawnSync(process.execPath, ["--import", tsx, script], {
+	return spawnSync(process.execPath, [script], {
 		cwd,
 		encoding: "utf8",
 		env: {

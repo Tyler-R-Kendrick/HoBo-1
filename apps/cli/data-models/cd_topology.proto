@@ -45,3 +45,37 @@ message CdTopologyYard {
   map<string, string> labels = 6;
   repeated CdTopologyYardCamp camps = 7;
 }
+
+message PublishedUpdatePin {
+  string update_id = 1;
+  string runtime_version = 2;
+  string native_fingerprint = 3;
+  string manifest_digest = 4;
+}
+
+message PublishedUpdateGroup {
+  string project_id = 1;
+  string branch_id = 2;
+  string head_revision = 3;
+  string group_id = 4;
+  PublishedUpdatePin ios = 5;
+  PublishedUpdatePin android = 6;
+}
+
+message PublishedUpdateMapping {
+  string project_id = 1;
+  string channel = 2;
+  string branch_id = 3;
+  string revision = 4;
+}
+
+message PublishedUpdatePlan {
+  string tenant = 1;
+  string account_id = 2;
+  string action = 3;
+  PublishedUpdateMapping current = 4;
+  PublishedUpdateGroup previous = 5;
+  PublishedUpdateGroup selected = 6;
+  string compatibility_digest = 7;
+  string signing_key_digest = 8;
+}

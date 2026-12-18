@@ -42,7 +42,8 @@ const MAX_JOB_PAGES = 5;
 
 export function githubHostedOnly(labels: readonly string[]): boolean {
 	return (
-		labels.length > 0 && labels.every((label) => GITHUB_HOSTED_IMAGE.test(label))
+		labels.length > 0 &&
+		labels.every((label) => GITHUB_HOSTED_IMAGE.test(label))
 	);
 }
 
@@ -68,9 +69,7 @@ async function readPage(
 	get: GitHubGet,
 	url: string,
 	token: string,
-): Promise<
-	{ readonly rows: readonly JobRow[] } | { readonly reason: string }
-> {
+): Promise<{ readonly rows: readonly JobRow[] } | { readonly reason: string }> {
 	let response = await get(url, token);
 	if (token && [401, 403, 404].includes(response.status))
 		response = await get(url, "");
@@ -84,12 +83,17 @@ export async function runnerBinding(
 	env: RunnerBindingEnv,
 	get: GitHubGet,
 ): Promise<RunnerBinding> {
-	if (env.RUNNER_ENVIRONMENT !== "self-hosted") return { kind: "github-hosted" };
+	if (env.RUNNER_ENVIRONMENT !== "self-hosted")
+		return { kind: "github-hosted" };
 	const runner = env.RUNNER_NAME ?? "";
 	const repository = env.GITHUB_REPOSITORY ?? "";
 	const runId = env.GITHUB_RUN_ID ?? "";
 	const attempt = env.GITHUB_RUN_ATTEMPT || "1";
-	if (!runner || !/^[\w.-]+\/[\w.-]+$/u.test(repository) || !/^\d+$/u.test(runId))
+	if (
+		!runner ||
+		!/^[\w.-]+\/[\w.-]+$/u.test(repository) ||
+		!/^\d+$/u.test(runId)
+	)
 		return {
 			kind: "unknown",
 			reason: "the runner name, repository or run id is unset",

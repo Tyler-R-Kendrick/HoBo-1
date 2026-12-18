@@ -1,0 +1,24 @@
+{
+  "supported": 1,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "ExternalEnvironment",
+      "file": "external_environment.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "TopicSourceClaim",
+      "file": "topic_source_claim.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "field-reference",
+          "at": "topic_source_claim.cue:7:21"
+        }
+      ]
+    }
+  ]
+}

@@ -345,7 +345,7 @@ function fencedLines(content: string): Set<number> {
 			return;
 		}
 		fenced.add(index + 1);
-		if (marker !== undefined && marker.startsWith(fence)) fence = undefined;
+		if (marker?.startsWith(fence)) fence = undefined;
 	});
 	return fenced;
 }
@@ -590,6 +590,27 @@ function contents(mode: Mode, file: string): string {
 	return readFileSync(file, "utf8");
 }
 
+function ignoredBuildOutput(files: readonly string[]): Set<string> {
+	if (files.length === 0) return new Set();
+	const fields = execFileSync(
+		"git",
+		["check-ignore", "--verbose", "--no-index", "-z", "--stdin"],
+		{
+			encoding: "utf8",
+			input: `${files.join("\0")}\0`,
+			maxBuffer: 64 * 1024 * 1024,
+			stdio: ["pipe", "pipe", "pipe"],
+		},
+	).split("\0");
+	const outputs = new Set<string>();
+	for (let index = 0; index + 3 < fields.length; index += 4) {
+		const pattern = fields[index + 2] ?? "";
+		const file = fields[index + 3] ?? "";
+		if (!pattern.startsWith("!") && pattern.endsWith("/")) outputs.add(file);
+	}
+	return outputs;
+}
+
 function untracked(mode: Mode): string[] {
 	if (mode.kind !== "worktree") return [];
 	const plain = globGit(["ls-files", "--others", "--exclude-standard", "-z"]);
@@ -603,6 +624,7 @@ function untracked(mode: Mode): string[] {
 		...SECRET_FILE_PATHSPECS,
 		":(exclude,glob)**/node_modules/**",
 	]);
+	const buildOutput = ignoredBuildOutput(ignored.split("\0").filter(Boolean));
 	return [
 		...new Set(
 			`${plain}${ignored}`
@@ -611,6 +633,7 @@ function untracked(mode: Mode): string[] {
 				.filter(
 					(file) =>
 						!file.split("/").includes("node_modules") &&
+						!buildOutput.has(file) &&
 						(plain.includes(`${file}\0`) || isSecretFile(file)),
 				),
 		),

@@ -1,0 +1,73 @@
+{
+  "supported": 5,
+  "total": 8,
+  "definitions": [
+    {
+      "name": "Kind",
+      "file": "secret_store_claim.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Https",
+      "file": "secret_store_claim.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Id",
+      "file": "secret_store_claim.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "SecretStoreOffer",
+      "file": "secret_store_claim.cue",
+      "line": 12,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_store_claim.cue:25:2"
+        }
+      ]
+    },
+    {
+      "name": "SecretStoreEvidence",
+      "file": "secret_store_claim.cue",
+      "line": 28,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_store_claim.cue:33:2"
+        }
+      ]
+    },
+    {
+      "name": "SecretStoreSkip",
+      "file": "secret_store_claim.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "SecretStoreSelection",
+      "file": "secret_store_claim.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "SecretStoreClaim",
+      "file": "secret_store_claim.cue",
+      "line": 48,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "secret_store_claim.cue:25:2",
+          "via": "#SecretStoreOffer"
+        }
+      ]
+    }
+  ]
+}
