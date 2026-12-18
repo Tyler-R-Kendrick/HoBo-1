@@ -1,0 +1,36 @@
+{
+	"name": "@hobo/cd-argocd",
+	"version": "0.0.1",
+	"description": "HoBo CD Argo CD control plane: observe and sync Applications (Kargo argocd-update parity)",
+	"license": "MIT",
+	"type": "module",
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/cd-core": "workspace:*",
+		"@hobo/cd-gitops": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/testing-core": "workspace:*"
+	}
+}

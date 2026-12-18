@@ -10,7 +10,6 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { CommandModule } from "@hobo/commands";
-import type { EventStore } from "@hobo/core";
 import {
 	type AgentPrincipalEvent,
 	type AgentRegistration,
@@ -45,7 +44,8 @@ import {
 	scopesSubsetOf,
 	sessionBindingsMatch,
 } from "@hobo/identity-auth-md";
-import { createRuntimeLocalEventStore } from "@hobo/runtime-local";
+import type { EventStore } from "@hobo-labs/core";
+import { createRuntimeLocalEventStore } from "@hobo-labs/platform-sdk/runtimes/local";
 import { discoverAuthMdForLifecycle } from "./auth-md-discovery.js";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import type { PresentedCredential } from "./credential-presenter.js";
@@ -341,6 +341,7 @@ async function append(
 	});
 }
 
+/** Return a short-lived authenticated resource credential for a matching local registration. */
 export async function presentAuthMdCredential(input: {
 	readonly hoboHome: string;
 	readonly resource: string;
@@ -464,6 +465,7 @@ async function presentAuthMdCredentialUnlocked(
 	};
 }
 
+/** Keep human login and migration commands intact while exposing the agent plane. */
 export function createAuthMdIdentityCommand(
 	deps: AuthMdIdentityCommandDeps,
 ): CommandModule {
@@ -476,7 +478,7 @@ export function createAuthMdIdentityCommand(
 			const home =
 				isJsonString(input.flags.home) && input.flags.home.length > 0
 					? input.flags.home
-					: (env.HOBO_HOME ?? defaultHoboHome(env));
+					: defaultHoboHome(env);
 			const port: HttpPort = { fetchImpl: deps.fetchImpl ?? fetch };
 			const ownedStore = deps.store === undefined;
 			const store =
@@ -758,7 +760,7 @@ export function createAuthMdIdentityCommand(
 						privateKey: discloseSensitive(outcome.keyMaterial),
 						principal: outcome.principal,
 					};
-
+					// Persist the server's replacement before verification so failures can be retried without resurrecting the superseded key.
 					await save(home, {
 						...updated,
 						principal: { ...outcome.principal, rotationSatisfied: false },
@@ -832,6 +834,7 @@ export function createAuthMdIdentityCommand(
 	};
 }
 
+/** Record the exact registration that authenticated a successful deployment. */
 export async function recordAuthMdDeployment(
 	home: string,
 	credential: PresentedCredential,
@@ -847,7 +850,7 @@ export async function recordAuthMdDeployment(
 		});
 	});
 }
-
+/** Actual infrastructure claim changes only the management gate, never the agent identity or scopes. */
 export async function markAuthMdInfrastructureClaim(
 	home: string,
 	brokerUri: string,

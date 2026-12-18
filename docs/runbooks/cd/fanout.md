@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Fan-out"
-description: "Group rollouts, failure budgets and halts. Assembled from the Runbook section of packages/cd/core/src/fanout/README.md."
+description: "Group rollouts, failure budgets and halts. Assembled from the Runbook section of packages/internal/cd/core/src/fanout/README.md."
 tags: [hobo, cd, runbook, fanout]
 ---
 
 # HoBo.CD runbook: Fan-out
 
-Group rollouts, failure budgets and halts. This page is assembled from the **Runbook** section of `packages/cd/core/src/fanout/README.md`,
+Group rollouts, failure budgets and halts. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/fanout/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

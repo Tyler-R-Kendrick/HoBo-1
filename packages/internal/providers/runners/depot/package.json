@@ -1,0 +1,34 @@
+{
+	"name": "@hobo/runners-depot",
+	"hobo": {
+		"delivery": "refused"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/runners-github": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/runners-blacksmith": "workspace:*"
+	},
+	"description": "HoBo Depot execution-host adapter: remote container builds with shared-cache economics (hobo:build-machine first-class via the Depot BuildService API) plus Depot-managed Actions runners (hobo:runner) — HOBO-720, ADR-0071."
+}

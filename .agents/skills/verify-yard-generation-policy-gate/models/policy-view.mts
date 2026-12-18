@@ -1,5 +1,11 @@
+type State = {
+  readonly approval: string;
+  readonly effect: string;
+  readonly phase: 'received' | 'effect-refused' | 'approval-refused' | 'planned' | 'authorized' | 'held' | 'called';
+};
+type Action = 'Decide' | 'Authorize' | 'Hold' | 'Call' | 'Done';
 export const title = 'Check generation policy before spending';
-export const state = v => {
+export const state = (v: State) => {
   const label = ({
   received: 'Yard generation requested',
   'effect-refused': 'Unsupported generation effect refused',
@@ -16,7 +22,7 @@ export const state = v => {
   }
   return label;
 };
-export const step = (action, from, to) => ({
+export const step = (action: Action, from: State, to: State) => ({
   Decide: to.phase === 'effect-refused' ? 'refuse the policy effect'
     : to.phase === 'approval-refused' ? 'refuse without approval' : 'accept the generation policy',
   Authorize: 'authorize generation',

@@ -1,0 +1,30 @@
+{
+  "supported": 4,
+  "total": 4,
+  "definitions": [
+    {
+      "name": "Product",
+      "file": "shop.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ProductList",
+      "file": "shop.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "OrderRequest",
+      "file": "shop.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "OrderAccepted",
+      "file": "shop.cue",
+      "line": 18,
+      "supported": true
+    }
+  ]
+}

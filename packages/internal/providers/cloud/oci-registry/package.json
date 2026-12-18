@@ -1,0 +1,32 @@
+{
+	"name": "@hobo/cloud-oci-registry",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"typecheck:test": "tsrs -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
+	"description": "HoBo generic OCI distribution registry realizer (oci-registry.image/v1): converges an image or index at a repository by digest plus declared tags on GHCR, Docker Hub, ECR, Artifact Registry, Harbor or Zot over the core ResourceResolver port, with cross-repository mount or verified blob upload, manifest PUT by digest, declared-tag PUT, referrers copy, the WWW-Authenticate bearer token flow and observation-confirmed, digest-preserving convergence (D22)."
+}

@@ -80,7 +80,10 @@ function mirrorCandidates(
 	const root = env.HOBO_CI_GIT_MIRROR_ROOT?.trim();
 	const fromRoot = root ? join(root, `${repository}.git`) : undefined;
 	if (configured || fromRoot) {
-		return [...(configured ? [configured] : []), ...(fromRoot ? [fromRoot] : [])];
+		return [
+			...(configured ? [configured] : []),
+			...(fromRoot ? [fromRoot] : []),
+		];
 	}
 	return [
 		`/home/box/.cache/hobo-ci/git/${repository}.git`,
@@ -106,10 +109,14 @@ export function resolveBoxGitMirror(
 	if (configured && !absoluteCandidate(configured)) {
 		return {
 			status: "miss",
-			reason: "HOBO_CI_GIT_MIRROR must be absolute and contain no '..' segments",
+			reason:
+				"HOBO_CI_GIT_MIRROR must be absolute and contain no '..' segments",
 		};
 	}
-	const candidates = [...mirrorCandidates(env, repository), ...extraSearchPaths];
+	const candidates = [
+		...mirrorCandidates(env, repository),
+		...extraSearchPaths,
+	];
 	let lastReason = "no candidate mirror exists";
 	for (const candidate of candidates) {
 		const absolute = absoluteCandidate(candidate);
@@ -154,7 +161,9 @@ function runCli(args: readonly string[]): void {
 	const githubEnvPath =
 		exportEnvIndex >= 0 ? args[exportEnvIndex + 1] : undefined;
 	if (writeConfigIndex >= 0 && !configPath) {
-		console.log("hobo_ci_git_mirror=miss reason=--write-config requires a path");
+		console.log(
+			"hobo_ci_git_mirror=miss reason=--write-config requires a path",
+		);
 		return;
 	}
 	if (exportEnvIndex >= 0 && !githubEnvPath) {
@@ -169,10 +178,12 @@ function runCli(args: readonly string[]): void {
 			console.log(
 				`hobo_ci_git_mirror=miss reason=${resolution.reason.replace(/[\r\n]+/g, " ")}`,
 			);
-			if (githubEnvPath) appendGithubEnv(githubEnvPath, "HOBO_CI_GIT_MIRROR_RESOLVED", "");
+			if (githubEnvPath)
+				appendGithubEnv(githubEnvPath, "HOBO_CI_GIT_MIRROR_RESOLVED", "");
 			return;
 		}
-		if (configPath) writeFileSync(configPath, resolution.insteadOfConfig, "utf8");
+		if (configPath)
+			writeFileSync(configPath, resolution.insteadOfConfig, "utf8");
 		if (githubEnvPath) {
 			appendGithubEnv(
 				githubEnvPath,

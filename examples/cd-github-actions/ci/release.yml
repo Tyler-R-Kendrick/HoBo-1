@@ -41,13 +41,14 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v4
+      - uses: $/.github/actions/install-sjq
       - name: Install the HoBo CLI
         run: npm install --global @hobo/commands
       - name: Write the Freight manifest (hobo.freight-manifest/v1)
         env:
           DIGEST: ${{ needs.build.outputs.digest }}
         run: |
-          jq -n --arg digest "$DIGEST" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+          sjq -n --arg digest "$DIGEST" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
             --arg decl "sha256:$(sha256sum hobo.bindle.ts | cut -d' ' -f1)" '{
               schemaVersion: "hobo.freight-manifest/v1",
               bindle: "acme/shop",
@@ -60,5 +61,5 @@ jobs:
       - name: Nudge HoBo.CD with the manifest (trusted publishing)
         run: |
           token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=hobo.cd" | jq -r .value)
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=hobo.cd" | sjq -r --no-od .value)
           hobo deploy freight record --manifest freight.json --publisher-token-stdin <<<"$token"

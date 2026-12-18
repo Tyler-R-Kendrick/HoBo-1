@@ -53,13 +53,13 @@ function checkFile(file: string) {
 		return;
 	}
 
-	const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
-	if (!match) {
+	const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/)?.[1];
+	if (frontmatter === undefined) {
 		problems.push(`${rel(file)}: OKF concept documents need YAML frontmatter`);
 		return;
 	}
 
-	if (!/^type:\s*\S/m.test(match[1]!)) {
+	if (!/^type:\s*\S/m.test(frontmatter)) {
 		problems.push(`${rel(file)}: OKF concept frontmatter needs non-empty type`);
 	}
 }

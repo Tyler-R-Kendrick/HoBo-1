@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const tsx = import.meta.resolve("tsx");
 
 const NODE_DEFAULT_MAX_BUFFER = 1024 * 1024;
 const ENTRIES = 13_000;
@@ -58,38 +57,11 @@ function bulkRepo(): string {
 	return dir;
 }
 
-function commitBulk(dir: string): string {
-	const base = git(dir, [
-		"commit-tree",
-		"-m",
-		"base",
-		git(dir, ["mktree"], ""),
-	]);
-	const head = git(dir, [
-		"commit-tree",
-		"-p",
-		base,
-		"-m",
-		"bulk",
-		git(dir, ["write-tree"]),
-	]);
-	git(dir, ["update-ref", "HEAD", head]);
-	return base;
-}
-
 function writeStandardsFixture(dir: string) {
 	const guidance = "Protobuf CUE Parse, don't validate PACT\n";
 	writeFileSync(join(dir, "package.json"), '{ "typescript": "6.0.3" }\n');
 	writeFileSync(join(dir, "pnpm-lock.yaml"), "typescript@6.0.3\n");
 	writeFileSync(join(dir, "AGENTS.md"), guidance);
-}
-
-function pnpmShimPath(): string {
-	const bin = scratchDir("hobo-pnpm-shim-");
-	const shim = join(bin, "pnpm");
-	writeFileSync(shim, '#!/bin/sh\necho "pnpm-shim argc=$# $1 $2 $3"\n');
-	chmodSync(shim, 0o755);
-	return `${bin}${delimiter}${process.env.PATH ?? ""}`;
 }
 
 function runScript(
@@ -98,21 +70,17 @@ function runScript(
 	args: string[],
 	env: NodeJS.ProcessEnv = {},
 ) {
-	return spawnSync(
-		process.execPath,
-		["--import", tsx, join(root, "scripts", script), ...args],
-		{
-			cwd,
-			encoding: "utf8",
-			env: {
-				...process.env,
-				NODE_OPTIONS: "",
-				HOBO_LINT_BASE: "",
-				HOBO_DOCS_BASE: "",
-				...env,
-			},
+	return spawnSync(process.execPath, [join(root, "scripts", script), ...args], {
+		cwd,
+		encoding: "utf8",
+		env: {
+			...process.env,
+			NODE_OPTIONS: "",
+			HOBO_LINT_BASE: "",
+			HOBO_DOCS_BASE: "",
+			...env,
 		},
-	);
+	});
 }
 
 describe("gates that capture a git file list", () => {
@@ -165,19 +133,17 @@ describe("gates that capture a git file list", () => {
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 	});
 
-	it("test:changed hands every changed test file to the runner", {
-		skip: process.platform === "win32",
-	}, () => {
-		const base = commitBulk(repo);
-		const result = runScript(repo, "dev/run-changed-tests.mts", [], {
-			HOBO_CHECK_BASE: base,
-			PATH: pnpmShimPath(),
-		});
+	it("test:changed selects every changed test file", () => {
+		const staged = bulkRepo();
+		git(staged, ["checkout-index", "--all"]);
+		const result = runScript(staged, "dev/run-changed-tests.mts", [
+			"--staged",
+			"--explain",
+		]);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
-		assert.doesNotMatch(result.stdout, /lane skipped/u);
 		assert.match(
 			result.stdout,
-			new RegExp(`pnpm-shim argc=${ENTRIES + 5} `, "u"),
+			new RegExp(`${ENTRIES} selected file\\(s\\)`, "u"),
 		);
 	});
 });

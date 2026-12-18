@@ -1,50 +1,87 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.2/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
 	"files": {
 		"includes": [
-			"packages/**",
-			"apps/**",
-			"tools/**",
-			"!tools/oxlint/**",
-			"scripts/**",
-			"test/**",
-			"!test/output/**",
-			"!test/features/**",
-			"!apps/site/**",
-			"!**/dist/**",
-			"!**/node_modules/**",
-			"!**/generated/**",
-			"!**/_generated/**",
-			"!**/.hobo/**",
+			"**",
+			"!.agent",
+			"!.agents",
+			"!.claude",
+			"!.codex",
+			"!.continue",
+			"!.cursor",
+			"!.gemini",
+			"!.github/skills",
+			"!.opencode",
+			"!.pi",
+			"!.roo",
+			"!.windsurf",
+			"!.impeccable",
+			"!.optimizexp",
+			"!.serena",
+			"!.tools",
+			"!.worktrees",
+			"!test/output",
+			"!external",
+			"!tools/oxlint/anti-slop",
+			"!scripts/test/fixtures/fleet-vocabulary",
+			"!**/.astro",
+			"!**/.hobo",
+			"!**/.wasp",
+			"!**/dist",
+			"!**/node_modules",
+			"!**/_generated",
+			"!**/generated",
 			"!**/*.snap",
 			"!**/contracts/api.snapshot.d.ts",
+			"!**/apps/ci/src/eff-long-wordlist.ts",
 			"!**/*.json"
 		]
 	},
 	"formatter": {
 		"enabled": true
 	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"yaml": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"html": {
+		"experimentalFullSupportEnabled": true
+	},
 	"linter": {
-		"enabled": false
+		"enabled": true,
+		"rules": {
+			"suspicious": {
+				"noTemplateCurlyInString": "off"
+			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
 	},
 	"overrides": [
 		{
-			"includes": [
-				"packages/**",
-				"!packages/**/dist/**",
-				"apps/**",
-				"!apps/**/dist/**",
-				"tools/**",
-				"!tools/**/dist/**",
-				"!tools/oxlint/**"
-			],
-			"linter": {
-				"enabled": true,
-				"rules": {
-					"suspicious": {
-						"noTemplateCurlyInString": "off"
-					}
-				}
+			"formatter": {
+				"enabled": false
+			}
+		},
+		{
+			"includes": ["vitest.config.ts"],
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2
 			}
 		}
 	]

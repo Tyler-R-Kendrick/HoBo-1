@@ -62,7 +62,7 @@ const pact = z
 			readFileSync(
 				fileURLToPath(
 					new URL(
-						"../../../packages/providers/cloud/kubernetes/contracts/provider-kubernetes-arc-runner-sets.pact.json",
+						"../../../packages/internal/providers/cloud/kubernetes/contracts/provider-kubernetes-arc-runner-sets.pact.json",
 						import.meta.url,
 					),
 				),
@@ -155,13 +155,15 @@ function apiserver(override?: (call: Call) => TransportResponse | undefined) {
 					reason: "AlreadyExists",
 					code: 409,
 				});
-			jobs.set(job.metadata.name, {
-				...JSON.parse(request.body ?? "{}"),
-				status: {
-					succeeded: 1,
-					conditions: [{ type: "Complete", status: "True" }],
-				},
-			});
+			jobs.set(
+				job.metadata.name,
+				Object.assign(Object.create(null), JSON.parse(request.body ?? "{}"), {
+					status: {
+						succeeded: 1,
+						conditions: [{ type: "Complete", status: "True" }],
+					},
+				}),
+			);
 			return reply(201, JSON.parse(request.body ?? "{}"));
 		}
 		if (url.pathname === jobsPath && request.method === "GET")

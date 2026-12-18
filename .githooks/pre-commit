@@ -5,8 +5,8 @@ case $(printf '%s' "${HOBO_SKIP_HOOKS:-}" | tr '[:upper:]' '[:lower:]') in
 1 | true | yes | on) exit 0 ;;
 esac
 
-if [ ! -e node_modules/tsx/package.json ]; then
-	echo "pre-commit: dependencies are not installed (no node_modules/tsx); run pnpm install, or set HOBO_SKIP_HOOKS=1 to commit without this hook." >&2
+if [ ! -e node_modules/oxc-transform/package.json ]; then
+	echo "pre-commit: dependencies are not installed (no node_modules/oxc-transform); run pnpm install, or set HOBO_SKIP_HOOKS=1 to commit without this hook." >&2
 	exit 1
 fi
 

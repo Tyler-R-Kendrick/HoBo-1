@@ -37,14 +37,14 @@ function hoboCommand(args: string): string {
   if (existsSync(path.join(process.cwd(), HOBO_DIST_BIN))) {
     return `node ${HOBO_DIST_BIN} ${args}`;
   }
-  return `pnpm exec tsx ${HOBO_SRC_BIN} ${args}`;
+  return `node --import ./scripts/lib/ts-loader.mts ${HOBO_SRC_BIN} ${args}`;
 }
 
 function hoboComposedCommand(args: string): string {
   if (existsSync(path.join(process.cwd(), HOBO_COMPOSED_DIST_BIN))) {
     return `node ${HOBO_COMPOSED_DIST_BIN} ${args}`;
   }
-  return `pnpm exec tsx ${HOBO_COMPOSED_SRC_ENTRY} ${args}`;
+  return `node --import ./scripts/lib/ts-loader.mts ${HOBO_COMPOSED_SRC_ENTRY} ${args}`;
 }
 
 function runShell(world: OptimizexpWorld, command: string): void {

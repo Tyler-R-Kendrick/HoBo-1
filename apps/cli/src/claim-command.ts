@@ -6,7 +6,7 @@ import {
 	deploymentClaimed,
 	deploymentViewProjection,
 } from "@hobo/control-plane";
-import type { PrincipalRef } from "@hobo/core";
+import type { PrincipalRef } from "@hobo-labs/core";
 import { markAuthMdInfrastructureClaim } from "./auth-md-command.js";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import {
@@ -30,6 +30,8 @@ import {
 import { isJsonString } from "./json.js";
 
 export interface ClaimCommandDeps {
+	// The shared Yard runtime whose durable log carries the deployment. The
+	// composed CLI injects the same runtime `up` writes to.
 	readonly fetchImpl?: typeof fetch;
 	readonly runtime?: YardRuntime;
 	readonly discovery?: BrokerDiscoveryClient;
@@ -41,6 +43,13 @@ export interface ClaimCommandDeps {
 	readonly verifyOwnership?: ClaimOwnershipVerifier;
 }
 
+// `hobo claim` — bind an anonymous deployment to an account WITHOUT
+// re-provisioning. Local: appends `deployment.Claimed` on the event store.
+// Remote: exchanges claim token with target broker; preserves resources/URL.
+//
+// Optional human WebAuthn/passkey step-up is human-only (agents never hold
+// passkeys). HONEST SCOPE: WebAuthn ceremony is not enforced in this slice;
+// remote claim verifies token validity/expiry via the broker client.
 export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 	const presenter = deps.presenter ?? createCredentialPresenter();
 
@@ -50,6 +59,9 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 				// SAFETY: assertion required at this I/O or test boundary.
 				deps.env ?? (context as { env?: NodeJS.ProcessEnv }).env ?? process.env;
 
+			// The multi-step ownership ceremony (ADR-0151): a bundle can hold two
+			// providers with two clocks, so it gets verbs of its own rather than
+			// being collapsed into the single-shot account rebind below.
 			const subcommand = args[0];
 			if (
 				subcommand === "status" ||
@@ -89,6 +101,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 					? flags.token
 					: null;
 
+			// Remote claim path
 			if (brokerUri !== null || token !== null) {
 				if (brokerUri === null) {
 					return {
@@ -136,6 +149,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 							...(deps.mockRemote ? { mock: deps.mockRemote } : undefined),
 						});
 
+					// Optional human credential for step-up metadata (never required for token claim).
 					const credential = await presenter.presentAuthenticated({
 						audience: brokerUri,
 						hoboHome,
@@ -143,6 +157,8 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 						requirePrincipal: false,
 					});
 
+					// HONEST SCOPE: WebAuthn/passkey step-up for high-privilege claim is
+					// human-only and not enforced here; agents never hold passkeys.
 					const result = await client.claim({
 						claimToken: token,
 						account,
@@ -172,7 +188,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 							deploymentStatus: result.status,
 							resources: result.resources,
 							primaryUrl: result.primaryUrl,
-
+							// URL preserved — no re-provision.
 							urlPreserved: true,
 						},
 					};
@@ -200,6 +216,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 				}
 			}
 
+			// Local path
 			const { runtime } = deps;
 			if (!runtime) {
 				return {
@@ -234,6 +251,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 			const previousOwner = row.owner;
 			const newOwner: PrincipalRef = { kind: "user", id: account };
 
+			// Already owned by this account — idempotent no-op.
 			if (
 				previousOwner?.kind === newOwner.kind &&
 				previousOwner?.id === account
@@ -252,6 +270,8 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 				};
 			}
 
+			// Continue the fenced deployment stream with the current owner
+			// epoch rather than bypassing the fence (same rule as drift).
 			const fenceToken = currentFenceToken(runtime.store, stream);
 			await runtime.store.append(
 				stream,
@@ -270,6 +290,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 				},
 			);
 
+			// Re-fold to confirm the rebind preserved all provisioned state.
 			const after = deploymentViewProjection.get(
 				await deploymentViewProjection.rebuildFromZero(runtime.store, stream),
 				deploymentId,
@@ -286,7 +307,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 					deploymentId,
 					previousOwner: previousOwner ?? null,
 					owner: newOwner,
-
+					// State is carried forward untouched by the rebind.
 					deploymentStatus: after?.status ?? row.status,
 					resources: after?.resources ?? row.resources,
 				},
@@ -295,6 +316,7 @@ export function createClaimCommand(deps: ClaimCommandDeps = {}): CommandModule {
 	};
 }
 
+/** Test helper: claim command wired to a shared mock remote broker. */
 export function createClaimCommandWithMock(options?: {
 	readonly runtime?: YardRuntime;
 	readonly mock?: MockRemoteBrokerState;

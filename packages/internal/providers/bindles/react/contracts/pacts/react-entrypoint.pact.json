@@ -1,0 +1,16 @@
+{
+	"consumer": { "name": "hobo-bindle-react-app" },
+	"provider": { "name": "@hobo/bindles-react" },
+	"interactions": [
+		{
+			"description": "Render an escaped greeting as streamed HTML",
+			"request": { "method": "GET", "path": "/hello?name=Bo%20%26%20Co" },
+			"response": {
+				"status": 200,
+				"headers": { "content-type": "text/html; charset=utf-8" },
+				"body": "<p>Hello Bo &amp; Co</p>"
+			}
+		}
+	],
+	"metadata": { "pactSpecification": { "version": "2.0.0" } }
+}

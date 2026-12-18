@@ -8,9 +8,8 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -19,12 +18,17 @@ import {
 } from "../src/credentials-opensesame.js";
 import { isJsonObject, isJsonString, parseJsonValue } from "../src/json.js";
 import { nodeOptionsForRun } from "../src/relaunch-node-options.js";
+import { typescriptLoaderFile } from "../src/typescript-loader-file.js";
 
-const TSX_LOADER = createRequire(import.meta.url).resolve("tsx");
+// C-1 of the #1593 review: the relaunch passed `process.execArgv` on as it was,
+// so `node --env-file=.env hobo` re-read the file into the command OpenSesame
+// ran, and the command held the file's CLOUDFLARE_API_TOKEN beside its surrogate.
+
+const TYPESCRIPT_LOADER = typescriptLoaderFile();
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const FAKE_OPENSESAME = fileURLToPath(
 	new URL(
-		"../../../packages/providers/secrets/opensesame/test/fixtures/fake-opensesame.mts",
+		"../../../packages/internal/providers/secrets/opensesame/test/fixtures/fake-opensesame.mts",
 		import.meta.url,
 	),
 );
@@ -50,7 +54,7 @@ function forRun(execArgv: readonly string[], nodeOptions?: string) {
 		execArgv,
 		nodeOptions,
 		cwd: HERE,
-		typeScriptLoader: TSX_LOADER,
+		typeScriptLoader: TYPESCRIPT_LOADER,
 	});
 }
 
@@ -67,8 +71,8 @@ describe("nodeOptionsForRun", () => {
 			"--import",
 			"./instrument.mjs",
 			"--loader",
-			"tsx",
-			"--experimental-loader=tsx",
+			"./hooks.mjs",
+			"--experimental-loader=./hooks.mjs",
 			"--inspect=0.0.0.0:9229",
 			"--experimental-config-file=node.config.json",
 		];
@@ -109,9 +113,9 @@ describe("nodeOptionsForRun", () => {
 
 	it("passes on --import of hobo's own TypeScript loader, however it is named", () => {
 		for (const given of [
-			["--import", "tsx"],
-			["--import", TSX_LOADER],
-			[`--import=${pathToFileURL(TSX_LOADER).href}`],
+			["--import", relative(HERE, TYPESCRIPT_LOADER)],
+			["--import", TYPESCRIPT_LOADER],
+			[`--import=${pathToFileURL(TYPESCRIPT_LOADER).href}`],
 		]) {
 			expect(forRun(given)).toEqual({
 				execArgv: given,
@@ -119,10 +123,10 @@ describe("nodeOptionsForRun", () => {
 				left: [],
 			});
 		}
-
+		// Without a loader to match, no --import is passed on.
 		expect(
 			nodeOptionsForRun({
-				execArgv: ["--import", "tsx"],
+				execArgv: ["--import", TYPESCRIPT_LOADER],
 				nodeOptions: undefined,
 				cwd: HERE,
 				typeScriptLoader: undefined,
@@ -224,7 +228,7 @@ describeTrustedPath(ENV_FILE_RELAUNCH, () => {
 				[
 					`--env-file=${fixture}`,
 					"--import",
-					TSX_LOADER,
+					TYPESCRIPT_LOADER,
 					PROBE,
 					FAKE_OPENSESAME,
 					out,

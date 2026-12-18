@@ -11,9 +11,9 @@ import { redactText } from "../lib/redaction.mts";
 
 export type NativeCaptureInput = {
 	/** Shell command that should write media into outDir (env OUT_DIR set). */
-	command?: string;
+	command?: string | undefined;
 	cwd: string;
-	timeoutMs?: number;
+	timeoutMs?: number | undefined;
 };
 
 export type NativeCaptureResult = {

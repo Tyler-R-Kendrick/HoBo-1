@@ -1,0 +1,13 @@
+diff --git a/dist/chunks/index.6pLw0FLK.js b/dist/chunks/index.6pLw0FLK.js
+index 9d3cebdca220b524b371f1d1674f69647f8eccf0..e48fa0dfb33c3e70506d842f8c0985b02aa6a3d5 100644
+--- a/dist/chunks/index.6pLw0FLK.js
++++ b/dist/chunks/index.6pLw0FLK.js
+@@ -6047,7 +6047,7 @@ class Pool {
+ 			await resolver.promise.catch((error) => span?.recordException(error)).finally(() => span?.end());
+ 			const index = this.activeTasks.indexOf(activeTask);
+ 			if (index !== -1) this.activeTasks.splice(index, 1);
+-			if (!task.isolate && runner.isStarted && !isMemoryLimitReached && this.queue[0]?.task.isolate === false && isEqualRunner(runner, this.queue[0].task)) {
++			if (!task.isolate && runner.isStarted && !isMemoryLimitReached && (this.queue[0] === undefined ? process.env.HOBO_VITEST_KEEP_IDLE_WORKERS === "1" : this.queue[0].task.isolate === false && isEqualRunner(runner, this.queue[0].task))) {
+ 				this.sharedRunners.push(runner);
+ 				return this.schedule();
+ 			}

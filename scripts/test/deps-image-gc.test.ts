@@ -4,7 +4,7 @@ import {
 	depsGcKeepTag,
 	selectWorkerImagesForDeletion,
 	type WorkerImage,
-} from "../../packages/providers/ci/gh-actions/src/isolated-worker/image-gc.ts";
+} from "../../packages/internal/providers/ci/gh-actions/src/isolated-worker/image-gc.ts";
 
 const current = "hobo-ci-deps:current";
 const image = (tag: string, created: number, inUse = false): WorkerImage => ({

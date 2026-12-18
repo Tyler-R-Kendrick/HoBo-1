@@ -140,4 +140,45 @@ describe("mise install retry", () => {
 			rmSync(dir, { recursive: true, force: true });
 		}
 	});
+
+	it("installs project tools from the lockfile without the user's global config", () => {
+		const dir = mkdtempSync(join(tmpdir(), "mise-project-tools-"));
+		const log = join(dir, "calls");
+		const fakeMise = join(dir, "mise");
+		writeFileSync(
+			fakeMise,
+			[
+				"#!/bin/sh",
+				'printf "%s|%s\\n" "$*" "${MISE_GLOBAL_CONFIG_FILE-unset}" >> "$HOBO_MISE_CALLS"',
+				"",
+			].join("\n"),
+			{ mode: 0o755 },
+		);
+		try {
+			const result = spawnSync(
+				"bash",
+				[
+					"-c",
+					'source scripts/lib/mise-path.sh && mise_install_project_tools "$PWD" node',
+				],
+				{
+					cwd: REPO_ROOT,
+					encoding: "utf8",
+					env: {
+						PATH: "/usr/bin:/bin",
+						MISE_INSTALL_PATH: fakeMise,
+						HOBO_MISE_CALLS: log,
+					},
+				},
+			);
+			assert.equal(result.status, 0, result.stderr);
+			const install = readFileSync(log, "utf8")
+				.trim()
+				.split("\n")
+				.find((line) => line.startsWith("install "));
+			assert.equal(install, "install --locked node|/dev/null/mise.toml");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
 });

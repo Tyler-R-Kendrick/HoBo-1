@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package hobo.localcontainers;
+
+message LocalContainerAsset {
+  string path = 1;
+  string sha256 = 2;
+}
+
+message LocalContainerApproval {
+  string schema_version = 1;
+  string project_dir = 2;
+  string compose_sha256 = 3;
+  map<string, string> images = 4;
+  map<string, LocalContainerAsset> assets = 5;
+  map<string, string> files = 6;
+  optional string socket_service = 7;
+  map<string, string> secrets = 8;
+}

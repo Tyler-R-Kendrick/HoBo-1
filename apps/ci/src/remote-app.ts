@@ -66,11 +66,13 @@ export async function createAppRemotely(options: {
 	const now = options.now ?? Date.now;
 	const saved = await options.locator.read();
 	const savedAt = Number(saved[STATE_AT]);
+	const checkedAt = now();
 	const fresh =
 		saved[STATE] !== undefined &&
 		saved[STATE] !== "" &&
 		Number.isFinite(savedAt) &&
-		now() - savedAt < STATE_TTL_MS;
+		savedAt <= checkedAt &&
+		checkedAt - savedAt < STATE_TTL_MS;
 	const state = fresh
 		? (saved[STATE] ?? "")
 		: (options.randomState ?? (() => randomBytes(24).toString("base64url")))();

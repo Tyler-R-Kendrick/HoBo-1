@@ -1,0 +1,35 @@
+{
+	"name": "@hobo/registry",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/control-plane": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/identity-core": "workspace:*"
+	},
+	"description": "HoBo Registry catalog service: wraps the @hobo/control-plane registry catalog engine and adds bundle-manifest ingest (registry.BundleImported facts), fail-closed signature/provenance verification over the @hobo/identity-core issuer surface, and a deterministic in-memory bundle search index.",
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

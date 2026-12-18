@@ -1,0 +1,4 @@
+interface:
+  display_name: "HoBo Cloud sign-in"
+  short_description: "Check HoBo sign-in and private Codex callbacks"
+  default_prompt: "Use $hobo-cloud-auth to diagnose HoBo sign-in in this Codex Cloud web session."

@@ -1,12 +1,15 @@
 import type { OpenedSecretStore } from "@hobo/ci";
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
+import { Yard as VercelYard } from "@hobo-labs/platform-sdk/providers/vercel";
 import {
 	type AlchemyProviderYard,
 	configureYard,
-} from "@hobo/iac-alchemy/yard";
-import { type JunctionDefinition, junction } from "@hobo/junctions";
-import { Yard as VercelYard } from "@hobo/yard-vercel";
-import { yard as yardCatalog } from "@hobo/yards/catalog";
+} from "@hobo-labs/platform-sdk/provisioning/alchemy/yard";
+import {
+	type JunctionDefinition,
+	junction,
+} from "@hobo-labs/sdk/primitives/junctions";
+import { yard as yardCatalog } from "@hobo-labs/sdk/primitives/yards";
 import { cdConfigYard } from "./placement.js";
 import { readVercelConnection, type StoredVercelConnection } from "./vercel.js";
 

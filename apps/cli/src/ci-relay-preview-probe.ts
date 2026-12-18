@@ -1,4 +1,4 @@
-import type { HttpTransport } from "@hobo/core";
+import type { HttpTransport } from "@hobo-labs/core";
 
 export function normalizeDeploymentUrl(
 	raw: string | undefined,

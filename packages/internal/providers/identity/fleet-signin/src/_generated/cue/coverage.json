@@ -1,0 +1,18 @@
+{
+  "supported": 2,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "HttpsEndpoint",
+      "file": "oidc_discovery.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "OidcDiscovery",
+      "file": "oidc_discovery.cue",
+      "line": 5,
+      "supported": true
+    }
+  ]
+}

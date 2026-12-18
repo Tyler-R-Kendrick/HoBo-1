@@ -116,68 +116,96 @@ function success(duration: number): GauntletInput {
 }
 
 test("uses the complete interval, including time before the first jobs", () => {
-	const result = measureGauntlet(success(599));
-	assert.equal(result.durationSeconds, 599);
+	const result = measureGauntlet(success(299));
+	assert.equal(result.durationSeconds, 299);
 	assert.equal(result.passed, true);
 	assert.equal(atIndex(result.queue, 0).beforeFirstJobSeconds, 30);
 	assert.equal(atIndex(result.queue, 1).beforeFirstJobSeconds, 39);
 });
 
 test("includes job completion when it follows the workflow update timestamp", () => {
-	const input = success(599);
+	const input = success(299);
 	atIndex(atIndex(input.cd).jobs.jobs).completed_at = at(610);
 	const result = measureGauntlet(input);
 	assert.equal(result.durationSeconds, 610);
 	assert.equal(result.passed, false);
 });
 
-test("rejects the ten minute boundary and slower runs", () => {
-	assert.equal(measureGauntlet(success(600)).passed, false);
+test("rejects the five minute boundary and slower runs", () => {
+	assert.equal(measureGauntlet(success(300)).passed, false);
 	assert.equal(measureGauntlet(success(1600)).passed, false);
+});
+
+test("two successful three-minute jobs on a serial delivery path miss the end-to-end target", () => {
+	const input = success(360);
+	const cd = atIndex(input.cd);
+	input.ci.run.updated_at = at(180);
+	atIndex(input.ci.jobs.jobs).started_at = at(0);
+	atIndex(input.ci.jobs.jobs).completed_at = at(180);
+	cd.event = { action: "completed", workflow_run: { ...input.ci.run } };
+	cd.run.created_at = at(180);
+	atIndex(cd.jobs.jobs).started_at = at(180);
+	const result = measureGauntlet(input);
+	assert.equal(result.durationSeconds, 360);
+	assert.deepEqual(result.errors, ["CI and CD took at least 300 seconds"]);
+	assert.equal(result.passed, false);
+});
+
+test("parallel delivery jobs share elapsed time", () => {
+	const input = success(299);
+	const jobs = atIndex(input.cd).jobs;
+	jobs.jobs.push({ ...atIndex(jobs.jobs), name: "publish site" });
+	jobs.total_count = jobs.jobs.length;
+	atIndex(input.requirements).jobs.push({ stage: "cd", name: "publish site" });
+	const result = measureGauntlet(input);
+	assert.equal(result.durationSeconds, 299);
+	assert.equal(result.passed, true);
 });
 
 test("rejects skipped, failed, or absent required delivery jobs", () => {
 	for (const conclusion of ["skipped", "failure"]) {
-		const input = success(300);
+		const input = success(299);
 		atIndex(atIndex(input.cd).jobs.jobs).conclusion = conclusion;
 		assert.equal(measureGauntlet(input).passed, false);
 	}
-	const noPublishRequirement = success(300);
+	const noPublishRequirement = success(299);
 	atIndex(noPublishRequirement.requirements).jobs = [
 		{ stage: "ci", name: "ci" },
 	];
 	assert.equal(measureGauntlet(noPublishRequirement).passed, false);
-	const absent = success(300);
+	const absent = success(299);
 	atIndex(atIndex(absent.cd).jobs.jobs).name = "another job";
 	assert.equal(measureGauntlet(absent).passed, false);
 });
 
 test("rejects different commits, incomplete job pages, and absent trigger evidence", () => {
-	const mismatch = success(300);
+	const mismatch = success(299);
 	atIndex(mismatch.cd).run.head_sha = "b".repeat(40);
 	assert.equal(measureGauntlet(mismatch).passed, false);
-	const tooEarly = success(300);
+	const tooEarly = success(299);
 	atIndex(tooEarly.cd).run.created_at = at(90);
 	assert.equal(measureGauntlet(tooEarly).passed, false);
-	const incomplete = success(300);
+	const incomplete = success(299);
 	atIndex(incomplete.cd).jobs.total_count = 2;
 	assert.equal(measureGauntlet(incomplete).passed, false);
-	const unlinked = success(300);
+	const unlinked = success(299);
 	delete atIndex(unlinked.cd).event;
 	assert.equal(measureGauntlet(unlinked).passed, false);
-	const oldAttempt = success(300);
-	atIndex(oldAttempt.cd).event!.workflow_run!.run_attempt = 2;
+	const oldAttempt = success(299);
+	const workflowRun = atIndex(oldAttempt.cd).event?.workflow_run;
+	assert.ok(workflowRun, "success fixture carries a workflow_run trigger");
+	workflowRun.run_attempt = 2;
 	assert.equal(measureGauntlet(oldAttempt).passed, false);
 });
 
 test("does not count unknown cache state as a warm-cache result", () => {
-	const input = success(300);
+	const input = success(299);
 	input.cache = { state: "unknown", evidence: [] };
 	assert.equal(measureGauntlet(input).passed, false);
 });
 
 test("does not infer public OCI availability from a successful publishing job", () => {
-	const input = success(300);
+	const input = success(299);
 	delete atIndex(input.requirements).publicOci;
 	const result = measureGauntlet(input);
 	assert.equal(result.passed, false);
@@ -186,7 +214,7 @@ test("does not infer public OCI availability from a successful publishing job", 
 
 test("rejects a missing layer, digest mismatch, and authenticated-only blob", () => {
 	for (const change of ["missing", "mismatch", "authenticated"]) {
-		const input = success(300);
+		const input = success(299);
 		const oci = atIndex(input.requirements).publicOci;
 		assert.ok(oci?.blobs);
 		if (change === "missing") oci.blobs.pop();
@@ -198,7 +226,7 @@ test("rejects a missing layer, digest mismatch, and authenticated-only blob", ()
 });
 
 test("requires warm-cache evidence for each deployable", () => {
-	const input = success(300);
+	const input = success(299);
 	delete input.cache.deployables;
 	assert.equal(measureGauntlet(input).passed, false);
 });
@@ -206,7 +234,7 @@ test("requires warm-cache evidence for each deployable", () => {
 test("reads the triggering workflow event for the current Actions run without logging it", () => {
 	const dir = mkdtempSync(join(tmpdir(), "hobo-gauntlet-"));
 	try {
-		const input = success(300);
+		const input = success(299);
 		const event = {
 			...atIndex(input.cd).event,
 			unrelated: "event-payload-must-not-be-logged",
@@ -330,7 +358,7 @@ function childDescriptor(body: string, mediaType: string) {
 }
 
 function multiPlatform() {
-	const input = success(300);
+	const input = success(299);
 	const oci = atIndex(input.requirements).publicOci;
 	assert.ok(oci);
 	const arm = JSON.stringify({
@@ -426,7 +454,7 @@ test("rejects unknown descriptor types, excessive depth, and malformed cycles", 
 	unsupported.oci.digest = digestBody(unsupported.oci.manifest);
 	assert.equal(measureGauntlet(unsupported.input).passed, false);
 
-	const deep = success(300);
+	const deep = success(299);
 	const deepOci = atIndex(deep.requirements).publicOci;
 	assert.ok(deepOci);
 	let child = JSON.stringify({
@@ -462,7 +490,7 @@ test("rejects unknown descriptor types, excessive depth, and malformed cycles", 
 	deepOci.digest = digestBody(child);
 	assert.equal(measureGauntlet(deep).passed, false);
 
-	const cycle = success(300);
+	const cycle = success(299);
 	const cycleOci = atIndex(cycle.requirements).publicOci;
 	assert.ok(cycleOci);
 	const fakeDigest = `sha256:${"c".repeat(64)}`;
@@ -537,7 +565,7 @@ test("rejects non-string roots and ambiguous image/index documents", () => {
 	assert.doesNotThrow(() => measureGauntlet(malformed.input));
 	assert.equal(measureGauntlet(malformed.input).passed, false);
 
-	const ambiguous = success(300);
+	const ambiguous = success(299);
 	const oci = atIndex(ambiguous.requirements).publicOci;
 	assert.ok(oci);
 	const body = JSON.stringify({

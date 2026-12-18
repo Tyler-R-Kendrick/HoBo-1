@@ -1,0 +1,44 @@
+{
+	"name": "@hobo/manifest-provider",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"description": "Provider manifest: auth flows, capability mappings, and billing models declared as one YAML/JSON document and deserialized into the existing pricing-catalog and capability-manifest types.",
+	"files": [
+		"dist",
+		"LICENSE"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"bin": {
+		"hobo-provider-manifest": "./dist/cli.js"
+	},
+	"scripts": {
+		"codegen": "pnpm --dir ../../../.. exec node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --packages-root packages --filter packages/internal/manifest/provider",
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer",
+		"test:schema": "pnpm --dir ../../../.. exec node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --check --packages-root packages --filter packages/internal/manifest/provider"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/identity-auth-md": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/manifest-capability": "workspace:*",
+		"@hobo/economics-pricing": "workspace:*",
+		"yaml": "2.9.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
+	}
+}

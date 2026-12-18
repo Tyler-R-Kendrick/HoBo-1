@@ -53,7 +53,7 @@ the command in the same row, and say which source you used.
   or `none` (nothing can take it; `reason` says why in one sentence). Each
   step passed over has one of seventeen reasons, such as `fleet_full`,
   `machine_paused`, `minutes_limit` or `provider_unhealthy`; they are listed in
-  `packages/ci/core/RUNNER-ORDER.md`. A missing measurement never blocks a step, so
+  `packages/internal/ci/core/RUNNER-ORDER.md`. A missing measurement never blocks a step, so
   "no limit applied" can mean "not measured".
 - **Diagnosis.** It matches fixed patterns and prints the evidence it matched;
   no model reads the log. A re-run is called likely to help only for a runner

@@ -109,3 +109,29 @@ test("agent guidance requires implementation instead of planning artifacts", () 
 		);
 	}
 });
+
+test("agent entry points preserve the application and hosting boundary", () => {
+	for (const file of [
+		"AGENTS.md",
+		"CLAUDE.md",
+		"GEMINI.md",
+		".cursor/rules/repository-policy.mdc",
+		".github/copilot-instructions.md",
+		".claude/agents/implementer.md",
+		".claude/agents/reviewer.md",
+		".agents/skills/hobo-deploy/SKILL.md",
+		".agents/skills/sdlc/SKILL.md",
+		".agents/skills/repo/references/deploy.md",
+	]) {
+		const text = readFileSync(resolve(file), "utf8").replace(/\s+/gu, " ");
+		assert.ok(text.includes("A Bindle is an application package."), file);
+		assert.ok(
+			text.includes(
+				"A Yard represents a cloud hosting provider. Local hosting is the only exception.",
+			),
+			file,
+		);
+		assert.ok(text.includes("hobo up"), file);
+		assert.ok(text.includes("hobo doctor"), file);
+	}
+});

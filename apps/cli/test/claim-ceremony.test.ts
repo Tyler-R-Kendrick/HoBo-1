@@ -16,6 +16,10 @@ import {
 import { createDefaultYardRuntime } from "../src/compose.js";
 import { createFileOneTimeActionStore } from "../src/one-time-action-store-file.js";
 
+// The ownership ceremony (ADR-0151): a provider redirect is an observation,
+// never proof; obligations gate completion; and a bundle with two providers
+// has two clocks that must both be visible.
+
 const stores: RuntimeLocalEventStore[] = [];
 const dirs: string[] = [];
 
@@ -113,7 +117,7 @@ describe("claim status view", () => {
 		const view = claimStatusView(state);
 		expect(view.items).toHaveLength(2);
 		expect(view.atomicity).toBe("best-effort-saga");
-
+		// Two providers, two clocks; the earliest is the one that bites first.
 		expect(view.earliestDeadline).toBe(1_900_000_000_000);
 	});
 
@@ -220,7 +224,7 @@ describe("durable claim plane", () => {
 			...snapshot,
 			state: { ...snapshot.state, fencingToken: "fence-a" },
 		};
-
+		// The reducer owns the fence check; the plane must not bypass it.
 		expect(() =>
 			applyClaimCommand(
 				runtime,
@@ -283,7 +287,7 @@ describe("durable one-time action store", () => {
 			expiresAt: 2_000_000_000_000,
 			singleUse: true,
 		});
-
+		// A second store instance is what a later CLI invocation gets.
 		const redeemed = await createFileOneTimeActionStore({ home }).redeem({
 			id: "action-db",
 			tenantId: "default",
@@ -445,7 +449,7 @@ describe("hobo claim ceremony verbs", () => {
 			// SAFETY: assertion required at this I/O or test boundary.
 			context: { cwd, projectDir: cwd, identity: null, clients: {} } as never,
 		} as never);
-
+		// No deployment in this temp project, but the account path is what ran.
 		expect(result.code).toBe("HOBO_CLAIM_NO_DEPLOYMENT");
 	});
 });

@@ -7,7 +7,6 @@
 *.pglite
 .headroom/
 .serena/
-.caveman/
 
 # Node / tooling
 node_modules
@@ -42,14 +41,13 @@ dist/
 **/*-wasm-entry.mjs
 sandboxes/
 
-# Pinned toolchain binaries downloaded on demand (e.g. CUE v0.14.0)
+# Pinned toolchain binaries downloaded on demand (e.g. CUE v0.18.0)
 .tools/
-# Local `mise oci build` output (see packages/providers/ci/gh-actions/deploy/ci-runner/build.sh)
-packages/providers/ci/gh-actions/deploy/ci-runner/oci-layout/
-packages/providers/ci/gh-actions/deploy/ci-runner/base/playwright-cache/*
-!packages/providers/ci/gh-actions/deploy/ci-runner/base/playwright-cache/.gitkeep
-packages/providers/ci/gh-actions/deploy/ci-runner/base/mise
-# Local mise install cache (commit turbo lock sidecars under .mise/locks/)
+# Local `mise oci build` output (see packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh)
+packages/internal/providers/ci/gh-actions/deploy/ci-runner/oci-layout/
+packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/playwright-browsers/
+packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/mise
+# Local mise install cache (commit tool lock sidecars under .mise/locks/)
 .mise/*
 !.mise/locks/
 !.mise/locks/**
@@ -80,34 +78,20 @@ runs/
 ref/
 *:Zone.Identifier
 
-# hobo-media build output
-media/dist/
-media/.astro/
-
-# Wasp OpenSaaS local build artifacts
-examples/wasp-opensaas/**/node_modules/
-examples/wasp-opensaas/**/.wasp/
-examples/wasp-opensaas/**/dist/
-examples/wasp-opensaas/**/package-lock.json
-examples/wasp-opensaas/**/.env.server
-examples/wasp-opensaas/**/.env.client
-# Template blog / Playwright e2e are not part of HoBo Examples Temporary Accounts path
-examples/wasp-opensaas/blog/
-examples/wasp-opensaas/e2e-tests/
-
 # Impeccable: machine-local consent + per-edit hook caches (merge-hostile).
 # Keep each surface's `.impeccable/design.json` tracked; ignore caches only.
 .impeccable/config.local.json
 .impeccable/hook.cache.json
 **/.impeccable/hook.cache.json
 
-# Python bytecode (media/scripts, spriterrific runs)
+# Python bytecode
 __pycache__/
-packages/core/kernel/.stryker-tmp/
+packages/internal/core/kernel/.stryker-tmp/
 # Stryker's JSON/HTML report output (written when --reporters includes json).
 reports/mutation/
 # Root mutation lane (stryker.scripts.conf.json) sandboxes here.
 .stryker-tmp/
+stryker-setup-*.js
 # TanStack Oracles builds temporary copies of source during gap checks.
 .oracle-gaps-*/
 .oracle-tmp-*/
@@ -129,7 +113,6 @@ reports/mutation/
 # as an embedded repository.
 /external/*.kept
 /external/*.kept.[0-9]*
-.mise/
 
 # Plans are working documents and are never committed (AGENTS.md, "Plans are
 # not committed"). The repository keeps no plans directory. These paths are
@@ -137,7 +120,6 @@ reports/mutation/
 # `pnpm run plans:guard` refuses a plan anywhere else.
 /plans/
 /docs/plans/
-# An interrupted Control Yard capture must remain invalid until it is rerun.
 
 # Agent Plugins build outputs (pnpm run agent-plugin:build): the bundled MCP
 # server is tens of megabytes and regenerated from apps/cli sources.
@@ -150,3 +132,4 @@ apps/agent-plugin/.agent-plugin-nonpublishing.json
 **/deploy/secret-store.binding.json
 
 .alchemy/
+.cloudflare/

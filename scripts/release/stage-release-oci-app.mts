@@ -13,18 +13,9 @@ import {
 	renameSync,
 	rmSync,
 	statSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import {
-	basename,
-	dirname,
-	isAbsolute,
-	join,
-	parse,
-	relative,
-	resolve,
-} from "node:path";
+import { basename, dirname, isAbsolute, join, parse, resolve } from "node:path";
 import { turboConcurrencyArg } from "../lib/turbo-concurrency.ts";
 import { packageDirsByName } from "../lib/workspace-packages.mts";
 import type { ReleaseBase } from "./build-release-runtime-image.mts";
@@ -32,7 +23,6 @@ import {
 	orderedSdkTarballPaths,
 	type SdkArtifactManifest,
 } from "./sdk-artifact-manifest.mts";
-import { SDK_PACKAGES } from "./sdk-package-list.mts";
 
 const defaultRoot = join(import.meta.dirname, "..", "..");
 
@@ -283,36 +273,6 @@ export function moveExtractedPackageDir(
 	}
 }
 
-export function deployedWorkspacePackageDirs(
-	appDir: string,
-	workspaceName: string,
-): readonly string[] {
-	const dirs = new Set<string>();
-	const direct = nodeModulesPathForPackageName(appDir, workspaceName);
-	if (existsSync(direct)) dirs.add(realpathSync(direct));
-	const virtualStore = join(appDir, "node_modules", ".pnpm");
-	if (!existsSync(virtualStore)) return [...dirs];
-	const entryPrefix = `${workspaceName.replace("/", "+")}@`;
-	for (const entry of readdirSync(virtualStore).sort()) {
-		if (!entry.startsWith(entryPrefix)) continue;
-		const candidate = join(
-			virtualStore,
-			entry,
-			"node_modules",
-			...workspaceName.split("/"),
-		);
-		if (existsSync(candidate)) dirs.add(realpathSync(candidate));
-	}
-	return [...dirs];
-}
-
-function linkPackageAlias(appDir: string, name: string, target: string): void {
-	const alias = nodeModulesPathForPackageName(appDir, name);
-	mkdirSync(dirname(alias), { recursive: true });
-	rmSync(alias, { recursive: true, force: true });
-	symlinkSync(relative(dirname(alias), target), alias, "dir");
-}
-
 export function sdkOverlayExtractRoot(appDir: string): string {
 	return mkdtempSync(join(appDir, ".sdk-overlay-"));
 }
@@ -345,19 +305,12 @@ export function installSdkTarballsIntoApp(
 					`SDK tarball name does not match artifact manifest: ${tarball}`,
 				);
 			}
-			const deployed = deployedWorkspacePackageDirs(appDir, entry.workspace);
-			const [primary, ...variants] =
-				deployed.length > 0
-					? deployed
-					: [nodeModulesPathForPackageName(appDir, manifest.name)];
-			if (!primary) throw new Error(`no SDK overlay target for ${tarball}`);
-			for (const variant of variants) {
-				rmSync(variant, { recursive: true, force: true });
-				cpSync(pkgDir, variant, { recursive: true });
-			}
-			moveExtractedPackageDir(pkgDir, primary);
-			if (deployed.length > 0) linkPackageAlias(appDir, manifest.name, primary);
-			linkPackageAlias(appDir, entry.workspace, primary);
+			if (!/^@hobo-labs\/[a-z0-9][a-z0-9._-]*$/u.test(manifest.name))
+				throw new Error("invalid public package name");
+			moveExtractedPackageDir(
+				pkgDir,
+				nodeModulesPathForPackageName(appDir, manifest.name),
+			);
 		}
 	} finally {
 		rmSync(extractRoot, { recursive: true, force: true });
@@ -778,11 +731,11 @@ function stageSdk(
 	spec: SdkStage,
 	skipBuild: boolean,
 ): void {
-	if (!skipBuild) turboBuild(root, SDK_PACKAGES);
 	run(root, "node", [
 		"--no-warnings",
 		join(root, "scripts/release/stage-sdk-artifacts.mts"),
 		join(stagingRoot, spec.artifactsPath),
+		...(skipBuild ? ["--skip-build"] : []),
 	]);
 }
 

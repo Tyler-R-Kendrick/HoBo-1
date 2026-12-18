@@ -1,0 +1,60 @@
+{
+  "supported": 9,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "WidgetKind",
+      "file": "dashboard.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "ToolName",
+      "file": "dashboard.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Widget",
+      "file": "dashboard.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "ActionInputValue",
+      "file": "dashboard.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "ActionInput",
+      "file": "dashboard.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "Action",
+      "file": "dashboard.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "Dashboard",
+      "file": "dashboard.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "WidgetItem",
+      "file": "dashboard.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "WidgetView",
+      "file": "dashboard.cue",
+      "line": 44,
+      "supported": true
+    }
+  ]
+}

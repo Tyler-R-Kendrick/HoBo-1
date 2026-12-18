@@ -66,8 +66,11 @@ describe("release-hobo publish and attest, one image per job", () => {
 				workflow.indexOf(`\n  ${id}:\n`),
 				workflow.indexOf(`\n  ${next}:\n`),
 			);
-		const publish = job("release-publish", "relay-release-attest");
-		const attest = job("release-attest", "relay-release-service-images");
+		const publish = job("release-publish", "relay-release-publish-cli");
+		const publishCli = job(
+			"release-publish-cli",
+			"relay-release-service-images",
+		);
 		const resolver = job(
 			"release-toolchain-image",
 			"relay-release-oci-build-tag",
@@ -111,7 +114,7 @@ describe("release-hobo publish and attest, one image per job", () => {
 		);
 		expect(build).not.toContain("scripts/ci/ensure-ci-worker-image.mts");
 		const fromTrain =
-			"image_id: ${{ fromJSON(needs.release-images.outputs.images) }}";
+			"image_id: ${{ fromJSON(needs.release-main-train-gate.outputs.images_first) }}";
 		expect(build).toMatch(/max-parallel: 6/u);
 		expect(build).toContain(
 			"HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.image_id }}",
@@ -123,14 +126,19 @@ describe("release-hobo publish and attest, one image per job", () => {
 			);
 		}
 		expect(publish).toContain(fromTrain);
-		expect(publish).toMatch(/max-parallel: 6/u);
+		expect(publishCli).toContain(
+			"image_id: ${{ fromJSON(needs.release-main-train-gate.outputs.images_after) }}",
+		);
+		for (const block of [publish, publishCli])
+			expect(block, "every image of the train publishes at once").not.toMatch(
+				/max-parallel/u,
+			);
 		expect(publish).toContain(
 			"HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.image_id }}",
 		);
 		expect(publish).toContain(
 			"HOBO_RELEASE_STAGING_ID: ${{ github.run_id }}-${{ github.job }}-${{ matrix.image_id }}-${{ github.run_attempt }}",
 		);
-		expect(attest).toMatch(/max-parallel: 6/u);
 		// 20 for the build and bounded push, plus the hobo CLI build that records
 		// the leg's image as release Freight.
 		expect(publish).toContain("timeout-minutes: 20");
@@ -140,12 +148,14 @@ describe("release-hobo publish and attest, one image per job", () => {
 		expect(publish).toContain(
 			"name: hobo-release-digest-${{ matrix.image_id }}",
 		);
-		expect(attest).toContain(fromTrain);
-		expect(attest).toContain(
-			"name: hobo-release-digest-${{ matrix.image_id }}",
-		);
-		expect(attest).toContain("digest artifact empty");
-		expect(attest).toContain("if: steps.digest.outputs.present == 'true'");
+		for (const block of [publish, publishCli]) {
+			expect(block).toContain("digest empty for");
+			expect(block).toContain("if: steps.digest.outputs.present == 'true'");
+			expect(
+				block.indexOf("uses: $/.github/actions/release-oci-attest"),
+			).toBeGreaterThan(block.indexOf("push-release-ghcr-images.mts --image"));
+		}
+		expect(workflow).not.toContain("\n  release-attest:\n");
 		expect(workflow).not.toContain("name: hobo-release-digests\n");
 	});
 
@@ -153,13 +163,13 @@ describe("release-hobo publish and attest, one image per job", () => {
 		const { readFileSync } = await import("node:fs");
 		const { join } = await import("node:path");
 		const { mainTrainReleasePhase } = await import(
-			"../../packages/providers/ci/gh-actions/src/admission-order.ts"
+			"../../packages/internal/providers/ci/gh-actions/src/admission-order.ts"
 		);
 		const { storageClassForJob } = await import(
-			"../../packages/providers/ci/gh-actions/src/isolated-worker/storage-job-classes.ts"
+			"../../packages/internal/providers/ci/gh-actions/src/isolated-worker/storage-job-classes.ts"
 		);
 		const { workflowJobTimeoutMinutes } = await import(
-			"../../packages/providers/ci/gh-actions/src/isolated-worker/workflow-job-timeout.ts"
+			"../../packages/internal/providers/ci/gh-actions/src/isolated-worker/workflow-job-timeout.ts"
 		);
 		const workflow = readFileSync(
 			join(
@@ -181,7 +191,7 @@ describe("release-hobo publish and attest, one image per job", () => {
 		);
 		expect(matrix).not.toContain("build-release-oci-image.mts hobo-sdk");
 		expect(matrix).not.toContain("build-release-oci-image.mts hobo-cli");
-		const cli = job("release-oci-build-cli", "release-oci-build-mcp");
+		const cli = job("release-oci-build-cli", "relay-release-publish");
 		expect(cli).toContain(
 			"name: Build all OCI images on tag (gate publish) (hobo-cli)",
 		);
@@ -195,7 +205,7 @@ describe("release-hobo publish and attest, one image per job", () => {
 			"build-release-oci-image.mts hobo-cli --keep-candidate",
 		);
 		expect(cli).not.toContain("build-release-oci-image.mts hobo-sdk");
-		const mcp = job("release-oci-build-mcp", "release-images");
+		const mcp = cli.slice(cli.indexOf("- name: Load hobo-cli candidate"));
 		for (const [name, block] of [
 			["base images", matrix],
 			["CLI", cli],
@@ -206,27 +216,34 @@ describe("release-hobo publish and attest, one image per job", () => {
 				`${name} builds on the runtime base, not the CI worker image`,
 			).not.toContain("scripts/ci/ensure-ci-worker-image.mts");
 		}
-		expect(mcp).toContain(
-			"name: Build all OCI images on tag (gate publish) (hobo-mcp)",
-		);
+		expect(workflow).not.toContain("\n  release-oci-build-mcp:\n");
 		expect(mcp).toContain(
 			"HOBO_RELEASE_CANDIDATE_SUFFIX: -${{ github.run_id }}-${{ github.run_attempt }}-hobo-mcp",
 		);
-		expect(mcp).toContain(
+		expect(mcp).not.toContain(
 			'load-release-oci-layout.mts hobo-sdk "${RUNNER_TEMP}/hobo-release-oci-layout-hobo-sdk"',
 		);
 		expect(mcp).toContain(
-			'load-release-oci-layout.mts hobo-cli "${RUNNER_TEMP}/hobo-release-oci-layout-hobo-cli"',
+			'load-release-oci-layout.mts hobo-cli "${RUNNER_TEMP}/hobo-release-oci-layout" --require-layout',
 		);
+		expect(cli.indexOf("release-oci-handoff.mts hobo-cli")).toBeLessThan(
+			cli.indexOf("load-release-oci-layout.mts hobo-cli"),
+		);
+		expect(cli).toContain("name: hobo-release-oci-layout-hobo-mcp");
 		expect(mcp).toContain(
-			"build-release-oci-image.mts hobo-mcp --keep-candidate",
+			"build-release-oci-image.mts hobo-mcp --keep-candidate --host-prepared",
+		);
+		expect(mcp).toContain("verify-release-oci-image.mts hobo-mcp");
+		expect(mcp.indexOf("load-release-oci-layout.mts hobo-cli")).toBeLessThan(
+			mcp.indexOf("build-release-oci-image.mts hobo-mcp"),
+		);
+		expect(mcp.indexOf("verify-release-oci-image.mts hobo-mcp")).toBeLessThan(
+			mcp.indexOf("release-oci-handoff.mts hobo-mcp"),
 		);
 		expect(mcp).not.toContain("build-release-oci-image.mts hobo-sdk");
-		expect(mcp).not.toContain("build-release-oci-image.mts hobo-cli");
 		expect(workflow).not.toContain("build-release-oci-image.mts hobo-sdk");
 		for (const name of [
 			"Build all OCI images on tag (gate publish) (hobo-cli)",
-			"Build all OCI images on tag (gate publish) (hobo-mcp)",
 		]) {
 			expect(mainTrainReleasePhase(name)).toBe(2);
 			expect(storageClassForJob(name)).toBe("runner_image");
@@ -241,7 +258,7 @@ describe("release-hobo publish and attest, one image per job", () => {
 	});
 });
 
-describe("release-images job", () => {
+describe("release train image selection", () => {
 	it("lists exactly the images releaseImageIdsForTrain ships for each train", async () => {
 		const { readFileSync } = await import("node:fs");
 		const { join } = await import("node:path");
@@ -258,19 +275,33 @@ describe("release-images job", () => {
 			"utf8",
 		);
 		const job = workflow.slice(
-			workflow.indexOf("\n  release-images:\n"),
-			workflow.indexOf("\n  release-publish:\n"),
+			workflow.indexOf("\n  release-main-train-gate:\n"),
+			workflow.indexOf("\n  relay-release-hobo-cli:\n"),
 		);
-		const listFor = (pattern: string) => {
+		const listsFor = (pattern: string) => {
 			const line = job
 				.split("\n")
 				.find((row) => row.trim().startsWith(`${pattern})`));
-			const json = /images='([^']+)'/u.exec(line ?? "")?.[1];
-			return JSON.parse(json ?? "null");
+			const list = (name: string): string[] =>
+				JSON.parse(
+					`[${new RegExp(`${name}='([^']*)'`, "u").exec(line ?? "")?.[1] ?? "null"}]`,
+				);
+			return { first: list("first"), after: list("after") };
 		};
-		expect(listFor("sdk-v*")).toEqual([...releaseImageIdsForTrain("sdk")]);
-		expect(listFor("cli-v*")).toEqual([...releaseImageIdsForTrain("cli")]);
-		expect(listFor("*")).toEqual([...releaseImageIdsForTrain("full")]);
+		for (const [pattern, train] of [
+			["sdk-v*", "sdk"],
+			["cli-v*", "cli"],
+			["*", "full"],
+		] as const) {
+			const { first, after } = listsFor(pattern);
+			expect([...first, ...after].sort(), pattern).toEqual(
+				[...releaseImageIdsForTrain(train)].sort(),
+			);
+			for (const image of after)
+				expect(["hobo-cli", "hobo-mcp"], pattern).toContain(image);
+			for (const image of first)
+				expect(["hobo-cli", "hobo-mcp"], pattern).not.toContain(image);
+		}
 	});
 });
 
@@ -715,8 +746,7 @@ describe("release image jobs on GitHub-hosted runners", () => {
 			);
 		for (const [id, next] of [
 			["release-oci-build-tag", "release-oci-build-cli"],
-			["release-oci-build-cli", "release-oci-build-mcp"],
-			["release-oci-build-mcp", "release-images"],
+			["release-oci-build-cli", "relay-release-publish"],
 			["release-service-images", "release-npm"],
 		] as const) {
 			const body = job(id, next);

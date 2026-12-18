@@ -19,7 +19,7 @@ Production package for [HOBO-586](https://linear.app/quickdeploy-ai/issue/HOBO-5
 
 `hobo-ci.yml` may skip a covered lane when the route job verified a signed local run of it
 (`scripts/ci/local-attest.mts`, "Signed local runs" in
-[`packages/ci/core/RUNNER-QUEUE.md`](../../packages/ci/core/RUNNER-QUEUE.md)). The contract holds that to two rules: the
+[`packages/internal/ci/core/RUNNER-QUEUE.md`](../../packages/internal/ci/core/RUNNER-QUEUE.md)). The contract holds that to two rules: the
 route job checks out `scripts/ci/verify-attestation.mts` (`workflow.pr-gate.attestation-unverified`),
 and the pr-gate reads the route job's own result before it accepts a skipped job
 (`workflow.pr-gate.attestation-route-result`).
@@ -28,9 +28,11 @@ and the pr-gate reads the route job's own result before it accepts a skipped job
 
 ```bash
 pnpm --filter @hobo/ci-guard test
-node --import tsx tools/ci-guard/bin/assert-ci-contract.ts
-node --import tsx tools/ci-guard/bin/run-example-fixture.ts \
+node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/assert-ci-contract.ts
+node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts \
   --fixture examples/hello-bindle --phase deploy-and-assert --run-id local-dev
 ```
 
 Sandbox cloud remains **simulate mode** — not proof of real provider deployment.
+
+The contract and pact parse tests read fields of parsed JSON as own properties only and set fields in mutated drafts by name, so an inherited member such as `constructor` never stands in for a missing field.

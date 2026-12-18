@@ -12,6 +12,8 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 
 import ts from "typescript";
+import { PINS_FILE, parsePins } from "../lib/pins.ts";
+import { readWorkspaceGlobs } from "../lib/workspace-packages.mts";
 
 const root = join(import.meta.dirname, "../..");
 const SUBMODULE = "external/ts-autocode";
@@ -224,7 +226,9 @@ function submodulePackages(): ReadonlyMap<string, PackageEntry> {
 			entries.set(key, join(base, item.name, entry));
 		}
 		const dependsOn = DEPENDENCY_FIELDS.flatMap((field) =>
-			Object.keys(manifest[field] ?? {}),
+			Object.keys(
+				(Object.hasOwn(manifest, field) ? manifest[field] : undefined) ?? {},
+			),
 		).filter((name) => SPECIFIER.test(name) && !name.includes("/"));
 		packages.set(manifest.name, {
 			directory: `${SUBMODULE}/packages/${item.name}`,
@@ -473,6 +477,23 @@ describe("the export table", () => {
 });
 
 describe("ts-autocode consumer surface", () => {
+	it("fetches exactly the ts-autocode workspaces pnpm installs", () => {
+		const pin = parsePins(readFileSync(join(root, PINS_FILE), "utf8")).git[
+			"ts-autocode"
+		];
+		assert.ok(pin?.sparse);
+		assert.equal(pin.path, SUBMODULE);
+		const prefix = `${pin.path}/`;
+		const members = readWorkspaceGlobs(root)
+			.filter((path) => path.startsWith(prefix))
+			.map((path) => path.slice(prefix.length));
+		assert.deepEqual([...pin.sparse].sort(), members.sort());
+		for (const member of members) {
+			const manifest = join(root, pin.path, member, "package.json");
+			assert.ok(existsSync(manifest), manifest);
+		}
+	});
+
 	it("the submodule is checked out at its pin", () => {
 		assert.ok(existsSync(join(root, SUBMODULE, "packages")), NOT_CHECKED_OUT);
 	});

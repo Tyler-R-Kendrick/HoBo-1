@@ -1,0 +1,125 @@
+{
+	"name": "@hobo-labs/sdk",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Define a Bindle, compose application primitives and connect framework adapters.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./adapters/hono": {
+			"types": "./dist/adapters/hono/index.d.ts",
+			"default": "./dist/adapters/hono/index.js"
+		},
+		"./adapters/react": {
+			"types": "./dist/adapters/react/index.d.ts",
+			"default": "./dist/adapters/react/index.js"
+		},
+		"./adapters/wasp": {
+			"types": "./dist/adapters/wasp/index.d.ts",
+			"default": "./dist/adapters/wasp/index.js"
+		},
+		"./adapters/convex": {
+			"types": "./dist/adapters/convex/index.d.ts",
+			"default": "./dist/adapters/convex/index.js"
+		},
+		"./ai": {
+			"types": "./dist/ai/index.d.ts",
+			"default": "./dist/ai/index.js"
+		},
+		"./ai/agents": {
+			"types": "./dist/ai/agents/index.d.ts",
+			"default": "./dist/ai/agents/index.js"
+		},
+		"./ai/codegen": {
+			"types": "./dist/ai/codegen/index.d.ts",
+			"default": "./dist/ai/codegen/index.js"
+		},
+		"./ai/evals": {
+			"types": "./dist/ai/evals/index.d.ts",
+			"default": "./dist/ai/evals/index.js"
+		},
+		"./ai/optimization": {
+			"types": "./dist/ai/optimization/index.d.ts",
+			"default": "./dist/ai/optimization/index.js"
+		},
+		"./connectors": {
+			"types": "./dist/connectors/index.d.ts",
+			"default": "./dist/connectors/index.js"
+		},
+		"./patterns": {
+			"types": "./dist/patterns/index.d.ts",
+			"default": "./dist/patterns/index.js"
+		},
+		"./trails": {
+			"types": "./dist/trails/index.d.ts",
+			"default": "./dist/trails/index.js"
+		},
+		"./testing": {
+			"types": "./dist/testing/index.d.ts",
+			"default": "./dist/testing/index.js"
+		},
+		"./wiring": {
+			"types": "./dist/wiring/index.d.ts",
+			"default": "./dist/wiring/index.js"
+		},
+		"./topology": {
+			"types": "./dist/topology/index.d.ts",
+			"default": "./dist/topology/index.js"
+		},
+		"./runtime": {
+			"types": "./dist/runtime/index.d.ts",
+			"default": "./dist/runtime/index.js"
+		},
+		"./primitives/camps": {
+			"types": "./dist/primitives/camps/index.d.ts",
+			"default": "./dist/primitives/camps/index.js"
+		},
+		"./primitives/yards": {
+			"types": "./dist/primitives/yards/index.d.ts",
+			"default": "./dist/primitives/yards/index.js"
+		},
+		"./primitives/junctions": {
+			"types": "./dist/primitives/junctions/index.d.ts",
+			"default": "./dist/primitives/junctions/index.js"
+		},
+		"./primitives": {
+			"types": "./dist/primitives/index.d.ts",
+			"default": "./dist/primitives/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts test/"
+	},
+	"dependencies": {
+		"@hobo/agents-acp": "workspace:*",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/bindles-convex": "workspace:*",
+		"@hobo/bindles-hono": "workspace:*",
+		"@hobo/bindles-react": "workspace:*",
+		"@hobo/bindles-wasp": "workspace:*",
+		"@hobo/camps": "workspace:*",
+		"@hobo/codegen": "workspace:*",
+		"@hobo/junctions": "workspace:*",
+		"@hobo/patterns": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@hobo/testing-core": "workspace:*",
+		"@hobo/trails": "workspace:*",
+		"@hobo/training-core": "workspace:*",
+		"@hobo/training-evals": "workspace:*",
+		"@hobo/training-pipeline": "workspace:*",
+		"@hobo/yards": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	}
+}

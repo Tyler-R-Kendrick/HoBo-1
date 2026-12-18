@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -18,11 +18,12 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadReleaseOciManifest } from "../lib/release-oci-contract.mts";
 import { listPackageDirs } from "../lib/workspace-packages.mts";
+import { makePluginReadable } from "../release/bundle-workspace-app.mts";
+import { distributions } from "../release/distributions.mts";
 import {
 	COMPILE_CACHE_DIR,
 	compileCacheEnv,
 	compileCacheForUser,
-	deployedWorkspacePackageDirs,
 	dropPackageFiles,
 	moveExtractedPackageDir,
 	RELEASE_IMAGE_UID,
@@ -123,6 +124,17 @@ describe("release OCI app staging", () => {
 		});
 	});
 
+	it("bundles every wrapper entrypoint", () => {
+		for (const [imageId, spec] of Object.entries(RELEASE_OCI_STAGE_SPECS)) {
+			if (!("bundle" in spec) || !spec.bundle || !("wrappers" in spec))
+				continue;
+			for (const wrapper of spec.wrappers ?? [])
+				expect(spec.bundle.entries, `${imageId} ${wrapper.name}`).toContain(
+					wrapper.entrypoint,
+				);
+		}
+	});
+
 	it.each([
 		["hobo-codegen", ["dist/cli.js"], ["@bufbuild/protoc-gen-es"]],
 		["hobo-ci-serve", ["dist/main.js"], undefined],
@@ -186,7 +198,7 @@ describe("release OCI app staging", () => {
 		expect(
 			releaseOciPluginArgs(
 				"/repo",
-				"packages/runtime/wasm",
+				"packages/internal/runtime/wasm",
 				"/stage/plugins/wasm-toolchain",
 				["@bytecodealliance/jco"],
 			),
@@ -195,11 +207,42 @@ describe("release OCI app staging", () => {
 			"--no-warnings",
 			"/repo/scripts/release/bundle-workspace-app.mts",
 			"--plugin",
-			"packages/runtime/wasm",
+			"packages/internal/runtime/wasm",
 			"/stage/plugins/wasm-toolchain",
 			"@bytecodealliance/jco",
 		]);
 	});
+
+	it.skipIf(process.platform === "win32")(
+		"preserves executable plugin files and makes private staging readable by the image user",
+		() => {
+			const scratch = mkdtempSync(join(tmpdir(), "hobo-plugin-readability-"));
+			try {
+				const plugin = join(scratch, "plugin");
+				const data = join(plugin, "package.json");
+				const binary = join(plugin, "runner");
+				const external = join(scratch, "external");
+				mkdirSync(plugin, { mode: 0o700 });
+				for (const [path, mode] of [
+					[data, 0o600],
+					[binary, 0o700],
+					[external, 0o600],
+				] as const) {
+					writeFileSync(path, "");
+					chmodSync(path, mode);
+				}
+				symlinkSync(external, join(plugin, "link"));
+				makePluginReadable(plugin);
+				expect(
+					[plugin, data, binary, external].map(
+						(path) => statSync(path).mode & 0o777,
+					),
+				).toEqual([0o755, 0o644, 0o755, 0o600]);
+			} finally {
+				rmSync(scratch, { recursive: true, force: true });
+			}
+		},
+	);
 
 	it("hands the bundler the SDK overlay when the image has one", () => {
 		expect(
@@ -290,6 +333,13 @@ describe("release OCI app staging", () => {
 		const storeDir = releasePnpmStore(root);
 		const target = mkdtempSync(join(tmpdir(), "hobo-release-store-"));
 		try {
+			const { packageManager } = JSON.parse(
+				readFileSync(join(root, "package.json"), "utf8"),
+			);
+			writeFileSync(
+				join(target, "package.json"),
+				JSON.stringify({ packageManager }),
+			);
 			const result = spawnSync("pnpm", ["store", "path", "--silent"], {
 				cwd: target,
 				encoding: "utf8",
@@ -428,6 +478,53 @@ describe("release OCI app staging", () => {
 			).toThrow(/site build output missing: .*site\/dist/);
 		} finally {
 			rmSync(fixtureRoot, { recursive: true, force: true });
+		}
+	});
+
+	it("delegates one SDK prerequisites build and forwards explicit build reuse", () => {
+		const fixture = mkdtempSync(join(tmpdir(), "hobo-release-sdk-stage-"));
+		try {
+			const checkout = join(fixture, "checkout");
+			const release = join(checkout, "scripts/release");
+			mkdirSync(release, { recursive: true });
+			writeFileSync(
+				join(release, "stage-sdk-artifacts.mts"),
+				`import { writeFileSync } from "node:fs";
+writeFileSync(process.argv[2] + ".args", JSON.stringify(process.argv.slice(3)));`,
+			);
+			const bin = join(fixture, "bin");
+			mkdirSync(bin);
+			writeFileSync(join(bin, "pnpm"), "#!/bin/sh\nexit 7\n", { mode: 0o755 });
+			const stagingModule = new URL(
+				"../release/stage-release-oci-app.mts",
+				import.meta.url,
+			).href;
+			for (const skipBuild of [false, true]) {
+				const output = join(fixture, String(skipBuild));
+				const result = spawnSync(
+					process.execPath,
+					[
+						"--no-warnings",
+						"--input-type=module",
+						"-e",
+						`import { stageReleaseOciApp } from ${JSON.stringify(stagingModule)};
+stageReleaseOciApp("hobo-sdk", process.argv[1], { root: process.argv[2], skipBuild: process.argv[3] === "true" });`,
+						output,
+						checkout,
+						String(skipBuild),
+					],
+					{
+						encoding: "utf8",
+						env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+					},
+				);
+				expect(result.status, result.stderr).toBe(0);
+				expect(
+					JSON.parse(readFileSync(join(output, "artifacts.args"), "utf8")),
+				).toEqual(skipBuild ? ["--skip-build"] : []);
+			}
+		} finally {
+			rmSync(fixture, { recursive: true, force: true });
 		}
 	});
 
@@ -640,7 +737,7 @@ describe("release OCI app staging", () => {
 			existsSync(
 				join(
 					root,
-					"packages/core/patterns/patterns/starter/cli/api/project/app.test.ts.tpl",
+					"packages/internal/core/patterns/patterns/starter/cli/api/project/app.test.ts.tpl",
 				),
 			),
 		).toBe(true);
@@ -660,63 +757,17 @@ describe("release OCI app staging", () => {
 	});
 
 	it("builds every allowlisted SDK package", () => {
-		expect(SDK_PACKAGES).toEqual([
-			"@hobo/core",
-			"@hobo/policy",
-			"@hobo/manifest-bindings",
-			"@hobo/secrets-locators",
-			"@hobo/bindles",
-			"@hobo/contracts",
-			"@hobo/testing-contract-harness",
-			"@hobo/runtime-wit",
-			"@hobo/economics-pricing",
-			"@hobo/fleet-core",
-			"@hobo/fleet-network",
-			"@hobo/aws-sigv4",
-			"@hobo/economics-backend-routing",
-			"@hobo/data-core",
-			"@hobo/data-sqlite",
-			"@hobo/policy-cedar",
-			"@hobo/policy-opa",
-			"@hobo/stations",
-			"@hobo/economics-broker",
-			"@hobo/economics-dispatcher",
-			"@hobo/data-eventstore-sqlite",
-			"@hobo/runtime-core",
-			"@hobo/runtime-local",
-			"@hobo/runtime-rivet",
-			"@hobo/ci-core",
-			"@hobo/iac-alchemy",
-			"@hobo/iac-alchemy-rivet",
-			"@hobo/cloud-catalog",
-			"@hobo/manifest-capability",
-			"@hobo/manifest-request",
-			"@hobo/manifest-profiles",
-			"@hobo/redaction",
-			"@hobo/claims",
-			"@hobo/data-cqrs",
-			"@hobo/data-events",
-			"@hobo/identity-core",
-			"@hobo/identity-auth-adapter-contract",
-			"@hobo/identity-better-auth-contract",
-			"@hobo/secrets-camp",
-			"@hobo/manifest-declaration",
-			"@hobo/manifest-plan",
-			"@hobo/control-plane",
-			"@hobo/registry",
-			"@hobo/ci-runner-catalog",
-			"@hobo/fleet-connectivity",
-			"@hobo/manifest-trust",
-			"@hobo/cd-core",
-			"@hobo/cd-npm-signer",
-			"@hobo/cd-package-registries",
-			"@hobo/cd-release",
-			"@hobo/cd-s3",
-			"@hobo/cd-source-adapters",
-			"@hobo/runtime-componentize",
-			"@hobo/patterns",
-			"@hobo/commands",
-		]);
+		const roots = new Set(
+			distributions.flatMap((d) =>
+				Object.values(d.entries).map((spec) =>
+					spec.split("/").slice(0, 2).join("/"),
+				),
+			),
+		);
+		for (const name of ["core", "sdk", "engine", "platform-sdk"])
+			roots.add("@hobo-labs/" + name);
+		expect(new Set(SDK_PACKAGES)).toEqual(roots);
+		expect(SDK_PACKAGES.length).toBe(roots.size);
 	});
 
 	it("uses an overlay temp dir under the deploy app (same device as node_modules)", () => {
@@ -726,36 +777,6 @@ describe("release OCI app staging", () => {
 			const extractRoot = sdkOverlayExtractRoot(appDir);
 			expect(extractRoot.startsWith(appDir)).toBe(true);
 			expect(extractRoot).toContain(".sdk-overlay-");
-		} finally {
-			rmSync(appDir, { recursive: true, force: true });
-		}
-	});
-
-	it("finds every pnpm-deployed copy of a workspace package, direct copy first", () => {
-		const appDir = realpathSync(mkdtempSync(join(tmpdir(), "hobo-deployed-")));
-		try {
-			const store = join(appDir, "node_modules", ".pnpm");
-			const copy = (entry: string, name: string) => {
-				const dir = join(store, entry, "node_modules", ...name.split("/"));
-				mkdirSync(dir, { recursive: true });
-				return dir;
-			};
-			const peerVariant = copy(
-				"@hobo+identity-core@file+a_peer",
-				"@hobo/identity-core",
-			);
-			const direct = copy("@hobo+identity-core@file+b", "@hobo/identity-core");
-			copy("@hobo+identity-extra@file+c", "@hobo/identity-extra");
-			mkdirSync(join(appDir, "node_modules", "@hobo"), { recursive: true });
-			symlinkSync(
-				relative(join(appDir, "node_modules", "@hobo"), direct),
-				join(appDir, "node_modules", "@hobo", "identity-core"),
-				"dir",
-			);
-			expect(
-				deployedWorkspacePackageDirs(appDir, "@hobo/identity-core"),
-			).toEqual([direct, peerVariant]);
-			expect(deployedWorkspacePackageDirs(appDir, "@hobo/absent")).toEqual([]);
 		} finally {
 			rmSync(appDir, { recursive: true, force: true });
 		}
@@ -809,9 +830,14 @@ describe("bundled app compile cache", () => {
 	});
 
 	it("is enabled in every image that ships a bundled app", () => {
+		expect(
+			readFileSync(
+				join(root, "deploy", "release", "images", "hobo-mcp", "Dockerfile"),
+				"utf8",
+			),
+		).toMatch(/^FROM \$\{HOBO_CLI_CANDIDATE\}$/m);
 		for (const image of [
 			"hobo-cli",
-			"hobo-mcp",
 			"hobo-codegen",
 			"hobo-ci-serve",
 			"hobo-fleet-authority",

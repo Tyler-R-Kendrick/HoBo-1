@@ -88,7 +88,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -233,7 +233,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -378,7 +378,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -523,7 +523,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -668,7 +668,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -813,7 +813,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -958,7 +958,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -1103,7 +1103,7 @@
 				{
 					"name": "Verify deps layer sibling links",
 					"if": "matrix.bucket.install && steps.deps-layer.outputs.match == 'true'",
-					"run": "node --import tsx scripts/dev/ensure-ts-autocode-links.mts",
+					"run": "node scripts/dev/ensure-ts-autocode-links.mts",
 					"local": "run"
 				},
 				{
@@ -1159,160 +1159,6 @@
 					"reason": "exports CI timing spans; it checks nothing"
 				}
 			]
-		},
-		{
-			"id": "release-contract",
-			"workflow": ".github/workflows/release-hobo.yml",
-			"uncoveredWhen": {
-				"step": "affected",
-				"output": "image_ids",
-				"reason": "a release image is affected, and building it needs the CI image pipeline"
-			},
-			"workflowEnv": {
-				"RELEASE_SPARSE_PATHS": ".github\nscripts\ntest/setup\npackages\napps\ntools\ndeploy\nexternal\nmedia\nexamples\ntools/pins\n.mise/locks\nmise.toml\nmise.lock\npackage.json\npnpm-lock.yaml\npnpm-workspace.yaml\nturbo.json\ntsconfig.base.json\n",
-				"HOBO_RELEASE_TURBO_BASE": "origin/main",
-				"RELEASE_PAGES_SPARSE_PATHS": ".github\nscripts\npackages\napps\ntools\ndocs\ndeploy\nexternal\nexamples\nmedia\ntools/pins\n.mise/locks\nmise.toml\nmise.lock\npackage.json\npnpm-lock.yaml\npnpm-workspace.yaml\nturbo.json\ntsconfig.base.json\n",
-				"RELEASE_PAGES_MATERIALIZE_PATHS": "examples/browser-runtime/wit\n"
-			},
-			"env": {},
-			"outputs": {},
-			"steps": [
-				{
-					"name": "Bootstrap repo-local composite actions",
-					"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"uses": "$/.github/actions/hobo-checkout",
-					"local": "skip",
-					"reason": "the run happens in the developer's own checkout of the tested tree"
-				},
-				{
-					"uses": "$/.github/actions/ci-runner-preflight",
-					"local": "skip",
-					"reason": "the local runner sets the job memory limits itself and uses the toolchain mise already provides"
-				},
-				{
-					"name": "Fetch pinned ts-autocode",
-					"run": "pnpm run pins:fetch ts-autocode",
-					"local": "run"
-				},
-				{
-					"uses": "$/.github/actions/pnpm-store",
-					"local": "skip",
-					"reason": "restores a CI package store; a local run uses the developer's own store"
-				},
-				{
-					"name": "Link deps layer or install",
-					"run": "set -euo pipefail\nif node --experimental-strip-types scripts/ci/deps-layer.mts link \\\n  && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then\n  echo \"reusing the runner's deps layer; skip pnpm install\"\nelse\n  pnpm install --frozen-lockfile --config.confirmModulesPurge=false\nfi\n",
-					"local": "run"
-				},
-				{
-					"name": "Shell syntax (changed scripts)",
-					"if": "github.event_name != 'push'",
-					"run": "pnpm run lint:shell:changed -- --base=HEAD^1",
-					"local": "run"
-				},
-				{
-					"name": "Build release-contract script dependencies",
-					"run": "pnpm exec turbo run build --filter=@hobo/redaction --filter=@hobo/cd-release --filter=@hobo/economics-broker --output-logs=new-only --concurrency=${{ env.HOBO_TURBO_CONCURRENCY }}",
-					"local": "run"
-				},
-				{
-					"name": "npm scope map + OCI manifest contract",
-					"id": "release_contract_tests",
-					"run": "node --no-warnings scripts/ci/run-job-command-report.mts --label release-contract-vitest -- pnpm exec vitest run scripts/test/release-contract-vitest-scope.test.ts scripts/test/release-git-tag.test.ts scripts/test/release-oci-affected.test.ts scripts/test/release-oci-attest-contract.test.ts scripts/test/release-oci-image-contract.test.ts scripts/test/release-pages-stale.test.ts scripts/test/release-relevant-push.test.ts scripts/test/release-sparse-cone.test.ts scripts/test/release-version.test.ts scripts/test/stage-release-oci-app.test.ts scripts/test/stage-sdk-artifacts.test.ts scripts/test/bundle-cli-preflight.test.ts scripts/test/run-cli-sdk-bundle.test.ts scripts/test/build-release-site-prebuild.test.ts scripts/test/build-release-browser-wit-on-runner.test.ts scripts/test/nbgv-release-version.test.ts scripts/test/release-freight.test.ts scripts/test/release-freight-cli.test.ts scripts/test/deploy-site.test.ts",
-					"local": "run"
-				},
-				{
-					"name": "CLI declaration and SDK verification contracts",
-					"run": "node --no-warnings --experimental-strip-types --test scripts/test/bundle-cli-declarations.test.ts scripts/test/verify-cli-sdk-artifacts.test.ts",
-					"local": "run"
-				},
-				{
-					"name": "Upload release contract vitest log",
-					"if": "failure() && steps.release_contract_tests.outcome == 'failure'",
-					"uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-					"local": "skip",
-					"reason": "uploads a log from a failed CI step; a local run keeps its logs on disk"
-				},
-				{
-					"name": "Turbo cache",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				},
-				{
-					"name": "npm pack dry-run (allowlist staging)",
-					"run": "set -euo pipefail\nmkdir -p /tmp/hobo-release-staging\nnode --no-warnings scripts/release/npm-publish-scope.mts packages/core/kernel/package.json /tmp/hobo-release-staging/package.json\ngrep -q '@hobo-labs/core' /tmp/hobo-release-staging/package.json\n",
-					"local": "run"
-				},
-				{
-					"name": "Detect affected images",
-					"id": "affected",
-					"if": "github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch'",
-					"run": "set -euo pipefail\n# Editing this workflow edits how every image is built, so it builds them all.\nif [ \"${{ github.event_name }}\" = \"workflow_dispatch\" ] \\\n  || ! git diff --quiet HEAD^1 HEAD -- .github/workflows/release-hobo.yml; then\n  images=\"$(node --no-warnings scripts/release/release-oci-affected.mts --all)\"\nelse\n  images=\"$(node --no-warnings scripts/release/release-oci-affected.mts --explain)\"\nfi\necho \"affected: ${images}\"\necho \"image_ids=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).join(\" \"))' \"$images\")\" >> \"$GITHUB_OUTPUT\"\n",
-					"env": {
-						"HOBO_CHECK_BASE": "HEAD^1"
-					},
-					"local": "run"
-				},
-				{
-					"name": "Ensure worker toolchain image",
-					"if": "steps.affected.outputs.image_ids != ''",
-					"run": "node --no-warnings scripts/ci/ensure-ci-worker-image.mts",
-					"env": {
-						"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}"
-					},
-					"local": "skip",
-					"reason": "runs only when a release image is affected, and then a local run does not cover this job"
-				},
-				{
-					"name": "Build affected images + live OCI config contract",
-					"if": "steps.affected.outputs.image_ids != ''",
-					"run": "set -uo pipefail\nbuild() { node --no-warnings scripts/release/build-release-oci-image.mts \"$@\"; }\nbuild_one() {\n  local id=\"$1\"\n  echo \"::group::${id}\"\n  local ok=1\n  if [ \"$id\" = \"hobo-cli\" ] || [ \"$id\" = \"hobo-mcp\" ]; then\n    # Prerequisite base image: allow staging it even when only the\n    # dependent image is affected (stage guard checks this list).\n    HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS=\"${HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS} hobo-sdk\" \\\n      build hobo-sdk --keep-candidate || ok=0\n  fi\n  if [ \"$id\" = \"hobo-mcp\" ] && ! docker image inspect hobo-cli:candidate >/dev/null 2>&1; then\n    HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS=\"${HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS} hobo-cli\" \\\n      build hobo-cli --keep-candidate || ok=0\n  fi\n  if [ \"$ok\" = 1 ]; then build \"$id\" --keep-candidate || ok=0; fi\n  if [ \"$ok\" = 1 ]; then\n    HOBO_RELEASE_OCI_CONTRACT=live HOBO_RELEASE_OCI_IMAGE_ID=\"$id\" \\\n      pnpm exec vitest run scripts/test/release-oci-image-contract.test.ts || ok=0\n  fi\n  if [ \"$id\" != \"hobo-cli\" ] || [[ \" $IMAGE_IDS \" != *\" hobo-mcp \"* ]]; then\n    build \"$id\" --cleanup-only\n  fi\n  echo \"::endgroup::\"\n  if [ \"$ok\" = 0 ]; then\n    echo \"::error::release image ${id} failed\"\n    return 1\n  fi\n}\nfailed=()\nfor id in $IMAGE_IDS; do\n  if [ \"$id\" = \"hobo-mcp\" ] || [ \"$id\" = \"hobo-cli\" ]; then continue; fi\n  if ! build_one \"$id\"; then failed+=(\"$id\"); fi\ndone\nif [[ \" $IMAGE_IDS \" == *\" hobo-cli \"* ]]; then\n  if ! build_one hobo-cli; then failed+=(\"hobo-cli\"); fi\nfi\nif [[ \" $IMAGE_IDS \" == *\" hobo-mcp \"* ]]; then\n  if ! build_one hobo-mcp; then failed+=(\"hobo-mcp\"); fi\nfi\nif [ \"${#failed[@]}\" -gt 0 ]; then\n  echo \"failed images: ${failed[*]}\"\n  exit 1\nfi\n",
-					"env": {
-						"RUNNER_ENVIRONMENT": "${{ runner.environment }}",
-						"IMAGE_IDS": "${{ steps.affected.outputs.image_ids }}",
-						"HOBO_RELEASE_OCI_AFFECTED_IMAGE_IDS": "${{ steps.affected.outputs.image_ids }}",
-						"HOBO_RELEASE_TURBO_BASE": "HEAD^1",
-						"HOBO_RELEASE_VERSION": "pr-${{ github.event.pull_request.number || 'manual' }}",
-						"HOBO_RELEASE_REVISION": "${{ github.sha }}",
-						"HOBO_CI_WORKER_IMAGE": "hobo-ci-worker:local",
-						"HOBO_TURBO_CONCURRENCY": "1"
-					},
-					"local": "skip",
-					"reason": "runs only when a release image is affected, and then a local run does not cover this job"
-				},
-				{
-					"name": "Clean up OCI build artifacts",
-					"if": "always() && steps.affected.outputs.image_ids != ''",
-					"run": "for id in $IMAGE_IDS hobo-cli; do\n  node --no-warnings scripts/release/build-release-oci-image.mts \"$id\" --cleanup-only || true\ndone\n",
-					"env": {
-						"IMAGE_IDS": "${{ steps.affected.outputs.image_ids }}"
-					},
-					"local": "skip",
-					"reason": "runs only when a release image is affected, and then a local run does not cover this job"
-				},
-				{
-					"name": "Prune Turbo cache",
-					"id": "turbo-prune",
-					"if": "always() && env.TURBO_TOKEN == ''",
-					"run": "node --experimental-strip-types --no-warnings scripts/ci/turbo-cache-prune.mts",
-					"continueOnError": true,
-					"local": "skip",
-					"reason": "prunes the CI runner's shared Turbo cache; a developer's cache is not CI's to prune"
-				},
-				{
-					"name": "Save Turbo cache",
-					"if": "always() && steps.turbo-prune.outputs.save != 'false'",
-					"uses": "$/.github/actions/turbo-cache",
-					"local": "skip",
-					"reason": "restores or saves a CI cache; a local run uses the developer's own Turbo cache"
-				}
-			],
-			"if": "!cancelled() && (needs.route.result == 'success' || needs.route.result == 'failure') && !( needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '\"release-contract\"'))"
 		}
 	]
 }

@@ -9,10 +9,18 @@ inputs:
     description: lane or release
     required: false
     default: lane
+  release-workspace:
+    description: On a release layer miss, install the root tools and this workspace with its dependencies
+    required: false
+    default: ""
   pnpm-store:
     description: Restore the shared pnpm store first
     required: false
     default: "true"
+  cold-self-hosted-cache:
+    description: Try the compact main seed then the full store on a cold lane worker
+    required: false
+    default: "false"
   expected-key:
     description: Deps key the layer must match; empty derives it from the checkout
     required: false
@@ -28,21 +36,27 @@ outputs:
 runs:
   using: composite
   steps:
-    - if: inputs.pnpm-store == 'true'
+    - if: inputs.pnpm-store == 'true' && inputs.mode == 'release'
       uses: $/.github/actions/pnpm-store
     - name: Link deps layer or install
       if: inputs.mode == 'release'
       shell: bash
+      env:
+        RELEASE_WORKSPACE: ${{ inputs.release-workspace }}
       run: |
         set -euo pipefail
         if node --experimental-strip-types scripts/ci/deps-layer.mts link \
           && node --experimental-strip-types scripts/ci/deps-layer.mts check --require; then
           echo "reusing the runner's deps layer; skip pnpm install"
+        elif [[ -n "$RELEASE_WORKSPACE" ]]; then
+          pnpm --filter . --filter "${RELEASE_WORKSPACE}..." install --frozen-lockfile --config.confirmModulesPurge=false
         else
           pnpm install --frozen-lockfile --config.confirmModulesPurge=false
         fi
     - name: Link deps layer
       if: inputs.mode == 'lane'
+      env:
+        HOBO_CI_DEPS_EXPECTED_KEY: ${{ inputs.expected-key }}
       shell: bash
       run: node --experimental-strip-types scripts/ci/deps-layer.mts link
     - name: Check deps layer match
@@ -55,7 +69,12 @@ runs:
     - name: Verify deps layer sibling links
       if: inputs.mode == 'lane' && steps.deps-layer.outputs.match == 'true'
       shell: bash
-      run: node --import tsx scripts/dev/ensure-ts-autocode-links.mts
+      run: node scripts/dev/ensure-ts-autocode-links.mts
+    - if: inputs.pnpm-store == 'true' && inputs.mode == 'lane' && (steps.deps-layer.outputs.match != 'true' || inputs.force-install == 'true')
+      uses: $/.github/actions/pnpm-store
+      with:
+        cold-self-hosted-cache: ${{ inputs.cold-self-hosted-cache }}
+        compact: ${{ inputs.cold-self-hosted-cache == 'true' || env.HOBO_CI_SCOPE_INSTALL == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     - name: Install dependencies
       if: inputs.mode == 'lane' && (steps.deps-layer.outputs.match != 'true' || inputs.force-install == 'true')
       shell: bash

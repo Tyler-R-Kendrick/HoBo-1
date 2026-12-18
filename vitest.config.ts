@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { capVitestWorkers } from "./scripts/ci/vitest-max-workers.mts";
+import { vitestWorkerLimit } from "./scripts/ci/vitest-max-workers.mts";
+
+const skipWasmtimeWarmup =
+  process.env.HOBO_WASMTIME_BIN ||
+  process.env.HOBO_TEST_WASMTIME_WARMUP === "0";
 
 export default defineConfig({
   test: {
@@ -12,7 +16,7 @@ export default defineConfig({
     // default. A package with no config of its own runs under this one, so this
     // is how it honours the cap. CI never exports VITEST_MAX_WORKERS: Vitest
     // lets that override every config, single-worker pins included.
-    maxWorkers: capVitestWorkers(undefined),
+    ...vitestWorkerLimit(undefined),
     // Warm the shared wasmtime toolchain cache once per run so wasm tests on
     // throwaway HOBO_HOME dirs don't each re-download under parallel load.
     // Absolute: vitest resolves globalSetup against the project root (cwd),
@@ -20,18 +24,29 @@ export default defineConfig({
     globalSetup: [
       // One root of throwaway HOBO_HOMEs for the run, removed when it ends
       // (test/setup/hobo-test-homes.ts; see the setup file below).
-      fileURLToPath(new URL("./test/setup/hobo-test-homes.ts", import.meta.url)),
       fileURLToPath(
-        new URL(
-          "./packages/runtime/wasm/test/wasmtime-global-setup.ts",
-          import.meta.url,
-        ),
+        new URL("./test/setup/hobo-test-homes.ts", import.meta.url),
       ),
+      ...(skipWasmtimeWarmup
+        ? []
+        : [
+            fileURLToPath(
+              new URL(
+                "./packages/internal/runtime/wasm/test/wasmtime-global-setup.ts",
+                import.meta.url,
+              ),
+            ),
+          ]),
     ],
     // Every test file gets a throwaway HOBO_HOME, so a test that omits an
     // explicit one cannot write into the developer's real ~/.hobo.
     setupFiles: [
-    	fileURLToPath(new URL("./test/setup/isolate-hobo-home.ts", import.meta.url)),
+      fileURLToPath(
+        new URL("./test/setup/isolate-hobo-home.ts", import.meta.url),
+      ),
+      fileURLToPath(
+        new URL("./test/setup/install-sqlite-provider.ts", import.meta.url),
+      ),
     ],
     // What a bare root run must not collect.
     //
@@ -54,6 +69,7 @@ export default defineConfig({
     // this config backs `test:file`/`test:name`, which target one file or one test.
     exclude: [
       "**/node_modules/**",
+      "**/.stryker-tmp/**",
       "external/**",
       "**/dist/**",
       ".claude/worktrees/**",
@@ -64,7 +80,9 @@ export default defineConfig({
     // inlines it: Vite transforms the whole compiler per worker and warns that
     // the typescript.js.map it names is not shipped.
     server: {
-      deps: { external: [/\/node_modules\/(?:.*\/)?typescript\/lib\/typescript\.js$/] },
+      deps: {
+        external: [/\/node_modules\/(?:.*\/)?typescript\/lib\/typescript\.js$/],
+      },
     },
     testTimeout: Number(process.env.HOBO_TEST_TIMEOUT ?? 10_000),
     hookTimeout: Number(process.env.HOBO_TEST_TIMEOUT ?? 10_000),

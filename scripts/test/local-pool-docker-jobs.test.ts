@@ -15,8 +15,6 @@ const SHELL_SCRIPT =
 	/(?:^|[\s"'])((?:scripts|packages|\.github)\/[\w./-]+\.sh)\b/gmu;
 
 const DOCKER_OPTIONAL = {
-	"hobo-ci.yml#main-gate-plan":
-		"its Docker steps run only when HOBO_CI_PNPM_STORE_MOUNTED=1, which only the isolated-worker daemon sets",
 	"lanes#dev-cold-loop-gate":
 		"without the worker image it isolates the network with sudo unshare --net instead of docker run",
 } satisfies Readonly<Record<string, string>>;
@@ -181,29 +179,13 @@ describe("local pool and Docker-dependent jobs", () => {
 		);
 	});
 
-	it("asks the lane bucket's relay for a GitHub-hosted image whenever a bucket holds a Docker lane", () => {
+	it("lets RelayRunner route every bucket using dashboard defaults", () => {
 		assert.equal(relayOf(laneJob), "relay-lane");
 		const relay = workflowJobs.find(
 			(job) => job.workflow === LANE_BUCKET_FILE && job.id === "relay-lane",
 		);
-		assert.match(
-			relay?.body ?? "",
-			/^ {6}github: \$\{\{ inputs\.relay-github \}\}$/mu,
-		);
-		const callers = workflowJobs.filter((job) =>
-			job.body.includes(`uses: ./.github/workflows/${LANE_BUCKET_FILE}`),
-		);
-		assert.deepEqual(
-			callers.map((job) => job.id),
-			["lanes", "lanes-privileged"],
-		);
-		for (const caller of callers)
-			assert.match(
-				caller.body,
-				/^ {6}relay-github: \$\{\{ .*\.relay\.github \|\| '' \}\}$/mu,
-			);
-		assert.deepEqual(relayRequest(true), { github: "ubuntu-latest" });
-		assert.deepEqual(relayRequest(false), { os: "linux" });
+		assert.ok(relay);
+		assert.doesNotMatch(relay.body, /^ {4}with:/mu);
 	});
 
 	it("names a reason only for jobs that really reach Docker", () => {
@@ -224,7 +206,7 @@ describe("local pool and Docker-dependent jobs", () => {
 		}
 	});
 
-	it("runs every Docker-dependent job, and every fixed-label job that attests or holds an OIDC token, on a GitHub-hosted relay runner, never the Docker-less local pool", () => {
+	it("routes Docker-dependent jobs through dashboard defaults or a GitHub-hosted relay", () => {
 		const guarded = allJobs.filter(
 			(job) =>
 				!/^ {4}uses: /mu.test(job.body) &&
@@ -245,11 +227,10 @@ describe("local pool and Docker-dependent jobs", () => {
 			assert.ok(ids.includes(expected), `${expected} not detected`);
 		for (const expected of [
 			"release-hobo.yml#release-publish",
-			"release-hobo.yml#release-attest",
+			"release-hobo.yml#release-publish-cli",
 			"release-hobo.yml#release-service-images",
 			"release-hobo.yml#release-tag",
 			"release-hobo.yml#release-npm",
-			"release-pricing.yml#pricing-release-publish",
 			"hosting-evidence.yml#observe",
 		])
 			assert.ok(minting.includes(expected), `${expected} not detected`);
@@ -261,12 +242,22 @@ describe("local pool and Docker-dependent jobs", () => {
 						return boxLabels.has(job.relayImage);
 					const relay = relayOf(job);
 					if (relay === undefined) return true;
-					const image = hostedRelayImage(
-						allJobs.find(
-							(candidate) =>
-								candidate.workflow === job.workflow && candidate.id === relay,
-						),
+					const request = allJobs.find(
+						(candidate) =>
+							candidate.workflow === job.workflow && candidate.id === relay,
 					);
+					if (
+						request === undefined ||
+						!/^ {4}uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@[0-9a-f]{40}(?: #[^\n]*)?$/mu.test(
+							request.body,
+						)
+					)
+						return true;
+					if (!/^ {4}with:/mu.test(request.body)) return false;
+					if (/^ {6}os: linux$/mu.test(request.body)) return false;
+					const image = hostedRelayImage(request);
+					if (image === undefined && /^ {6}os: linux$/mu.test(request.body))
+						return false;
 					return image === undefined || boxLabels.has(image);
 				})
 				.map((job) => `${job.workflow}#${job.id}: ${job.runsOn}`),

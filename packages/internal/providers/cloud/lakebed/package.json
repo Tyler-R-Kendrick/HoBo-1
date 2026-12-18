@@ -1,0 +1,34 @@
+{
+	"name": "@hobo/cloud-lakebed",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		"./traffic-routing": {
+			"types": "./dist/traffic-routing.d.ts",
+			"default": "./dist/traffic-routing.js"
+		},
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
+	"description": "HoBo Lakebed deploy-target CloudProvider: Capsule hosting behind the agnostic ports with honest-partial capability verdicts (HOBO-714, ADR-0127)."
+}

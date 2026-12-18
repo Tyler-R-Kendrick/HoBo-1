@@ -1,0 +1,1269 @@
+{
+  "supported": 57,
+  "total": 87,
+  "definitions": [
+    {
+      "name": "PlacementNonblank",
+      "file": "yard_placement.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "CampNonblank",
+      "file": "yard_placement.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "YardIdNonblank",
+      "file": "yard_placement.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "U64",
+      "file": "yard_placement.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "PlacementLabelEntry",
+      "file": "yard_placement.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "CampPlacementLayout",
+      "file": "yard_placement.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "YardShape",
+      "file": "yard_placement.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "YardPlacementRequest",
+      "file": "yard_placement.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "BindleRequirements",
+      "file": "yard_placement.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "YardResourceRequest",
+      "file": "yard_placement.cue",
+      "line": 63,
+      "supported": true
+    },
+    {
+      "name": "CampPlacementInput",
+      "file": "yard_placement.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "YardInstanceRegistration",
+      "file": "yard_placement.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "YardInventorySnapshot",
+      "file": "yard_placement.cue",
+      "line": 89,
+      "supported": true
+    },
+    {
+      "name": "YardRuntimeRegistration",
+      "file": "yard_placement.cue",
+      "line": 97,
+      "supported": true
+    },
+    {
+      "name": "BindleDeploymentRequest",
+      "file": "yard_placement.cue",
+      "line": 108,
+      "supported": true
+    },
+    {
+      "name": "YardMicros",
+      "file": "yard_placement.cue",
+      "line": 124,
+      "supported": true
+    },
+    {
+      "name": "YardBudgetIdentity",
+      "file": "yard_placement.cue",
+      "line": 125,
+      "supported": true
+    },
+    {
+      "name": "YardAccountExposure",
+      "file": "yard_placement.cue",
+      "line": 131,
+      "supported": true
+    },
+    {
+      "name": "YardEntitlementClaim",
+      "file": "yard_placement.cue",
+      "line": 132,
+      "supported": true
+    },
+    {
+      "name": "YardAccountRowsMatch",
+      "file": "yard_placement.cue",
+      "line": 133,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "yard_placement.cue:136:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "yard_placement.cue:137:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "yard_placement.cue:138:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "yard_placement.cue:141:2"
+        }
+      ]
+    },
+    {
+      "name": "YardClaimRowsMatch",
+      "file": "yard_placement.cue",
+      "line": 145,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "yard_placement.cue:148:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "yard_placement.cue:149:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "yard_placement.cue:150:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "yard_placement.cue:153:2"
+        }
+      ]
+    },
+    {
+      "name": "YardHostingQuote",
+      "file": "yard_placement.cue",
+      "line": 157,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "yard_placement.cue:164:40"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "yard_placement.cue:168:2"
+        },
+        {
+          "construct": "call:list.Sum",
+          "at": "yard_placement.cue:169:26"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "yard_placement.cue:175:2"
+        }
+      ]
+    },
+    {
+      "name": "YardHostingPolicyProof",
+      "file": "yard_placement.cue",
+      "line": 179,
+      "supported": true
+    },
+    {
+      "name": "YardHostingReservation",
+      "file": "yard_placement.cue",
+      "line": 189,
+      "supported": true
+    },
+    {
+      "name": "LocalHostingProof",
+      "file": "yard_placement.cue",
+      "line": 207,
+      "supported": true
+    },
+    {
+      "name": "YardPlacementReceipt",
+      "file": "yard_placement.cue",
+      "line": 216,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "yard_placement.cue:217:2"
+        },
+        {
+          "construct": "embedding:parenexpr",
+          "at": "yard_placement.cue:229:2"
+        }
+      ]
+    },
+    {
+      "name": "CapacityVector",
+      "file": "shared_capacity.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CapacitySupply",
+      "file": "shared_capacity.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "CapacityDemand",
+      "file": "shared_capacity.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "ScopeKind",
+      "file": "broker.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "PlacementObjective",
+      "file": "broker.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "PlacementPolicy",
+      "file": "broker.cue",
+      "line": 12,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:17:2"
+        }
+      ]
+    },
+    {
+      "name": "BillingPolicy",
+      "file": "broker.cue",
+      "line": 27,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "broker.cue:36:14"
+        }
+      ]
+    },
+    {
+      "name": "DeliveryPublisher",
+      "file": "broker.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "DeliveryPolicy",
+      "file": "broker.cue",
+      "line": 44,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:49:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:52:2"
+        }
+      ]
+    },
+    {
+      "name": "ConnectorKind",
+      "file": "broker.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "ConnectorConfig",
+      "file": "broker.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "BrokerPolicySet",
+      "file": "broker.cue",
+      "line": 70,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "broker.cue:36:14",
+          "via": "#BillingPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:49:2",
+          "via": "#DeliveryPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:52:2",
+          "via": "#DeliveryPolicy"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:17:2",
+          "via": "#PlacementPolicy"
+        }
+      ]
+    },
+    {
+      "name": "TopologyScope",
+      "file": "broker.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "ResourceRequirement",
+      "file": "broker.cue",
+      "line": 86,
+      "supported": true
+    },
+    {
+      "name": "BrokerRequest",
+      "file": "broker.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "broker.cue:98:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:129:2",
+          "via": "#GuestResolutionInput"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:132:2",
+          "via": "#GuestResolutionInput"
+        }
+      ]
+    },
+    {
+      "name": "Digest",
+      "file": "broker.cue",
+      "line": 103,
+      "supported": true
+    },
+    {
+      "name": "Instant",
+      "file": "broker.cue",
+      "line": 104,
+      "supported": true
+    },
+    {
+      "name": "BootstrapClass",
+      "file": "broker.cue",
+      "line": 106,
+      "supported": true
+    },
+    {
+      "name": "Realization",
+      "file": "broker.cue",
+      "line": 110,
+      "supported": true
+    },
+    {
+      "name": "ClaimAtomicity",
+      "file": "broker.cue",
+      "line": 112,
+      "supported": true
+    },
+    {
+      "name": "CleanupPolicy",
+      "file": "broker.cue",
+      "line": 114,
+      "supported": true
+    },
+    {
+      "name": "CreatorAuthorityAfterClaim",
+      "file": "broker.cue",
+      "line": 116,
+      "supported": true
+    },
+    {
+      "name": "GuestResolutionInput",
+      "file": "broker.cue",
+      "line": 119,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:129:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:132:2"
+        }
+      ]
+    },
+    {
+      "name": "GuestPlacementEvidence",
+      "file": "broker.cue",
+      "line": 137,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:152:2"
+        }
+      ]
+    },
+    {
+      "name": "GuestResolutionEvidence",
+      "file": "broker.cue",
+      "line": 157,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:178:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:183:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:152:2",
+          "via": "#GuestPlacementEvidence"
+        }
+      ]
+    },
+    {
+      "name": "PlacementDecision",
+      "file": "broker.cue",
+      "line": 188,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:197:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:200:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:205:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:208:2"
+        }
+      ]
+    },
+    {
+      "name": "ResolutionReceipt",
+      "file": "broker.cue",
+      "line": 213,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "for-comprehension",
+          "at": "broker.cue:227:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:178:2",
+          "via": "#GuestResolutionEvidence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:183:2",
+          "via": "#GuestResolutionEvidence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:197:2",
+          "via": "#PlacementDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:200:2",
+          "via": "#PlacementDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:205:2",
+          "via": "#PlacementDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:208:2",
+          "via": "#PlacementDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:152:2",
+          "via": "#GuestPlacementEvidence"
+        }
+      ]
+    },
+    {
+      "name": "RejectionPlane",
+      "file": "broker.cue",
+      "line": 236,
+      "supported": true
+    },
+    {
+      "name": "RejectionReason",
+      "file": "broker.cue",
+      "line": 238,
+      "supported": true
+    },
+    {
+      "name": "ResolutionRejection",
+      "file": "broker.cue",
+      "line": 244,
+      "supported": true
+    },
+    {
+      "name": "BrokerEnvironment",
+      "file": "broker.cue",
+      "line": 254,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:260:2"
+        }
+      ]
+    },
+    {
+      "name": "ResolutionSignature",
+      "file": "broker.cue",
+      "line": 266,
+      "supported": true
+    },
+    {
+      "name": "ScaleDirection",
+      "file": "broker.cue",
+      "line": 273,
+      "supported": true
+    },
+    {
+      "name": "ScaleDirective",
+      "file": "broker.cue",
+      "line": 275,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "broker.cue:280:2"
+        }
+      ]
+    },
+    {
+      "name": "BudgetIdentity",
+      "file": "budget.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Micros",
+      "file": "budget.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "ProtoJSONMicros",
+      "file": "budget.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "EntitlementKind",
+      "file": "budget.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "BudgetLedgerSnapshot",
+      "file": "budget.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "BudgetProviderAccount",
+      "file": "budget.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "BudgetEntitlement",
+      "file": "budget.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "ProviderAccountExposure",
+      "file": "budget.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "EntitlementClaim",
+      "file": "budget.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2"
+        }
+      ]
+    },
+    {
+      "name": "UniqueEntitlementClaims",
+      "file": "budget.cue",
+      "line": 47,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "budget.cue:49:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        }
+      ]
+    },
+    {
+      "name": "ProviderAccountRowsMatch",
+      "file": "budget.cue",
+      "line": 55,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:58:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "budget.cue:59:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "budget.cue:68:2"
+        }
+      ]
+    },
+    {
+      "name": "EntitlementClaimRowsMatch",
+      "file": "budget.cue",
+      "line": 78,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:81:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "budget.cue:82:2"
+        },
+        {
+          "construct": "for-comprehension",
+          "at": "budget.cue:85:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        }
+      ]
+    },
+    {
+      "name": "HostingQuoteComponent",
+      "file": "budget.cue",
+      "line": 89,
+      "supported": true
+    },
+    {
+      "name": "HostingQuote",
+      "file": "budget.cue",
+      "line": 90,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "budget.cue:97:35"
+        },
+        {
+          "construct": "call:list.Sum",
+          "at": "budget.cue:102:25"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:105:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        }
+      ]
+    },
+    {
+      "name": "BudgetReservation",
+      "file": "budget.cue",
+      "line": 111,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:123:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:136:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:137:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:36:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:41:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:147:2",
+          "via": "#BudgetSettlementEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:155:307",
+          "via": "#IacUnpricedScopeProof"
+        }
+      ]
+    },
+    {
+      "name": "BudgetSettlementEvidence",
+      "file": "budget.cue",
+      "line": 142,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:147:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        }
+      ]
+    },
+    {
+      "name": "HostingPolicyProof",
+      "file": "budget.cue",
+      "line": 153,
+      "supported": true
+    },
+    {
+      "name": "IacUnpricedPolicyProof",
+      "file": "budget.cue",
+      "line": 154,
+      "supported": true
+    },
+    {
+      "name": "IacUnpricedScopeProof",
+      "file": "budget.cue",
+      "line": 155,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:155:307"
+        }
+      ]
+    },
+    {
+      "name": "IacPricingPin",
+      "file": "budget.cue",
+      "line": 156,
+      "supported": true
+    },
+    {
+      "name": "BudgetAuthorityEvent",
+      "file": "budget.cue",
+      "line": 157,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:123:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:136:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:137:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:36:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:41:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:147:2",
+          "via": "#BudgetSettlementEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:155:307",
+          "via": "#IacUnpricedScopeProof"
+        }
+      ]
+    },
+    {
+      "name": "IacTargetLiabilityEvidence",
+      "file": "budget.cue",
+      "line": 159,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:172:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:175:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:176:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:177:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:178:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        }
+      ]
+    },
+    {
+      "name": "IacBudgetDisclosure",
+      "file": "budget.cue",
+      "line": 184,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:187:2"
+        }
+      ]
+    },
+    {
+      "name": "IacTargetAdmissionDecision",
+      "file": "budget.cue",
+      "line": 189,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:204:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:208:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:240:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:255:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:256:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:260:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:123:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:136:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:137:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "budget.cue:97:35",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "call:list.Sum",
+          "at": "budget.cue:102:25",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:105:2",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:187:2",
+          "via": "#IacBudgetDisclosure"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:36:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:41:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:147:2",
+          "via": "#BudgetSettlementEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:155:307",
+          "via": "#IacUnpricedScopeProof"
+        }
+      ]
+    },
+    {
+      "name": "Budget",
+      "file": "budget.cue",
+      "line": 266,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:269:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:204:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:208:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:240:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:255:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:256:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:260:2",
+          "via": "#IacTargetAdmissionDecision"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:172:2",
+          "via": "#IacTargetLiabilityEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:175:2",
+          "via": "#IacTargetLiabilityEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:176:2",
+          "via": "#IacTargetLiabilityEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:177:2",
+          "via": "#IacTargetLiabilityEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:178:2",
+          "via": "#IacTargetLiabilityEvidence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:123:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:136:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:137:2",
+          "via": "#BudgetReservation"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "budget.cue:97:35",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "call:list.Sum",
+          "at": "budget.cue:102:25",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:105:2",
+          "via": "#HostingQuote"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:187:2",
+          "via": "#IacBudgetDisclosure"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:40:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:41:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:42:2",
+          "via": "#EntitlementClaim"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:36:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:41:2",
+          "via": "#BudgetFenceSettlementGuard"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "budget.cue:147:2",
+          "via": "#BudgetSettlementEvidence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget.cue:155:307",
+          "via": "#IacUnpricedScopeProof"
+        }
+      ]
+    },
+    {
+      "name": "BudgetFencedPlacement",
+      "file": "budget_fence_settlement_guard.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "BudgetFenceSettlementGuard",
+      "file": "budget_fence_settlement_guard.cue",
+      "line": 19,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:36:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "budget_fence_settlement_guard.cue:41:2"
+        }
+      ]
+    }
+  ]
+}

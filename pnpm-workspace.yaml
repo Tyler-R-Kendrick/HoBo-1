@@ -1,54 +1,41 @@
 packages:
-  - "media"
-  - "packages/cd/*"
-  - "packages/ci/*"
-  - "packages/core/*"
-  - "packages/data/*"
-  - "packages/economics/*"
-  - "packages/fleet/*"
-  - "packages/identity/*"
-  - "packages/manifest/*"
-  - "packages/observability/*"
-  - "packages/runtime/*"
-  - "packages/testing/*"
-  - "packages/training/*"
-  - "packages/ui/*"
-  - "packages/providers/agents/*"
-  - "packages/providers/bindles/*"
-  - "packages/providers/cd/*"
-  - "packages/providers/ci/*"
-  - "packages/providers/cloud/*"
-  - "packages/providers/data/*"
-  - "packages/providers/iac/*"
-  - "packages/providers/identity/*"
-  - "packages/providers/packs/*"
-  - "packages/providers/policy/*"
-  - "packages/providers/runners/*"
-  - "packages/providers/runtime/*"
-  - "packages/providers/secrets/*"
-  - "packages/providers/training/*"
+  - "packages/core"
+  - "packages/sdk"
+  - "packages/engine"
+  - "packages/platform-sdk"
+  - "packages/internal/cd/*"
+  - "packages/internal/ci/*"
+  - "packages/internal/core/*"
+  - "packages/internal/data/*"
+  - "packages/internal/economics/*"
+  - "packages/internal/fleet/*"
+  - "packages/internal/identity/*"
+  - "packages/internal/manifest/*"
+  - "packages/internal/observability/*"
+  - "packages/internal/runtime/*"
+  - "packages/internal/testing/*"
+  - "packages/internal/training/*"
+  - "packages/internal/ui/*"
+  - "packages/internal/providers/agents/*"
+  - "packages/internal/providers/bindles/*"
+  - "packages/internal/providers/cd/*"
+  - "packages/internal/providers/ci/*"
+  - "packages/internal/providers/cloud/*"
+  - "packages/internal/providers/data/*"
+  - "packages/internal/providers/iac/*"
+  - "packages/internal/providers/identity/*"
+  - "packages/internal/providers/packs/*"
+  - "packages/internal/providers/policy/*"
+  - "packages/internal/providers/runners/*"
+  - "packages/internal/providers/runtime/*"
+  - "packages/internal/providers/secrets/*"
+  - "packages/internal/providers/training/*"
   - "apps/*"
   - "tools/*"
   - "examples/*"
   - "external/ts-autocode/packages/grounding"
   - "external/ts-autocode/packages/training"
   - "external/ts-autocode/packages/rewrite"
-minimumReleaseAgeExclude:
-  - '@turbo/darwin-64@2.10.1'
-  - '@turbo/darwin-arm64@2.10.1'
-  - '@turbo/linux-64@2.10.1'
-  - '@turbo/linux-arm64@2.10.1'
-  - '@turbo/windows-64@2.10.1'
-  - '@turbo/windows-arm64@2.10.1'
-  - '@typescript/native-preview-darwin-arm64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-darwin-x64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-linux-arm64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-linux-arm@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-linux-x64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-win32-arm64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview-win32-x64@7.0.0-dev.20260629.1'
-  - '@typescript/native-preview@7.0.0-dev.20260629.1'
-  - turbo@2.10.1
 allowBuilds:
   "@ast-grep/cli": true
   "@bufbuild/buf": true
@@ -59,6 +46,6 @@ packageExtensions:
   "@bytecodealliance/componentize-js@0.19.3":
     dependencies:
       "@bytecodealliance/preview2-shim": "^0.17.4"
-  "@bytecodealliance/componentize-js@0.21.0":
+  "@bytecodealliance/componentize-js@0.23.0":
     dependencies:
-      "@bytecodealliance/preview2-shim": "^0.17.4"
+      "@bytecodealliance/preview2-shim": "^0.31.1"

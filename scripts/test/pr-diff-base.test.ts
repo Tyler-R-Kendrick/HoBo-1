@@ -11,7 +11,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-const workflow = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
+const workflow = readFileSync(
+	"scripts/test/fixtures/legacy-hobo-fabric.yml",
+	"utf8",
+);
 const lanes = resolve("scripts/ci/lanes");
 const NOT_NEEDED = 78;
 
@@ -95,7 +98,9 @@ describe("a PR's own changes, against the base its merge commit was made on", ()
 	afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
 	it("does not build the deps image for a PR that left its inputs alone", () => {
-		const { eventBase, prHead } = mergeRef("packages/ci/agent/src/agent.ts");
+		const { eventBase, prHead } = mergeRef(
+			"packages/internal/ci/agent/src/agent.ts",
+		);
 		const base = baseOf(
 			routeBase({ PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead }),
 		);
@@ -113,7 +118,7 @@ describe("a PR's own changes, against the base its merge commit was made on", ()
 
 	it("bases the affected set on the merge commit's first parent", () => {
 		const { eventBase, mainTip, prHead } = mergeRef(
-			"packages/ci/agent/src/agent.ts",
+			"packages/internal/ci/agent/src/agent.ts",
 		);
 		const env = { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead };
 		assert.equal(routeBase(env), `base=${mainTip}\n`);
@@ -122,7 +127,9 @@ describe("a PR's own changes, against the base its merge commit was made on", ()
 	});
 
 	it("falls back to the event's base for any other merge commit at HEAD", () => {
-		const { eventBase, prHead } = mergeRef("packages/ci/agent/src/agent.ts");
+		const { eventBase, prHead } = mergeRef(
+			"packages/internal/ci/agent/src/agent.ts",
+		);
 		git("checkout", "-q", "pr");
 		git("merge", "-q", "--no-ff", "--no-edit", "main");
 		const env = { PR_BASE_SHA: eventBase, PR_HEAD_SHA: prHead };

@@ -1,6 +1,5 @@
 // Makes an owned temp dir (src/owned-temp-dir.ts), says where on stdout, and
 // then ends the way it is told:
-//   node --import tsx owned-temp-dir.mts <normal|throw|wait|asked-twice|two|graceful|graceful-first|library-emit|entry-emit-hup|worker> <ready file>
 // `wait`, `asked-twice`, `two`, `graceful` and `graceful-first` write the ready
 // file and wait for a signal; `asked-twice` asks for the signal handlers a
 // second time, as a shell's loader may on every command; `two` makes a

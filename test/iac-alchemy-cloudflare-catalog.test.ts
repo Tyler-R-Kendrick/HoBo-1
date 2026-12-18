@@ -3,18 +3,18 @@ import {
 	bindle,
 	continuity,
 	sessionReplay,
-} from "../packages/core/bindles/dist/index.js";
-import { CATALOG_ROWS } from "../packages/core/bindles/dist/types.js";
+} from "../packages/internal/core/bindles/dist/index.js";
+import { CATALOG_ROWS } from "../packages/internal/core/bindles/dist/types.js";
 import {
 	cloudflareBindleMappers,
 	cloudflareViteApp,
 	describeCloudflarePrimitiveSupport,
-} from "../packages/providers/cloud/cloudflare-yard/src/cloudflare.js";
+} from "../packages/internal/providers/cloud/cloudflare-yard/src/cloudflare.js";
 import {
 	bindleCloudflareWorker,
 	cloudflareBindings,
-} from "../packages/providers/cloud/cloudflare-yard/src/cloudflare-runtime.js";
-import { mapBindleToAlchemy } from "../packages/providers/iac/alchemy/src/bindle.js";
+} from "../packages/internal/providers/cloud/cloudflare-yard/src/cloudflare-runtime.js";
+import { mapBindleToAlchemy } from "../packages/internal/providers/iac/alchemy/src/bindle.js";
 
 const sourceFence = {
 	sourceDigest: `sha256:${"a".repeat(64)}`,
@@ -42,10 +42,11 @@ describe("Cloudflare coverage of the real HoBo catalog", () => {
 			"web",
 			"service",
 			"flag",
+			"notify",
 			"ui",
 		]);
 		expect(support.filter((row) => row.status === "unsupported")).toHaveLength(
-			CATALOG_ROWS.length - 10,
+			CATALOG_ROWS.length - 11,
 		);
 		expect(
 			support.find((row) => row.kind === "queue")?.unsupportedOperations,

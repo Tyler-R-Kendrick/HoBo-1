@@ -15,23 +15,29 @@ is wired to a root `package.json` command and each has a test under
 
 ## `fleet:vocabulary`
 
-`node --import tsx scripts/checks/fleet-vocabulary.mts [--root=<dir>] [--json]`
+Rule 9 allowlist entries may name specific exports with `names`; other exports
+in those files remain subject to the rule.
+The Alchemy backend-routing entries name each event and rejection of the
+fleet assignment aggregate, `FleetCommandStale` and `FleetCapacityExceeded`
+included, plus the identifiers and views that project it.
+
+`node scripts/checks/fleet-vocabulary.mts [--root=<dir>] [--json]`
 exits 1 when any rule finds something and prints one line per finding
 (`rule <n>: <path>:<line>: <detail>`); `--json` also writes
 `{ "findings": [...] }` to stdout. In the pathspecs below, `<pkg>` is each
-workspace package directory: `packages/*/*`, `apps/*` or `tools/*`.
+workspace package directory: `packages/internal/*/*`, `packages/internal/providers/*/*`, `apps/*` or `tools/*`.
 
 | Rule | Finds | Pathspecs | Allowlist |
 |---|---|---|---|
-| 1 | An import of, or a dependency on, `@nats-io/*` | `<pkg>/src/**`, `<pkg>/test/**`, `<pkg>/package.json`, `scripts/**` | `packages/fleet/nats/**` |
-| 2 | An import of, or a dependency on, `@number0/iroh` | as rule 1 | `packages/fleet/p2p/**` |
-| 3 | A function, `const`, class or object method named after a fleet-owned function (names only) | `<pkg>/src/**`, `scripts/**` | `packages/fleet/core/src/**` |
-| 4 | A protobuf `message` named after a fleet record | `packages/**/*.proto`, `apps/**/*.proto`, `tools/**/*.proto` | `packages/fleet/core/data-models/**` |
+| 1 | An import of, or a dependency on, `@nats-io/*` | `<pkg>/src/**`, `<pkg>/test/**`, `<pkg>/package.json`, `scripts/**` | `packages/internal/fleet/nats/**` |
+| 2 | An import of, or a dependency on, `@number0/iroh` | as rule 1 | `packages/internal/fleet/p2p/**` |
+| 3 | A function, `const`, class or object method named after a fleet-owned function (names only) | `<pkg>/src/**`, `scripts/**` | `packages/internal/fleet/core/src/**` |
+| 4 | A protobuf `message` named after a fleet record | `packages/**/*.proto`, `apps/**/*.proto`, `tools/**/*.proto` | `packages/internal/fleet/core/data-models/**` |
 | 5 | An identifier containing `InternalMesh`, `INTERNAL_MESH` or `internalMesh` | `<pkg>/src/**`, `<pkg>/test/**`, `scripts/**` | none |
 | 6 | A removed environment variable (the relay mesh's, the NATS client's, the fleet state's, `HOBO_CI_FLEET_CAPACITY*`, `HOBO_CI_FLEET_ROUTES`, `HOBO_CI_LOCAL_RUNNER`, `HOBO_CI_LOCAL_REPOSITORY`, `HOBO_CI_LOCAL_TRUSTED`, `HOBO_TAILSCALE_AUTHKEY`; the full list is `RULE_6` in the guard, and the test builds the first three from parts so the repository-wide retired-variable grep stays empty; a test that must name one, such as `scripts/test/routing-name-guard.test.ts`, builds it from parts the same way) | `<pkg>/src/**`, `<pkg>/test/**`, `<pkg>/scripts/**`, `scripts/**`, `.github/**`, `.devcontainer/**`, `deploy/**` | none |
 | 7 | A path the fleet work deletes that still exists | the paths themselves | none |
 | 8 | The specifier `@hobo/backend-fleet` or `@hobo/ci-core/mesh` | as rule 1, and `.github/**` | none |
-| 9 | An exported name starting with `Fleet`, `fleet` or `FLEET_` | `<pkg>/src/**`, `scripts/**`, except `packages/fleet/**` | see the allowlist file |
+| 9 | An exported name starting with `Fleet`, `fleet` or `FLEET_` | `<pkg>/src/**`, `scripts/**`, except `packages/internal/fleet/**` | see the allowlist file |
 
 The guard, its allowlist, its test and everything in this directory are never
 scanned, nor is anything under `docs/` or `apps/site/`. An allowlist entry is
@@ -40,11 +46,11 @@ guard's test lists every entry, so a new entry is added there too.
 
 ## `fleet:docs`
 
-`node --import tsx scripts/checks/fleet-docs.mts [--root=<dir>]` exits 1 and
+`node scripts/checks/fleet-docs.mts [--root=<dir>]` exits 1 and
 prints one line per gap when:
 
-- an event type in `packages/fleet/core/src/events.ts` is missing from the
-  `## Events` section of `packages/fleet/core/README.md`;
+- an event type in `packages/internal/fleet/core/src/events.ts` is missing from the
+  `## Events` section of `packages/internal/fleet/core/README.md`;
 - a runbook file is missing under `docs/runbooks/fleet/`. The eleven names
   are `RUNBOOK_FILES` in the script (named so that rule 9 does not find
   the guard scripts themselves): `install-and-upgrade.md`,
@@ -55,16 +61,16 @@ prints one line per gap when:
 
 ## `fleet:contracts`
 
-`node --import tsx scripts/checks/fleet-contracts.mts [--root=<dir>] [--no-build]`
+`node scripts/checks/fleet-contracts.mts [--root=<dir>] [--no-build]`
 first builds the contract packages with turbo (the emitter reads workspace
 dependencies through their built declarations), then runs
 `scripts/dev/emit-fleet-contracts.mts --check`, then
-`git diff --exit-code <newest Fleet-Contract commit> -- 'packages/*/contracts/api.snapshot.d.ts' packages/fleet/core/data-models`.
+`git diff --exit-code <newest Fleet-Contract commit> -- 'packages/*/contracts/api.snapshot.d.ts' packages/internal/fleet/core/data-models`.
 Both must pass. Its tests are in `scripts/test/fleet-outcome.test.ts`.
 
 ## `fleet:outcome <id>`
 
-`node --import tsx scripts/ops/fleet-outcome.mts <id> [--root=<dir>]` holds the
+`node scripts/ops/fleet-outcome.mts <id> [--root=<dir>]` holds the
 outcome table (Check commands, Threshold, fallback threshold and the
 assumptions it names) as data. It fails an outcome whose named file is missing
 without running anything, runs the commands in order through `bash -c` (each
@@ -84,7 +90,7 @@ counted.
 
 ## `fleet:verify`
 
-`node --import tsx scripts/ops/fleet-verify.mts [--root=<dir>] [--ids=O1,O2] [--include-deferred] [--out=<file>]`
+`node scripts/ops/fleet-verify.mts [--root=<dir>] [--ids=O1,O2] [--include-deferred] [--out=<file>]`
 runs each outcome in its own `fleet-outcome.mts` process and writes the
 objects, in table order, to `fleet-verification.json` at the root (or
 `--out`). O21 and O23 are left out unless `--include-deferred` is given. It
@@ -93,7 +99,7 @@ is recorded as failed.
 
 ## `fleet:moved-tests <outcome>`
 
-`node --import tsx scripts/checks/fleet-moved-tests.mts <outcome> [--lane <id>] [--root=<dir>] [--base=<ref>]`
+`node scripts/checks/fleet-moved-tests.mts <outcome> [--lane <id>] [--root=<dir>] [--base=<ref>]`
 compares each moved test of the outcome (O15, O16, O17; the table is
 `MOVED_TESTS` in the script) with its base file at tag `fleet-wave-0`. Both
 sides are parsed with the TypeScript compiler API and reduced to tokens, so

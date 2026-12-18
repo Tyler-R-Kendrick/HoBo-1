@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/codegen",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"description": "HoBo application code generation, TypeScript bindings and generated-tree verification.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/patterns": "workspace:*",
+		"esbuild": "0.28.2",
+		"ts-autocode-grounding": "workspace:*",
+		"ts-autocode-training": "workspace:*",
+		"typescript": "^6.0.3"
+	},
+	"devDependencies": {
+		"@hobo/bindles": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/runtime-local": "workspace:*",
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"typecheck": "tsrs --noEmit -p tsconfig.json"
+	}
+}

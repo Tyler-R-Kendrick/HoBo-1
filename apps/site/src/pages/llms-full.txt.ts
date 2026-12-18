@@ -8,7 +8,7 @@ const pages = import.meta.glob<string>("./**/*.md", {
 	eager: true,
 });
 
-const SITE = "https://tyler-r-kendrick.github.io/HoBo";
+const SITE = "https://hobo-labs.github.io/HoBo";
 
 const slugToFile = (slug: string) => {
 	if (slug === "/architecture/") return deploymentRuntime;

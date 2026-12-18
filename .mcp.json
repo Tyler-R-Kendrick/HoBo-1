@@ -5,26 +5,14 @@
       "command": "bash",
       "args": [
         "-c",
-        "root=$(git rev-parse --show-toplevel) || exit 1; cd \"$root\" || exit 1; exec node --import tsx apps/cli/src/bin/hobo-mcp.ts"
+        "root=$(git rev-parse --show-toplevel) || exit 1; cd \"$root\" || exit 1; exec node --import ./scripts/lib/ts-loader.mts apps/cli/src/bin/hobo-mcp.ts"
       ],
       "timeout": 1800000
-    },
-    "headroom": {
-      "command": "bash",
-      "args": [
-        "scripts/agent/mcp-headroom.sh"
-      ]
     },
     "gbrain": {
       "command": "bash",
       "args": [
         "scripts/agent/mcp-gbrain.sh"
-      ]
-    },
-    "serena": {
-      "command": "bash",
-      "args": [
-        "scripts/agent/mcp-serena.sh"
       ]
     },
     "higgsfield": {

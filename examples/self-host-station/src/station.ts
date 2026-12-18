@@ -2,13 +2,13 @@ import { mkdirSync } from "node:fs";
 
 import {
 	createStationClient,
+	type InitStationResult,
 	initStation,
 	listStationIds,
-	station,
-	type InitStationResult,
 	type Station,
 	type StationClient,
 	type StationPins,
+	station,
 } from "@hobo/stations";
 
 export const SELF_HOST_STATION_NAME = "self-host-station";
@@ -104,7 +104,6 @@ export function openSelfHostedStation(
 				knownStations: listStationIds(hoboHome),
 			});
 		},
-		close: () => {
-		},
+		close: () => {},
 	};
 }

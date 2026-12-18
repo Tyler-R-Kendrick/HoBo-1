@@ -15,12 +15,6 @@ import {
 } from "@bufbuild/protobuf";
 import { createGithubActionsWorkRunner } from "@hobo/ci-gh-actions";
 import {
-	type EventEnvelope,
-	type OverlayNetwork,
-	parseEventEnvelope,
-	parseTenantId,
-} from "@hobo/core";
-import {
 	createEgressProxyFactory,
 	createExternalSignerKeyStore,
 	createFileKeyStore,
@@ -92,6 +86,12 @@ import {
 } from "@hobo/fleet-nats";
 import { createP2pTransport } from "@hobo/fleet-p2p";
 import type { SecretsPort } from "@hobo/identity-core";
+import {
+	type EventEnvelope,
+	type OverlayNetwork,
+	parseEventEnvelope,
+	parseTenantId,
+} from "@hobo-labs/core";
 import type {
 	FleetClientAuth,
 	FleetCommandDeps,
@@ -118,6 +118,7 @@ import {
 	parseJsonObject,
 } from "./json.js";
 
+// public-contract: the agent version the CLI reports to the authority.
 const FLEET_AGENT_VERSION = "0.0.1";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -620,6 +621,7 @@ async function noSecretStore(
 	);
 }
 
+// public-contract: the event kind of a session-close fact on FLEET_EVENTS (§7.3 EventChannel).
 const SESSION_CLOSE_KIND = "session-close";
 
 export function createFleetRuntime(options: RuntimeOptions): FleetCommandDeps {
@@ -1280,13 +1282,13 @@ export function createFleetRuntime(options: RuntimeOptions): FleetCommandDeps {
 					? undefined
 					: fromBinary(KeyBundleSchema, member.keyBundle.payload);
 			const rotated = await store.value.rotateOperational();
-			const lifetimeMs =
+			const heldMs =
 				held === undefined
-					? 24 * 3_600_000
-					: Math.max(
-							3_600_000,
-							Date.parse(held.notAfter) - Date.parse(held.issuedAt),
-						);
+					? Number.NaN
+					: Date.parse(held.notAfter) - Date.parse(held.issuedAt);
+			const lifetimeMs = Number.isFinite(heldMs)
+				? Math.max(3_600_000, heldMs)
+				: 24 * 3_600_000;
 			return {
 				ok: true,
 				value: {

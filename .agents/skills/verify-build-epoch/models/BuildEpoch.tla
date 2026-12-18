@@ -26,7 +26,6 @@ TypeOK == /\ kind \in Kinds /\ lane \in Lanes
           /\ phase \in {"requested", "rejected", "ready", "started"}
           /\ normalized \in {-1, 0, 1} /\ received \in {-1, 0, 1}
 OnlyValidAccepted == phase \notin {"ready", "started"} \/ kind \in Good
-NoInvalidBuild == phase # "started" \/ kind \in Good
 CorrectToolchainTime == phase # "started" \/ lane = "synthetic" \/ received = 1
 EventuallyDecision == <> (phase # "requested")
 =============================================================================

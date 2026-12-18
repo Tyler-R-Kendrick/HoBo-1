@@ -19,11 +19,10 @@
  *   evidence on the cache (`worker-health-cache.ts`).
  */
 import { createHash, createPrivateKey } from "node:crypto";
-import { create, fromJsonString } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import {
 	type Configuration,
 	ConfigurationStateSchema,
-	ControlCredentialsSchema,
 	parseConfiguration,
 } from "@hobo/ci-core";
 import {
@@ -85,6 +84,7 @@ import {
 	type LeaseLifecycleDriver,
 } from "./lifecycle-driver.js";
 import { createOwnerControlDelegation } from "./owner-control.js";
+import { relayOwnerAccount } from "./preflight.js";
 import { createQueueHandoffHandler } from "./queue-forwarding.js";
 import {
 	createLeaseStepScheduler,
@@ -208,24 +208,6 @@ function publicOrigin(value: string): string {
 	)
 		throw new Error("relay public URL must be an HTTPS origin");
 	return url.origin;
-}
-
-export function relayOwnerAccount(
-	controlTokensJson: string,
-	accountId: string,
-): RelayOwnerAccount | undefined {
-	const credentials = fromJsonString(
-		ControlCredentialsSchema,
-		controlTokensJson,
-	).tokens.filter((credential) => credential.accountId === accountId);
-	if (credentials.length === 0) return undefined;
-	return {
-		accountId,
-		installationIds: [
-			...new Set(credentials.flatMap((entry) => entry.installationIds)),
-		],
-		scopes: [...new Set(credentials.flatMap((entry) => entry.scopes))],
-	};
 }
 
 /** A revision for a config document: stable across instances, nonzero, uint32. */
@@ -834,3 +816,5 @@ export async function composeStatelessRelay(
 		},
 	});
 }
+
+export { relayConfigurationGaps, relayOwnerAccount } from "./preflight.js";

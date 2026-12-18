@@ -1,0 +1,230 @@
+syntax = "proto3";
+package hobo.calculator.v1;
+
+message MeterUsage {
+  string dimension = 1;
+  string unit = 2;
+  string quantity = 3;
+}
+
+message RateBand {
+  string from = 1;
+  string price = 2;
+  string flat = 3;
+}
+
+message MeterRate {
+  string dimension = 1;
+  string unit = 2;
+  string mode = 3;
+  string baseline = 4;
+  string per = 5;
+  repeated RateBand bands = 6;
+  string settlement = 7;
+  repeated Adjustment adjustments = 8;
+}
+
+message Adjustment {
+  string factor = 1;
+  string deduction = 2;
+  string minimum = 3;
+  optional string maximum = 4;
+  optional string dimension = 5;
+  optional string threshold = 6;
+  optional uint32 starts = 7;
+  optional uint32 expires = 8;
+}
+
+message Grant {
+  string asset = 1;
+  string amount = 2;
+  optional uint32 starts = 3;
+  optional uint32 expires = 4;
+}
+
+message PurchaseStage {
+  uint32 after = 1;
+  uint32 discount_bps = 2;
+  repeated Grant rewards = 3;
+}
+
+message Bundle {
+  string id = 1;
+  string price = 2;
+  uint32 purchased = 3;
+  uint32 limit = 4;
+  repeated PurchaseStage stages = 5;
+  optional uint32 starts = 6;
+  optional uint32 expires = 7;
+}
+
+message ProviderOffer {
+  string id = 1;
+  string currency = 2;
+  string fixed = 3;
+  repeated MeterRate rates = 4;
+  repeated Grant balances = 5;
+  repeated Bundle bundles = 6;
+  repeated Grant reserves = 7;
+  repeated Adjustment adjustments = 8;
+}
+
+message ComparisonRequest {
+  repeated MeterUsage usage = 1;
+  repeated ProviderOffer offers = 2;
+  uint32 at = 3;
+  optional string budget = 4;
+}
+
+message MarketSample {
+  string name = 1;
+  string value = 2;
+  optional string key = 3;
+  optional string multiplier = 4;
+}
+
+message MarketFrame {
+  uint32 at = 1;
+  repeated MarketSample samples = 2;
+  optional string signal = 3;
+}
+
+message MarketScenario {
+  string id = 1;
+  uint32 probability_bps = 2;
+  repeated MarketFrame frames = 3;
+}
+
+message Measurement {
+  string id = 1;
+  string source = 2;
+  string aggregation = 3;
+  optional uint32 seconds = 4;
+  optional uint32 percentile_bps = 5;
+  optional string multiple = 6;
+  optional string rounding = 7;
+}
+
+message Predicate {
+  string left = 1;
+  string relation = 2;
+  string right = 3;
+}
+
+message Valuation {
+  string quantity = 1;
+  optional string price = 2;
+  optional string per = 3;
+  optional string deduct = 4;
+  optional string maximum = 5;
+  optional string minimum = 6;
+  optional string tariff = 7;
+  optional string baseline = 8;
+  optional string multiple = 9;
+  optional string rounding = 10;
+}
+
+message Posting {
+  string kind = 1;
+  string account = 2;
+  Valuation value = 3;
+  optional uint32 lifetime = 4;
+  optional string exchange = 5;
+  optional string currency = 6;
+}
+
+message CommercialRule {
+  string id = 1;
+  repeated Predicate conditions = 2;
+  repeated Posting postings = 3;
+  optional uint32 starts = 4;
+  optional uint32 expires = 5;
+  optional uint32 limit = 6;
+  optional uint32 repeat = 7;
+  optional uint32 cycle_seconds = 8;
+  optional uint32 active_seconds = 9;
+}
+
+message Decision {
+  string mode = 1;
+  repeated CommercialRule rules = 2;
+}
+
+message CommercialPlan {
+  string id = 1;
+  repeated Grant balances = 2;
+  repeated Decision decisions = 3;
+  repeated Predicate requirements = 4;
+  repeated MeterRate tariffs = 5;
+  repeated Predicate closing = 6;
+}
+
+message CommercialRequest {
+  string currency = 1;
+  repeated Measurement measurements = 2;
+  repeated MarketScenario scenarios = 3;
+  repeated CommercialPlan plans = 4;
+  string objective = 5;
+  uint32 limit = 6;
+  optional string budget = 7;
+  optional uint32 breach_bps = 8;
+  optional uint32 confidence_bps = 9;
+  optional string outcome = 10;
+}
+
+message PlacementTerms {
+  string id = 1;
+  string choice = 2;
+  string region = 3;
+  string currency = 4;
+  string payer = 5;
+  string source = 6;
+  uint32 quoted_day = 7;
+  uint32 valid_until_day = 8;
+  string account = 9;
+  repeated string features = 10;
+  bool private_network = 11;
+  uint32 max_services = 12;
+  uint32 max_cpu_milli = 13;
+  uint32 max_memory_mib = 14;
+  optional string service_day = 15;
+  optional string disk_gib_day = 16;
+  optional string backup_gib_day = 17;
+  optional string egress_gib = 18;
+  optional string build_minute = 19;
+  optional string transfer_gib = 20;
+  optional string overlap = 21;
+  optional Grant credit = 22;
+}
+
+message PlacementModel {
+  string kind = 1;
+  optional string source = 2;
+  optional string currency = 3;
+  optional uint32 quoted_day = 4;
+  optional uint32 valid_until_day = 5;
+  optional string tokens_per_day = 6;
+  optional string price_per_token = 7;
+}
+
+message PlacementComparison {
+  uint32 start_day = 1;
+  string workload = 2;
+  string region = 3;
+  string currency = 4;
+  uint32 minor_digits = 5;
+  repeated string accounts = 6;
+  repeated string required_features = 7;
+  bool needs_private_network = 8;
+  uint32 services = 9;
+  uint32 cpu_milli_per_service = 10;
+  uint32 memory_mib_per_service = 11;
+  string retained_gib = 12;
+  string backup_gib = 13;
+  string daily_egress_gib = 14;
+  string daily_build_minutes = 15;
+  string migration_gib = 16;
+  repeated PlacementTerms terms = 17;
+  PlacementModel model = 18;
+  optional string max_first_month_cost = 19;
+}

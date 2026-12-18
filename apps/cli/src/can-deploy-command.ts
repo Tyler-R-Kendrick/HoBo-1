@@ -1,14 +1,21 @@
-import type { CommandModule } from "@hobo/commands";
+import type { CommandModule, CommandResult } from "@hobo/commands";
 import { deploymentIdFor, loadProjectManifest } from "@hobo/commands";
 import {
 	type BoundaryContract,
 	evaluateCanDeploy,
 	type ResourcePlanRef,
-} from "@hobo/contracts";
+} from "@hobo-labs/engine/contracts";
 
 export interface CanDeployCommandDeps {
+	readonly checkConfiguration?: (
+		cwd: string,
+	) => Promise<CommandResult | undefined>;
+	// Boundary contracts already live in the target (the last deploy's state).
+	// Defaults to none — a project that declares no contracts is compatible by
+	// construction. Injectable so a test can seed a running consumer.
 	readonly deployedContracts?: readonly BoundaryContract[];
-
+	// The candidate deployment's boundary contracts. Defaults to none. Injectable
+	// so a test can seed a breaking producer change.
 	readonly candidateContracts?: readonly BoundaryContract[];
 }
 
@@ -61,6 +68,10 @@ export function createCanDeployCommand(
 				);
 			}
 
+			if (result.ok) {
+				const blocked = await deps.checkConfiguration?.(projectDir);
+				if (blocked) return blocked;
+			}
 			return {
 				ok: result.ok,
 				status: result.ok ? "compatible" : "breaking",

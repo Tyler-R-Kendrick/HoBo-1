@@ -73,22 +73,25 @@ describe("sandbox egress HTTP framing", () => {
 	it.each([
 		["3", "four"],
 		["5", "four"],
-	])("rejects an upload whose declared length %s differs from its body", async (length, body) => {
-		const proxy = handler(async (input) => {
-			if (input.body) await new Response(input.body).arrayBuffer();
-			return new Response(null, { status: 201 });
-		});
+	])(
+		"rejects an upload whose declared length %s differs from its body",
+		async (length, body) => {
+			const proxy = handler(async (input) => {
+				if (input.body) await new Response(input.body).arrayBuffer();
+				return new Response(null, { status: 201 });
+			});
 
-		const result = await proxy(
-			new Request("https://github.com/upload", {
-				method: "PUT",
-				headers: { "content-length": length },
-				body,
-			}),
-			metadata,
-		);
-		expect(result.status).toBeGreaterThanOrEqual(400);
-	});
+			const result = await proxy(
+				new Request("https://github.com/upload", {
+					method: "PUT",
+					headers: { "content-length": length },
+					body,
+				}),
+				metadata,
+			);
+			expect(result.status).toBeGreaterThanOrEqual(400);
+		},
+	);
 
 	it("rejects ambiguous transfer framing before contacting upstream", async () => {
 		let contacted = false;
@@ -236,44 +239,45 @@ describe("sandbox egress HTTP framing", () => {
 		expect(cancelled).toBe(true);
 	});
 
-	it.each([
-		401, 413,
-	])("preserves an early upstream %i while cancelling upload", async (status) => {
-		let cancelled = false;
-		const source = new ReadableStream<Uint8Array>({
-			pull: () => new Promise<void>(() => {}),
-			cancel: () => {
-				cancelled = true;
-			},
-		});
-		const proxy = handler(
-			async () =>
-				new Response("rejected", {
-					status,
-					headers: {
-						"retry-after": "60",
-						"content-length": "8",
-						connection: "close",
-					},
-				}),
-		);
-		const init = {
-			method: "PUT",
-			headers: { "content-length": "4" },
-			body: source,
-			duplex: "half",
-		};
-		const result = await proxy(
-			new Request("https://github.com/upload", init),
-			metadata,
-		);
-		expect(result.status).toBe(status);
-		expect(result.headers.get("retry-after")).toBe("60");
-		expect(result.headers.has("content-length")).toBe(false);
-		expect(result.headers.has("connection")).toBe(false);
-		expect(await result.text()).toBe("");
-		expect(cancelled).toBe(true);
-	});
+	it.each([401, 413])(
+		"preserves an early upstream %i while cancelling upload",
+		async (status) => {
+			let cancelled = false;
+			const source = new ReadableStream<Uint8Array>({
+				pull: () => new Promise<void>(() => {}),
+				cancel: () => {
+					cancelled = true;
+				},
+			});
+			const proxy = handler(
+				async () =>
+					new Response("rejected", {
+						status,
+						headers: {
+							"retry-after": "60",
+							"content-length": "8",
+							connection: "close",
+						},
+					}),
+			);
+			const init = {
+				method: "PUT",
+				headers: { "content-length": "4" },
+				body: source,
+				duplex: "half",
+			};
+			const result = await proxy(
+				new Request("https://github.com/upload", init),
+				metadata,
+			);
+			expect(result.status).toBe(status);
+			expect(result.headers.get("retry-after")).toBe("60");
+			expect(result.headers.has("content-length")).toBe(false);
+			expect(result.headers.has("connection")).toBe(false);
+			expect(await result.text()).toBe("");
+			expect(cancelled).toBe(true);
+		},
+	);
 
 	it("does not relay early rejection headers when the response quota is exhausted", async () => {
 		let calls = 0;

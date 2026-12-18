@@ -3,6 +3,22 @@
 These rules apply to every agent, plugin, skill, and harness and take precedence
 over conflicting repository workflow guidance.
 
+## Bindles and Yards
+
+A Bindle is an application package. A Yard represents a cloud hosting
+provider. Local hosting is the only exception. Use `hobo up` to deploy a
+Bindle. For local deployments, `hobo up` sets up hosting automatically.
+Use `hobo doctor` to diagnose hosting issues. Keep application names,
+configuration and service graphs in the Bindle. Keep CLI commands,
+provider selection, platform types and global flags application-independent.
+Use the term Bindle for the complete application, even if the request calls
+it a bundle. A Station registers eligible Yards. HoBo CD is optional.
+Before claiming a deployment, verify the Bindle, the selected hosting target,
+the deployment record from HoBo and the running application. Starting the
+application directly proves only that the application runs.
+
+## Working rules
+
 - Do not create GitHub blobs directly, including through the Git Data API or
   blob-creation tools. Use local Git commits and `git push` for repository changes.
 - Write self-documenting code. Do not add explanatory comments, commented-out
@@ -18,10 +34,33 @@ over conflicting repository workflow guidance.
   task directly or record genuinely unfinished work in the HoBo Linear team,
   using an existing issue when possible, before removing its marker. Do not
   invent feature work or change behavior merely to remove a comment.
+- Keep each PR small, independently testable and scoped to at most one pnpm
+  workspace package. Split unrelated work. Include shared files only when the
+  change requires them. Base a PR on `main` unless it depends on work that
+  has not landed; stack only real dependencies. For a vertical feature
+  crossing packages, use a PR stack with a branch and PR per package layer,
+  dependencies first. Review each diff against its immediate parent and land
+  the stack as one unit with `pnpm run stack:land`. Follow
+  [One package per PR](CONTRIBUTING.md#one-package-per-pr).
+- The coordinating agent has standing permission to review its own work
+  and merge each assigned PR without asking again. Review each diff
+  against its immediate base, resolve actionable feedback, and wait for all
+  required checks and independent approvals. Land green stacks as one unit
+  with `pnpm run stack:land -- --apply` unless the user asks to hold them. This permission does not authorize
+  deployment, publication, or live trials. Each requires separate authorization.
+- Follow [PR evidence](.agents/skills/sdlc/pr-evidence.md) from draft through merge.
+  Capture acceptance and regression checks during development. Publish a sanitized
+  report for the tested commit to each PR’s Artifacts tab and link it in the body.
+  Use the documented fallback if unavailable. Refresh after fixes or restacks and
+  inspect current results before ready, approval or merge.
+
 - Do not run GitHub Actions validation on draft pull requests. The first routing
   job on every `pull_request` workflow skips draft events, so no Fabric runners
   start until the pull request is marked ready for review. Review and validate
-  work locally while it stays draft. As soon as that local review and
+  work locally while it stays draft. Use offline checks and fixture transports.
+  Never require live accounts, deployments, pilot data or production
+  observations to advance a draft. Report pending observations under the
+  delivery rule below. As soon as that local review and
   validation pass, mark the pull request ready for review yourself; do not
   leave it in draft waiting for the owner to ask. Once a pull request is ready,
   keep it ready: never convert it back to draft, even when a gate fails. Agent
@@ -50,9 +89,9 @@ over conflicting repository workflow guidance.
   [CI Fabric workflow](.github/workflows/hobo-ci.yml).
 - When changing a wire format or moving a provider package, check the formal
   fixtures that exercise it. Run
-  `bash scripts/checks/state-machine.sh .agents/skills/<skill>` from the root.
-  Keep matching files in
-  `.agents/skills` and `.claude/skills` identical.
+  `bash scripts/checks/state-machine.sh .agents/skills/verify-<name>` from the
+  root. The `formal-verification` skill indexes every check by the code it
+  covers; each check's `VERIFY.md` explains it.
 - Before ending an action request, compare the current user goal with the
   actual result and evidence. Continue any known, safe, authorized action that
   advances essential unfinished work; a partial merge, a failed approach,
@@ -60,18 +99,34 @@ over conflicting repository workflow guidance.
   alternatives and independent work before reporting a blocker. Respect the
   latest explicit stop, pause, cancellation, scope change, and real permission
   or safety boundary; do not invent work or repeat futile attempts.
+- Leave every file you touch better than you found it (the Boy Scout rule).
+  A problem you find while working — a failing or flaky test, a lint or guard
+  finding, a false positive, a stale doc, a broken workflow, an environment
+  mismatch the code can handle — is yours to fix, whether or not your change
+  caused it. Fix it in the same branch when it lies in the package that branch
+  already changes; otherwise fix it in its own PR from `main`, and stack your
+  branch on that PR if your change needs the fix, so every PR keeps to one
+  package. Fix the root cause, add or adjust a test that
+  proves it, and validate the fix. Do not hand the owner a list of problems
+  you found; report what you fixed. Only a real permission, safety, or access
+  boundary justifies leaving one unfixed, and then record it in Linear. Never
+  weaken a test, guard, or hook to make a problem disappear.
 - An action request is not done until the delivery goal in `PRODUCT.md` is met
   by the evidence it names; merged pull requests are not that evidence.
 - Before adding a credential, flow or provider, search the code and ADRs for
   an existing mechanism and use it. List the hard constraints against the goal
   and report any contradiction before building. The `hobo-setup` skill covers
   owner interaction and the `sdlc` skill covers landing pull requests.
-- Do not create or retain planning documents, roadmaps, design documents,
-  architecture decision records, RFCs, or proposals. Record genuinely
-  outstanding work in Linear, then remove the artifacts. Keep
-  user and operator documentation about behavior that actually exists.
-- These rules apply even when a plugin or skill requests a plan or design
-  artifact. Work directly from the request and report concrete blockers.
+- Keep plans, roadmaps, design documents, architecture decision records,
+  RFCs, and proposals outside the repository. Create and maintain these
+  documents directly in HoBo Linear or another authorized external tool.
+  Record outstanding implementation work in HoBo Linear. Preserve external
+  documents and link the relevant issues to them.
+- This storage rule applies to every agent, plugin, and skill. Never write
+  these documents into the checkout, even as temporary, untracked, or
+  ignored files. If the external tool is unavailable, report the blocker
+  without creating a repository copy. Keep user and operator documentation
+  of implemented behavior in the repository.
 - When work needs an MCP server, check the active host's tools. If the server
   is absent, inspect its registration and try supported discovery or reload;
   where safe, also initialize and list tools through a separate client. Use
@@ -104,12 +159,52 @@ over conflicting repository workflow guidance.
   not Git-linked; do not reconnect it or treat the missing link as a defect.
 - Always run only tests related to your changes — never full unrelated suites.
   Use file-scoped, package-scoped, or impact-scoped commands (`pnpm --filter <pkg> exec vitest run <file>`,
-  `pnpm --filter <pkg> test`, `pnpm exec turbo run test --filter=./packages/<family>/<member>`,
-  `pnpm run test:changed`, `pnpm run test:affected`, `node --import tsx --test scripts/test/<file>.test.ts`,
+  `pnpm --filter <pkg> test`, `pnpm exec turbo run test --filter=./packages/internal/<family>/<member>`,
+  `pnpm run test:changed`, `pnpm run test:affected`, `node --test scripts/test/<file>.test.ts`,
   or `pnpm run agent:check -- --staged`). Never run `pnpm test`, `pnpm run test:unit`,
   `pnpm run test:all`, `pnpm run check:all`, `pnpm run verify:full`, `pnpm run validate:final`,
   unfiltered `turbo run test`, or unfiltered root `vitest run` unless the user explicitly
   requests a full-repo sweep (pass `HOBO_ALLOW_BROAD_TESTS=1` only when explicitly authorized).
+- Before adding, changing or deleting a test, proof, model, mutant, property
+  test or static rule, follow `.agents/skills/test-economy/SKILL.md`. In
+  short: a check exists only when nothing cheaper proves the same thing. Make
+  invalid values unrepresentable with a branded type and one constructor, put
+  data rules in CUE and generate the TypeScript from it, and enforce code-shape
+  rules with a static rule. In each case delete the tests that only re-proved
+  the rule, without asking. Never write tests that compare hand-written code
+  with CUE. Run code in process, share fixtures and use fake clocks. Run
+  TypeScript with Node type stripping, never `tsx`. Type-check with `tsrs`,
+  and add no Python or other new runtime for one tool. Swap a tool only with
+  measured CPU and equivalence evidence.
+- Before editing for performance, show the user a table with the measured
+  baseline, numeric projected result and projected savings in both units and
+  percent for every optimization. Keep forecasts in the final comparison.
+  Never omit a projection or use a blank, null, dash, unknown or placeholder
+  zero. Estimate a range from measured costs and state the assumptions when
+  uncertain. Show predicted regressions as negative savings. Measure a missing
+  baseline before editing. Identify the affected work,
+  assumptions, risks and how to verify the forecast. When finished, report
+  baseline, forecast, measured result and delta in a table, explain differences
+  and label any unmeasured result. Compare equivalent inputs and cache states.
+  Separate measured latency, resource cost and coverage from work counts.
+  A change in shard, worker, command, package or test count alone proves
+  neither savings nor a slowdown. Show actual concurrency, critical-path time
+  and any lost coverage. Only actual effects may be marked unmeasured when comparable
+  measurements are unavailable. Explain the gap and preserve the forecast. Never present summed concurrent durations as time saved.
+  For CI, include end-to-end time, every job, its steps and the commands inside
+  each step. Distinguish parallel work, waits and untimed commands.
+- Before changing workflows, CI lanes, runner relays, caches or CI images,
+  before diagnosing a slow or red run, and before landing a pull request,
+  follow `.agents/skills/ci-change/SKILL.md`. In short: a new check is a lane
+  of at most 480 s, sharded rather than trimmed, never a new workflow job.
+  Update the tests that pin a workflow before editing it. A relay asks for
+  `os: linux` with a `github: ubuntu-latest` fallback and never names a
+  provider. Never delete the routing engine or disable a provider. Fix CI
+  failures in the repository, not by handing the owner dashboard work.
+- Before publishing or updating a CI change, validate the candidate locally
+  against its actual base. Follow the clean replay and manual proof procedure
+  in the ci-change skill. Repeat it for a changed candidate or base and add a
+  regression for each missed hosted failure. Keep formal verification manual.
 - When writing or modifying EffectTS or Alchemy v2 code, use the `@effect/tsgo`
   language service (`tsconfig.base.json` enables `@effect/language-service`; run
   impact-scoped `pnpm run typecheck:effect -- --staged` or `--packages=<pkg>`),
@@ -117,7 +212,7 @@ over conflicting repository workflow guidance.
   `https://alchemy.run/llms.txt` first to locate Alchemy guide/concept pages
   instead of guessing URLs (fetch `https://alchemy.run/llms-full.txt` only when
   a specific per-resource API reference is needed), and use Alchemy Domain BDD
-  (`@alchemy.run/domain/Story` `Story.make` + `Domain.verify` +
+  (`@alchemy.run/domain/Story` `Story.make` + `await Effect.runPromise(story())` +
   `pnpm run lint:domain-boundaries`) for stateful domain models — not just
   machine IaC.
 
@@ -126,13 +221,15 @@ and Copilot. Standalone documentation comments follow the same rule. Run
 `pnpm run source:guard -- --worktree` when checking manually, including ignored
 agent artifacts in nested projects;
 the pre-commit hook checks staged changes. The same edit hooks run
-`secrets:guard` (`scripts/checks/secret-storage.mts`), and a pre-tool hook in
+`secrets:guard` (`scripts/checks/secret-storage.mts`), which also checks
+gitignored secret files but skips those inside a gitignored directory such as
+`dist/`, because those are build output, and a pre-tool hook in
 each harness (`scripts/agent/secret-policy.mts`) refuses commands that store
 Actions secrets or variables, Vercel environment variables, `.env` writes,
 edits to secret files, and credential-storing tools such as
 `request_credential` before they run. The same hook refuses stopping HoBo's MCP
-server or owner page driver, which holds the owner's open form, refuses a fourth
-unlanded pull request from one session's branches, and refuses unfiltered
+server or owner page driver, which holds the owner's open form, and refuses
+unfiltered
 full-repo test sweeps unless `HOBO_ALLOW_BROAD_TESTS=1` is explicitly set
 (`scripts/agent/session-policy.mts`; see `docs/development/agent-tooling.md`). `secrets:guard` also runs in the
 pre-commit hook and in `agent:check`, so CI checks each pull request's diff
@@ -174,11 +271,10 @@ This repo is wired for **Claude Code**, **Cursor**, and **Codex** (plus **GitHub
 | **hobo-setup** (repo-local) | skill | Guides HoBo MCP connection and private owner store setup independently of deployment. | automatic for HoBo MCP or owner-store setup |
 | **gh-stack** (repo-local) | skill + CLI ext | Non-interactive rules for official `github/gh-stack` (`gh extension install github/gh-stack`). | `gh stack init\|add\|submit\|sync\|merge` |
 | **@effect/tsgo** | CLI + TS plugin | Effect Language Service for TypeScript-Go (`tsconfig.base.json` plugin + impact-scoped `pnpm run typecheck:effect`). Local, no keys. | `pnpm run typecheck:effect -- --staged` |
-| **superpowers** (`obra/Superpowers`) | plugin (skills library) | A development **methodology**: TDD, systematic debugging, and code-review workflows. Planning and design artifact workflows are prohibited by the repository rules above. No keys. | `requesting-code-review`, `systematic-debugging` |
+| **superpowers** (`obra/Superpowers`) | plugin (skills library) | A development **methodology**: TDD, systematic debugging, and code-review workflows. Use authorized external tools for planning and design documents. No keys. | `requesting-code-review`, `systematic-debugging` |
 | **impeccable** (`pbakaus/impeccable`) | skill (visual work) | Reviews and improves implemented visual surfaces using the source styles and components. The checked-in harness copies follow the repository policy and do not generate planning or design documents. | automatic on visual surfaces; `impeccable critique` / `audit` / `polish` |
 | **Higgsfield MCP** (`mcp.higgsfield.ai`) | MCP (hosted, official) | Image/video generation across 30+ models. Account **OAuth**, no API key stored in-repo; project-scoped so it needs human approval before use. Sends prompts to Higgsfield. | `mcp__higgsfield__*` |
 | **Engineering skills** | skills collection | Checked-in guidance for domain modeling, code structure, diagnosis, testing, and implementation under the repository rules. | `/ask-matt`, `/domain-modeling`, `/diagnosing-bugs`, `/tdd` |
-| **caveman** (`JuliusBrussee/caveman`) | skill + rules | Compresses **agent output** (~65–87% fewer tokens) while keeping technical accuracy. | active by default (see below); `/caveman [lite\|full\|ultra\|wenyan]`, `/caveman-commit`, `/caveman-review`, `/caveman-stats` |
 | **ponytail** (`DietrichGebert/ponytail`) | skill | Pushes the **minimalist solution** — YAGNI, stdlib/native before dependencies, one line before fifty; reviews/audits for over-engineering. No keys. | `/ponytail [lite\|full\|ultra]`, `/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`, `/ponytail-gain`, `/ponytail-help` |
 | **tgrep** (`microsoft/tgrep`) | CLI | Fast trigram-indexed exact/regex search for repo discovery before tests or semantic search. Local, no keys. | `pnpm run search <pattern>` |
 | **ast-grep** (`ast-grep/ast-grep`) | CLI | AST structural search/rewrite for code-shape queries; repo-pinned through `@ast-grep/cli` plus `tools/ast-grep/sgconfig.yml`. Local, no keys. | `pnpm run search:structure`, `pnpm exec ast-grep run -p <pattern> -l ts` |
@@ -187,9 +283,9 @@ This repo is wired for **Claude Code**, **Cursor**, and **Codex** (plus **GitHub
 | **RTK** (`rtk-ai/rtk`) | CLI proxy/hooks | Rust Token Killer compresses noisy shell-command output before agents see it. Local, no keys. | installed by `scripts/agent/setup-tools.sh`; `rtk <cmd>`, `rtk gain` |
 | **gbrain** (`garrytan/gbrain`) | MCP server | Knowledge-graph **memory**: capture notes, hybrid search + synthesis. Fail-closed launcher `scripts/agent/mcp-gbrain.sh` (AUTH.md remediation when binary/key missing). | MCP tools after `gbrain init` + embedding key; CLI `gbrain capture/search/query` |
 | **SkillOpt** (`microsoft/SkillOpt`) | optimizer / research harness | Trains reusable markdown skills from scored rollouts and exports `best_skill.md` artifacts for multiple harnesses. Optional, not runtime config. | `skillopt-train`; `scripts/agent/skillopt-sleep.sh status|dry-run|run|adopt`; installed from microsoft/SkillOpt |
-| **anti-slop** (`dmmulroy/anti-slop`) | vendored Oxlint plugin + skill | Opinionated lint rules rejecting low-evidence/low-signal TS patterns (chained assertions, `unknown` contracts, ad hoc `typeof`, module mocking, unjustified casts). Vendored at `tools/oxlint/anti-slop/`, configured in `oxlint.config.ts`. Local, no keys. Pre-commit / `agent:check` run `lint:slop:changed` on touched TS/JS (`--deny-warnings`); full-repo `lint:slop` is opt-in because of a pre-existing backlog. Both run through the per-file lint cache (`pnpm run lint:all`; docs/development/agent-tooling.md, "Cached linting"). Each copy (tools + both skill assets) carries `MANIFEST.sha256`; `scripts/test/anti-slop-vendor.test.ts` is the drift gate (ADR-0173). | `pnpm run lint:slop:changed`; `pnpm run lint:slop`; reinstall/refresh via the `install-anti-slop` skill (all agents) |
+| **anti-slop** (`dmmulroy/anti-slop`) | vendored Oxlint plugin + skill | Opinionated lint rules rejecting low-evidence/low-signal TS patterns (chained assertions, `unknown` contracts, ad hoc `typeof`, module mocking, unjustified casts). Vendored at `tools/oxlint/anti-slop/`, configured in `oxlint.config.ts`. Local, no keys. Pre-commit / `agent:check` run one `lint:all -- --staged` (Biome and anti-slop) on touched files (warnings denied); the PR lint gate runs full-repo `lint:all` (Biome and anti-slop) with no backlog. Both run through the per-file lint cache (`pnpm run lint:all`; docs/development/agent-tooling.md, "Cached linting"). Each copy (tools + both skill assets) carries `MANIFEST.sha256`; `scripts/test/anti-slop-vendor.test.ts` is the drift gate (ADR-0173). | `pnpm run lint:slop:changed`; `pnpm run lint:slop`; reinstall/refresh via the `install-anti-slop` skill (all agents) |
 
-How they fit together: **Serena** gives agents semantic code tools, **superpowers** and the checked-in engineering skills supply workflow and review techniques, **ponytail** keeps code minimal, **impeccable** and `pnpm run design:lint` support visual quality, **headroom**, **RTK**, and **caveman** reduce token use, **gbrain** supplies memory, and **SkillOpt** supports offline improvement of reusable skills. All remain subject to the repository rules above.
+How they fit together: **Serena** gives agents semantic code tools, **superpowers** and the checked-in engineering skills supply workflow and review techniques, **ponytail** keeps code minimal, **impeccable** and `pnpm run design:lint` support visual quality, **headroom** and **RTK** reduce token use, **gbrain** supplies memory, and **SkillOpt** supports offline improvement of reusable skills. All remain subject to the repository rules above.
 
 ## Repo-local repo skill
 
@@ -203,11 +299,11 @@ Use fast approximate tools first.
 Use exact/slow compatibility tools last.
 ```
 
-The skill defaults to local hybrid retrieval: OKF `index.md` files, `tgrep` when available, `rg`, `fd`, `ast-grep`, `git grep`, and memory/semantic tools only after exact or structural search narrows the question. It does not use Google ingestion or querying products by default. It also repeats core repo rules: preserve user work, use `git mv` for tracked moves, avoid broad install/codegen/test commands as diagnostics, merge `origin/main` into the branch (never rebase a pushed branch or force-push), run the narrowest relevant `agent:check` scope, and open or update one squash-merge PR per workstream only after checks and comments are clean (never rebase-merge). No-arg `agent:check` validates the latest commit against `HEAD~1`; use `agent:check -- --staged` before committing staged fixes and `agent:check -- --base=origin/main` only when intentionally validating the whole PR branch. `agent:check` must stay impact-scoped: direct workspace tests use `pnpm --prefix <workspace> test`, broad root unit/contract sweeps are explicit final/all validation, and concurrent checks are bounded by `HOBO_RELEVANT_CHECK_CONCURRENCY`.
+The skill defaults to local hybrid retrieval: OKF `index.md` files, `tgrep` when available, `rg`, `fd`, `ast-grep`, `git grep`, and memory/semantic tools only after exact or structural search narrows the question. It does not use Google ingestion or querying products by default. It also repeats core repo rules: preserve user work, use `git mv` for tracked moves, avoid broad install/codegen/test commands as diagnostics, merge `origin/main` into the branch (never rebase a pushed branch or force-push), run the narrowest relevant `agent:check` scope, and open or update one squash-merge PR per package layer only after checks and comments are clean (never rebase-merge). No-arg `agent:check` validates the latest commit against `HEAD~1`; use `agent:check -- --staged` before committing staged fixes and `agent:check -- --base=origin/main` only when intentionally validating the whole PR branch. `agent:check` must stay impact-scoped: direct workspace tests use `pnpm --prefix <workspace> test`, broad root unit/contract sweeps are explicit final/all validation, and concurrent checks are bounded by `HOBO_RELEVANT_CHECK_CONCURRENCY`.
 
 ## Repo-local sdlc skill + implementer/reviewer subagents
 
-The repo-local **sdlc** skill lives in `.agents/skills/sdlc`; `.claude/skills/sdlc` is a symlink to it. It coordinates implementation and review while following the repository rules above. Do not create planning state or design documents, even when an older skill reference requests them.
+The repo-local **sdlc** skill lives in `.agents/skills/sdlc`; `.claude/skills/sdlc` is a symlink to it. It coordinates implementation and review while following the repository rules above. Keep planning state and design documents outside the repository, even when an older skill reference requests a local file.
 
 **Stacked PRs install:** `gh extension install github/gh-stack` (also via `scripts/agent/setup-tools.sh` common layer). Local git defaults `rerere.enabled=true` and `remote.pushDefault=origin` are applied by `scripts/dev/install-hooks.mts` / the setup script.
 
@@ -215,13 +311,13 @@ Repo-local skills keep Codex-valid `SKILL.md` frontmatter and store Open Knowled
 
 ## Repo-local optimizexp skill
 
-The repo-local **optimizexp** skill reviews real UX, DX, and AX behavior, implements improvements, and verifies them with relevant evidence. It follows the common rule against planning and design documents.
+The repo-local **optimizexp** skill reviews real UX, DX, and AX behavior, implements improvements, and verifies them with relevant evidence. It follows the external storage rule for planning and design documents.
 
 ## Parallel work rule
 
 Only edit files directly related to the assigned task.
 
-Prefer changes inside one package, app, feature folder, or test folder.
+Name the package and base before editing. If `lint:pr-scope` flags multiple packages, split the PR. For upper layers use `HOBO_ARCHITECTURE_BASE=<parent>` when committing and `pnpm agent:check -- --base=<parent>` when reviewing.
 
 ### Connectivity, naming, multi-tenant foundations
 
@@ -238,12 +334,13 @@ Prefer changes inside one package, app, feature folder, or test folder.
 - Stations also host the **traffic-routing plane** (ADR-0143): the per-resource-class **offering registry**, the **closed routing control loop** (budget/health signal → re-dispatch → re-synthesize → re-apply, with StabilityPolicy cooldown/hysteresis/flip limit), and the **progressive cutover saga** (fail-closed preconditions, rollback hysteresis, refusal + `TtlLowered` ladder). The picker is `@hobo/economics-dispatcher` (ADR-0071, deterministic credit/budget selection; `dispatch.Decided`/`dispatch.Reservation*`); budget signals (`budget.ThresholdCrossed`/`Recovered`, exactly-once) come from `@hobo/economics-broker`.
 - CLI: `hobo station init|up|down|status|rails *` is **ops/setup**, not a lifecycle verb. Missing Station fails closed (`hobo station init`).
 - Profile: `defaultStation` / `activeRail` required for control-plane work; `defaultBrokerUri` is only a remote Conductor HTTP endpoint, not a setup path.
-- **Station capabilities + localhost discovery (ADR-0155):** `StationCapability` (`hobo.station-capability/v1`, closed kind vocabulary, provenance `default|discovered|declared`) formalizes the "PAM/Replay/sidecars are Station capabilities" prose; matching against host evidence is fail-closed and persists `HOBO_HOME/stations/<id>/capabilities.json`. Never re-introduce ad-hoc Station init literals. Narrative: [`packages/core/stations/README.md`](packages/core/stations/README.md).
+- **Station capabilities + localhost discovery (ADR-0155):** `StationCapability` (`hobo.station-capability/v1`, closed kind vocabulary, provenance `default|discovered|declared`) formalizes the "PAM/Replay/sidecars are Station capabilities" prose; matching against host evidence is fail-closed and persists `HOBO_HOME/stations/<id>/capabilities.json`. Never re-introduce ad-hoc Station init literals. Narrative: [`packages/internal/core/stations/README.md`](packages/internal/core/stations/README.md).
 
 ### Portable SQLite EventStore / durable actor journal (ADR-0135)
 
 - SQLite is the **default durable engine** behind HoBo-owned ports — **not** the public portability boundary. Managed stores remain adapters.
-- Package map: `@hobo/core` (`EventStore` / `DurableEventStore`, positions, fences, errors) · `@hobo/data-eventstore-sqlite` (current schema initialization, `SqliteJournal`, codecs) · `@hobo/runtime-local` (Node `node:sqlite` + storage worker) · `@hobo/runtime-browser` (WASM/OPFS policy; fail-closed without real OPFS) · WIT `hobo:storage@0.1.0`.
+- Package map: `@hobo/core` (`EventStore` / `DurableEventStore`, positions, fences, errors) · `@hobo/data-eventstore-sqlite` (current schema initialization, `SqliteJournal`, codecs) · `@hobo/runtime-local` (storage worker) · `@hobo/runtime-browser` (WASM/OPFS policy; fail-closed without real OPFS) · WIT `hobo:storage@0.1.0`.
+- **No package imports `node:sqlite`.** Open databases with `openSqlite` from `@hobo/core/sqlite`; the bundled `@hobo/data-node-sqlite` plugin is installed by composition roots (bins, worker entries, the root Vitest setup) and can be replaced with `installSqliteProvider`. The oxlint `no-restricted-imports` rule enforces this outside tests.
 - **One SQLite partition, one active writer.** Scale by partitions; never multi-writer WAL over shared NFS/SMB.
 - Stream revision via **stream-head row** (not `COUNT(*)`); append CAS + `fenceToken`/`owner_epoch` inside one write transaction; database-local `global_position` for catch-up (not domain envelope identity).
 - Durable commit can stage queue / actor-signal / timer / cron / outbox effects atomically with domain events; network I/O stays **outside** the SQLite transaction.
@@ -267,7 +364,7 @@ Prefer changes inside one package, app, feature folder, or test folder.
 - Continuous Identity Migration: dual-path PrincipalRef continuity is Matching/policy-driven with **zero required Bindle config**; dual fixtures extend ADR-0070 offline; observe via `hobo identity status` / `hobo doctor`; never invent a parallel IdP or Bindle migration DSL.
 - HoBo Trails (ADR-0134, `@hobo/trails`): app-owned continuous migration recipes (schema/data dual, junction rebind, cutover) that **compose** continuous identity as `identity.continuous`. Pure identity continuous still requires **zero Trail authoring**. Observe via `hobo trails status|plan|inspect`; progressive via existing Harness; do not invent parallel progressive/ETL planes.
 - **Live migration executors** (`@hobo/trails`, upgrade-migration-engine): upgrade preflight/compatibility evidence (`upgrade-preflight.ts`, fail-closed scope-boundary guard), expand→backfill→contract over a real SQLite store (`migration-executor.ts`, snapshot-before-mutation, compat-gated destructive contract), pooled→siloed zero-loss tenant move (`tenant-move-port.ts`: fence → drain → export/import → checksum-gated reap), live CDC data-dual ports. Emit the `migration.*` event family only.
-- **Event-body evolution gate** (`@hobo/data-events`): bumping any pinned event body (e.g. `migration.*`) **requires** a total upcaster plus an append-only entry in `packages/data/events/corpus/golden-replay-baseline.json`; corpus coverage/purity/append-only violations fail the test lane and with it can-deploy. Never edit or delete pinned corpus entries.
+- **Event-body evolution gate** (`@hobo/data-events`): bumping any pinned event body (e.g. `migration.*`) **requires** a total upcaster plus an append-only entry in `packages/internal/data/events/corpus/golden-replay-baseline.json`; corpus coverage/purity/append-only violations fail the test lane and with it can-deploy. Never edit or delete pinned corpus entries.
 - **Jurisdiction & residency**: legal geography is typed in `@hobo/core` (`ports/jurisdiction.ts`) — `evaluateResidency` is pure and **fail-closed** (unmapped region = conflict); tenants carry `residency` constraints; Gatekeeper reports a `residency` gate. Compliance rules ride `@hobo/policy` (residency pack, control→evidence packs). Never bypass with untyped region strings.
 - Residual classical credentials: `@hobo/fleet-connectivity` secretless connector plugins (postgres/tcp/mysql/redis + registry); isolation tiers; workload dials named endpoints only — never receives material.
 - WIT: `hobo:secrets@0.1.0` under `@hobo/runtime-wit` (experimental); bridge with `asHoboSecretsStore`.
@@ -287,31 +384,14 @@ Avoid shared/global files unless the task explicitly requires them:
 
 Do not hand-edit generated files. Avoid manual barrel-file edits; prefer direct imports or generated barrels. Split shared fixtures into scenario/domain-local files when a task needs fixture changes. Change `package.json` or lockfiles only for dependency-related tasks. After a merge that touches `pnpm-lock.yaml`, run `pnpm install --frozen-lockfile`; if it reports `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`, repair the merged lockfile with `pnpm install --lockfile-only --fix-lockfile`.
 
-The generated-files pre-commit guard (`scripts/checks/generated-files.mts`) accepts generated-output changes only when the same commit also touches their driving sources: protobuf/CUE schemas, WIT interfaces, or a recognized generator (schema-tools, `packages/runtime/wit` codegen + `wit-lock.json`). A regenerated `@hobo/relay` relay-assets snapshot or sandbox proxy bundle committed alone passes when its generator's `--check` confirms it matches its sources. Regenerate with the owning codegen command (`pnpm run codegen`, `pnpm --filter @hobo/runtime-wit run wit:gen`) rather than editing outputs.
+The generated-files pre-commit guard (`scripts/checks/generated-files.mts`) accepts generated-output changes only when the same commit also touches their driving sources: protobuf/CUE schemas, WIT interfaces, or a recognized generator (schema-tools, `packages/internal/runtime/wit` codegen + `wit-lock.json`). A regenerated `@hobo/relay` relay-assets snapshot or sandbox proxy bundle committed alone passes when its generator's `--check` confirms it matches its sources. Regenerate with the owning codegen command (`pnpm run codegen`, `pnpm --filter @hobo/runtime-wit run wit:gen`) rather than editing outputs.
 
-## Generated-art rules (Spriterrific, Higgsfield, any image/video model)
+## Generated-art rules
 
-**Skill precedence: the local `spriterrific` CLI skill beats `spriterrific-api`.**
-Same engine; the local one writes a reviewable run folder and catches a bad
-anchor before it is animated, which is where the cost is. Use the hosted API
-only when the CLI genuinely cannot run (no `FAL_KEY` in its environment, no Python, no tool) or the
-user asks for it — and say which you used.
-
-### Where assets land
-
-Three tiers, and the boundary between them is *review*, not convenience:
-
-| Tier | Path | Committed | What it is |
-|---|---|---|---|
-| Run | `media/runs/<run-id>/` | **no** (`.gitignore: runs/`) | raw generator output, prompts, provider payloads. Reproducible; large. |
-| Reference | `media/public/reference/` | yes | reviewed art you generate *from* — turnarounds, model sheets, meshes. Never served by the site. |
-| Shipped | `apps/site/public/parallax/` | yes | what the live site loads. Normalised to the sheet contract. |
-
-Promote **upward only, and only after review.** Never commit a run folder, and
-never let generator output reach `apps/site/` without passing the character lock in
-`apps/site/public/parallax/README.md`. The repo already carries one folder of
-off-model sheets (`apps/site/public/bo-actions/`, 1.28 MB, unreferenced) from
-skipping that step; do not add a second.
+Keep generator output, prompts, provider payloads and working references outside
+the repository. Review the art before committing it. Shipped parallax assets
+belong in `apps/site/public/parallax/` and must pass the character lock and
+sheet contract in `apps/site/public/parallax/README.md`.
 
 ### Visualise before promoting — and look at it
 
@@ -321,8 +401,7 @@ image with a mouth on a mouthless character are the same thing to `agent:check`.
 - **Render it and actually look**, at the size it will ship. Read the file back;
   do not infer from the prompt you sent.
 - **Play sequences, don't eyeball sheets.** A spritesheet flat tells you nothing
-  about timing. `media/` renders every sheet animated from its real frame
-  geometry — add new sheets to `media/src/data/assets.ts` and view them there.
+  about timing. Preview each sequence in the site at its real frame cadence.
 - **Compare against the reference numerically**, not by vibe: silhouette
   overlap, grey/alpha level histograms, opaque-pixel counts, feet baseline. The
   measurable checks are what caught legs shipping at grey 41–82 against the
@@ -334,11 +413,7 @@ image with a mouth on a mouthless character are the same thing to `agent:check`.
 Every reply that produces or changes an asset ends with **somewhere the user can
 look**, not a path they have to go find:
 
-- a **live URL** when it is deployed — the catalogue is
-  `https://tyler-r-kendrick.github.io/HoBo/media/`, the site is `/HoBo/`;
-- the **local page** otherwise (`pnpm --filter hobo-media run dev`), plus the
-  repo path;
-- for Spriterrific specifically, the run's own `review/index.md`.
+- Link to the deployed site when available. Otherwise provide the local preview and repository path.
 
 State plainly what is **promoted** versus what is **sitting in a run for
 review**, and if the output is off-model, say so and leave it in the run. An
@@ -366,6 +441,7 @@ These rules are harness-neutral and apply to Claude Code, Cursor, Codex, Copilot
 - Use CUE for invariants and dependent constraints: ranges, formats, cross-field relationships, state transitions, capability predicates, policy obligations, and compatibility rules.
 - Implement "Parse, don't validate": untrusted input crosses one parser boundary and becomes a refined/derivative object definition. Core functions should accept parsed/refined domain types, not raw DTOs plus repeated boolean checks.
 - Require PACT-style consumer-driven contract tests for every integration boundary: SDK/runtime, runtime/provider, CLI/API, event/projection, generated plugin/host, and external service edges.
+- HoBo does not use the `tsx` runner: no `tsx` dependency, and no `tsx` as an `--import` loader, through `npx` or `pnpm exec`, or as a binary. Run TypeScript with plain `node` (Node 24 type stripping) wherever the file has no enums, parameter properties or namespaces and imports `.ts` specifiers; otherwise use `node --import ./scripts/lib/ts-loader.mts` (oxc-transform; decorated files go through esbuild). Vitest runs tests with its own transform, and `tsrs` type-checks. `pnpm run standards:check` rejects a tracked `tsx` dependency or invocation.
 - When changing code, automation, package metadata, CI, hooks, or agent tooling, update docs/proof notes to identify the TypeScript, Protobuf, CUE, and PACT gates that protect the change, or document the tracked gap.
 
 Canonical detail lives in [the implementation architecture rules](#hobo-implementation-architecture-rules).
@@ -378,35 +454,63 @@ tests, and the applicable visual review. The gate checks contrast in the site
 and connection UI palettes directly from their CSS. Status-page and secret
 capture tests cover their rendered tokens and accessibility behavior.
 
-Do not create design documents or use plugin commands that generate them.
+Keep design documents in HoBo Linear or another authorized external tool.
+Do not run plugin commands that write them into the repository.
 
-## Lint budget (ratchet)
+## Lint: no budget, no baseline
 
-The repo carries a standing biome backlog — the kind that accumulates when the
-lint gate is package-scoped and nobody looks at the whole tree. It is bounded by
-a ratchet rather than cleared in one sweep, because a sweep of that size buries
-every reviewable diff and several findings need reading one at a time.
-
-```bash
-pnpm run lint:budget            # fails when findings rise above the recorded budget
-pnpm run lint:budget -- --update # lowers the budget after you fix some
-```
-
-`scripts/checks/biome-budget.json` holds the counts. `--update` **lowers** the budget
-and refuses to raise it — a ratchet you can loosen with a flag is not a ratchet.
-So new code cannot add findings, and the backlog is paid down opportunistically
-by whoever is already in the file.
+`biome check` covers `packages/`, `apps/`, `tools/`, `scripts/`, `test/` and
+`examples/` with warnings failing, and the backlog is cleared: fix every
+finding. `pnpm run lint:all` runs it and the anti-slop Oxlint pass through a
+per-file cache (see `docs/development/agent-tooling.md`, "Cached linting").
 
 Do not mass-apply `--unsafe` fixes for `lint/style/noNonNullAssertion`. Biome
 rewrites `x!.y` to `x?.y`, which turns a throw into an `undefined` — a silent
-behaviour change. Read each one: two found that way (in DPoP's `htu` check and
-the bindles regex parser) were concealing real invariant gaps, not documenting
-them.
+behaviour change. Narrow the value instead, and throw a descriptive error where
+the invariant can fail.
 
 ## Building before a repo-wide test run
 
+### CI performance and release gates
+
+- Every CI path has one end-to-end target of **under five minutes**. Measure
+  wall time from the triggering run's creation through the last required
+  result, including runner queues, setup, retries, handoffs and any required
+  downstream workflows. Count overlapping jobs once. Each scheduled promotion
+  starts its own clock when triggered. Job timeouts are failure safeguards.
+- Optimize cold single-worker runs to finish in under five minutes and
+  workspace tests in under three. The 30x goal for the 19m 42s merge-group
+  baseline is 39.4s. An overrun calls for reducing the critical path while
+  preserving all required checks.
+- Classify checks by the artifact and environment they protect. Integration
+  gates affected product behavior, builds, types, contracts and security.
+  Harness tests, workflow models, proofs and mutation sweeps run locally or on
+  demand. Production qualification retains every check needed for the actual
+  release, including checks moved off the PR path. Aggregate routine production
+  releases on a schedule while retaining an authorized manual release path.
+- Reuse compatible successful builds and verified checkpoints across lanes,
+  shards and promotion stages. Bind evidence to the relevant inputs, tested
+  tree, base, trust and runtime. Missing, incomplete or mismatched evidence
+  fails closed to fresh work. A shared-build failure prevents all dependent
+  tests from starting. Test that subset runs cannot reuse a whole-suite result.
+- Before adding impact analysis or a dependency, check the current official
+  documentation for built-in selection and caching. Preserve direct readers,
+  configuration dependencies and conservative fallback for unknown inputs.
+  Split packages only when usage, release cadence and enforced boundaries
+  justify the split. Prefer fake clocks in deterministic timing tests.
+- Reproduce recorded regressions locally with each attempt bounded to five
+  minutes. Measure cold and warm cases, including checkout, setup and install,
+  on equivalent inputs. Include before-and-after tables with revisions, worker
+  counts, cache state, sample counts, P0, P50 and P95 when available, and the
+  end-to-end critical path. Label censored and unmeasured values. Do not use
+  GitHub workflow runs for benchmarking.
+- Model scheduling, scope, stage eligibility, cache reuse and failure paths.
+  Verify the model against production entry points and add each observed
+  failure as a deterministic regression. State the model's assumptions and
+  limits. Claim optimality only for the specified model and measured inputs.
+
 `pnpm run build` covers `./packages/**`, `./apps/*` and `./tools/*` — every
-`packages/<family>/<member>` library, every deployable app and every internal
+library under `packages/` or `packages/internal/<family>/`, every deployable app and every internal
 tool — in one compiler process (see "One compiler pass" below). `pnpm run test` / `test:unit` is one turbo graph over
 exactly the root `test/` Vitest set: four root shards hashed by file, with a
 shared turbo dependency on the builds the root tests import. Production `packages/**` suites stay in Workspace
@@ -444,11 +548,8 @@ since `tsrs -b` otherwise trusts it and emits nothing.
 All apps and their dependencies (147 tasks), cold, on the same box: 677s for
 `turbo run build --filter './apps/*...' --concurrency=1` with `tsc` and tsx
 4.22, 250s of it the site build; about 15s for `pnpm run build` (Astro 7 on
-Vite 8, whose SSR bundle takes about 3s where Astro 5 on Vite 6 took 6s). The site's 208s
-prebuild was tsx 4.22 under Node 24: every `.js` import of a `.ts` file failed
-ESM resolution first, Node then ran a CommonJS resolution to suggest a fix, and
-tsx tried every extension in it — 7.4 million resolutions to load the examples
-catalog. tsx 4.23 loads it in 4.5s, and it loads once: the site's
+Vite 8, whose SSR bundle takes about 3s where Astro 5 on Vite 6 took 6s). The
+site's examples catalog loads once: the site's
 `astro build` builds the browser runtime from an `astro:build:start` hook, and
 page generation reuses the same catalog through a process-wide cache. The
 remaining time is mostly the site lane (catalog plus toolchain about 5s, the
@@ -550,10 +651,11 @@ scripts/checks/package-boundaries.mts
 scripts/dev/install-hooks.mts
 ```
 
-Invoke TypeScript repo scripts through `tsx`:
+Invoke TypeScript repo scripts with plain `node` (type stripping), or through the repo loader when the file needs a transform:
 
 ```bash
-node --import tsx scripts/checks/generated-files.mts
+node scripts/checks/generated-files.mts
+node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --check
 ```
 
 Do not add `.mjs` repo scripts. If a non-TypeScript JavaScript-family implementation file is unavoidable because of a tooling limitation, record the exception in Linear before adding it. Sanctioned exceptions: committed platform entry files under `apps/cli/fixtures/deploy/<provider>/` that the target platform ingests verbatim (ADR-0126).
@@ -577,15 +679,15 @@ All HoBo implementation work must preserve these architectural contracts:
 
 
 - Enforce every service boundary with PACT contracts. A boundary is not implemented until consumer/provider expectations, headers, payloads, and error envelopes are executable.
-- Define records, messages, data shapes, and domain objects in protobuf first. Runtime record types must be the **generated** ones: a package opts into codegen by adding `data-models/buf.yaml`, runs `pnpm run codegen` (`@hobo/schema-tools` → buf/protoc-gen-es), and imports its types from the checked-in `src/_generated/**_pb.ts` (reference consumer: `packages/core/kernel`). Hand-declaring a TS interface that duplicates a proto message is a violation; derived types must be brands/narrowings **of** the generated types. `pnpm run codegen:check` is the drift gate.
+- Define records, messages, data shapes, and domain objects in protobuf first. Runtime record types must be the **generated** ones: a package opts into codegen by adding `data-models/buf.yaml`, runs `pnpm run codegen` (`@hobo/schema-tools` → buf/protoc-gen-es), and imports its types from the checked-in `src/_generated/**_pb.ts` (reference consumer: `packages/internal/core/kernel`). Hand-declaring a TS interface that duplicates a proto message is a violation; derived types must be brands/narrowings **of** the generated types. `pnpm run codegen:check` is the drift gate.
 - Attach CUE constraints for every protobuf type and keep them with the protobuf contract. Do not create a repository-wide `contracts/data-models` catalog; each project/package that defines a CUE-constrained type owns its own local `data-models/` folder.
-- **What the CUE gate actually checks, and what it does not.** `pnpm test:schema` runs two separate things. `scripts/checks/cue-schemas.ts` is repo-wide: every `.cue` file must parse, resolve its references, and carry no type conflict that no data could satisfy (a list unified with a number, a func, or a struct). It groups files by directory and `package` clause, so a definition in a sibling file of the same package resolves. It deliberately ignores what `cue vet` says about a schema evaluated against *no* data — `invalid value [] (out of bound !=[])`, `some instances are incomplete`, and a hidden-field constraint reporting `conflicting values false and true` are artifacts of vetting a definition with no instance, not defects, and a check that reported them would flag hundreds of healthy files. `vetCueConstraints` in `@hobo/schema-tools` is the stronger check that evaluates constraints against real records — but it only runs for a package whose `data-models/` has both a `buf.yaml` and `fixtures/valid` + `fixtures/invalid` directories, which is 6 of 191 `data-models` directories. It vets a fixture against its schema file together with the sibling files that declare the same `package` (a second CUE package in the folder is vetted on its own), and a corpus under `fixtures/<schema-file-name>/` is checked only against that schema. **A green `test:schema` therefore means your constraints are well-formed, not that they have ever been tested against a record.** Ship fixtures if you want the latter.
-- Parse, don't validate: do not pass broad primitive or DTO values after checking them. Introduce derived parsed types whose constructors apply protobuf and CUE constraints so invalid values are unrepresentable beyond the boundary.
+- **What the CUE gate actually checks, and what it does not.** `pnpm test:schema` runs two separate things. `scripts/checks/cue-schemas.ts` is repo-wide: every `.cue` file must parse, resolve its references, and carry no type conflict that no data could satisfy (a list unified with a number, a func, or a struct). It groups files by directory and `package` clause, so a definition in a sibling file of the same package resolves. It deliberately ignores what `cue vet` says about a schema evaluated against *no* data — `invalid value [] (out of bound !=[])`, `some instances are incomplete`, and a hidden-field constraint reporting `conflicting values false and true` are artifacts of vetting a definition with no instance, not defects, and a check that reported them would flag hundreds of healthy files. `vetCueConstraints` in `@hobo/schema-tools` is the stronger check that evaluates constraints against real records — but it only runs for a package whose `data-models/` has both a `buf.yaml` and `fixtures/valid` + `fixtures/invalid` directories, which only a minority of `data-models` directories have. It vets a fixture against its schema file together with the sibling files that declare the same `package` (a second CUE package in the folder is vetted on its own), and a corpus under `fixtures/<schema-file-name>/` is checked only against that schema. **A green `test:schema` therefore means your constraints are well-formed, not that they have ever been tested against a record.** Ship fixtures if you want the latter.
+- Parse, don't validate: do not pass broad primitive or DTO values after checking them. The constructors are generated from CUE: `pnpm run codegen` writes `src/_generated/cue/<package>/parse.ts`, whose `parse<Def>` returns the branded `Parsed<"Def", T>` from `@hobo/core/cue`. Take that branded type at the boundary so invalid values are unrepresentable beyond it, and state every rule in CUE: never hand-write a TS check for a rule a CUE file can state, and never add a test that compares a hand-written parser with CUE. TypeScript at the boundary keeps only what CUE cannot express (digests, canonical text, protobuf unknown fields, catalog lookups). A definition `tools/cue-ts` cannot lower is listed with its blocking constructs in `src/_generated/cue/coverage.json`; extend the generator rather than hand-coding its rules.
 - Build flows on CQRS, event stores, materialized views, and actor models. Actors consume commands, emit events, and coordinate durable state; they do not mutate query read models directly.
 - Keep query surfaces event-driven: expose rx-style projections over materialized views, use cached snapshots for current reads, and persist historical snapshots in a read store.
 - For new behavior, name the command/event families, replay expectations, projection behavior, snapshot/read-store persistence, and the PACT/protobuf/CUE proof that pins the boundary.
 
-Local and CI gates enforce this early with `pnpm run architecture:guard`. The canonical package layout these rules assume — each package pairing `package.json` and `tsconfig.json` with `src/`, `test/`, `contracts/`, and its own local `data-models/` folder — is additionally enforced structurally by [**konsistent**](https://www.npmjs.com/package/konsistent) (Vercel's structural linter for TypeScript codebases). The root [`konsistent.json`](konsistent.json) declares the `production-package-scaffolding` (`packages/<family>/<member>`, and `packages/providers/<kind>/<name>` for provider adapters) and `app-and-tool-package-scaffolding` (`apps/<name>`, `tools/<name>`) conventions; run them with `pnpm run konsistent`. It is pinned as a dev dependency via pnpm, wired into `pnpm run check:all`, and selected by the narrow gate (`scripts/dev/relevant-check-policy.ts`) whenever packages, automation, or `konsistent.json` itself change. The staged pre-commit path runs `pnpm run fetch:pr-base` before `pnpm agent:check -- --staged` so PR-targeted checks use the latest base branch available from `origin`/the configured remote, then only relevant architecture/test/doc lanes run before CI.
+Local and CI gates enforce this early with `pnpm run architecture:guard`. The canonical package layout these rules assume — each internal package pairing `package.json` and `tsconfig.json` with `src/`, `test/`, `contracts/`, and its own local `data-models/` folder — is additionally enforced structurally by [**konsistent**](https://www.npmjs.com/package/konsistent) (Vercel's structural linter for TypeScript codebases). The root [`konsistent.json`](konsistent.json) declares the `production-package-scaffolding` (`packages/internal/<family>/<member>`, and `packages/internal/providers/<kind>/<name>` for provider adapters) and `public-library-scaffolding` (the four library roots use `index.ts`), plus `app-and-tool-package-scaffolding` (`apps/<name>`, `tools/<name>`) conventions; run them with `pnpm run konsistent`. It is pinned as a dev dependency via pnpm, wired into `pnpm run check:all`, and selected by the narrow gate (`scripts/dev/relevant-check-policy.ts`) whenever packages, automation, or `konsistent.json` itself change. The staged pre-commit path runs `pnpm run fetch:pr-base` before `pnpm agent:check -- --staged` so PR-targeted checks use the latest base branch available from `origin`/the configured remote, then only relevant architecture/test/doc lanes run before CI.
 
 
 ## Validation failure policy
@@ -602,6 +704,10 @@ Use broader build-impacting checks only when intentionally validating a branch/r
 
 ### Channels between deployed components need one production observation
 
+This rule governs delivery after an authorized deployment. It does not
+block review readiness. Link the relevant qualification issue while the
+observation is pending. Keep the delivery claim open until verified.
+
 **A change that adds or alters a channel between two deployed components is done only when one production observation of that channel carrying a value is linked.** A channel is anything one deployed component writes or serves and another reads: a relay route a workflow asks, a report a box sends the relay, a repository variable, an artifact a later run reads, an annotation a monitor reads. Tests on both sides are necessary and not enough: a signal can be built and unit-tested on both sides, never seen carrying a value in production, and failed into a default without telling anyone, as a capacity variable no worker wrote did when it was read through an API a job token is refused.
 
 - Link the observation (a run, a log line, a status read showing a real value crossing the channel) in the pull request or in the finding that tracks the channel. Until it exists, the work is "built, not proven": say so, and name the step that will produce it.
@@ -613,10 +719,12 @@ Whenever a change touches code, automation, package metadata, CI, hooks, or agen
 
 Local and CI gates enforce this with `pnpm run docs:freshness`: code changes under `src/`, `scripts/`, `test/`, package metadata, workflows, or agent config must be accompanied by a docs change. The repo hook in `.githooks/pre-commit` runs `check:relevant:staged` through `scripts/dev/run-script.mts` (its root-script gates need no package manager; the turbo package-test lane a workspace-package change selects, and scripts that call pnpm themselves, still need pnpm and refuse the commit without it), which routes to the smallest relevant architecture, test, docs, traceability, and contract lanes; enable it with `pnpm run prepare-hooks` (the root `prepare` script does it on install, and the session-start hooks of Claude Code, Codex, Cursor and Copilot do it through `scripts/dev/ensure-hooks-path.sh` whenever `core.hooksPath` is unset; see `docs/development/agent-tooling.md`).
 
-## Plans are not committed
+## Planning and design documents belong in external tools
 
-The repository does not keep plans, roadmaps, or design documents. Implement
-their outstanding work before removing existing artifacts. The existing
+Store planning and design documents directly in HoBo Linear or another
+authorized external tool. Before retiring a legacy repository copy, verify
+that the external document preserves the decisions and that Linear tracks
+the outstanding work. Keep the external record.
 `plans:guard` checks tracked plan documents. `source:guard` checks added or
 changed planning and design documents (a change that only removes lines is
 allowed, so existing ones can be retired) and new comments in the languages
@@ -637,17 +745,17 @@ These are cheap to honor and expensive to unwind.
 
 ## Keys & risks (read before enabling gbrain)
 - **gbrain needs an initialized embedding provider.** `gbrain init --pglite` can use local Ollama with no key or egress. Remote `OPENAI_API_KEY` / `ZEROENTROPY_API_KEY` / `VOYAGE_API_KEY` providers receive embedding/query text and may cost money; don't send them sensitive content. gbrain reads a remote key from its own process environment; agents never store one there or in a `.env` file, so use local Ollama.
-- **Serena / headroom / RTK / caveman / ponytail / superpowers** need **no keys** and run locally; superpowers has optional telemetry (set `SUPERPOWERS_DISABLE_TELEMETRY=1` to disable).
+- **Serena / headroom / RTK / ponytail / superpowers** need **no keys** and run locally; superpowers has optional telemetry (set `SUPERPOWERS_DISABLE_TELEMETRY=1` to disable).
 - **SkillOpt** is installed from `microsoft/SkillOpt`; its default sleep mock backend is no-spend, but real `codex`, `claude`, OpenAI, Azure OpenAI, Qwen, or MiniMax backends use the credentials/budget you configure.
-- **caveman** was installed via a `curl … | bash` shim (forwarding to `npx github:JuliusBrussee/caveman`); the pinned installer is handled in `scripts/agent/setup-tools.sh`.
-- Committing `.mcp.json` / `.cursor/mcp.json` means opening this repo in Claude Code or Cursor will prompt to launch the `serena`, `headroom`, and `gbrain` MCP servers. Decline if you don't want them.
+- Committing `.mcp.json` / `.cursor/mcp.json` means opening this repo in Claude Code or Cursor will prompt to launch the `hobo`, `hobo-relay`, and `gbrain` MCP servers. Decline if you don't want them.
 
 ## MCP wiring (per agent)
-- **Claude Code** — `.mcp.json` (auto-discovered) defines `serena` + `headroom` + `gbrain`.
-- **Cursor** — `.cursor/mcp.json` (same three servers).
+- **Claude Code** — `.mcp.json` (auto-discovered) defines `hobo`, `hobo-relay`, `gbrain` and `higgsfield`.
+- **Cursor** — `.cursor/mcp.json` (`hobo`, `hobo-relay`, `gbrain`).
+- **Serena and headroom are opt-in.** Evals on Claude Sonnet 5.5 showed no gain from them and about 11% more cost per task, so no committed config starts them. To use one, add its launcher (`scripts/agent/mcp-serena.sh` or `scripts/agent/mcp-headroom.sh`) to your own MCP config.
 - **Codex** — trusted projects load `.codex/config.toml`; copy its `[mcp_servers.*]` tables into `~/.codex/config.toml`, or run `codex mcp add …`, only for a global fallback (see the setup script).
 
-Progressive setup: run `bash scripts/agent/setup-tools.sh --common-only --no-gbrain` first (this is also the devcontainer default), then run `bash scripts/agent/setup-tools.sh --agent claude-code|cursor|codex|copilot --no-gbrain` only for the client you actually use. Shared MCP launchers should live in `scripts/` first (for example `scripts/agent/mcp-serena.sh`) and then be referenced by `.mcp.json`, `.cursor/mcp.json`, and `.codex/config.toml`. When one agent-specific config changes, update the other supported configs in the same commit or document why it does not apply. Skills (`repo`, `caveman`, `ponytail`) live in `.claude/skills/` (Claude Code) and `.agents/skills/` (Cursor + Codex). ponytail is invocation-based here (`/ponytail …`), not always-on — run `/ponytail` to activate it for a session (it can be made always-on via `/plugin install ponytail@ponytail` in Claude Code if you want that).
+Progressive setup: run `bash scripts/agent/setup-tools.sh --common-only --no-gbrain` first (this is also the devcontainer default), then run `bash scripts/agent/setup-tools.sh --agent claude-code|cursor|codex|copilot --no-gbrain` only for the client you actually use. Shared MCP launchers should live in `scripts/` first (for example `scripts/agent/mcp-serena.sh`) and then be referenced by `.mcp.json`, `.cursor/mcp.json`, and `.codex/config.toml`. When one agent-specific config changes, update the other supported configs in the same commit or document why it does not apply. Skills (`repo`, `ponytail`) live in `.claude/skills/` (Claude Code) and `.agents/skills/` (Cursor + Codex). ponytail is invocation-based here (`/ponytail …`), not always-on — run `/ponytail` to activate it for a session (it can be made always-on via `/plugin install ponytail@ponytail` in Claude Code if you want that).
 
 ## Superpowers plugin (Claude Code · Codex · Copilot)
 `superpowers` is a **plugin** (not a skills-dir install), from the `obra/superpowers-marketplace`. It's wired repo-portably for **Claude Code** via [`.claude/settings.json`](.claude/settings.json) (`extraKnownMarketplaces` + `enabledPlugins`), so it auto-enables when you open the repo. For **Codex** and **GitHub Copilot CLI**, install per-machine (the setup script runs these if those CLIs are present):
@@ -660,24 +768,6 @@ codex plugin marketplace add obra/superpowers-marketplace && codex plugin instal
 copilot plugin marketplace add obra/superpowers-marketplace && copilot plugin install superpowers@superpowers-marketplace
 ```
 Skills load at **session start** (a SessionStart hook). Every skill remains subject to the repository rules above.
-
-<!-- caveman:begin — terse-output directive. Caveman mode is INSTALLED and ON by default.
-     To disable: delete `.cursor/rules/caveman.mdc`, remove this block, and run
-     `npx -y github:JuliusBrussee/caveman -- --uninstall`. -->
-## Caveman mode (active)
-Respond terse like smart caveman. All technical substance stay. Only fluff die.
-
-Rules:
-- Drop: articles (a/an/the), filler (just/really/basically), pleasantries, hedging
-- Fragments OK. Short synonyms. Technical terms exact. Code unchanged.
-- Pattern: [thing] [action] [reason]. [next step].
-- Not: "Sure! I'd be happy to help you with that."
-- Yes: "Bug in auth middleware. Fix:"
-
-Switch level: /caveman lite|full|ultra|wenyan. Stop: "stop caveman" or "normal mode".
-Auto-Clarity: drop caveman for security warnings, irreversible actions, or a confused user. Resume after.
-Boundaries: code/commits/PRs written normal.
-<!-- caveman:end -->
 
 ## Performance-first command policy
 
@@ -693,18 +783,17 @@ Use this ladder:
 6. `HOBO_CHECK_BASE=origin/main pnpm run test:changed`
 7. `pnpm run test:affected`
 8. `HOBO_CHECK_BASE=origin/main pnpm run validate:local`
-9. `pnpm run validate:final`
+9. `pnpm run validate:final`, only when the user explicitly asks for a full-repo sweep
 
 Rules:
 
-- Do not run `node --test` during implementation.
+- Run `node --test` only on the repository script test you need (`node --test scripts/test/<file>.test.ts`), never over a glob or a directory.
 - Do not run `scripts/dev/run-tests.ts --category=*` during implementation.
 - Do not run `--test-concurrency=1` with more than one file.
 - Do not run broad globs like `test/*.test.ts`.
 - Do not run provider and consumer contract suites as diagnostics.
 - Do not retry the same slow command after timeout.
 - Do not run coverage, artifact generation, or full contract suites unless doing final validation.
-- Prefer Bun for smoke tests when compatible.
 - Prefer Vitest for normal local validation.
 - Prefer Node only for final compatibility validation.
 
@@ -714,7 +803,7 @@ Everything HoBo takes from a sibling repository is pinned in `tools/pins/sibling
 
 - `pnpm run pins:fetch [name...]`: a git pin (`ts-autocode`) is a shallow `git submodule update` of exactly the gitlink (`-- --reference <local clone>` downloads nothing that clone has); an asset pin (`mirror`, `opensesame-kit`) is a release file, hashed while it streams and kept in `${XDG_CACHE_HOME:-~/.cache}/siblings/<sha256>/`. When the pin names an `archive` (a `.tar.gz` and the `member` in it), the archive is the file verified; only then is that one regular-file member unpacked to the pin's `entry`, always `0755` (the header's mode is not used: setuid bits are dropped, a `0644` member is still made executable; the parity with `tar` covers names and bytes, not modes). The archive is read once, every byte hashed against the pin before the entry is kept. No archive name ever becomes a path. Refused, so that the reader never names other bytes than `tar -xzf` would put at the member: a member that is not a regular file; two entries that are one file on a case-insensitive file system (`mirror` and `MIRROR`, NFC and NFD spellings, or one name twice), because macOS and Windows would let the second overwrite the first; a name holding a default-ignorable code point (`mi\u200drror`), which HFS+ and some Linux casefold kernels drop; any link, anywhere; a name tar would not extract exactly as written, or not find by that name (one that starts with `/`, has an empty, `.` or `..` segment or a backslash, or is a regular file ending in `/`); an entry under the member, or anything but a directory above it; any entry type but a regular file or a data-less `3` to `6`; a numeric header field in any form but octal digits between spaces and NULs (tar reads others differently: NBSP is no space to it); pax and GNU long-name headers; and any header but POSIX ustar, GNU-format ones included. The whole gzip stream is checked, CRC and trailer included, and what is inflated only to be skipped is bounded (ADR-0169, amended 2026-10-31). An asset with no release yet is `null`: point `MIRROR_BIN` / `HOBO_OPENSESAME_KIT` at a local build.
 - `pnpm run pins:status [-- --online]`: offline drift check (gitlink against the checkout, a clean tree, `.gitmodules` against the manifest, cached bytes re-hashed); exit 1 prints what fixes each problem. Run it before trusting a lane that uses a sibling.
-- Only `packages/grounding`, `packages/training` and `packages/rewrite` of the `ts-autocode` submodule are workspace members (ADR-0128), and they are its sparse cone in `tools/pins/siblings.json`, so `pins:fetch` checks out only them and the root files: a new import from another of its packages is a workspace, lock and cone change first. After a `ts-autocode` bump, `node --import tsx --test scripts/test/ts-autocode-consumer-surface.test.ts` (`agent:check` selects it for the gitlink, `pnpm-workspace.yaml`, `tools/pins/siblings.json`, or a changed TypeScript file under `packages/` that names a `ts-autocode` module) checks every name HoBo's packages (sources and tests) import from a `ts-autocode-*` package against the pinned source, a value import against a value export, including subpath, dynamic and `import("…")` type references, and that every ts-autocode package those depend on is a workspace member too; it reads the submodule's source, so it needs the checkout, not a build. `agent:check` runs `scripts/test/ts-autocode-grounding-drift.test.ts` with it, which compiles `packages/runtime/core/src/training/granular.ts` against the pinned grounding source as it is and with each upstream change its header lists: drifts it expects to fail (`methodRef` or `intent` renamed or made optional; `contract.ref` or `params` retyped; `methodRef`, `intent`, `contract.ref`, `params`' values, `contract.input`'s values, `contract.output`, a field description's `description`, the output or its `returns` retyped to `any`; a field description's `example` removed; a field added by name or by symbol to the options, the contract, the output or a field description; the output's `returns` or `params`' values typed as a field description with a field added; `params` or `contract.input` keyed by symbols too; a declared shape given a field that is not JSON, or a symbol key on the shape, on an object one field down, on one member of a union (the shape descriptor's or `contract.output`'s) or on the shape a type-alias shape descriptor holds of itself; a metadata parameter retyped), and changes that drop nothing, which it expects to compile (a shape field holding an array of a type-alias shape; a type-alias shape descriptor that holds itself in an array, beside `null` or through a second alias; a JSON field added to input shapes only; `returns` or `params`' values typed as a union with a field description that has no `example`); changes to `packages/runtime/core/src/json.ts`, `packages/runtime/core/src/training/types.ts`, `packages/runtime/core/tsconfig.json` or `tsconfig.base.json` select both too.
+- Only `packages/grounding`, `packages/training` and `packages/rewrite` of the `ts-autocode` submodule are workspace members (ADR-0128), and they are its sparse cone in `tools/pins/siblings.json`, so `pins:fetch` checks out only them and the root files: a new import from another of its packages is a workspace, lock and cone change first. After a `ts-autocode` bump, `node --test scripts/test/ts-autocode-consumer-surface.test.ts` (`agent:check` selects it for the gitlink, `pnpm-workspace.yaml`, `tools/pins/siblings.json`, or a changed TypeScript file under `packages/` that names a `ts-autocode` module) checks every name HoBo's packages (sources and tests) import from a `ts-autocode-*` package against the pinned source, a value import against a value export, including subpath, dynamic and `import("…")` type references, and that every ts-autocode package those depend on is a workspace member too; it reads the submodule's source, so it needs the checkout, not a build. `agent:check` runs `scripts/test/ts-autocode-grounding-drift.test.ts` with it, which compiles `packages/internal/runtime/core/src/training/granular.ts` against the pinned grounding source as it is and with each upstream change its header lists: drifts it expects to fail (`methodRef` or `intent` renamed or made optional; `contract.ref` or `params` retyped; `methodRef`, `intent`, `contract.ref`, `params`' values, `contract.input`'s values, `contract.output`, a field description's `description`, the output or its `returns` retyped to `any`; a field description's `example` removed; a field added by name or by symbol to the options, the contract, the output or a field description; the output's `returns` or `params`' values typed as a field description with a field added; `params` or `contract.input` keyed by symbols too; a declared shape given a field that is not JSON, or a symbol key on the shape, on an object one field down, on one member of a union (the shape descriptor's or `contract.output`'s) or on the shape a type-alias shape descriptor holds of itself; a metadata parameter retyped), and changes that drop nothing, which it expects to compile (a shape field holding an array of a type-alias shape; a type-alias shape descriptor that holds itself in an array, beside `null` or through a second alias; a JSON field added to input shapes only; `returns` or `params`' values typed as a union with a field description that has no `example`); changes to `packages/internal/runtime/core/src/json.ts`, `packages/internal/runtime/core/src/training/types.ts`, `packages/internal/runtime/core/tsconfig.json` or `tsconfig.base.json` select both too.
 - `pnpm run pins:bump <name> <ref>`: a git pin moves and stages its gitlink; an asset pin reads the release's `SHA256SUMS`, downloads each file to check it and rewrites only its entry. A release that ships Go-named archives (`<name>_<tag>_linux_amd64.tar.gz`) instead of `<name>-<target>` is pinned by the archive. The member is the one the pin already names, else the pin's `entry`; pass `--member <path>` for another. It refuses a repository the manifest did not name, an ambiguous `.gitmodules`, a submodule path that is not a repository of its own (or whose repository was made for another upstream, or is another section's), a commit the remote does not serve, and (unless `--force`) work committed inside the submodule; an asset bump refuses to drop a target without `--drop`. Never edit a pin by hand and never `git submodule update --remote`. `HOBO_PINS_NET_TIMEOUT_MS` (default 120000, at most 600000) bounds every network wait, a whole clone included. The pins run git without a terminal and without `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` and the other repository-locating variables (so they behave the same from a git hook): if your git config rewrites the https remotes to ssh, the key must be in ssh-agent and the host in `known_hosts`. A submodule path that is a symbolic link is refused. `MIRROR_BIN` / `HOBO_OPENSESAME_KIT` name a binary nobody verified: in CI (`CI`, `GITHUB_ACTIONS` or `TF_BUILD` set) `pins:status` and `pins:fetch` exit 1 while one is set, unless `HOBO_PINS_ALLOW_OVERRIDE=1`. Nothing else refuses them: a lane that reads the variable itself (the OpenSesame adapter's real-kit lane, landing separately, does) must run `pins:status` first to get the same refusal.
 
 ## Testing policy
@@ -725,7 +814,7 @@ Allowed browser-driven tests must use mocked service boundaries derived from Pac
 
 Use these lanes instead:
 
-- `pnpm test:unit` for unit tests.
+- `pnpm test:unit` for the root `test/` Vitest set (a broad sweep: run it only when the user explicitly asks; package suites run through their own `test` scripts).
 - `pnpm test:types` for type-level checks.
 - `pnpm test:schema` for protobuf/CUE/schema compatibility and generated contract checks.
 - `pnpm test:contract:consumer` for consumer Pact-style contracts.
@@ -757,6 +846,21 @@ writes to (a PATH entry, an executable that must fail to launch) is listed in
 `ALLOWANCES` in `test/fixture-paths-at-root.test.ts` with the line of source
 that shows it, and that file scans every test source and fails on any other
 such literal.
+
+### A test run never uses the HoBo home it inherited
+
+HoBo resolves its state directory as `HOBO_HOME`, else `.hobo` under the user's
+home, and never a temporary directory, so a test that omits its home writes
+wherever those point. The root config gives every test file a fresh `HOBO_HOME`
+inside one root per run (`test/setup/hobo-test-homes.ts`,
+`test/setup/isolate-hobo-home.ts`) and removes the root when the run ends. A
+`HOBO_HOME` the runner exported is replaced like an unset one, wherever it
+points: `$HOME/.hobo`, `$HOME/.local/state/hobo` and anything else may be
+someone's real state. To run against one home on purpose, set
+`HOBO_TEST_HOBO_HOME`; it is the only override.
+`test/hobo-home-isolation.test.ts` holds the rule. A child process given an
+environment with no `HOME` and no `HOBO_HOME` falls back to the account's home,
+which this setup cannot see: pass the child the test's `HOBO_HOME`.
 
 ### Characterization (approval) tests — for generated artifacts
 
@@ -792,7 +896,7 @@ Non-negotiables, because approval testing dies the same way every time:
 - **`vitest -u` is a deliberate act.** A changed snapshot in a diff is a
   reviewer asking "did you mean to change what this generator emits?"
 
-Reference implementation: `packages/providers/ci/ado/test/ado.test.ts`.
+Reference implementation: `packages/internal/providers/ci/ado/test/ado.test.ts`.
 
 ### Mutation testing
 
@@ -817,11 +921,11 @@ directly. The lane keys on the `chaos` marker already present in their filenames
 Two chaos suites exist and they are **not** interchangeable. Conflating them is
 how a suite ends up proving neither half.
 
-- **`apps/cli/test/chaos-conformance.test.ts` — breadth across providers.**
+- **`tools/provider-conformance/test/chaos-conformance.test.ts` — breadth across providers.**
   Its worlds are hand-written, which is what lets it cover every provider's
   resolvers cheaply. What it cannot do is prove the provider actually answers
   that way; the fake answers the way its author believed.
-- **`apps/cli/test/pact-chaos-conformance.test.ts` — depth against the
+- **`tools/provider-conformance/test/pact-chaos-conformance.test.ts` — depth against the
   contract.** It runs `runPactChaosMatrix` over `pactBackedTransport(pact, {
   lifecycle })`: every fault at every call index, plus a double-fault scenario
   and teardown-under-fault, driving the **shipped** driver rather than a
@@ -835,12 +939,10 @@ headers. A driver recovering from a lost response takes a branch its happy path
 never takes, and a convergence-only lane is blind to that branch talking
 nonsense. Ship it and it is a 400 on the first real retry.
 
-**A pact can prove convergence when the corpus records both states.** An earlier
-version of this section said it could not. That was wrong, and the way it was
-wrong is worth keeping: it generalised from *one interaction* — the name-filtered
-lookup, recorded only in its pre-create form (`result: []`) — to the *document*,
-which also records `list all zone records` holding `rec1`. Absent and present
-were both there; only the sequencing was missing. `PactLifecycle` supplies the
+**A pact can prove convergence when the corpus records both states.** Judge the
+whole document, not one interaction: the name-filtered lookup is recorded only
+in its pre-create form (`result: []`), but `list all zone records` holds `rec1`,
+so absent and present are both recorded and only the sequencing is missing. `PactLifecycle` supplies the
 sequence by naming which **recorded interaction** answers which request in which
 state, so no response body originates in the harness. Where a state
 substitution could quietly lie — answering a filtered read with a collection
@@ -896,7 +998,7 @@ files.
 one root config. **They are single-target tools, not a full-repo gate.** Run bare
 over the whole worktree, the root config puts every package's suites in one
 process with `isolate: false`, so suites that pass alone interfere with each
-other — `apps/site/src/lib/examples` and `packages/runtime/componentize` both pass
+other — `apps/site/src/lib/examples` and `packages/internal/runtime/componentize` both pass
 under their own configs and fail in a shared run. A red bare-root run is not by itself evidence of a regression;
 reproduce under the owning package before believing it.
 
@@ -910,7 +1012,7 @@ these exclusions a bare root run reported ~40 failures on a clean tree, enough
 noise to hide a real one.
 
 Tests that require a binary or hardware **fail rather than skip** when it is
-absent — `packages/providers/runtime/celld/test/live-*.test.ts` says so in the
+absent — `packages/internal/providers/runtime/celld/test/live-*.test.ts` says so in the
 error text. That is deliberate: a live lane that silently passes without its
 subject is worse than one that stops.
 
@@ -1063,7 +1165,7 @@ Do **not** pick `@hobo-labs/*` semver or push `v0.0.0-alpha.N` tags by hand for 
 
 ## Cursor Cloud specific instructions
 
-Durable, non-obvious notes for this environment. The startup update script runs `bash scripts/dev/bootstrap.sh --project-only` (mise installs pinned Node/pnpm/cue/turbo from `mise.toml`) and `pnpm install --frozen-lockfile`; do not re-add Corepack-only install steps here. **HoBo CI Fabric** on self-hosted `hobo` runners uses the hermetic **`hobo-ci-worker:local`** image (mise OCI + base Dockerfile); jobs preflight with `.github/actions/ci-runner-preflight` — no workflow `setup-node` / `setup-cue`. Rebuild on the box with `bash packages/providers/ci/gh-actions/deploy/ci-runner/build.sh` (see `packages/ci/core/RUNNER-QUEUE.md`). Workflow env: `NODE_OPTIONS=--max-old-space-size=3072`, `HOBO_TURBO_CONCURRENCY=1`; the Main full gate `check:all` step also sets `HOBO_RELEVANT_CHECK_CONCURRENCY=1` (one root Vitest fork) to avoid job-container OOM kills. A `test:unit` that exits 1 with no Vitest summary was killed by a signal: `scripts/dev/run-tests.ts` logs `run-tests: vitest was killed by <SIGNAL>`.
+Durable, non-obvious notes for this environment. The startup update script runs `bash scripts/dev/bootstrap.sh --project-only` (mise installs pinned Node/pnpm/cue/turbo from `mise.toml`) and `pnpm install --frozen-lockfile`; do not re-add Corepack-only install steps here. **HoBo CI Fabric** on self-hosted `hobo` runners uses the hermetic **`hobo-ci-worker:local`** image (mise OCI + base Dockerfile); jobs preflight with `.github/actions/ci-runner-preflight` — no workflow `setup-node` / `setup-cue`. Rebuild on the box with `bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh` (see `packages/internal/ci/core/RUNNER-QUEUE.md`). Workflow env: `NODE_OPTIONS=--max-old-space-size=3072`, `HOBO_TURBO_CONCURRENCY=1`; the Main full gate `check:all` step also sets `HOBO_RELEVANT_CHECK_CONCURRENCY=1` (one root Vitest fork) to avoid job-container OOM kills. A `test:unit` that exits 1 with no Vitest summary was killed by a signal: `scripts/dev/run-tests.ts` logs `run-tests: vitest was killed by <SIGNAL>`.
 
 - **Dev tools via mise.** Project pins live in [`mise.toml`](mise.toml) + [`mise.lock`](mise.lock). Personal shell/agent prefs come from [`Hobo-Labs/dotfiles`](https://github.com/Hobo-Labs/dotfiles) via `bash scripts/dev/bootstrap.sh`. See [`docs/development/mise.md`](docs/development/mise.md).
 
@@ -1072,7 +1174,7 @@ Durable, non-obvious notes for this environment. The startup update script runs 
 - **Run the documented workflow.** The [root quickstart](README.md#quickstart) deploys the checkout Bindle through Alchemy’s local providers and routes HTTP requests to the returned endpoints. Check the selected URL and the greeting received from each endpoint when changing the example or GIF. Station examples import configured Yard objects. Each Yard carries callable mappings from HoBo primitives to provider resources and the Alchemy provider layer that implements those resources. Pass the original Yard through placement. Resolve its deployment outputs before routing traffic. Reusable packages accept provider contracts and keep provider IDs, labels, catalogs, and vendor integration code in the optional provider packages. Follow the [README writing guidelines](docs/index.md#writing-and-maintaining-docs) and run the checks that cover the changed files.
 - **Toolchain.** Use the repository’s Node.js and pnpm pins in [mise.toml](mise.toml).
 
-- **Developer inner loop for a single package:** `pnpm exec turbo run test --filter ./packages/<family>/<member>`. The turbo "no output files found" warning on `test` is expected (no build outputs) and not a failure.
+- **Developer inner loop for a single package:** `pnpm exec turbo run test --filter ./packages/internal/<family>/<member>`. The turbo "no output files found" warning on `test` is expected (no build outputs) and not a failure.
 - **`test:smoke` runs Vitest** (`vitest run --no-isolate`), same engine as `test:file`; there is no bun dependency. Both are single-target tools — see "Which command is the repo-wide gate" above before reading a bare root run as a regression.
 - **`tgrep` is not installed**, so `pnpm run search` falls back to `rg`. Always pass explicit path args (e.g. `pnpm run search "pattern" src docs`); running it with no path scope over the full worktree can be very slow.
-- **All local gates pass clean on `main`** (`lint`, `standards:check`, `architecture:guard`, `docs:okf`, `docs:cli-lint`, `docs:links`, `docs:coverage`, `docs:freshness`, SDK contract validator); treat any failure as caused by the change under test, not the environment.
+- **All local gates pass clean on `main`** (`lint`, `standards:check`, `architecture:guard`, `docs:okf`, `docs:cli-lint`, `docs:links`, `docs:coverage`, `docs:freshness`, SDK contract validator). Before attributing a failure to the change under test, reproduce it under the owning package and on `main`; a failure that reproduces on `main` is fixed under the Boy Scout rule.

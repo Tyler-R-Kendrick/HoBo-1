@@ -30,6 +30,7 @@ import {
 	parseInsightArgs,
 	readGithubHistory,
 	readRelayReport,
+	relaySinceMs,
 } from "./ci-usage.js";
 
 const PERFORMANCE_HELP = [
@@ -44,7 +45,7 @@ const count = z.number().int().min(0);
 const signalId = z.enum(CI_SIGNAL_IDS);
 
 export const JobTimesReportJson = z.object({
-	sinceMs: z.number(),
+	sinceMs: relaySinceMs,
 	runs: count,
 	workflows: z.array(
 		z.object({
@@ -71,7 +72,9 @@ export const JobTimesReportJson = z.object({
 				}),
 			),
 			fastest: z.string().optional(),
-			speedup: z.array(z.object({ key: z.string(), ratio: z.number() })),
+			speedup: z.array(
+				z.object({ key: z.string(), ratio: z.number().positive().finite() }),
+			),
 		}),
 	),
 	runners: z.array(
@@ -103,7 +106,7 @@ const SignalSliceJson = z.object({
 });
 
 export const SignalReportJson = z.object({
-	sinceMs: z.number(),
+	sinceMs: relaySinceMs,
 	runs: count,
 	signals: z.object({
 		totalJobMinutes: z.number(),

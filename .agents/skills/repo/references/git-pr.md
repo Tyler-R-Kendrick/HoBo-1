@@ -17,7 +17,13 @@ Use git as the source of truth for state, ownership, and history.
 - Do not delete, reset, checkout, or overwrite user changes unless explicitly asked.
 - Do not delete local branches or worktrees unless the task explicitly asks for cleanup.
 
+Follow [PR evidence](../../sdlc/pr-evidence.md) for drafts, updates and handoff. Check the current Artifacts report or accessible fallback before ready or merge.
+
 ## Final PR Loop
+
+Apply this loop per PR, bottom up. For a layer above an open PR, substitute its
+immediate parent for `origin/main` in merge and validation commands. After the
+parent lands, retarget to `main` and repeat with the actual trunk.
 
 1. `git fetch origin`
 2. `git merge origin/main` — never rebase a pushed branch, never force-push (`gh stack rebase` /
@@ -34,20 +40,20 @@ Use git as the source of truth for state, ownership, and history.
 5. Supersession check: compare the changed paths and modes with the proposed carrier and recheck
    both heads before closing a PR. Ancestry alone does not prove its changes survived, and a
    squash merge does not preserve the original commits as ancestors. Keep uncertain work open.
-6. Open or update **one** PR per workstream (multi-layer work: one PR for the top of the stack
-   against `main`, not a PR per layer). Review and validate locally while it is a draft; mark it
-   ready for GitHub Actions, and keep it ready: fix a failed gate by pushing to the same branch,
-   never by converting it back to draft (see the pull request rules at the start of `AGENTS.md`).
+6. Open one small PR per package layer. Link adjacent PRs and target the branch below
+   each layer. Validate drafts locally. Keep ready PRs ready and push fixes to the same branch.
 7. Request squash merge (`gh pr merge <n> --squash --auto`, or the merge queue configured for
-   squash) only when mergeability and required checks are clean. Never rebase-merge. Stacked work
-   lands as one unit through the top PR — see the `sdlc` skill stack closeout.
+   squash) only when mergeability and required checks are clean. Never rebase-merge. Verify each layer on `main` before advancing the stack. Where only REST
+   works, enable it with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/ccr/auto_merge -f
+   merge_method=squash`. While the merge queue or the runners are broken, land through the
+   Repository-admin bypass instead, as `AGENTS.md` allows (`ci-change` skill, section 7).
 8. Resolve requested changes and actionable comments — leave no open actionable threads.
 9. Re-run the narrow relevant gate after repairs, then repeat PR-base validation only when the repair changes branch-level risk.
 10. Clean the worktree and archive the thread only when supported by the active client tooling.
 
 ## Stacked PRs
 
-Multi-step / multi-phase work uses GitHub's official stacked PRs (`gh extension install github/gh-stack`).
+Every cross-package feature requires GitHub's official stacked PRs (`gh extension install github/gh-stack`).
 Parent agent owns stack topology; subagents do incremental commits on their layer. Full protocol:
 `sdlc` skill and companion skill `gh-stack`.
 
@@ -60,14 +66,19 @@ git config --local remote.pushDefault origin
 
 ## Merge Discipline
 
+Review readiness uses offline evidence. A draft never needs a live provider
+account or a deployment. For a changed channel between deployed components,
+link the qualification issue while the production observation is pending.
+
 Review and validate changes locally while the PR is a draft. Mark it ready for review
-to start GitHub Actions; do not run CI on drafts. If a gate fails, return the PR to
-draft and repair the same branch before marking it ready again. Do not open another
+to start GitHub Actions; do not run CI on drafts. If a gate fails, keep the PR ready and
+repair the same branch. Do not open another
 PR to fix the failing gate.
 
 Queue or merge only after the current ready-state required checks and applicable
 release jobs actually pass. Pending, skipped, cancelled, unavailable, or failed
-checks are not passes. Never bypass branch protections or required checks.
+checks are not passes. Never bypass branch protections or required checks, except
+through the Repository-admin bypass while the merge queue or the runners are broken (step 7).
 
 Address all review comments before merge. If another merge worker owns the final merge,
 report the exact remaining state instead of pretending it shipped.

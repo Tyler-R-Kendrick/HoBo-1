@@ -380,25 +380,28 @@ describe("the stateless relay's configuration is read-only", () => {
 		["GET", "/ci/accounts/self/inbox/quarantined"],
 		["POST", "/ci/accounts/self/repositories/prepare"],
 		["POST", "/ci/accounts/self/repositories/isolated-connect"],
-	])("refuses %s %s with 410, naming the config service", async (method, path) => {
-		const h = await openStatelessRelay();
-		const init: RequestInit = {
-			method,
-			headers: {
-				authorization: `Bearer ${h.token}`,
-				"if-match": '"1"',
-				"content-type": "application/json",
-			},
-		};
-		if (method !== "GET") init.body = "{}";
-		const response = await h.relay.handle(
-			new Request(`${ORIGIN}${path}`, init),
-		);
-		expect(response.status).toBe(410);
-		const body = await response.json();
-		expect(body).toMatchObject({ configService: "env" });
-		expect(body.error).toMatch(/read-only.*hobo ci.*config service/u);
-	});
+	])(
+		"refuses %s %s with 410, naming the config service",
+		async (method, path) => {
+			const h = await openStatelessRelay();
+			const init: RequestInit = {
+				method,
+				headers: {
+					authorization: `Bearer ${h.token}`,
+					"if-match": '"1"',
+					"content-type": "application/json",
+				},
+			};
+			if (method !== "GET") init.body = "{}";
+			const response = await h.relay.handle(
+				new Request(`${ORIGIN}${path}`, init),
+			);
+			expect(response.status).toBe(410);
+			const body = await response.json();
+			expect(body).toMatchObject({ configService: "env" });
+			expect(body.error).toMatch(/read-only.*hobo ci.*config service/u);
+		},
+	);
 
 	it("serves no fleet verdict or reporter status, and keeps nothing on the cache for one (ADR-0181)", async () => {
 		const h = await openStatelessRelay();

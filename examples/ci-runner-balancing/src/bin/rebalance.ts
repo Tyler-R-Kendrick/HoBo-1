@@ -1,4 +1,9 @@
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -114,8 +119,7 @@ function fixtureDeps(fixture: FixtureDocument): RebalanceDeps {
 				failures.map(
 					(failure) =>
 						({
-							$typeName:
-								"hobo.examples.ci_runner_balancing.HardBlockSignal",
+							$typeName: "hobo.examples.ci_runner_balancing.HardBlockSignal",
 							providerId: failure.providerId,
 							resource: "",
 							reason: failure.reason,
@@ -135,7 +139,9 @@ function liveDeps(args: CliArgs, registryDocument: JsonValue): RebalanceDeps {
 	const readToken = process.env.GITHUB_TOKEN ?? process.env.VARS_ADMIN_TOKEN;
 	const writeToken = process.env.VARS_ADMIN_TOKEN ?? process.env.GITHUB_TOKEN;
 	if (writeToken === undefined || writeToken === "") {
-		throw new Error("GITHUB_TOKEN or VARS_ADMIN_TOKEN is required in live mode");
+		throw new Error(
+			"GITHUB_TOKEN or VARS_ADMIN_TOKEN is required in live mode",
+		);
 	}
 	const registry = parseRegistryDocument(registryDocument);
 	const ownerKind = process.env.HOBO_RB_OWNER_KIND === "org" ? "org" : "user";
@@ -188,7 +194,11 @@ function describe(decision: DispatchDecision): string {
 	return `${decision.variable} [${decision.resource}] ${kind}${move}`;
 }
 
-function writeOutputs(result: RebalanceResult, mode: string, seq: string): void {
+function writeOutputs(
+	result: RebalanceResult,
+	mode: string,
+	seq: string,
+): void {
 	const planJson = toJson(RebalancePlanSchema, result.plan);
 	for (const decision of result.plan.decisions) {
 		const line = describe(decision);

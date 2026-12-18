@@ -13,12 +13,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { gitEnvironment } from "../ci/local-attest.mts";
+import { selectRelevantChecks } from "../dev/relevant-check-policy.ts";
+import { planTestSelection } from "../dev/test-selection.mts";
 import { nodeTestArguments } from "../lib/node-test-arguments.ts";
 import {
 	isNodeTestFile,
 	isNodeTestSource,
 } from "../lib/unit-test-selection.ts";
-import { selectRelevantChecks } from "../dev/relevant-check-policy.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const scriptTests = globSync("scripts/test/*.test.ts", { cwd: root }).sort();
@@ -84,8 +85,6 @@ describe("script test runners", () => {
 				spawnSync(
 					process.execPath,
 					[
-						"--import",
-						"tsx",
 						join(root, "scripts/dev/run-tests.ts"),
 						"--category=scripts",
 						"--shard=0/1",
@@ -186,7 +185,7 @@ test("fixture ${index}", async () => {
 		);
 		assert.equal(
 			scripts.scripts["test:scripts"],
-			"node --import tsx scripts/dev/run-tests.ts --category=scripts",
+			"node scripts/dev/run-tests.ts --category=scripts",
 		);
 		const runner = readFileSync(join(root, "scripts/dev/run-tests.ts"), "utf8");
 		assert.match(runner, /scripts: \["scripts\/test\/\*\.test\.ts"\]/u);
@@ -217,10 +216,15 @@ test("fixture ${index}", async () => {
 				}
 			}
 		}
-		assert.ok(
-			invocations.some((entry) =>
-				entry.startsWith(".github/workflows/hobo-ci.yml"),
-			),
+		const fabric = readFileSync(
+			join(root, ".github/workflows/hobo-ci.yml"),
+			"utf8",
+		);
+		assert.match(fabric, /run: mise run .*ci:verify/u);
+		const tasks = readFileSync(join(root, ".mise/tasks/fabric.toml"), "utf8");
+		assert.match(
+			tasks,
+			/node --no-warnings scripts\/ci\/workflow\.mts verify"/u,
 		);
 		assert.ok(
 			invocations.some((entry) =>
@@ -295,25 +299,45 @@ test("fixture ${index}", async () => {
 		assert.ok(selected > 0);
 	});
 
-	it("runs a staged release-integration test under the config that includes it", () => {
-		const { checks } = selectRelevantChecks({
-			files: [
-				"apps/cli/test/evals/ceremony-explorer.eval.test.ts",
-				"apps/cli/test/json.test.ts",
+	it("runs a selected release-integration test under the config that includes it", () => {
+		const cli = {
+			dir: "apps/cli",
+			name: "@hobo/cli",
+			testScript: "vitest run",
+			hasDist: true,
+			ownConfigs: new Map([
+				[
+					"vitest.release-integration.config.ts",
+					["test/evals/ceremony-explorer.eval.test.ts"],
+				],
+			]),
+		};
+		const selection = planTestSelection({
+			changes: [
+				{
+					path: "apps/cli/test/evals/ceremony-explorer.eval.test.ts",
+					kind: "modified",
+				},
+				{ path: "apps/cli/test/json.test.ts", kind: "modified" },
 			],
-			base: "origin/main",
-			staged: true,
-			workspacePackageExists: () => true,
-			releaseIntegrationTestFiles: () => [
-				"test/evals/ceremony-explorer.eval.test.ts",
-			],
+			workspaces: [cli],
+			testFiles: [],
+			runnerOf: () => "vitest",
+			exists: () => false,
+			affected: () => ({ files: [], opaque: [] }),
+			mentioning: () => [],
 		});
-		const direct = checks
-			.filter((check) => check.args.includes("vitest"))
-			.map((check) => check.args.join(" "));
-		assert.deepEqual(direct, [
-			"--filter @hobo/cli exec vitest run test/json.test.ts",
-			"--filter @hobo/cli exec vitest run --config vitest.release-integration.config.ts test/evals/ceremony-explorer.eval.test.ts",
-		]);
+		assert.equal(selection.mode, "selected");
+		if (selection.mode !== "selected") return;
+		assert.deepEqual(
+			selection.units.map((unit) => [unit.files, unit.config]),
+			[
+				[["test/json.test.ts"], undefined],
+				[
+					["test/evals/ceremony-explorer.eval.test.ts"],
+					"vitest.release-integration.config.ts",
+				],
+			],
+		);
 	});
 });

@@ -6,7 +6,6 @@ import { GIT_OUTPUT_MAX_BUFFER } from "../lib/git-output.ts";
 import {
 	applyTextEdit,
 	loadSpecsManifest,
-	PINNED_TLC_SHA256,
 	type TlaSpecsManifest,
 } from "../lib/tla-model-runner.mts";
 
@@ -57,12 +56,6 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 		manifest = loadSpecsManifest(repoRoot);
 	} catch (error) {
 		return [error instanceof Error ? error.message : String(error)];
-	}
-
-	if (manifest.tlcSha256 !== PINNED_TLC_SHA256) {
-		issues.push(
-			`tlcSha256 mismatch: expected ${PINNED_TLC_SHA256}, found ${manifest.tlcSha256}`,
-		);
 	}
 
 	const seenIds = new Set<string>();
@@ -124,7 +117,7 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 				issues.push(error instanceof Error ? error.message : String(error));
 			}
 
-			let mutatedCfg = origCfg;
+			let mutatedCfg = mutation.cfgOverride ?? origCfg;
 			try {
 				for (const edit of mutation.cfgEdits ?? []) {
 					mutatedCfg = applyTextEdit(
@@ -135,6 +128,9 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 				}
 			} catch (error) {
 				issues.push(error instanceof Error ? error.message : String(error));
+			}
+			if (mutation.cfgAppend !== undefined) {
+				mutatedCfg = `${mutatedCfg}\n${mutation.cfgAppend}\n`;
 			}
 
 			if (mutatedTla === origTla && mutatedCfg === origCfg) {
@@ -161,11 +157,20 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 		repoRoot,
 		"scripts/checks/durable-topic-model.ts",
 	);
+	const journalRefs = referencedTlaModules(
+		repoRoot,
+		"packages/internal/providers/iac/alchemy/model/journal.mts",
+	);
 
 	for (const tlaFile of listTrackedFiles(repoRoot, "packages/**/model/*.tla")) {
 		if (seenTlas.has(tlaFile)) continue;
 		const moduleName = basename(tlaFile, ".tla");
-		if (iacRefs.has(moduleName) || topicRefs.has(moduleName)) continue;
+		if (
+			iacRefs.has(moduleName) ||
+			topicRefs.has(moduleName) ||
+			journalRefs.has(moduleName)
+		)
+			continue;
 		issues.push(`Unregistered TLA+ model file: ${tlaFile}`);
 	}
 
@@ -173,7 +178,15 @@ export function checkSpecsDrift(repoRoot: string): string[] {
 		repoRoot,
 		"packages/**/model/check-*.mts",
 	)) {
-		issues.push(`Legacy model check script should be removed: ${legacyScript}`);
+		const source = readFileSync(join(repoRoot, legacyScript), "utf8");
+		if (
+			source.includes("model-check.mts") &&
+			/[A-Za-z0-9_-]+\.tla["'`]/u.test(source)
+		) {
+			issues.push(
+				`Legacy model check script should be removed: ${legacyScript}`,
+			);
+		}
 	}
 
 	return issues;

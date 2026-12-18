@@ -50,12 +50,25 @@ function ensureBundle(): void {
 	]) {
 		delete buildEnv[key];
 	}
-	const build = spawnSync("pnpm", ["run", "agent-plugin:build"], {
-		cwd: repoRoot,
-		encoding: "utf8",
-		env: buildEnv,
-		timeout: 300_000,
-	});
+	const prepared =
+		Boolean(process.env.TURBO_HASH) &&
+		existsSync(path.join(repoRoot, "apps/cli/dist/bin/hobo-mcp.js"));
+	const build = spawnSync(
+		prepared ? process.execPath : "pnpm",
+		prepared
+			? [
+					"--import",
+					"./scripts/lib/ts-loader.mts",
+					"scripts/agent/build-plugin.mts",
+				]
+			: ["run", "agent-plugin:build"],
+		{
+			cwd: repoRoot,
+			encoding: "utf8",
+			env: buildEnv,
+			timeout: 300_000,
+		},
+	);
 	if (build.status !== 0 || !existsSync(bundle)) {
 		throw new Error(
 			`The agent-plugin bundle could not be built (exit ${build.status}): ${build.stdout}\n${build.stderr}`,
@@ -125,6 +138,29 @@ describe("agent plugin bundle", { timeout: 300_000 }, () => {
 				.object({ tools: z.array(z.object({ name: z.string() })) })
 				.parse((await answerTo(2)).result);
 			expect(tools.tools.map((tool) => tool.name)).toContain("capture_secret");
+			child.stdin.write(
+				`${JSON.stringify({
+					jsonrpc: "2.0",
+					id: 3,
+					method: "tools/call",
+					params: {
+						name: "can-deploy",
+						arguments: { cwd: path.join(repoRoot, "apps", "relay") },
+					},
+				})}\n`,
+			);
+			const refusal = z
+				.object({
+					isError: z.literal(true),
+					content: z.tuple([
+						z.object({ type: z.literal("text"), text: z.string() }),
+					]),
+				})
+				.parse((await answerTo(3)).result);
+			expect(JSON.parse(refusal.content[0].text)).toMatchObject({
+				ok: false,
+				code: "HOBO_CI_SECRET_STORE_SESSION_REQUIRED",
+			});
 			child.stdin.end();
 			expect(await closed).toBe(0);
 		} finally {

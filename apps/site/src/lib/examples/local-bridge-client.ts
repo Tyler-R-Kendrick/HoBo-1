@@ -1,8 +1,4 @@
-import {
-	isJsonObject,
-	isJsonString,
-	type JsonValue,
-} from "../json-inspect.js";
+import { isJsonObject, isJsonString, type JsonValue } from "../json-inspect.js";
 
 type BridgeGlobal = typeof globalThis & {
 	HOBO_EXAMPLES_BRIDGE_URL?: string;
@@ -11,11 +7,6 @@ type BridgeGlobal = typeof globalThis & {
 function bridgeGlobal(): BridgeGlobal {
 	return globalThis as BridgeGlobal;
 }
-
-export type BridgeStationHost = {
-	readonly url: string;
-	revoke(): void;
-};
 
 export const LOCAL_BRIDGE_DEFAULT_URL = "http://127.0.0.1:8787";
 
@@ -33,34 +24,6 @@ type MutableLocalBridgeHealth = {
 	remediation?: string;
 };
 
-export type LocalBridgeDeployRequest = {
-	readonly exampleId: string;
-	readonly stationId: string;
-	readonly targetId: string;
-	readonly bindleWebApp: {
-		readonly framework: string;
-		readonly root: string;
-	};
-	readonly bindleContainers: readonly {
-		readonly name: string;
-		readonly image: string;
-	}[];
-};
-
-export type LocalBridgeDeployResult = {
-	readonly exampleId: string;
-	readonly stationId: string;
-	readonly clientUrl: string;
-	readonly serverUrl: string;
-};
-
-export type LocalBridgeStatus = {
-	readonly deployed: boolean;
-	readonly exampleId?: string;
-	readonly clientUrl?: string;
-	readonly serverUrl?: string;
-};
-
 export function resolveLocalBridgeBase(
 	override = bridgeGlobal().HOBO_EXAMPLES_BRIDGE_URL,
 ): string {
@@ -71,7 +34,9 @@ export function resolveLocalBridgeBase(
 	return picked.replace(/\/$/u, "");
 }
 
-export function applyLocalBridgeUrlOverride(raw: string | null | undefined): string {
+export function applyLocalBridgeUrlOverride(
+	raw: string | null | undefined,
+): string {
 	const trimmed = raw?.trim();
 	if (!trimmed) return resolveLocalBridgeBase();
 	const normalized = trimmed.replace(/\/$/u, "");
@@ -106,14 +71,15 @@ export async function probeLocalBridge(
 			ok: body.ok === true,
 			docker: body.docker === true,
 		};
-		if (isJsonString(body.composeProject)) health.composeProject = body.composeProject;
+		if (isJsonString(body.composeProject))
+			health.composeProject = body.composeProject;
 		if (isJsonString(body.remediation)) health.remediation = body.remediation;
 		return health;
 	} catch {
 		return {
 			ok: false,
 			docker: false,
-			remediation: `Optional local app-ship bridge unreachable at ${baseUrl}. Environment Stations do not need it — only some OpenSaaS app ships do. Station Pool works on the static site alone.`,
+			remediation: `Optional station bridge unreachable at ${baseUrl}. Station Pool works on the static site alone.`,
 		};
 	}
 }
@@ -147,19 +113,23 @@ export async function provisionStationViaLocalBridge(
 	const body = isJsonObject(parsed) ? parsed : {};
 	if (!response.ok) {
 		const error = isJsonString(body.error) ? body.error : undefined;
-		const remediation = isJsonString(body.remediation) ? body.remediation : undefined;
+		const remediation = isJsonString(body.remediation)
+			? body.remediation
+			: undefined;
 		const detail = remediation
 			? `${error ?? "station provision failed"} — ${remediation}`
 			: (error ?? `Local bridge station provision failed (${response.status})`);
 		throw new Error(detail);
 	}
 	if (
-		!isJsonString(body.stationId) ||
-		!isJsonString(body.targetId) ||
-		!isJsonString(body.yardId) ||
+		body.stationId !== input.stationId ||
+		body.targetId !== input.targetId ||
+		body.yardId !== input.yardId ||
 		!isJsonString(body.endpointUrl)
 	) {
-		throw new Error("Local bridge station response missing endpointUrl");
+		throw new Error(
+			"Local bridge response missing or mismatched station details",
+		);
 	}
 	return {
 		stationId: body.stationId,
@@ -167,59 +137,5 @@ export async function provisionStationViaLocalBridge(
 		yardId: body.yardId,
 		endpointUrl: body.endpointUrl,
 		anonymous: true,
-	};
-}
-
-export async function deployViaLocalBridge(
-	input: LocalBridgeDeployRequest,
-	baseUrl = resolveLocalBridgeBase(),
-): Promise<LocalBridgeDeployResult> {
-	const response = await fetch(`${baseUrl}/deploy`, {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify(input),
-		signal: AbortSignal.timeout(300_000),
-	});
-	const parsed: JsonValue = await response.json().catch(() => ({}));
-	const body = isJsonObject(parsed) ? parsed : {};
-	if (!response.ok) {
-		const error = isJsonString(body.error) ? body.error : undefined;
-		const remediation = isJsonString(body.remediation) ? body.remediation : undefined;
-		const detail = remediation
-			? `${error ?? "deploy failed"} — ${remediation}`
-			: (error ?? `Local bridge deploy failed (${response.status})`);
-		throw new Error(detail);
-	}
-	if (
-		!isJsonString(body.clientUrl) ||
-		!isJsonString(body.serverUrl) ||
-		!isJsonString(body.exampleId) ||
-		!isJsonString(body.stationId)
-	) {
-		throw new Error("Local bridge deploy response missing clientUrl/serverUrl");
-	}
-	return {
-		exampleId: body.exampleId,
-		stationId: body.stationId,
-		clientUrl: body.clientUrl,
-		serverUrl: body.serverUrl,
-	};
-}
-
-export async function stopLocalBridgeDeploy(
-	baseUrl = resolveLocalBridgeBase(),
-): Promise<void> {
-	await fetch(`${baseUrl}/stop`, {
-		method: "POST",
-		signal: AbortSignal.timeout(60_000),
-	}).catch(() => {
-	});
-}
-
-export function createBridgeStationHost(clientUrl: string): BridgeStationHost {
-	return {
-		url: clientUrl,
-		revoke() {
-		},
 	};
 }

@@ -1,0 +1,41 @@
+{
+  "name": "@hobo/ci-cf",
+  "version": "0.0.1",
+  "description": "HoBo CI Cloudflare native Workflow/Sandbox pipeline backend",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsrs -p tsconfig.json && tsrs -p tsconfig.worker.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.worker.json",
+    "lint": "biome check .",
+    "test": "vitest run",
+    "typecheck:worker": "tsrs -p tsconfig.worker.json",
+    "local:prepare": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/local.ts prepare",
+    "local:dev": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/local.ts dev",
+    "local:trigger": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/local.ts trigger",
+    "local:run": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/local.ts run",
+    "test:acceptance": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/acceptance.ts",
+    "test:proof": "node --import ../../../../../scripts/lib/ts-loader.mts scripts/proof.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@hobo/ci-core": "workspace:*",
+    "@cloudflare/ci": "0.2.0",
+    "@hobo/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260730.1",
+    "typescript": "6.0.3",
+    "wrangler": "4.114.0"
+  }
+}

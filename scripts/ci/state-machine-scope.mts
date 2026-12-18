@@ -12,6 +12,7 @@ import {
 	packageName,
 	type Tree,
 	type Workspace,
+	workspaceDistSource,
 } from "./job-scope.mts";
 
 export type StateMachineScope = Readonly<{ needed: boolean; reason: string }>;
@@ -29,7 +30,6 @@ export const SKILLS_DIR = ".agents/skills";
 export const SKILL_PREFIX = /^\.agents\/skills\/verify-[^/]+\//;
 
 export const BUILT_PACKAGES: readonly string[] = [
-	"@hobo/cli",
 	"@hobo/economics-dispatcher",
 	"@hobo/ci-core",
 	"@hobo/cd-core",
@@ -40,11 +40,16 @@ export const BUILT_PACKAGES: readonly string[] = [
 
 export const DRIVERS: readonly string[] = [
 	"scripts/checks/all-state-machines.sh",
+	"scripts/checks/formal-skill-seconds.tsv",
 	"scripts/checks/state-machine.sh",
+	"scripts/lib/ensure-formal-build.mts",
+	"scripts/ci/lanes/state-machine-verification.sh",
+	"scripts/ci/prefetch-formal-verification-tools.mts",
 	"scripts/ci/state-machine-scope.mts",
 	"scripts/ci/deps-layer.mts",
 	"scripts/ci/pnpm-install.mts",
 	"scripts/dev/ensure-ts-autocode-links.mts",
+	"scripts/lib/model-check.mts",
 ];
 
 export const WORKFLOW_INPUTS: readonly RegExp[] = [
@@ -71,6 +76,7 @@ export const ROOT_INPUTS: readonly RegExp[] = [
 
 const MENTIONED_PATH =
 	/(?:^|[^\w.@-])((?:apps|packages|scripts|src|tools|external|examples|vendor)\/[\w.@/{},*-]*)/g;
+const FILE_GLOB = /^(?:[\w.@-]+\/)+[\w.@-]+\*[-\w.@]+$/u;
 const MENTIONED_ROOT_FILE = /["'`]([\w-][\w.-]*\.[\w]+)["'`]/g;
 const SHELL = /\.(?:sh|bash)$/;
 const MENTIONED_PACKAGE = /@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*/g;
@@ -78,6 +84,7 @@ const MENTIONED_PACKAGE = /@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*/g;
 export type Reached = Readonly<{
 	files: ReadonlySet<string>;
 	dirs: ReadonlySet<string>;
+	globs: ReadonlySet<string>;
 	packages: ReadonlySet<string>;
 }>;
 
@@ -104,6 +111,7 @@ export function stateMachineReach(
 		byDepth.find((ws) => path === ws.dir || path.startsWith(`${ws.dir}/`));
 	const files = new Set<string>();
 	const dirs = new Set<string>();
+	const globs = new Set<string>();
 	const packages = new Set<string>();
 	const addPackage = (ws: Workspace) => {
 		if (packages.has(ws.dir)) return;
@@ -152,6 +160,13 @@ export function stateMachineReach(
 					.replace(/\/+$/u, "");
 				if (base.startsWith("../"))
 					return { unscoped: `${file} imports outside the repository` };
+				const generatedBy = ownerOf(base);
+				if (generatedBy && base.startsWith(`${generatedBy.dir}/dist/`)) {
+					if (!workspaceDistSource(base, generatedBy, tree))
+						return { unscoped: `cannot resolve ${specifier} from ${file}` };
+					addPackage(generatedBy);
+					continue;
+				}
 				const target = candidates(base).find((path) => tree.isFile(path));
 				if (target) queue.push(target);
 				else if (base !== "." && tree.isDir(base)) dirs.add(base);
@@ -164,9 +179,19 @@ export function stateMachineReach(
 		}
 		if (!SKILL_PREFIX.test(file) && !SHELL.test(file)) continue;
 		for (const match of source.matchAll(MENTIONED_PATH)) {
-			const mention = (match[1] ?? "")
-				.split(/[{},*]/u)[0]
-				?.replace(/[/.]+$/u, "");
+			const reference = match[1] ?? "";
+			if (FILE_GLOB.test(reference)) {
+				if (!globs.has(reference)) {
+					globs.add(reference);
+					queue.push(
+						...tree
+							.list(posix.dirname(reference))
+							.filter((path) => posix.matchesGlob(path, reference)),
+					);
+				}
+				continue;
+			}
+			const mention = reference.split(/[{},*]/u)[0]?.replace(/[/.]+$/u, "");
 			if (!mention || mention.split("/").includes("..")) continue;
 			const ws = ownerOf(mention);
 			if (ws) {
@@ -188,7 +213,7 @@ export function stateMachineReach(
 		);
 		if (!inPackage) dirs.add(existingAncestor(mention, tree));
 	}
-	return { files, dirs, packages };
+	return { files, dirs, globs, packages };
 }
 
 function withoutLeadingComments(source: string): string {
@@ -242,7 +267,7 @@ export function stateMachineScope(
 		};
 	return {
 		needed: false,
-		reason: `no changed path reaches the verification skills (${reached.packages.size} package(s), ${reached.files.size} file(s), ${reached.dirs.size} directory(ies))`,
+		reason: `no changed path reaches the verification skills (${reached.packages.size} package(s), ${reached.files.size} file(s), ${reached.dirs.size} directory(ies), ${reached.globs.size} file glob(s))`,
 	};
 }
 
@@ -250,7 +275,10 @@ function reaches(reached: Reached, path: string): boolean {
 	const within = (dirs: ReadonlySet<string>) =>
 		[...dirs].some((dir) => path.startsWith(`${dir}/`));
 	return (
-		reached.files.has(path) || within(reached.dirs) || within(reached.packages)
+		reached.files.has(path) ||
+		within(reached.dirs) ||
+		within(reached.packages) ||
+		[...reached.globs].some((glob) => posix.matchesGlob(path, glob))
 	);
 }
 

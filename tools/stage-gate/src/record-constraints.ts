@@ -114,6 +114,9 @@ export function validatePassedRecordConstraints(
 	if (record.gateId !== "s0" && record.gateId !== "release") {
 		issues.push('gate_id must be "s0" or "release" for passed records');
 	}
+	if (record.checks.length === 0) {
+		issues.push("passed record requires at least one check");
+	}
 	for (const check of record.checks) {
 		if (check.status !== "passed") {
 			issues.push(

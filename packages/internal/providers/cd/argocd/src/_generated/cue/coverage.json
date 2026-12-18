@@ -1,0 +1,24 @@
+{
+  "supported": 3,
+  "total": 3,
+  "definitions": [
+    {
+      "name": "HttpsUrl",
+      "file": "argocd.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "K8sName",
+      "file": "argocd.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "ArgocdControlRecord",
+      "file": "argocd.cue",
+      "line": 6,
+      "supported": true
+    }
+  ]
+}

@@ -24,6 +24,8 @@ const RELEASE_IMAGE_ORDER = [
 
 const RELEASE_BUILD_INPUTS = [
 	"scripts/release/build-release-oci-image.mts",
+	"scripts/release/assemble-release-image.mts",
+	"scripts/release/oci-assemble.mts",
 	"scripts/lib/release-oci-disk-guard.mts",
 	"scripts/lib/runner-job-disk-prune.mts",
 	"scripts/ci/runner-job-disk-prune.mts",
@@ -49,19 +51,15 @@ const EXTRA_INPUTS = new Map<string, readonly string[]>([
 		[
 			"deploy/release/npm-scope-map.json",
 			"scripts/release/npm-publish-scope.mts",
-			"scripts/release/rewrite-sdk-specifiers.mts",
+			"scripts/release/bundle-distribution.mts",
 			"scripts/release/sdk-package-list.mts",
+			"scripts/release/distributions.mts",
 			"scripts/release/verify-cli-sdk-artifacts.mts",
 			"scripts/release/cli-sdk-acceptance-child.mts",
 			"scripts/release/financial-sdk-acceptance-child.mts",
+			"scripts/release/iac-sdk-acceptance-child.mts",
 			"scripts/release/fixtures/financial-sdk-scenario.json",
-			"scripts/release/bundle-sqlite-sdk.mts",
-			"scripts/release/bundle-connectivity-sdk.mts",
-			"scripts/release/bundle-station-yard-sdk.mts",
 			"scripts/ci/vendor-runtime-grounding.mts",
-			"scripts/release/bundle-cli-sdk.mts",
-			"scripts/release/bundle-cli-declarations.mts",
-			"scripts/release/run-cli-sdk-bundle.mts",
 		],
 	],
 	[
@@ -69,8 +67,8 @@ const EXTRA_INPUTS = new Map<string, readonly string[]>([
 		[
 			"examples/try-site/",
 			"examples/browser-runtime/",
-			"packages/runtime/core/",
-			"packages/runtime/wasm/",
+			"packages/internal/runtime/core/",
+			"packages/internal/runtime/wasm/",
 		],
 	],
 ]);
@@ -173,6 +171,17 @@ export function globToRegExp(glob: string): RegExp {
 	return new RegExp(`^${source}$`);
 }
 
+const compiledGlobs = new Map<string, RegExp>();
+
+function compiledGlob(glob: string): RegExp {
+	let pattern = compiledGlobs.get(glob);
+	if (!pattern) {
+		pattern = globToRegExp(glob);
+		compiledGlobs.set(glob, pattern);
+	}
+	return pattern;
+}
+
 export function isBuildInput(
 	file: string,
 	inputs: readonly string[] | undefined,
@@ -181,13 +190,13 @@ export function isBuildInput(
 	const included = inputs.some(
 		(input) =>
 			input === "$TURBO_DEFAULT$" ||
-			(!input.startsWith("!") && globToRegExp(input).test(file)),
+			(!input.startsWith("!") && compiledGlob(input).test(file)),
 	);
 	return (
 		included &&
 		!inputs.some(
 			(input) =>
-				input.startsWith("!") && globToRegExp(input.slice(1)).test(file),
+				input.startsWith("!") && compiledGlob(input.slice(1)).test(file),
 		)
 	);
 }
@@ -278,7 +287,10 @@ function revisionSdkPackages(roots: ReadonlyMap<string, string>): string[] {
 		);
 	const names = new Set<string>();
 	for (const entry of entries.trim().replace(/,$/u, "").split(",")) {
-		const name = /^(["'])(@hobo\/[a-z0-9-]+)\1$/u.exec(entry.trim())?.[2];
+		const name =
+			/^(["'])(@hobo\/[a-z0-9-]+|@hobo-labs\/(?:core|engine|sdk|platform-sdk))\1$/u.exec(
+				entry.trim(),
+			)?.[2];
 		if (!name || names.has(name))
 			throw new Error(
 				`release image hobo-sdk: invalid or duplicate SDK package in ${path}`,
@@ -459,6 +471,31 @@ export function orderedImageIds(ids: Iterable<string>): string[] {
 	];
 }
 
+export function releaseOciShard(
+	ids: readonly string[],
+	index: number,
+	count: number,
+): string[] {
+	if (
+		!Number.isSafeInteger(count) ||
+		!Number.isSafeInteger(index) ||
+		index < 0 ||
+		index >= count
+	)
+		throw new Error(`invalid release OCI shard ${index}/${count}`);
+	const chain = new Set(["hobo-sdk", "hobo-cli", "hobo-mcp"]);
+	const ordered = orderedImageIds(new Set(ids));
+	const units = ordered.filter((id) => !chain.has(id)).map((id) => [id]);
+	const selectedChain = ordered.filter((id) => chain.has(id));
+	if (selectedChain.length === 0 || count === 1)
+		return units
+			.filter((_, ordinal) => ordinal % count === index)
+			.flat()
+			.concat(selectedChain);
+	if (index === count - 1) return selectedChain;
+	return units.filter((_, ordinal) => ordinal % (count - 1) === index).flat();
+}
+
 export type AffectedImage = { readonly id: string; readonly changed: string[] };
 
 export function affectedReleaseOciImages(
@@ -519,7 +556,6 @@ const RELEASE_INPUT_PATHSPECS = [
 	"packages/",
 	"apps/",
 	"tools/",
-	"media/",
 	"examples/",
 	"external/",
 	"deploy/",
@@ -707,6 +743,7 @@ function listFlag(
 function main(): void {
 	const root = join(import.meta.dirname, "..", "..");
 	const argv = process.argv.slice(2);
+	const shard = argv.find((arg) => arg.startsWith("--shard="));
 	const only = listFlag(argv, "--only");
 	const exclude = listFlag(argv, "--exclude") ?? new Set<string>();
 	const headRev = process.env.HOBO_CHECK_HEAD ?? "HEAD";
@@ -737,7 +774,16 @@ function main(): void {
 			process.stderr.write(
 				`${id}: ${changed.join(", ")}${selected.some((image) => image.id === id) ? "" : " (filtered out)"}\n`,
 			);
-	process.stdout.write(`${JSON.stringify(selected.map(({ id }) => id))}\n`);
+	const ids = selected.map(({ id }) => id);
+	if (shard !== undefined) {
+		const match = /^--shard=(\d+)\/(\d+)$/u.exec(shard);
+		if (!match) throw new Error(`invalid release OCI shard ${shard}`);
+		process.stdout.write(
+			`${releaseOciShard(ids, Number(match[1]), Number(match[2])).join(" ")}\n`,
+		);
+		return;
+	}
+	process.stdout.write(`${JSON.stringify(ids)}\n`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

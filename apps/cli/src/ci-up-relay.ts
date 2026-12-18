@@ -16,7 +16,7 @@ import {
 	createRegistryFromProviders,
 	lowerManifest,
 } from "@hobo/control-plane";
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import { relayYardRegistryProvider } from "./ci-relay-delivery.js";
 import { runCiRelayDeploy } from "./ci-relay-deploy.js";
@@ -30,6 +30,21 @@ import { parseJsonValue } from "./json.js";
 import { loadOwnerDeployCredentials } from "./owner-deploy-credentials.js";
 import type { OwnerStoreEntries } from "./owner-store-session.js";
 
+// `hobo ci up|plan` place the CI project through the relay's own Yards
+// (`packages/ci-vercel/deploy/yard.ts`): the Vercel Yard that runs the relay as
+// the Vercel project `hobo-ci`, and the Yards its junction joins (the config
+// service, the non-Vercel caches). Those Yards are the catalog: their binding
+// rows say which offering serves each resource (Vercel Functions, Queues,
+// Cron Jobs and the Marketplace cache; the config service's secret
+// projection), so the plan is the relay's real placement and not whatever
+// providers happen to be registered on this machine.
+//
+
+// deployment of the current branch to the project's preview, through
+// @hobo/cd, with the Vercel token `hobo cd up` keeps in the owner's secret
+// store (read into the run's vault by the prepare step). Production stays an
+
+/** The relay project for a CI project: itself when it declares the relay Yard, else the bundled ci-vercel beside it. */
 export function relayProjectDirFor(projectDir: string): string | undefined {
 	for (const candidate of [projectDir, path.join(projectDir, "..", "relay")])
 		if (existsSync(path.join(candidate, "deploy", "yard.ts")))
@@ -56,6 +71,7 @@ function projectOf(input: Parameters<CommandModule["run"]>[0]): string {
 	return input.context.projectDir ?? input.flags.cwd ?? input.context.cwd;
 }
 
+/** `plan` (and `--what-if`) against the relay's Yards. */
 export function createCiRelayPlanCommand(
 	runtime: YardRuntime,
 	fallback: CommandModule,
@@ -82,6 +98,7 @@ export function createCiRelayPlanCommand(
 	};
 }
 
+/** The current branch and commit of the repository holding `dir`. */
 export function gitHead(
 	dir: string,
 ): Promise<{ ref: string; sha: string } | undefined> {
@@ -106,9 +123,14 @@ export function gitHead(
 	})();
 }
 
+/**
+ * How the relay's vercel.json differs from its plan: the Bindle lowered to
+ * intents (queues, and the schedule with its cadence), checked against the
+ * platform configuration in that directory (`vercelPlatformDrift`).
+ */
 export async function relayPlatformDrift(
 	relayDir: string,
-
+	/** Test seam: the platform configuration's text. */
 	readConfig: () => Promise<string> = () =>
 		readFile(path.join(relayDir, "vercel.json"), "utf8"),
 ): Promise<readonly string[]> {
@@ -118,6 +140,7 @@ export async function relayPlatformDrift(
 	return vercelPlatformDrift(config, lowerManifest(manifest));
 }
 
+/** Check a Git commit's declaration and platform configuration. */
 export async function relayCommitPlatformDrift(
 	relayDir: string,
 	sha: string,
@@ -131,6 +154,9 @@ export async function relayCommitPlatformDrift(
 }
 
 export interface CiRelayUpOwnerSession {
+	readonly channel?: (
+		cwd: string,
+	) => import("./ci-relay-preflight.js").RelayPreflight["owner"];
 	readonly credentials: (cwd: string) => CredentialResolver;
 	readonly entries: (cwd: string) => OwnerStoreEntries;
 }
@@ -151,6 +177,7 @@ export interface CiRelayUpDeps {
 	>[0]["open"];
 }
 
+/** `up`: deliver the current branch to the relay's Vercel preview. */
 export function createCiRelayUpCommand(
 	credentials: TrustedVault,
 	fallback: CommandModule,
@@ -195,6 +222,7 @@ export function createCiRelayUpCommand(
 					],
 				);
 
+			// checkout. Plan and check that exact commit before delivery.
 			let snapshot: Awaited<ReturnType<typeof relayCommitSnapshot>>;
 			try {
 				snapshot = await (deps.snapshot ?? relayCommitSnapshot)(
@@ -251,6 +279,7 @@ export function createCiRelayUpCommand(
 					credentials,
 					...(deps.owner !== undefined
 						? {
+								owner: deps.owner.channel?.(sessionKey),
 								ownerCredentials: deps.owner.credentials(sessionKey),
 								bindingStore: ownerSecretStoreBindingStore(
 									deps.owner.entries(sessionKey),
@@ -260,6 +289,8 @@ export function createCiRelayUpCommand(
 					emitProgress: input.emitProgress,
 				});
 			} finally {
+				// Cleanup cannot turn an accepted deployment into an ambiguous
+				// failure that a caller might retry.
 				await snapshot.close().catch(() => undefined);
 			}
 		},

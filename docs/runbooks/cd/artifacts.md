@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Artifact store"
-description: "Stored artifacts, integrity and blob retention. Assembled from the Runbook section of packages/cd/core/src/artifacts/README.md."
+description: "Stored artifacts, integrity and blob retention. Assembled from the Runbook section of packages/internal/cd/core/src/artifacts/README.md."
 tags: [hobo, cd, runbook, artifacts]
 ---
 
 # HoBo.CD runbook: Artifact store
 
-Stored artifacts, integrity and blob retention. This page is assembled from the **Runbook** section of `packages/cd/core/src/artifacts/README.md`,
+Stored artifacts, integrity and blob retention. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/artifacts/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

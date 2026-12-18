@@ -33,8 +33,8 @@ export async function makeTempRepo(
 	if (options.withCueCache !== false) {
 		await mkdir(join(root, ".tools", "cue"), { recursive: true });
 		await symlink(
-			join(REPO_ROOT, ".tools", "cue", "v0.14.0"),
-			join(root, ".tools", "cue", "v0.14.0"),
+			join(REPO_ROOT, ".tools", "cue", "v0.18.0"),
+			join(root, ".tools", "cue", "v0.18.0"),
 		);
 	}
 	if (options.withBufTemplate !== false) {

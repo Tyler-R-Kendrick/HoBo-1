@@ -127,7 +127,7 @@ const REPO = join(PACKAGE, "..", "..");
 const BIN = join(PACKAGE, "dist", "bin", "hobo.js");
 const MODULE = join(
 	REPO,
-	"packages/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
+	"packages/internal/providers/ci/gh-actions/deploy/runner-fleet/hobo.delivery.ts",
 );
 const AGENT_STOP_BACKSTOP_MS = slow(60_000);
 // SAFETY: the runner fleet's Camp id for host `box` (hobo-ci-runners/<host id>).
@@ -412,8 +412,11 @@ function runAgentFor(
 		child.on("close", () => {
 			clearTimeout(timer);
 			try {
-				// SAFETY: --json prints one envelope; the fields read here are its own.
-				resolve({ ...(JSON.parse(stdout) as Envelope), exitedEarly });
+				resolve(
+					Object.assign(Object.create(null), JSON.parse(stdout), {
+						exitedEarly,
+					}),
+				);
 			} catch {
 				reject(new Error(`no JSON envelope: ${stdout}\n${stderr}`));
 			}
@@ -455,8 +458,7 @@ describe
 			it("refuses agent enrollment without a fleet authority and a token on the command line, and decides the fleet's Placement fail-closed", async ({
 				onTestFinished,
 			}) => {
-				const [home, tokenHome, raillessHome] = await Promise.all([
-					freshDir(onTestFinished),
+				const [home, raillessHome] = await Promise.all([
 					freshDir(onTestFinished),
 					freshDir(onTestFinished),
 				]);
@@ -476,7 +478,7 @@ describe
 					await readFile(
 						join(
 							REPO,
-							"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
+							"packages/internal/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
 						),
 						"utf8",
 					),
@@ -488,29 +490,27 @@ describe
 						camps: runnerFleetTopology(hosts.value, { stationId: "" }),
 					}),
 				);
-				const applyThen = (where: string, next: () => Promise<Envelope>) =>
-					deploy(where, ["pipeline", "apply", "--file", MODULE]).then(
-						async (applied) => [applied, await next()] as const,
-					);
-				const [[applied, decided], [tokenApplied, token], [, railless]] =
-					await Promise.all([
-						applyThen(home, () => deploy(home, decideArgs)),
-						applyThen(tokenHome, () =>
-							deploy(tokenHome, [
-								"agent",
-								"token",
-								"--camp-set",
-								FLEET,
-								"--camp",
-								BOX,
-							]),
-						),
-						applyThen(raillessHome, () =>
-							deploy(raillessHome, decideArgs, { HOBO_CD_TOPOLOGY: camps }),
-						),
-					]);
-				expect(tokenApplied.ok, tokenApplied.message).toBe(true);
-				expect(applied.ok, applied.message).toBe(true);
+				const [applied, raillessSetup] = await Promise.all(
+					[home, raillessHome].map((where) =>
+						deploy(where, ["pipeline", "apply", "--file", MODULE]),
+					),
+				);
+				expect(applied?.ok, applied?.message).toBe(true);
+				expect(existsSync(join(home, "runtime"))).toBe(false);
+				expect(raillessSetup?.ok, raillessSetup?.message).toBe(true);
+
+				const [decided, railless] = await Promise.all([
+					deploy(home, decideArgs),
+					deploy(raillessHome, decideArgs, { HOBO_CD_TOPOLOGY: camps }),
+				]);
+				const token = await deploy(home, [
+					"agent",
+					"token",
+					"--camp-set",
+					FLEET,
+					"--camp",
+					BOX,
+				]);
 
 				expect(token.ok).toBe(false);
 				expect(token.code, token.message).toBe("fleet-unavailable");
@@ -647,7 +647,7 @@ async function openFleet(
 		await readFile(
 			join(
 				REPO,
-				"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
+				"packages/internal/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
 			),
 			"utf8",
 		),
@@ -718,9 +718,6 @@ async function openFleet(
 	const delivery = runnerFleetDelivery(hosts.value, {
 		repository: "Hobo-Labs/HoBo",
 	});
-	// The delivery module's exports as data (records, Camps and the
-	// Rail), as a plain ES module: the .ts module itself loads through
-	// tsx, whose state is process-wide (see cd-topology-files.test.ts).
 	const module = join(home, "hobo.delivery.mjs");
 	const exports = {
 		...delivery,
@@ -1487,7 +1484,7 @@ describe("the runner fleet delivered in process (durable SQLite, fake runner hos
 			await readFile(
 				join(
 					REPO,
-					"packages/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
+					"packages/internal/providers/ci/gh-actions/deploy/runner-fleet/hosts.json",
 				),
 				"utf8",
 			),

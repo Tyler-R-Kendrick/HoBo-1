@@ -1,0 +1,11 @@
+{
+	"test/build-before-codegen.test.ts": 6.1,
+	"test/codegen-starter.test.ts": 8.55,
+	"test/declared-trainable-codegen.test.ts": 4.79,
+	"test/new.test.ts": 0.1,
+	"test/starter-end-to-end.test.ts": 9.15,
+	"test/typescript-app-build.test.ts": 11.18,
+	"test/typescript-app-loader.test.ts": 7.26,
+	"test/typescript-cli-integration.test.ts": 9.79,
+	"test/up-down-desired-state.test.ts": 1.92
+}

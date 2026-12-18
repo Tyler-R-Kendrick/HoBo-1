@@ -1,0 +1,22 @@
+{
+	"consumer": {
+		"name": "@hobo/service-emulators"
+	},
+	"provider": {
+		"name": "@hobo/ci-gh-actions"
+	},
+	"interactions": [
+		{
+			"description": "accepts a signed workflow job on the queue",
+			"request": {
+				"event": "workflow_job"
+			},
+			"response": {
+				"body": {
+					"statusCode": 202,
+					"status": "accepted"
+				}
+			}
+		}
+	]
+}

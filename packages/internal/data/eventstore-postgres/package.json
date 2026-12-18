@@ -1,0 +1,45 @@
+{
+	"name": "@hobo/data-eventstore-postgres",
+	"version": "0.0.1",
+	"description": "HoBo durable EventStore on PostgreSQL 16+: fenced multi-node journal, subscription leases and checkpoints",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/economics-backend-routing": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-postgres": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"pg": "8.22.0"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/testing-conformance": "workspace:*",
+		"@types/node": "^22.15.29",
+		"@types/pg": "8.23.1",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"test:contract:consumer": "vitest run contracts/consumer",
+		"test:contract:provider": "vitest run contracts/provider"
+	}
+}

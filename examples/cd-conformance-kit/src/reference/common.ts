@@ -19,15 +19,26 @@ export class ManualClock {
 	}
 }
 
-export function refCtx(clock: ManualClock = new ManualClock(), principal = "operator:conformance"): RefCtx {
+export function refCtx(
+	clock: ManualClock = new ManualClock(),
+	principal = "operator:conformance",
+): RefCtx {
 	return { tenant: "conformance", principal, now: clock.now };
 }
 
-export function reason(code: string, message: string, remediation: string): CdReasonLike {
+export function reason(
+	code: string,
+	message: string,
+	remediation: string,
+): CdReasonLike {
 	return { code, message, remediation };
 }
 
-export function refuse<T>(code: string, message: string, remediation: string): CdOutcomeLike<T> {
+export function refuse<T>(
+	code: string,
+	message: string,
+	remediation: string,
+): CdOutcomeLike<T> {
 	return { ok: false, reasons: [reason(code, message, remediation)] };
 }
 
@@ -40,5 +51,9 @@ export function sha256(text: string | Uint8Array): `sha256:${string}` {
 }
 
 export function abortedRefusal<T>(): CdOutcomeLike<T> {
-	return refuse("aborted", "the operation was aborted before any effect", "retry with a live signal");
+	return refuse(
+		"aborted",
+		"the operation was aborted before any effect",
+		"retry with a live signal",
+	);
 }

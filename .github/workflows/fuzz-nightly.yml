@@ -1,0 +1,42 @@
+name: HoBo fuzz nightly
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  relay-fuzz-nightly:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+
+  fuzz-nightly:
+    name: Control-plane properties and harnesses
+    needs: [relay-fuzz-nightly]
+    if: ${{ !cancelled() && needs.relay-fuzz-nightly.result == 'success' }}
+    runs-on: ${{ needs.relay-fuzz-nightly.outputs.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+          clean: false
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+      - name: Bounded property oracles
+        run: pnpm run test:property
+      - name: Serialized-input and API harnesses
+        run: pnpm run test:fuzz

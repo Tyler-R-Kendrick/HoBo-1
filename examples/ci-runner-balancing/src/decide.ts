@@ -94,7 +94,8 @@ function rankRungs(
 		.sort(
 			(left, right) =>
 				Number(left.rung.lastResort) - Number(right.rung.lastResort) ||
-				left.row.effectiveMarginalCostUsd - right.row.effectiveMarginalCostUsd ||
+				left.row.effectiveMarginalCostUsd -
+					right.row.effectiveMarginalCostUsd ||
 				left.row.listPriceUsdPerUnit - right.row.listPriceUsdPerUnit ||
 				left.index - right.index,
 		);

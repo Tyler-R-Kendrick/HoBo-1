@@ -131,7 +131,7 @@ function beforeTheFix(
 }
 
 describe("merge-group label capture, emulated", () => {
-	it("runs every merge-group job on the runner its relay answered, or ubuntu-latest for a gate", () => {
+	it("keeps merge-group validation on RelayRunner and recovery on independent runners", () => {
 		const fixed = [...currentWorkflows()]
 			.filter(([, text]) => triggersOn(text, "merge_group"))
 			.flatMap(([name, text]) =>
@@ -141,6 +141,26 @@ describe("merge-group label capture, emulated", () => {
 			.flatMap(({ job }) => {
 				const relay = `relay-${job.id}`;
 				const runsOn = job.runsOn.join(",");
+				if (job.workflow === "hobo-ci.yml") {
+					if (
+						[
+							"validation-probe",
+							"required-checks",
+							"direct-probe",
+							"validate-retry",
+						].includes(job.id)
+					) {
+						assert.equal(runsOn, "ubuntu-latest");
+						return [];
+					}
+					if (job.id === "validate-direct") {
+						assert.equal(
+							runsOn,
+							"${{ needs.validation-probe.outputs.runner }}",
+						);
+						return [];
+					}
+				}
 				return runsOn === relayRunsOn(relay) ||
 					runsOn === gateRelayRunsOn(relay)
 					? []
@@ -161,8 +181,12 @@ describe("merge-group label capture, emulated", () => {
 	});
 
 	it("reproduces the 2026-12-07 outage on the workflows before the fix", async () => {
+		const legacyFabric = readFileSync(
+			join(import.meta.dirname, "fixtures/legacy-hobo-fabric.yml"),
+			"utf8",
+		);
 		const rejected = await rejectedCaptures(
-			beforeTheFix(currentWorkflows()),
+			beforeTheFix(new Map([["hobo-ci.yml", legacyFabric]])),
 			"merge_group",
 		);
 		const names = new Set(rejected.map((capture) => capture.name));

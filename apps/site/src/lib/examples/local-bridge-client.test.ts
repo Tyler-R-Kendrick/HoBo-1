@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
 	applyLocalBridgeUrlOverride,
-	createBridgeStationHost,
 	LOCAL_BRIDGE_DEFAULT_URL,
 	probeLocalBridge,
+	provisionStationViaLocalBridge,
 	resolveLocalBridgeBase,
 } from "./local-bridge-client.js";
 
@@ -25,6 +25,29 @@ describe("local bridge client", () => {
 		applyLocalBridgeUrlOverride(LOCAL_BRIDGE_DEFAULT_URL);
 	});
 
+	it("rejects a local station provisioned for another yard", async () => {
+		const station = {
+			stationId: "current",
+			targetId: "webernetes",
+			yardId: "yard:webernetes",
+			homeStationId: "home",
+		};
+		vi.stubGlobal("fetch", async () =>
+			Response.json({
+				...station,
+				yardId: "yard:lakebed",
+				endpointUrl: "http://127.0.0.1:8787/stations/current",
+			}),
+		);
+		try {
+			await expect(provisionStationViaLocalBridge(station)).rejects.toThrow(
+				"mismatched station details",
+			);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("probes health and returns remediation when unreachable", async () => {
 		const fetchMock = vi.fn(async () => {
 			throw new Error("offline");
@@ -32,14 +55,10 @@ describe("local bridge client", () => {
 		vi.stubGlobal("fetch", fetchMock);
 		const health = await probeLocalBridge("http://127.0.0.1:9");
 		expect(health.ok).toBe(false);
-		expect(health.remediation).toMatch(/static site alone|Stations do not need/i);
+		expect(health.remediation).toMatch(
+			/static site alone|Stations do not need/i,
+		);
 		expect(health.remediation).not.toMatch(/Docker required/i);
 		vi.unstubAllGlobals();
-	});
-
-	it("creates a host runtime that points at the Wasp client URL", () => {
-		const host = createBridgeStationHost("http://127.0.0.1:3000");
-		expect(host.url).toBe("http://127.0.0.1:3000");
-		expect(() => host.revoke()).not.toThrow();
 	});
 });

@@ -9,8 +9,8 @@
     "pull_request"
   ],
   "paths": [
-    "packages/ci/core/**",
-    "packages/providers/ci/gh-actions/**",
+    "packages/internal/ci/core/**",
+    "packages/internal/providers/ci/gh-actions/**",
     "docs/ci/fleet-enrollment*",
     "test/fleet-enrollment-scorecard.eval.test.ts",
     "scripts/ci/fleet-enrollment-scorecard.mts",
@@ -22,7 +22,6 @@
     "install": true,
     "browser": false,
     "java": false,
-    "python": false,
     "docker": true,
     "tools_all": false
   },

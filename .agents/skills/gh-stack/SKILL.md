@@ -1,10 +1,12 @@
 ---
 name: gh-stack
-description: "Manage stacked branches and pull requests with GitHub's official gh-stack CLI extension (github/gh-stack). Use for stacked diffs, dependent PRs, branch chains, cascading rebases, local stack sync. Prefer non-interactive flags only. In HoBo a stack lands as one unit: one PR for the top layer, squash-merged (never rebase-merged). For the full SDLC parent protocol (subagents, combined-diff review, closeout) also load the sdlc skill."
+description: Manage dependent branches and PRs with the official github/gh-stack extension. Split every cross-package feature into single-package PRs. Land each stack as one unit with the sdlc skill.
 metadata:
   author: github + hobo
   version: "0.1.0"
 ---
+
+Follow [PR evidence](../sdlc/pr-evidence.md) for each draft or open layer. Refresh affected reports after syncing or restacking and verify before merging.
 
 # gh-stack (agent CLI)
 
@@ -33,11 +35,17 @@ main (trunk)
 
 Bottom = closest to trunk. `up` moves away from trunk; `down` toward it.
 
-In HoBo, layers organize commits and checkins; the stack lands as **one unit**. Open one PR for
-the top layer against `main`, review and validate its combined diff locally while it is a draft,
-then mark it ready for GitHub Actions and squash-merge it only after checks pass. Verify the
-combined changes on `main` before treating lower layers as delivered; a squash merge does not
-make their original commits ancestors of `main`. Do not open a PR per layer.
+Give each layer one independently testable purpose and at most one workspace
+package. Open a PR per layer. Link the chain and review against the direct
+parent. Keep the lower layers compatible with existing consumers. Use as many
+layers as the dependency chain requires. The number of unmerged PRs in a
+session is unrestricted.
+
+Trunk CI runs once per stack, on its ready top layer, and validates the whole
+stack against `main`; validate lower layers locally. Land it with `pnpm run stack:land -- --apply` (preview without
+`--apply`): it asks GitHub to merge the top ready layer with its stack, the
+same call `gh stack merge` makes, so the layers merge downward and the
+merge queue takes the `main`-based PR as one unit. Never retarget layers to `main` or land them one at a time.
 
 ## Non-interactive rules (never hang)
 
@@ -45,11 +53,11 @@ make their original commits ancestors of `main`. Do not open a PR per layer.
 |---|---|
 | `gh stack init <branches...>` | bare `gh stack init` |
 | `gh stack add <branch>` | bare `gh stack add` |
-| `gh pr create --base main --head <top-branch>` | `gh stack submit` (opens a PR per layer) |
+| `gh pr create --base <parent> --head <layer> --title <title> --body <body>` | opening only a combined top PR |
 | `gh stack view --json` | `view` / `view --short` |
 | `gh stack checkout <pr\|url\|branch\|stack#>` | bare `checkout` |
-| `gh pr merge <top-pr> --squash` | `--merge` / `--rebase` / merging layers one at a time |
-| `git merge origin/main` on pushed layers | `gh stack rebase` / `gh stack sync` on pushed layers, force-push |
+| `pnpm run stack:land -- --apply` | retargeting layers to `main` / landing one layer at a time / `--rebase` |
+| `git merge <parent>` on pushed layers | `gh stack rebase` / `gh stack sync` on pushed layers, force-push |
 
 If local vs remote stack compositions conflict on checkout: `gh stack unstack --local` then retry checkout.
 
@@ -64,9 +72,7 @@ gh stack view --json
 gh stack sync                      # unpushed local layers only
 gh stack rebase --upstack          # after mid-stack fix, unpushed layers only
 gh stack rebase --continue         # after resolving conflicts
-git merge origin/main              # update a pushed layer with trunk
-gh pr create --base main --head sdlc/feat-02-impl   # one PR: the top of the stack
-gh pr merge 42 --squash             # land the whole stack through top PR #42
+git merge origin/main              # update the layer targeting main
 gh stack top | bottom | up | down | trunk
 ```
 
@@ -76,11 +82,13 @@ gh stack top | bottom | up | down | trunk
 
 ```bash
 gh stack init layer-a
-git add -p && git commit -m "feat(scope): layer a"
+git add -p && git commit -s -m "feat(core): add contract"
 gh stack add layer-b
-git add -p && git commit -m "feat(scope): layer b"
+git add -p && HOBO_ARCHITECTURE_BASE=layer-a git commit -s -m "feat(sdk): expose contract"
+pnpm agent:check -- --base=layer-a
 git push -u origin layer-a layer-b
-gh pr create --base main --head layer-b --title "feat(scope): …" --body "…"
+gh pr create --base main --head layer-a --title "feat(core): add contract" --body "…"
+gh pr create --base layer-a --head layer-b --title "feat(sdk): expose contract" --body "…"
 ```
 
 **Fix lower layer while on upper**
@@ -88,8 +96,9 @@ gh pr create --base main --head layer-b --title "feat(scope): …" --body "…"
 ```bash
 gh stack checkout layer-a
 # fix + commit
-gh stack top
-git merge layer-a                  # pushed layers: merge the fix up
+git push
+gh stack checkout layer-b
+HOBO_ARCHITECTURE_BASE=layer-a git merge layer-a
 # unpushed layers only: gh stack rebase --upstack
 git push
 ```
@@ -108,14 +117,13 @@ gh stack view --json | jq -r '.branches[] | "\(.name) \(.pr.number // "-") \(.pr
 | 2 | not in a stack | `init` / `checkout` first |
 | 3 | rebase conflict | resolve, `git add`, `rebase --continue` or `--abort` |
 | 6 | branch in multiple stacks | checkout non-shared branch |
-| 9 | stacks not enabled on repo | stop; tell user |
+| 9 | stacks not enabled on repo | push branches and create the same PR chain with explicit bases |
 | 4 | GitHub API | check `gh auth status` |
 
 ## HoBo integration
 
-In this repo, **parent agents** running the `sdlc` skill own stack topology, the one workstream
-PR, combined-diff rubber-duck/adversarial review, comment resolution, status-check repair, and
-the squash-merge landing of the top PR.
+The **parent agent** running `sdlc` owns the stack, review of each layer,
+comment resolution, check repairs and landing the stack as one unit.
 **Subagents** only commit incrementally on their assigned layer branch. See:
 
 - `.agents/skills/sdlc/SKILL.md`

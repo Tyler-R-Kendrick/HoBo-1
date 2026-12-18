@@ -1,5 +1,14 @@
+type State = {
+  readonly initialStarts: number;
+  readonly phase: 'starting' | 'running' | 'restarted' | 'closed' | 'closing-start' | 'closing' | 'failed';
+  readonly restarted: boolean;
+  readonly restartRejected: boolean;
+  readonly restartRequested: boolean;
+  readonly secondStopSucceeded: boolean;
+};
+type Action = 'Reenter' | 'RequestStop' | 'StartDone' | 'StopAgain' | 'RequestRestart' | 'CloseFails' | 'RetryClose' | 'CloseSucceeds' | 'Restart' | 'Wait';
 export const title = 'Deploy and tear down a test graph';
-export const state = (v) => {
+export const state = (v: State) => {
   const problems = [];
   if (v.initialStarts !== 1) problems.push('Duplicate initial deployment');
   if (v.restarted && !['closed', 'restarted'].includes(v.phase)) problems.push('Replacement overlaps teardown');
@@ -11,7 +20,7 @@ export const state = (v) => {
   if (v.phase === 'closed') return v.restartRequested && !v.restartRejected ? 'Teardown complete; redeploy waiting' : 'Teardown complete';
   return ({starting: 'Deployment starting', running: 'Deployment active', restarted: 'Replacement deployment started'})[v.phase];
 };
-export const step = (action, from) => ({
+export const step = (action: Action, from: State) => ({
   Reenter: 'request deployment again while starting', RequestStop: 'request teardown',
   StartDone: 'startup completes', StopAgain: 'request teardown again',
   RequestRestart: from.phase === 'failed' ? 'request redeploy [after teardown failed]' : 'request redeploy [during teardown]',

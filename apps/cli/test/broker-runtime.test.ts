@@ -7,10 +7,12 @@ import { loadBindleDefinition } from "@hobo/commands";
 import { must } from "@hobo/core/total-access";
 import { afterEach, describe, expect, it } from "vitest";
 import { initBareMetalYard } from "../src/bare-metal-yard.js";
-import { resolveEmbeddedBindlePlacement } from "../src/broker-runtime.js";
+import {
+	describeBrokerRuntime,
+	resolveEmbeddedBindlePlacement,
+} from "../src/broker-runtime.js";
 import { createComposedHoboCli } from "../src/cli.js";
 import { ensureEmbeddedBroker } from "../src/index.js";
-import { RUNTIME_PROVIDER_IDS } from "../src/runtime-catalog.js";
 import { temporaryHelloBindle } from "./helpers/temporary-hello-bindle.js";
 
 const helloBindleDir = fileURLToPath(
@@ -25,28 +27,6 @@ afterEach(async () => {
 });
 
 describe("embedded broker-runtime", () => {
-	it("yard init installs a broker and uses the installed local runtime", async () => {
-		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-broker-init-"));
-		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
-		const cli = createComposedHoboCli();
-		const init = await cli.run(["yard", "init", "--home", hoboHome, "--json"], {
-			cwd: hoboHome,
-		});
-		const envelope = JSON.parse(init.stdout) as {
-			ok: boolean;
-			data: {
-				broker: { brokerId: string; preferredComponentHost: string };
-				config: { componentHost: string };
-			};
-		};
-		expect(envelope.ok, init.stdout).toBe(true);
-		expect(envelope.data.broker.brokerId).toMatch(/^broker:local\//);
-		expect(envelope.data.broker.preferredComponentHost).toBe("local");
-		expect(envelope.data.config.componentHost).toBe(
-			envelope.data.broker.preferredComponentHost,
-		);
-	}, 120_000);
-
 	it("hello-bindle has no provider pins (defaults only)", async () => {
 		const definition = await loadBindleDefinition(helloBindleDir);
 		expect(definition).not.toBeNull();
@@ -112,7 +92,7 @@ describe("embedded broker-runtime", () => {
 		).toBe(true);
 	});
 
-	it("hobo up deploys hello-bindle on local yard (broker or yard lane)", async () => {
+	it("hobo up configures local hosting from a fresh home before deploying a Bindle", async () => {
 		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-broker-up-"));
 		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
 		const projectDir = await temporaryHelloBindle(helloBindleDir);
@@ -124,38 +104,31 @@ describe("embedded broker-runtime", () => {
 		const up = await cli.run(["up", "--home", hoboHome, "--json"], {
 			cwd: projectDir,
 		});
-		const envelope = JSON.parse(up.stdout) as {
-			ok: boolean;
-			code: string;
-			message: string;
+		expect(JSON.parse(up.stdout), up.stdout).toMatchObject({
+			ok: true,
+			code: "HOBO_OK",
 			data: {
-				brokerId?: string;
-				campId?: string;
-				providerId?: string;
-				componentHost?: string;
-				bindleName?: string;
-				mode?: string;
-			};
-		};
-		expect(envelope.ok, up.stdout).toBe(true);
-		expect(envelope.code).toBe("HOBO_OK");
-		if (envelope.data.bindleName !== undefined) {
-			expect(envelope.data.bindleName).toBe("hello-bindle");
-		}
-		if (envelope.data.campId !== undefined) {
-			expect(envelope.data.campId).toMatch(/camp:dev/);
-		}
-		if (envelope.data.brokerId !== undefined) {
-			expect(envelope.data.brokerId).toMatch(/^broker:local\//);
-		}
-		if (envelope.data.providerId !== undefined) {
-			expect(
-				[
-					RUNTIME_PROVIDER_IDS.wasm,
-					"@hobo/provider-local-host",
-					"local",
-				].includes(envelope.data.providerId),
-			).toBe(true);
-		}
+				mode: "local",
+				bindleName: "hello-bindle",
+				brokerId: expect.stringMatching(/^broker:local\//),
+				campId: expect.stringMatching(/camp:dev/),
+				componentHost: "local",
+				providerId: "@hobo/provider-local-host",
+				persistent: true,
+				probe: { status: 200 },
+			},
+		});
+		expect(describeBrokerRuntime(hoboHome)).toMatchObject({
+			yard: {
+				kind: "bare-metal",
+				name: "local",
+				componentHost: "local",
+				providerId: "local",
+			},
+			broker: {
+				brokerId: expect.stringMatching(/^broker:local\//),
+				preferredComponentHost: "local",
+			},
+		});
 	}, 180_000);
 });

@@ -52,7 +52,12 @@ import { configureYard } from "@hobo/iac-alchemy/yard";
 import { junction } from "@hobo/junctions";
 import { project, Yard as VercelYard } from "@hobo/yard-vercel";
 import { yard as yardCatalog } from "@hobo/yards/catalog";
-import { configService, hostedCache, privateCache } from "./connections.js";
+import {
+	bitwardenService,
+	configService,
+	hostedCache,
+	privateCache,
+} from "./connections.js";
 
 /** The Vercel project the relay deploys to, and where Vercel builds it from. */
 export const RELAY_PLACEMENT = Object.freeze({
@@ -276,3 +281,32 @@ export const relayJunction = junction("hobo-ci-relay", {
 		relaySelfHostedCacheYard,
 	],
 });
+
+const bitwardenConfigYard = configureYard(
+	yardCatalog("hobo-ci-relay-bitwarden", {
+		provider: "bitwarden",
+		bindings: [
+			{
+				profile: capability.secretRef.runtimeProjection,
+				productId: "bitwarden.secrets-manager/v1",
+				connectivityId: "vercel.oidc-projection/v1",
+				properties: {
+					capability: RELAY_CONFIG_SERVICE.capability,
+					bundledBindingFile: RELAY_CONFIG_SERVICE.bundledBindingFile,
+				},
+			},
+		],
+	}),
+	bitwardenService,
+);
+export const bitwardenRelayJunction = junction(
+	"hobo-ci-relay-bitwarden-projection",
+	{
+		yards: [
+			RELAY_YARD,
+			bitwardenConfigYard,
+			relayAivenCacheYard,
+			relaySelfHostedCacheYard,
+		],
+	},
+);

@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package hobo.controlplaneintegration;
+
+message RoutingFailover {
+  repeated string unavailable = 1;
+  string provider_id = 2;
+}

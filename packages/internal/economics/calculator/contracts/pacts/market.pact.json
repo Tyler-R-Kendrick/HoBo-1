@@ -1,0 +1,252 @@
+{
+  "consumer": {
+    "name": "workload-estimator"
+  },
+  "provider": {
+    "name": "economics-calculator"
+  },
+  "interactions": [
+    {
+      "description": "GPU marketplace, time-of-use, two exclusive coupons and tax",
+      "request": {
+        "method": "POST",
+        "path": "/optimize",
+        "body": {
+          "currency": "USD",
+          "measurements": [
+            {
+              "id": "gpu",
+              "source": "gpu",
+              "aggregation": "sum"
+            },
+            {
+              "id": "spot",
+              "source": "spot",
+              "aggregation": "latest"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "normal",
+              "frames": [
+                {
+                  "at": 0,
+                  "samples": [
+                    {
+                      "name": "gpu",
+                      "value": "2",
+                      "multiplier": "1"
+                    },
+                    {
+                      "name": "spot",
+                      "value": "3"
+                    }
+                  ]
+                },
+                {
+                  "at": 43200,
+                  "samples": [
+                    {
+                      "name": "gpu",
+                      "value": "2",
+                      "multiplier": "2"
+                    },
+                    {
+                      "name": "spot",
+                      "value": "2"
+                    }
+                  ],
+                  "signal": "2"
+                }
+              ],
+              "probabilityBps": 7500
+            },
+            {
+              "id": "surge",
+              "frames": [
+                {
+                  "at": 0,
+                  "samples": [
+                    {
+                      "name": "gpu",
+                      "value": "2",
+                      "multiplier": "1"
+                    },
+                    {
+                      "name": "spot",
+                      "value": "3"
+                    }
+                  ]
+                },
+                {
+                  "at": 43200,
+                  "samples": [
+                    {
+                      "name": "gpu",
+                      "value": "2",
+                      "multiplier": "2"
+                    },
+                    {
+                      "name": "spot",
+                      "value": "9"
+                    }
+                  ],
+                  "signal": "9"
+                }
+              ],
+              "probabilityBps": 2500
+            }
+          ],
+          "plans": [
+            {
+              "id": "gpu",
+              "decisions": [
+                {
+                  "mode": "one",
+                  "rules": [
+                    {
+                      "id": "spot",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "meter:gpu",
+                            "price": "meter:spot"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "on-demand",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "meter:gpu",
+                            "price": "4"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "night",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "meter:gpu",
+                            "price": "1"
+                          }
+                        }
+                      ],
+                      "cycleSeconds": 86400,
+                      "activeSeconds": 21600
+                    }
+                  ]
+                },
+                {
+                  "mode": "optional",
+                  "rules": [
+                    {
+                      "id": "welcome",
+                      "postings": [
+                        {
+                          "kind": "refund",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "line:compute",
+                            "price": "0.5"
+                          }
+                        }
+                      ],
+                      "limit": 1
+                    },
+                    {
+                      "id": "flat",
+                      "postings": [
+                        {
+                          "kind": "refund",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "1",
+                            "maximum": "line:compute"
+                          }
+                        }
+                      ],
+                      "limit": 1
+                    }
+                  ]
+                },
+                {
+                  "mode": "all",
+                  "rules": [
+                    {
+                      "id": "VAT",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "tax",
+                          "value": {
+                            "quantity": "subtotal",
+                            "price": "0.1"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reserved",
+              "decisions": [
+                {
+                  "mode": "all",
+                  "rules": [
+                    {
+                      "id": "contract",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "compute",
+                          "value": {
+                            "quantity": "11"
+                          }
+                        }
+                      ],
+                      "limit": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "objective": "expected",
+          "limit": 1000,
+          "budget": "8",
+          "breachBps": 2500,
+          "confidenceBps": 9000
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "optimal",
+          "choice": {
+            "plan": "gpu",
+            "risk": {
+              "expected": "6.6",
+              "worst": "9.9",
+              "percentile": "9.9",
+              "tail": "9.9",
+              "breachBps": 2500
+            }
+          }
+        }
+      }
+    }
+  ]
+}

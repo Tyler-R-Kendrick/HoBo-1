@@ -12,6 +12,8 @@ import {
 	shouldDryRun,
 } from "../ci/merge-queue-reaper.mts";
 
+import { SKIPPED_REQUEST_RUN_TITLE } from "../ci/reroute-stranded.mts";
+
 const NOW = Date.parse("2026-11-28T15:40:00Z");
 const live =
 	"gh-readonly-queue/main/pr-3324-3474ceb3c8de5f01e3f2462c194a6aa90d207973";
@@ -157,25 +159,61 @@ describe("the reaper run", () => {
 });
 
 describe("the reaper workflow", () => {
+	it("skips a Fabric request before allocating a runner unless it requests a merge group", () => {
+		const workflow = readFileSync(
+			join(
+				import.meta.dirname,
+				"../../.github/workflows/merge-queue-reaper.yml",
+			),
+			"utf8",
+		);
+		assert.ok(
+			workflow.includes(
+				`run-name: \${{ github.event_name == 'workflow_run' && github.event.action == 'requested' && github.event.workflow_run.event != 'merge_group' && '${SKIPPED_REQUEST_RUN_TITLE}' || '' }}`,
+			),
+		);
+		assert.match(
+			workflow,
+			/^ {2}recovery:\n {4}if: github\.event_name != 'workflow_run' \|\| github\.event\.action != 'requested' \|\| github\.event\.workflow_run\.event == 'merge_group'$/mu,
+		);
+	});
+
 	const workflow = readFileSync(
 		join(import.meta.dirname, "../../.github/workflows/merge-queue-reaper.yml"),
 		"utf8",
 	);
-	it("runs every five minutes and after each merge-group CI Fabric run, on its relay runner with only actions: write", () => {
+	it("coalesces compatible Fabric wakeups before allocating one GitHub-hosted runner", () => {
+		assert.match(
+			workflow,
+			/^concurrency:\n {2}group: >-\n(?: {4,}.+\n)+ {2}cancel-in-progress: false$/mu,
+		);
+		assert.match(
+			workflow,
+			/'ci-queue-recovery-orphans' \|\| 'ci-queue-recovery-reroute'\) \|\|\n +format\('ci-queue-recovery-run-\{0\}', github\.run_id\)/u,
+		);
+		assert.equal([...workflow.matchAll(/^ {4}runs-on:/gmu)].length, 1);
+		assert.doesNotMatch(workflow, /^ {4}with:/mu);
+		assert.match(
+			workflow,
+			/^ {4}concurrency:\n {6}group: ci-queue-recovery-mutations\n {6}queue: max$/mu,
+		);
+	});
+	it("runs every five minutes and after each merge-group CI Fabric run, on GitHub with only actions: write", () => {
 		assert.match(workflow, /cron: "\*\/5 \* \* \* \*"/);
 		assert.match(
 			workflow,
 			/ {2}workflow_run:\n {4}workflows: \["HoBo CI Fabric"\]\n {4}types: \[requested, completed\]\n/,
 		);
+		assert.doesNotMatch(workflow, /relayrunner|^ {4}needs:/mu);
+		assert.match(workflow, /^ {4}runs-on: ubuntu-latest$/mu);
 		assert.match(
 			workflow,
-			/ {2}relay-reaper:\n {4}if: github\.event_name != 'workflow_run' \|\| \(github\.event\.action == 'completed' && github\.event\.workflow_run\.event == 'merge_group'\)\n {4}permissions: \{\}\n {4}uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@[0-9a-f]{40}\n/,
+			/ {6}- name: Cancel merge-group runs whose queue branch is gone\n {8}if: github\.event_name != 'workflow_run' \|\| \(github\.event\.action == 'completed' && github\.event\.workflow_run\.event == 'merge_group'\)/u,
 		);
 		assert.match(
 			workflow,
-			/ {4}needs: \[relay-reaper\]\n {4}if: \$\{\{ !cancelled\(\) && needs\.relay-reaper\.result == 'success' \}\}\n {4}concurrency:\n {6}group: merge-queue-reaper\n {6}cancel-in-progress: false\n {4}runs-on: \$\{\{ needs\.relay-reaper\.outputs\.runner \}\}\n/,
+			/ {6}- name: Cancel and re-run .+\n {8}if: \$\{\{ !cancelled\(\) && steps\.checkout\.outcome == 'success' && steps\.setup-node\.outcome == 'success' \}\}/u,
 		);
-		assert.doesNotMatch(workflow, /^concurrency:/mu);
 		assert.match(
 			workflow,
 			/permissions:\n {2}actions: write\n {2}contents: read\n/,

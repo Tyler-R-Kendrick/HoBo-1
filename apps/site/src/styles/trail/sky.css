@@ -1,0 +1,566 @@
+:where(#trailhead) .puff-1 {
+	--row: 6%;
+	--span: min(12cqw, 26cqh);
+	--speed: 68s;
+	--offset: -48s;
+	--beat: 5.8s;
+	--start: -3s;
+	--still: 56cqw;
+}
+:where(#trailhead) .puff-2 {
+	--row: 9%;
+	--span: min(9.5cqw, 20cqh);
+	--speed: 68s;
+	--offset: -14s;
+	--beat: 4.9s;
+	--start: -1s;
+	--still: 88cqw;
+}
+:where(#trailhead) .puff-3 {
+	--row: 27%;
+	--span: min(7.5cqw, 16cqh);
+	--speed: 84s;
+	--offset: -62s;
+	--beat: 5.1s;
+	--start: -1.3s;
+	--still: 51cqw;
+}
+:where(#trailhead) .puff-4 {
+	--row: 22%;
+	--span: min(16cqw, 33cqh);
+	--speed: 84s;
+	--offset: -14s;
+	--beat: 6.9s;
+	--start: -5s;
+	--still: 93cqw;
+}
+:where(#trailhead) .airspace {
+	pointer-events: none;
+	position: absolute;
+	inset: 0 0 0 46%;
+	container-type: inline-size;
+	overflow: hidden;
+	mask-image: linear-gradient(to right, transparent, #000 10%);
+}
+:where(#trailhead) .flight {
+	position: absolute;
+	left: 0;
+	top: 21%;
+	width: 17.5cqw;
+	will-change: transform;
+}
+:where(#trailhead) .prop {
+	transform-origin: 230px 75px;
+	animation: propeller 0.23s linear infinite;
+}
+:where(#trailhead) .shine {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: shine 0.56s ease-in-out infinite alternate;
+}
+:where(#trailhead) .puff-1 {
+	--row: 3.5%;
+}
+:where(#trailhead) .puff-2 {
+	--row: 5.8%;
+}
+:where(#trailhead) .puff-4 {
+	--row: 25%;
+	--offset: -17s;
+}
+:where(#trailhead) .puff img {
+	display: block;
+	width: 100%;
+	height: auto;
+	transform-origin: 50% 85%;
+	pointer-events: none;
+	user-select: none;
+}
+:where(#trailhead) .shimmer circle {
+	animation: flash 0.46s steps(2) infinite;
+}
+:where(#trailhead) .cutaway .puff {
+	position: absolute;
+	display: flex;
+	padding: 0;
+	pointer-events: auto;
+	top: var(--row);
+	left: 0;
+	width: var(--span);
+	min-height: 38px;
+	cursor: pointer;
+	will-change: transform;
+	animation: drift var(--speed) linear var(--offset) infinite;
+}
+:where(#trailhead) .puff:disabled {
+	opacity: 1;
+	cursor: auto;
+	pointer-events: none;
+}
+:where(#trailhead) .puff:focus-visible,
+:where(#trailhead) .puff.held {
+	animation-play-state: paused;
+}
+:where(#trailhead) .puff .float {
+	display: block;
+	width: 100%;
+	transform-origin: 50% 80%;
+	animation: buoy var(--beat) ease-in-out var(--start) infinite;
+}
+:where(#trailhead) .flight .art {
+	height: auto;
+}
+:where(#trailhead) .flight.birds {
+	width: 14cqw;
+	top: 20.6%;
+}
+:where(#trailhead) .flight.plane {
+	width: 18cqw;
+	top: 20%;
+	max-width: 24svh;
+}
+:where(#trailhead) .flight.ufo {
+	width: 13.5cqw;
+	top: 19.5%;
+	max-width: 18svh;
+}
+:where(#trailhead) .flight .near-wing,
+:where(#trailhead) .flight .far-wing {
+	animation: wing 1.92s ease-in-out var(--beat) infinite;
+	transform-origin: 0 0;
+}
+:where(#trailhead) .flight .far-wing {
+	animation-delay: calc(var(--beat) - 0.043s);
+}
+:where(#trailhead) .airspace .flight {
+	top: 16.6%;
+}
+:where(#trailhead) .airspace .plane {
+	top: 15%;
+	max-width: 21.8svh;
+}
+:where(#trailhead) .airspace .ufo {
+	top: 15%;
+}
+:where(#trailhead) .shimmer circle:nth-of-type(even) {
+	animation-delay: -0.23s;
+}
+:root.still-frame .puff {
+	transform: translate3d(var(--still), 0, 0);
+}
+:root[data-theme="dark"] .puff img {
+	opacity: 0.76;
+}
+:where(#trailhead) #scene .promise {
+	display: block;
+	rotate: -1.55deg;
+	transform-origin: 45% 66%;
+}
+:where(#trailhead) #scene .weather {
+	position: absolute;
+	inset: 0;
+	width: auto;
+	pointer-events: none;
+}
+#trailhead .actions {
+	width: fit-content;
+	max-width: 100%;
+}
+:where(#trailhead) #scene .promise::first-letter {
+	text-transform: uppercase;
+}
+:where(#trailhead) #scene .tagline .kicker {
+	display: flex;
+	font-size: clamp(11px, min(0.995cqw, 2.2cqh), 17px);
+	letter-spacing: 0.135em;
+	margin-bottom: 3.05cqh;
+}
+:where(#trailhead) #scene[data-step="0"] .story p {
+	max-width: 23em;
+}
+#trailhead #scene[data-step="0"] .copy {
+	width: 44%;
+	left: 7.6%;
+	top: 39.5%;
+}
+#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+	font-size: calc(var(--title-scale) * min(6.76cqw, 15.4cqh));
+	line-height: 1.015;
+	rotate: 0deg;
+	margin: 0 0 3.3cqh;
+	letter-spacing: -0.012em;
+	white-space: nowrap;
+}
+@keyframes drift {
+	0% {
+		transform: translate3d(106cqw, 0, 0);
+		opacity: 1;
+	}
+	76% {
+		opacity: 1;
+		pointer-events: auto;
+	}
+	94%,
+	100% {
+		transform: translate3d(45cqw, 0, 0);
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+@keyframes buoy {
+	0%,
+	100% {
+		transform: translateY(0) scale(1.035, 0.955);
+	}
+	23% {
+		transform: translateY(-10%) scale(0.978, 1.05);
+	}
+	41% {
+		transform: translateY(-13%) scale(0.99, 1.02);
+	}
+	66% {
+		transform: translateY(2%) scale(1.05, 0.927);
+	}
+	82% {
+		transform: translateY(-4%) scale(0.995, 1.02);
+	}
+}
+@keyframes wing {
+	0%,
+	36%,
+	85%,
+	100% {
+		transform: rotateX(48deg);
+	}
+	47%,
+	70% {
+		transform: rotateX(12deg);
+	}
+	59%,
+	78% {
+		transform: rotateX(128deg);
+	}
+}
+@keyframes propeller {
+	to {
+		transform: rotateX(360deg);
+	}
+}
+@keyframes shine {
+	from {
+		transform: scale(0.89);
+		opacity: 0.36;
+	}
+	to {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+@keyframes flash {
+	50% {
+		opacity: 0.3;
+	}
+}
+@media (min-width: 1640px) {
+	#trailhead #scene[data-step="0"] .copy {
+		left: 8.35%;
+	}
+}
+@media (max-width: 1150px) {
+	:where(#trailhead) #scene .tagline .kicker {
+		font-size: clamp(10px, 1.1vw, 14px);
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		left: 5.8%;
+	}
+}
+@media (max-aspect-ratio: 1 / 1), (max-width: 760px) and (min-height: 540px) {
+	:where(#trailhead) .puff-1 {
+		--span: min(23vw, 15cqh);
+		--row: 59%;
+		--speed: 62s;
+		--offset: -45s;
+		--still: 8cqw;
+	}
+	:where(#trailhead) .puff-2 {
+		--span: min(18.2vw, 12.5cqh);
+		--row: 55%;
+		--speed: 62s;
+		--offset: -12s;
+		--still: 88cqw;
+	}
+	:where(#trailhead) .puff-3 {
+		--span: min(15vw, 10cqh);
+		--row: 67%;
+		--speed: 47s;
+		--offset: -18s;
+		--still: 60cqw;
+	}
+	:where(#trailhead) .puff-4 {
+		--span: 25vw;
+		--row: 69%;
+		--speed: 47s;
+		--offset: -39s;
+		--still: -10cqw;
+	}
+	:where(#trailhead) .airspace {
+		inset: 0;
+		mask: none;
+	}
+	:where(#trailhead) .cutaway .puff {
+		animation-name: driftMobile;
+		min-height: 34px;
+	}
+	:where(#trailhead) .airspace .flight {
+		top: 53.4%;
+	}
+	:where(#trailhead) .flight.birds {
+		width: 20cqw;
+	}
+	:where(#trailhead) .flight.plane {
+		width: 26cqw;
+	}
+	:where(#trailhead) .flight.ufo {
+		width: 18cqw;
+	}
+	:where(#trailhead) #scene .weather {
+		mask-image: none;
+	}
+	:where(#trailhead) #scene .tagline .kicker {
+		display: flex;
+		margin-bottom: 2.2cqh;
+		font-size: clamp(10px, min(2.78cqw, 1.95cqh), 15px);
+		letter-spacing: 0.103em;
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		width: 94%;
+		top: 25.7%;
+		left: 50%;
+	}
+	#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+		font-size: calc(var(--title-scale) * min(13.55cqw, 11.25cqh));
+		line-height: 1.02;
+		margin-bottom: 2.3cqh;
+	}
+	@keyframes driftMobile {
+		from {
+			transform: translate3d(123cqw, 0, 0);
+		}
+		to {
+			transform: translate3d(-28cqw, 0, 0);
+		}
+	}
+}
+@media (max-height: 710px) and (orientation: portrait) {
+	:where(#trailhead) .puff-1 {
+		--row: 63%;
+	}
+	:where(#trailhead) .puff-2 {
+		--row: 60%;
+	}
+	:where(#trailhead) .puff-4 {
+		--row: 71%;
+	}
+	:where(#trailhead) .puff-3 {
+		--row: 66%;
+	}
+	:where(#trailhead) .airspace .flight {
+		top: 59.8%;
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		top: 26.5%;
+	}
+	#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+		font-size: calc(var(--title-scale) * min(13.1cqw, 10.4cqh));
+	}
+}
+@media (max-height: 540px) and (orientation: landscape) {
+	:where(#trailhead) .flight {
+		max-width: 18svh;
+		top: 17%;
+	}
+	:where(#trailhead) .puff-1,
+	:where(#trailhead) .puff-2 {
+		--row: 2%;
+	}
+	#trailhead .tagline em {
+		display: block;
+	}
+	:where(#trailhead) #scene .tagline .kicker {
+		font-size: clamp(8px, 1.3cqw, 11px);
+		margin-bottom: 2.15cqh;
+	}
+	#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+		font-size: calc(var(--title-scale) * min(6.4cqw, 11.7cqh));
+		margin-bottom: 2.3cqh;
+	}
+}
+@media (max-height: 385px) and (orientation: landscape) {
+	#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+		font-size: calc(var(--title-scale) * min(4.8cqw, 11.25cqh));
+	}
+}
+@media (max-width: 365px) and (orientation: portrait) {
+	:where(#trailhead) .tools {
+		gap: 0;
+	}
+	:where(#trailhead) #scene .tagline .kicker {
+		font-size: 9px;
+	}
+}
+@media (min-aspect-ratio: 1 / 1) and (min-width: 761px) {
+	:where(#trailhead) #scene .airspace {
+		left: 48%;
+	}
+}
+@media (max-aspect-ratio: 1 / 1), (max-width: 760px) and (min-height: 540px) {
+	:where(#trailhead) .puff-1 {
+		--row: 57%;
+		--offset: -46s;
+	}
+	:where(#trailhead) .puff-2 {
+		--row: 54%;
+	}
+	:where(#trailhead) .puff-4 {
+		--row: 70%;
+		--offset: -40s;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: min(34.5cqh, 65vw);
+		left: 69%;
+	}
+	:where(#trailhead) .airspace .flight {
+		top: 49.9%;
+	}
+	:where(#trailhead) .airspace .birds {
+		width: min(20.8cqw, 15cqh);
+	}
+	:where(#trailhead) .airspace .plane {
+		width: min(25cqw, 16.25cqh);
+	}
+	:where(#trailhead) .airspace .ufo {
+		width: min(18cqw, 13.4cqh);
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .airspace .flight {
+		top: 54%;
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		top: 24.9%;
+	}
+	#trailhead #scene[data-step="0"] :is(h1, h2).tagline {
+		font-size: calc(var(--title-scale) * min(13.55cqw, 10.2cqh));
+	}
+}
+@media (max-height: 710px) and (orientation: portrait) {
+	:where(#trailhead) .puff-1 {
+		--row: 61.8%;
+	}
+	:where(#trailhead) .puff-2 {
+		--row: 60%;
+	}
+	:where(#trailhead) .destination {
+		height: 24cqh;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: 31cqh;
+	}
+	:where(#trailhead) .airspace .flight {
+		top: 52%;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .airspace .flight {
+		top: 56%;
+	}
+}
+@media (max-height: 610px) and (orientation: portrait) {
+	:where(#trailhead) .airspace .flight {
+		top: 52.5%;
+	}
+	:where(#trailhead) .airspace .plane {
+		width: 14.8cqh;
+	}
+	:where(#trailhead) .destination .plank {
+		font-size: 15px;
+		top: -10%;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .airspace .flight {
+		top: 56.8%;
+	}
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 540px) {
+	:where(#trailhead) .puff-1,
+	:where(#trailhead) .puff-2 {
+		--row: 1%;
+	}
+	:where(#trailhead) .puff-3 {
+		--row: 28%;
+	}
+	:where(#trailhead) .airspace .flight {
+		top: 16.5%;
+	}
+}
+@media (min-aspect-ratio: 1001 / 1000) {
+	:where(#trailhead) .cutaway .weather {
+		mask-image: linear-gradient(to right, transparent 50cqw, #000 55cqw);
+	}
+	:where(#trailhead) .cutaway .puff-3 {
+		--still: 55cqw;
+		--offset: -61s;
+	}
+	:where(#trailhead) .cutaway .puff-1 {
+		--offset: -44s;
+		--still: 61cqw;
+	}
+	:where(#trailhead) #scene .airspace {
+		left: 50%;
+	}
+}
+@media (max-width: 960px) and (orientation: landscape) {
+	:where(#trailhead) .actions {
+		gap: 15px;
+	}
+	:where(#trailhead) .story p {
+		max-width: 100%;
+	}
+	#trailhead .copy {
+		left: 5vw;
+		width: 42%;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		max-width: 100%;
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		left: 5vw;
+		width: 42%;
+	}
+}
+@media (max-aspect-ratio: 1 / 1), (max-width: 760px) and (min-height: 540px) {
+	:where(#trailhead) .airspace .flight {
+		top: 49.75%;
+	}
+	:where(#trailhead) .cutaway .weather {
+		mask-image: none;
+	}
+	:where(#trailhead) #scene .airspace {
+		left: 0;
+	}
+	#trailhead .actions {
+		margin-inline: auto;
+	}
+	#trailhead #scene:not([data-step="0"]) .copy {
+		width: 92%;
+		left: 50%;
+		top: 25%;
+	}
+	#trailhead #scene[data-step="0"] .copy {
+		width: 94%;
+		left: 50%;
+	}
+}
+@media (orientation: portrait) and (max-height: 710px) {
+	:where(#trailhead) .airspace .flight {
+		top: 52.5%;
+	}
+	#trailhead #scene:not([data-step="0"]) .copy {
+		top: 26.8%;
+	}
+}

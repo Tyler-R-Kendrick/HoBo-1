@@ -4,8 +4,8 @@ import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
-	parseJsonTree,
 	type JsonValue,
+	parseJsonTree,
 } from "../json-inspect.js";
 import type {
 	BudgetPolicy,
@@ -159,7 +159,11 @@ function parsePolicy(value: JsonValue | undefined): BudgetPolicy | null {
 
 function parseRouting(value: JsonValue | undefined): RoutingPolicy | null {
 	if (!isJsonString(value)) return null;
-	for (const choice of ["local-first", "latency-first", "cost-first"] as const) {
+	for (const choice of [
+		"local-first",
+		"latency-first",
+		"cost-first",
+	] as const) {
 		if (choice === value) return choice;
 	}
 	return null;
@@ -167,7 +171,12 @@ function parseRouting(value: JsonValue | undefined): RoutingPolicy | null {
 
 function parseRedundancy(value: JsonValue | undefined): Redundancy | null {
 	if (!isJsonString(value)) return null;
-	for (const choice of ["none", "active-passive", "active-active", "mirror"] as const) {
+	for (const choice of [
+		"none",
+		"active-passive",
+		"active-active",
+		"mirror",
+	] as const) {
 		if (choice === value) return choice;
 	}
 	return null;

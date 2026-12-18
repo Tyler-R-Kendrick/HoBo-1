@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package hobo.adapter_react;
+
+message ReactAdapterBoundary {
+  string package_name = 1;
+  string framework = 2;
+  string entrypoint_shape = 3;
+  string content_type = 4;
+}

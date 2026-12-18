@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,10 @@ import {
 	proxyCommandExited,
 	proxyReadinessScript,
 } from "../src/sandbox-proxy-vm.js";
+
+const TS_SOURCE_LOADER = createRequire(import.meta.url).resolve(
+	"@hobo/testing-contract-harness/ts-source-loader",
+);
 
 function run(
 	args: string[],
@@ -157,7 +162,14 @@ describe("proxy startup readiness", () => {
 		expect(
 			(
 				await run(
-					["--import", "tsx", "--input-type=module", "-e", script],
+					[
+						"--experimental-transform-types",
+						"--import",
+						TS_SOURCE_LOADER,
+						"--input-type=module",
+						"-e",
+						script,
+					],
 					30000,
 				)
 			).code,

@@ -44,10 +44,10 @@ updates:
     directories:
       - /.devcontainer
       - /deploy/release/images/*
-      - /packages/providers/ci/gh-actions/deploy
-      - /packages/providers/ci/gh-actions/deploy/ci-runner
-      - /packages/providers/ci/gh-actions/deploy/ci-runner/*
-      - /packages/runtime/oci/deploy
+      - /packages/internal/providers/ci/gh-actions/deploy
+      - /packages/internal/providers/ci/gh-actions/deploy/ci-runner
+      - /packages/internal/providers/ci/gh-actions/deploy/ci-runner/*
+      - /packages/internal/runtime/oci/deploy
     schedule:
       interval: weekly
       day: monday

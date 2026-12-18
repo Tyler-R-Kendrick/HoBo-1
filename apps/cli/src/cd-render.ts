@@ -15,6 +15,11 @@ export type CdFormat = "json" | "text";
 
 const registry = createRegistry(file_cd);
 
+/**
+ * The flags a CD command reads: the shell's flags with the options its
+ * subcommand declares (`@hobo/cli` subcommands.ts) merged by name. Callers
+ * that pass a plain flag object (tests, MCP fakes) get it unchanged.
+ */
 export function cdFlagsOf(flags: unknown): JsonObject {
 	const base = flags as JsonObject;
 	const declared = base.subcommandOptions;
@@ -68,7 +73,7 @@ export function cdWire(value: unknown): JsonValue {
 			return toJson(schema, value, { alwaysEmitImplicit: false }) as JsonValue;
 	}
 	if (typeof value === "object") {
-		const out: Record<string, JsonValue> = {};
+		const out: Record<string, JsonValue> = Object.create(null);
 		for (const [key, member] of Object.entries(value)) {
 			if (member === undefined || typeof member === "function") continue;
 			out[key] = cdWire(member);

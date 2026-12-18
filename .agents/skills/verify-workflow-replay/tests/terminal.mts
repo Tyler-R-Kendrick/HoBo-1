@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-const source = process.env.WORKFLOW_VERIFY_SOURCE ?? path.resolve('packages/runtime/core/src/workflow.ts');
+const source = process.env.WORKFLOW_VERIFY_SOURCE ?? path.resolve('packages/internal/runtime/core/src/workflow.ts');
 const { createWorkflowEngine, defineWorkflow } = await import(pathToFileURL(source).href);
 const { WorkflowFailure } = await import(pathToFileURL(path.join(path.dirname(source),'errors.ts')).href);
 for (const fail of [false,true]) {

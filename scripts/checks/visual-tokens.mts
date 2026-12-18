@@ -347,15 +347,13 @@ function typescriptTokens(
 	return values;
 }
 
-function checkTypescriptTokens(
-	source: Source,
-	project: "status-page" | "ci-dashboard",
-	constant: string,
-): string[] {
+function checkStatusPageTokens(source: Source): string[] {
+	const constant = "STATUS_PAGE_TOKENS";
+	const palette = contract["status-page"];
 	try {
 		const values = typescriptTokens(source, constant);
-		const expected = Object.entries(contract[project].tokens).sort(
-			([first], [second]) => first.localeCompare(second),
+		const expected = Object.entries(palette.tokens).sort(([first], [second]) =>
+			first.localeCompare(second),
 		);
 		const actual = [...values.entries()].sort(([first], [second]) =>
 			first.localeCompare(second),
@@ -368,7 +366,7 @@ function checkTypescriptTokens(
 					];
 		return [
 			...contractErrors,
-			...contract[project].contrast.flatMap(({ foreground, background }) =>
+			...palette.contrast.flatMap(({ foreground, background }) =>
 				contrastError(
 					source.path,
 					constant,
@@ -406,6 +404,11 @@ function checkProject(repoRoot: string, project: VisualTokenProject): string[] {
 					readSource(repoRoot, contract["connect-ui"].palette),
 					contract["connect-ui"],
 				);
+			case contract["claude-app"].project:
+				return checkCssThemes(
+					readSource(repoRoot, contract["claude-app"].palette),
+					contract["claude-app"],
+				);
 			case contract.mcp.project: {
 				const source = embeddedStyle(
 					readSource(repoRoot, contract.mcp.palette),
@@ -416,16 +419,8 @@ function checkProject(repoRoot: string, project: VisualTokenProject): string[] {
 				];
 			}
 			case contract["status-page"].project:
-				return checkTypescriptTokens(
+				return checkStatusPageTokens(
 					readSource(repoRoot, contract["status-page"].palette),
-					"status-page",
-					"STATUS_PAGE_TOKENS",
-				);
-			case contract["ci-dashboard"].project:
-				return checkTypescriptTokens(
-					readSource(repoRoot, contract["ci-dashboard"].palette),
-					"ci-dashboard",
-					"DASHBOARD_TOKENS",
 				);
 			default:
 				return [

@@ -1,0 +1,125 @@
+{
+  "name": "@hobo/ci-agent",
+  "version": "0.0.1",
+  "description": "GitHub merge queue, model engines and relay for the HoBo CI agent",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "files": [
+    "LICENSE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk-engine.d.ts",
+      "default": "./dist/ai-sdk-engine.js"
+    },
+    "./git": {
+      "types": "./dist/git.d.ts",
+      "default": "./dist/git.js"
+    },
+    "./github": {
+      "types": "./dist/github-queue.d.ts",
+      "default": "./dist/github-queue.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "default": "./dist/sqlite.js"
+    },
+    "./relay": {
+      "types": "./dist/relay.d.ts",
+      "default": "./dist/relay.js"
+    },
+    "./relay-main": {
+      "types": "./dist/relay-main.d.ts",
+      "default": "./dist/relay-main.js"
+    },
+    "./daemon": {
+      "types": "./dist/daemon-main.d.ts",
+      "default": "./dist/daemon-main.js"
+    }
+  },
+  "scripts": {
+    "build": "tsrs -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+    "start": "node dist/relay-main.js",
+    "agent": "node dist/daemon-main.js",
+    "acceptance:live": "node dist/daemon-main.js --once",
+    "contracts:github-schema": "curl -fsSL https://docs.github.com/public/fpt/schema.docs.graphql | gzip -9n > contracts/github-schema.graphql.gz"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@hobo/ci-gh-actions": "workspace:*",
+    "ai": "7.0.169",
+    "zod": "^4.1.13",
+    "@hobo/ci-agent-core": "workspace:*",
+    "@hobo/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@ai-sdk/anthropic": "^4.0.102",
+    "@ai-sdk/google": "^4.0.117",
+    "@ai-sdk/harness": "^1.0.180",
+    "@ai-sdk/harness-claude-code": "^1.0.184",
+    "@ai-sdk/harness-codex": "^1.0.182",
+    "@ai-sdk/harness-opencode": "^1.0.183",
+    "@ai-sdk/harness-pi": "^1.0.183",
+    "@ai-sdk/openai": "^4.0.114",
+    "@ai-sdk/openai-compatible": "^3.0.90",
+    "@ai-sdk/sandbox-just-bash": "^1.0.180"
+  },
+  "peerDependenciesMeta": {
+    "@ai-sdk/anthropic": {
+      "optional": true
+    },
+    "@ai-sdk/google": {
+      "optional": true
+    },
+    "@ai-sdk/harness": {
+      "optional": true
+    },
+    "@ai-sdk/harness-claude-code": {
+      "optional": true
+    },
+    "@ai-sdk/harness-codex": {
+      "optional": true
+    },
+    "@ai-sdk/harness-opencode": {
+      "optional": true
+    },
+    "@ai-sdk/harness-pi": {
+      "optional": true
+    },
+    "@ai-sdk/openai": {
+      "optional": true
+    },
+    "@ai-sdk/openai-compatible": {
+      "optional": true
+    },
+    "@ai-sdk/sandbox-just-bash": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.102",
+    "@ai-sdk/google": "4.0.117",
+    "@ai-sdk/harness": "1.0.180",
+    "@ai-sdk/harness-claude-code": "1.0.184",
+    "@ai-sdk/openai": "4.0.114",
+    "@ai-sdk/openai-compatible": "3.0.90",
+    "@ai-sdk/sandbox-just-bash": "1.0.180",
+    "emulate": "0.14.0",
+    "graphql": "16.14.2"
+  }
+}

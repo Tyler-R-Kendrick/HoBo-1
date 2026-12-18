@@ -1,7 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import type { CredentialResolver } from "@hobo/cd-core";
 import {
@@ -42,6 +41,7 @@ import {
 } from "@hobo/ci-gh-actions/machine-worker/macos";
 import type { CommandResult } from "@hobo/commands";
 import { githubAppInstallationRef } from "@hobo/secrets-locators/github-app";
+import { openSqlite } from "@hobo-labs/core/sqlite";
 import type { CiCommand, CiCommandContext } from "./ci-commands.js";
 import {
 	CI_MACHINE_COMMAND,
@@ -120,6 +120,7 @@ function usage(message: string): CommandResult {
 	};
 }
 
+// public-contract: how long the connect command reuses one installation token before minting another.
 export const INSTALLATION_TOKEN_REUSE_MS = 45 * 60_000;
 
 export async function defaultInstallationToken(
@@ -270,7 +271,7 @@ async function openLocal(
 ): Promise<OpenedMachineRegistry> {
 	const path = localMachineRegistryPath(context.env);
 	mkdirSync(dirname(path), { recursive: true });
-	const db = new DatabaseSync(path);
+	const db = openSqlite(path);
 	const registry: MachineRegistry = new SqliteMachineRegistry(db);
 	return { registry, where: path, close: () => db.close() };
 }

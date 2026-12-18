@@ -51,13 +51,13 @@ describe("readStdin", () => {
 		const writer = fakeWriter(
 			[
 				[35, utf8("docs/a.md\n")],
-				[70, utf8("packages/core/kernel/src/a.ts\n")],
+				[70, utf8("packages/internal/core/kernel/src/a.ts\n")],
 			],
 			90,
 		);
 		assert.equal(
 			readStdin(writer.source),
-			"docs/a.md\npackages/core/kernel/src/a.ts\n",
+			"docs/a.md\npackages/internal/core/kernel/src/a.ts\n",
 		);
 		assert.deepEqual(writer.sleeps, Array(9).fill(STDIN_RETRY_MS));
 	});
@@ -203,7 +203,7 @@ describe("stdin on a pipe the writer has not written to yet", () => {
 	it("readStdin returns a late write larger than one read chunk", async () => {
 		const input = Array.from(
 			{ length: 3000 },
-			(_v, i) => `packages/core/kernel/src/file-${i}.ts\n`,
+			(_v, i) => `packages/internal/core/kernel/src/file-${i}.ts\n`,
 		).join("");
 		assert.ok(Buffer.byteLength(input) > 64 * 1024);
 		const exit = await runWithLateWriter(childReading("readStdin()", false), {

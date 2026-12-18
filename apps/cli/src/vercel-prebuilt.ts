@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	VercelApiError,
@@ -10,6 +12,7 @@ import {
 	VercelTransportError,
 } from "@hobo/cloud-vercel/deployment-client";
 import { isJsonNumber } from "./json.js";
+import { withLocalStateLockQueued } from "./local-state-lock.js";
 
 export const VERCEL_PREBUILT_META = Object.freeze({
 	freight: "hoboFreight",
@@ -68,6 +71,7 @@ type StageInput = Readonly<{
 	freightId: string;
 	sha: string;
 	emit: (message: string) => void;
+	verifyUpload?: boolean;
 	removeOutput?: (directory: string) => void;
 	bundle?: Readonly<{ file: string; text: string }>;
 }>;
@@ -170,6 +174,25 @@ export async function stageVercelBuild(
 			code: VERCEL_PREBUILT_REFUSAL.stageFailed,
 			message: `Freight id ${input.freightId} cannot be carried as Vercel deployment meta.`,
 		};
+	return withLocalStateLockQueued(
+		stageLockPath(input.cwd),
+		() => stageLocked(input, sha),
+		{ timeoutMs: PULL_TIMEOUT_MS + BUILD_TIMEOUT_MS + DEPLOY_TIMEOUT_MS },
+	);
+}
+
+function stageLockPath(cwd: string): string {
+	const checkout = createHash("sha256")
+		.update(existsSync(cwd) ? realpathSync(cwd) : path.resolve(cwd))
+		.digest("hex")
+		.slice(0, 16);
+	return path.join(tmpdir(), `hobo-vercel-stage-${checkout}.sqlite`);
+}
+
+async function stageLocked(
+	input: StageInput,
+	sha: string,
+): Promise<StagedBuild | VercelPrebuiltFailure> {
 	const output = path.join(input.cwd, VERCEL_OUTPUT_DIRECTORY);
 	const removeOutput = input.removeOutput ?? removeDirectory;
 	removeOutput(output);
@@ -210,9 +233,11 @@ async function buildAndUpload(
 			DEPLOY_TIMEOUT_MS,
 		],
 	];
+	let uploaded: string | undefined;
 	for (const [what, args, timeoutMs] of steps) {
 		input.emit(`vercel ${args[0]}: ${what}`);
 		const result = await input.run(args, { cwd: input.cwd, timeoutMs });
+		if (args[0] === "deploy") uploaded = result.stdout.trim();
 		if (result.code !== 0)
 			return {
 				ok: false,
@@ -233,6 +258,19 @@ async function buildAndUpload(
 			ok: false,
 			code: VERCEL_PREBUILT_REFUSAL.stageFailed,
 			message: `vercel deploy reported success, but project ${input.project} lists no production build with ${VERCEL_PREBUILT_META.freight}=${input.freightId}.`,
+		};
+	if (
+		input.verifyUpload &&
+		(staged.target !== "production" ||
+			staged.meta[VERCEL_PREBUILT_META.sha] !== sha ||
+			!uploaded ||
+			staged.url !== uploaded)
+	)
+		return {
+			ok: false,
+			code: VERCEL_PREBUILT_REFUSAL.stageFailed,
+			message:
+				"The staged relay build does not match the Vercel upload receipt.",
 		};
 	return { ok: true, deployment: staged };
 }
@@ -261,6 +299,10 @@ export async function findStagedBuild(
 
 export async function promoteStagedBuild(
 	input: Readonly<{
+		authorize?: (
+			projectId: string,
+			deployment: VercelProjectDeployment,
+		) => Promise<void>;
 		client: VercelClient;
 		project: string;
 		freightId: string;
@@ -293,6 +335,7 @@ export async function promoteStagedBuild(
 			message: `The build staged for Freight ${input.freightId} (${staged.id}) is ${staged.readyState ?? "of unknown state"}, not READY: only a ready build is promoted.`,
 		};
 	const read = await input.client.readProject(input.project);
+	await input.authorize?.(read.id, staged);
 	const previous = read.productionDeploymentId;
 	if (previous === staged.id) {
 		input.emit(`production already serves ${staged.id}; nothing to promote`);

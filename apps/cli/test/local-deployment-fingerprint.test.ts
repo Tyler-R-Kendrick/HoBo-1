@@ -1,8 +1,19 @@
-import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import {
+	chmod,
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { fingerprintLocalDeployment } from "../src/local-deployment-fingerprint.js";
+import {
+	fingerprintLocalDeployment,
+	materializeLocalDeploymentSnapshot,
+} from "../src/local-deployment-fingerprint.js";
 
 it("fingerprints authored code and raw packaged artifacts while ignoring private state and temporary files", async () => {
 	const project = await mkdtemp(join(tmpdir(), "hobo-deploy-inputs-"));
@@ -51,5 +62,61 @@ it("fingerprints authored code and raw packaged artifacts while ignoring private
 		expect(await fingerprintLocalDeployment(project, home)).not.toBe(packaged);
 	} finally {
 		await rm(project, { recursive: true, force: true });
+	}
+});
+
+it("carries a tsconfig extends chain from outside the project into the approved snapshot", async () => {
+	const workspace = await mkdtemp(join(tmpdir(), "hobo-deploy-extends-"));
+	const project = join(workspace, "examples/app");
+	const home = join(workspace, "home");
+	try {
+		await mkdir(join(project, "src"), { recursive: true });
+		await writeFile(join(project, "src/app.ts"), "export const ok = 1;");
+		await writeFile(
+			join(project, "tsconfig.json"),
+			'{ "extends": "../../tsconfig.base.json", "compilerOptions": { "rootDir": "." } }',
+		);
+		await writeFile(
+			join(workspace, "tsconfig.base.json"),
+			'{ "extends": "./tsconfig.strict.json", "compilerOptions": { "target": "es2022" } }',
+		);
+		await writeFile(
+			join(workspace, "tsconfig.strict.json"),
+			'{ "compilerOptions": { "strict": true } }',
+		);
+		const approved = await fingerprintLocalDeployment(project, home);
+		const snapshot = await materializeLocalDeploymentSnapshot(
+			project,
+			home,
+			approved,
+		);
+		const config = JSON.parse(
+			await readFile(join(snapshot, "tsconfig.json"), "utf8"),
+		);
+		expect(config.extends).toMatch(/^\.\/\.hobo-extends\/[a-f0-9]{32}\.json$/u);
+		const base = JSON.parse(
+			await readFile(join(snapshot, config.extends), "utf8"),
+		);
+		expect(base.compilerOptions).toEqual({ target: "es2022" });
+		const strict = JSON.parse(
+			await readFile(join(snapshot, ".hobo-extends", base.extends), "utf8"),
+		);
+		expect(strict.compilerOptions).toEqual({ strict: true });
+		expect(await fingerprintLocalDeployment(snapshot, home)).toBe(approved);
+
+		await writeFile(
+			join(workspace, "tsconfig.strict.json"),
+			'{ "compilerOptions": { "strict": false } }',
+		);
+		expect(await fingerprintLocalDeployment(project, home)).not.toBe(approved);
+		await writeFile(
+			join(workspace, "tsconfig.strict.json"),
+			'{ "compilerOptions": { "paths": { "x": ["./x"] } } }',
+		);
+		await expect(fingerprintLocalDeployment(project, home)).rejects.toThrow(
+			"sets a path option",
+		);
+	} finally {
+		await rm(workspace, { recursive: true, force: true });
 	}
 });

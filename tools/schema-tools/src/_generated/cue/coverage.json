@@ -1,0 +1,30 @@
+{
+  "supported": 4,
+  "total": 4,
+  "definitions": [
+    {
+      "name": "CodegenStatus",
+      "file": "codegen_report.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "DriftEntry",
+      "file": "codegen_report.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CueViolation",
+      "file": "codegen_report.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "CodegenReport",
+      "file": "codegen_report.cue",
+      "line": 16,
+      "supported": true
+    }
+  ]
+}

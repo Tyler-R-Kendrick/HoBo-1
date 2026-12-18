@@ -75,15 +75,15 @@ function isNumber(value: Json | undefined): value is number {
 	return Number.isFinite(value);
 }
 const text = (from: JsonObject, key: string): string | undefined => {
-	const value = from[key];
+	const value = Object.hasOwn(from, key) ? from[key] : undefined;
 	return isString(value) ? value : undefined;
 };
 const count = (from: JsonObject, key: string): number | undefined => {
-	const value = from[key];
+	const value = Object.hasOwn(from, key) ? from[key] : undefined;
 	return isNumber(value) ? value : undefined;
 };
 const child = (from: JsonObject, key: string): JsonObject | undefined => {
-	const value = from[key];
+	const value = Object.hasOwn(from, key) ? from[key] : undefined;
 	return isObject(value) ? value : undefined;
 };
 

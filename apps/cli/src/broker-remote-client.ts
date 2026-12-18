@@ -1,5 +1,13 @@
-import type { PrincipalRef } from "@hobo/core";
-import { mustGet } from "@hobo/core/total-access";
+/**
+ * Thin remote broker client over discovery + place/claim/anonymous-session.
+ *
+ * HONEST SCOPE: live multi-broker production transport is mock-capable. The
+ * in-memory mock implements faithful shapes; HTTP path uses fetch against
+ * discovery endpoints. Real hosted brokers plug in without changing CLI control flow.
+ */
+
+import type { PrincipalRef } from "@hobo-labs/core";
+import { mustGet } from "@hobo-labs/core/total-access";
 import {
 	type BrokerDiscoveryClient,
 	type BrokerDiscoveryDocument,
@@ -104,7 +112,10 @@ export function createRemoteBrokerClient(options: {
 	readonly brokerUri: string;
 	readonly discovery?: BrokerDiscoveryClient;
 	readonly fetchImpl?: typeof fetch;
-
+	/**
+	 * In-process mock store. When set, no network is used for place/claim/session.
+	 * HONEST SCOPE for live remote lane when mock is injected in tests.
+	 */
 	readonly mock?: MockRemoteBrokerState;
 }): RemoteBrokerClient {
 	const brokerUri = options.brokerUri.replace(/\/+$/, "");
@@ -270,6 +281,9 @@ export interface MockRemoteBrokerState {
 	claim(request: RemoteClaimRequest): RemoteClaimResult;
 }
 
+/**
+ * Faithful in-process mock for control-flow tests (anonymous → claim preserves URL).
+ */
 export function createMockRemoteBrokerState(options?: {
 	readonly brokerUri?: string;
 	readonly supportsAnonymous?: boolean;
@@ -293,7 +307,7 @@ export function createMockRemoteBrokerState(options?: {
 			bindleName: string;
 		}
 	>();
-	const tokens = new Map<string, string>();
+	const tokens = new Map<string, string>(); // claimToken → deploymentId
 
 	const discovery = defaultMockDiscovery(brokerUri, {
 		supportsAnonymous,
@@ -436,7 +450,7 @@ export function createMockRemoteBrokerState(options?: {
 			}
 			const previousOwner = dep.owner;
 			dep.owner = newOwner;
-
+			// Preserve URL and resources — rebind only.
 			return {
 				deploymentId: dep.deploymentId,
 				owner: newOwner,
@@ -540,12 +554,12 @@ function parseClaimResult(raw: JsonValue | undefined): RemoteClaimResult {
 }
 
 function stringBagFrom(value: JsonValue | undefined): StringBag {
-	const bag: StringBag = {};
-	if (!isJsonObject(value)) return bag;
-	for (const [key, entry] of Object.entries(value)) {
-		if (isJsonString(entry)) bag[key] = entry;
-	}
-	return bag;
+	if (!isJsonObject(value)) return {};
+	return Object.fromEntries(
+		Object.entries(value).filter((entry): entry is [string, string] =>
+			isJsonString(entry[1]),
+		),
+	);
 }
 
 function principalFrom(value: JsonValue | undefined): PrincipalRef | null {
@@ -565,7 +579,7 @@ function principalFrom(value: JsonValue | undefined): PrincipalRef | null {
 }
 
 function requireField(obj: JsonObject, field: string): string {
-	const value = obj[field];
+	const value = Object.hasOwn(obj, field) ? obj[field] : undefined;
 	if (!isJsonString(value) || value.length === 0) {
 		throw new RemoteBrokerClientError(
 			`missing field ${field}`,
@@ -575,4 +589,5 @@ function requireField(obj: JsonObject, field: string): string {
 	return value;
 }
 
+// re-export parse for tests
 export { parseBrokerDiscoveryDocument };

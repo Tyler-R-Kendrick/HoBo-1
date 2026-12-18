@@ -16,7 +16,6 @@
     "install": false,
     "browser": false,
     "java": false,
-    "python": false,
     "docker": false,
     "tools_all": false,
     "github_token": true

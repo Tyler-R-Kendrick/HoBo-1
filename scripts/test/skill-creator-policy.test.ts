@@ -12,16 +12,15 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 const script = resolve(
-	".agents/skills/skill-creator-plus/scripts/init_skill.py",
+	".agents/skills/skill-creator-plus/scripts/init-skill.mts",
 );
 const validator = resolve(
-	".agents/skills/skill-creator-plus/scripts/quick_validate.py",
+	".agents/skills/skill-creator-plus/scripts/quick-validate.mts",
 );
 
 function run(args: string[]) {
-	return spawnSync("python3", [script, ...args], {
+	return spawnSync(process.execPath, [script, ...args], {
 		encoding: "utf8",
-		env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
 	});
 }
 
@@ -50,9 +49,8 @@ test("creates a complete skill from supplied instructions without placeholder re
 		assert.match(content, /Follow the repository rules in `AGENTS\.md`/u);
 		for (const name of ["scripts", "references", "assets"])
 			assert.equal(existsSync(join(skill, name)), false);
-		const validation = spawnSync("python3", [validator, skill], {
+		const validation = spawnSync(process.execPath, [validator, skill], {
 			encoding: "utf8",
-			env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
 		});
 		assert.equal(validation.status, 0, validation.stderr);
 	} finally {
@@ -134,9 +132,8 @@ test("the validator rejects incomplete and mismatched skills", () => {
 			'---\nname: validated\ndescription: "valid"\n---\n\n[TODO: implement]\n',
 		]) {
 			writeFileSync(target, content);
-			const result = spawnSync("python3", [validator, skill], {
+			const result = spawnSync(process.execPath, [validator, skill], {
 				encoding: "utf8",
-				env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
 			});
 			assert.notEqual(result.status, 0, content);
 		}

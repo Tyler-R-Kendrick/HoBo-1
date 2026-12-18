@@ -9,9 +9,9 @@ tags: [hobo, reference]
 
 This is the canonical public-contract record for the SDK surfaces hardened by HOBO-9. It pins signatures, semantics, defaults, conformance coverage, and implementation ownership for those surfaces. [Package Namespace Map](./package-namespaces.md) is the canonical import-ownership table.
 
-Run `node --import tsx scripts/checks/sdk-contracts.ts` after editing SDK examples or package imports. That check treats this file as the source of truth and fails when examples drift across package boundaries or imply different defaults.
+Run `node scripts/checks/sdk-contracts.ts` after editing SDK examples or package imports. That check treats this file as the source of truth and fails when examples drift across package boundaries or imply different defaults.
 
-[`packages/core/bindles/README.md`](../../packages/core/bindles/README.md) documents explicit Bindle authoring in `@hobo/bindles`.
+[`packages/internal/core/bindles/README.md`](../../packages/internal/core/bindles/README.md) documents explicit Bindle authoring in `@hobo/bindles`.
 
 ## Canonical Decision
 
@@ -173,7 +173,7 @@ camp(name: string, config?: CampConfig): Camp;
 
 ### `configureYard(options)`
 
-**Signature.** `configureYard({ name, mappings, providers, properties? })` returns a `ProviderYard`. Import it from `@hobo/iac-alchemy/yard` in the workspace or `@hobo-labs/iac-alchemy/yard` in a published SDK installation.
+**Signature.** `configureYard({ name, mappings, providers, properties? })` returns a `ProviderYard`. Import it from `@hobo/iac-alchemy/yard` in the workspace or `@hobo-labs/platform-sdk/provisioning/alchemy/yard` in a published SDK installation.
 
 **Semantics.** A provider package implements Bindle primitives with Alchemy resources. Each mapping’s `build` returns an Effect declaring the primary resource, the resources it owns and the dependencies it binds. The `providers` factory returns the Alchemy Layer that supplies those resources’ provider services. A team can export its own Yard without registering a provider ID. [Team provider implementation](../../examples/try-site/test/fixtures/team-yard.ts)
 
@@ -181,7 +181,7 @@ camp(name: string, config?: CampConfig): Camp;
 
 **Implementation issue.** HOBO-62 tracks topology authoring.
 
-**Conformance issue.** HOBO-32 tracks SDK conformance. The adapter checks that the Layer supplies the services required by the mapping. The Station retains the imported object through registration. [Adapter contract test](../../packages/providers/iac/alchemy/test/provider-yard.test.ts) · [Station contract test](../../packages/core/stations/test/provider-yard.test.ts)
+**Conformance issue.** HOBO-32 tracks SDK conformance. The adapter checks that the Layer supplies the services required by the mapping. The Station retains the imported object through registration. [Adapter contract test](../../packages/internal/providers/iac/alchemy/test/provider-yard.test.ts) · [Station contract test](../../packages/internal/core/stations/test/provider-yard.test.ts)
 
 ### `defineStation(name, options)`
 
@@ -203,7 +203,7 @@ export default defineStation("checkout", {
 
 **Implementation issue.** HOBO-62 tracks topology authoring.
 
-**Conformance issue.** HOBO-32 tracks SDK conformance. The authoring tests cover rejected identifiers, object identity and registration order. [Station registration tests](../../packages/core/yards/test/define.test.ts)
+**Conformance issue.** HOBO-32 tracks SDK conformance. The authoring tests cover rejected identifiers, object identity and registration order. [Station registration tests](../../packages/internal/core/yards/test/define.test.ts)
 
 ### `junction(name, options)`
 

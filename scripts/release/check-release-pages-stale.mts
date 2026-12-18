@@ -2,12 +2,12 @@
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadReleasePagesPathFilters } from "../lib/release-path-filters.mts";
 import {
 	decidePagesDeploy,
 	githubPagesSource,
 	requirePagesDeployedHead,
 } from "../lib/release-pages-stale.mts";
+import { loadReleasePagesPathFilters } from "../lib/release-path-filters.mts";
 
 const root = join(import.meta.dirname, "..", "..");
 

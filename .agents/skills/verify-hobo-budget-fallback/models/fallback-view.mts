@@ -1,5 +1,11 @@
+type State = {
+ readonly budgetRequired: boolean;
+ readonly phase: string;
+ readonly preview: boolean;
+};
+type Action = string;
 export const title = 'Honor a budget when falling back to local placement';
-export const state = v => {
+export const state = (v: State) => {
  if (v.phase === 'start') return 'Deployment is requested';
  if (v.phase === 'yard') return 'Yard evaluates the request';
  if (v.phase === 'fallback') return v.budgetRequired ? 'Budgeted fallback considered' : 'Local fallback considered';
@@ -11,7 +17,7 @@ export const state = v => {
  if (v.phase === 'local-start') return v.budgetRequired ? 'Local work starts without budget admission' : 'Local workload starts';
  return v.budgetRequired ? 'Local preview omits required budget admission' : 'Local preview is returned';
 };
-export const step = (action, from, to) => {
+export const step = (action: Action, from: State, to: State) => {
  if (action === 'Choose') return to.phase === 'rejected' ? 'require budget authority' : to.phase === 'yard' ? 'ask the Yard' : to.phase === 'remote' ? 'use remote placement' : 'consider local fallback';
  if (action === 'YardStub') return 'the Yard has no usable manifest';
  if (action === 'YardReturns') return 'use the Yard result';

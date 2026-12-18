@@ -1,0 +1,36 @@
+{
+  "supported": 5,
+  "total": 5,
+  "definitions": [
+    {
+      "name": "HostedQueueRepair",
+      "file": "queue.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HostedQueueDelivery",
+      "file": "queue.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "HostedLeaseStepJob",
+      "file": "queue.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "HostedLeaseStep",
+      "file": "queue.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "Queue",
+      "file": "queue.cue",
+      "line": 42,
+      "supported": true
+    }
+  ]
+}

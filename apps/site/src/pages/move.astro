@@ -1,0 +1,300 @@
+---
+import "../styles/trail/appearance.css";
+import BoIdle from "../components/BoIdle.astro";
+import Base from "../layouts/Base.astro";
+import { COMPOSE_REVIEW_MAX_BYTES } from "../lib/examples/compose-review";
+import { href } from "../lib/url";
+---
+
+<Base
+	localFont
+	title="Check a Compose app before moving · HoBo"
+	description="Review a Docker Compose app in your browser. Find services, files and databases to protect before moving."
+>
+	<div class="container move">
+		<header>
+			<BoIdle size="clamp(4.5rem, 10vw, 8rem)" />
+			<div>
+				<h1>What moves with <em>your app?</em></h1>
+				<p>Find the services your Docker Compose app needs and the data to back up. This review runs in your browser. Nothing gets uploaded, saved or deployed.</p>
+			</div>
+		</header>
+		<div class="workspace">
+			<div class="options">
+				<h2>Try an example</h2>
+				<button class="btn btn-primary" id="library" type="button">Review a photo library</button>
+				<button class="text-action" id="blocked" type="button">See a blocked move</button>
+				<h2>Check your own app</h2>
+				<p id="guidance">
+					Use a Compose JSON export up to {COMPOSE_REVIEW_MAX_BYTES / 1024}&nbsp;KiB.
+					Remove passwords, keys and private names first.
+				</p>
+				<button class="btn btn-ghost" id="choose" type="button" aria-describedby="guidance">Choose a JSON file</button>
+				<input id="compose" type="file" accept=".json,application/json" aria-label="Compose JSON" hidden />
+				<details>
+					<summary>How do I prepare a file?</summary>
+					<p>Ask whoever runs your app for a Compose JSON export. YAML files won’t work here. Check a copy in a text editor for any credentials added during export. Service names will appear in the review.</p>
+				</details>
+				<noscript>Enable JavaScript to review a Compose app on this device.</noscript>
+			</div>
+			<section class="sheet" aria-label="Move review">
+				<div class="sheet-head">
+					<h2 id="heading" tabindex="-1">Before you move</h2>
+					<button class="text-action" id="reset" type="button" hidden>Clear review</button>
+				</div>
+				<p role="status" id="status"></p>
+				<p role="alert" id="error"></p>
+				<div id="intro">
+					<p>Choose an example or a file to answer three questions.</p>
+					<ol>
+						<li><strong>What runs together?</strong>See which services depend on each other.</li>
+						<li><strong>What needs a backup?</strong>Find databases and storage connected to each service.</li>
+						<li><strong>What needs special handling?</strong>Spot settings tied to the current machine.</li>
+					</ol>
+				</div>
+				<div id="results" hidden>
+					<ul id="warnings"></ul>
+					<ul id="services"></ul>
+					<p class="next"><strong>Before switching traffic,</strong> check for data outside Compose and test a restore from your backups. Service roles are estimates.</p>
+				</div>
+			</section>
+		</div>
+		<p class="section-foot"><a href={href("/cicd/migration/")}>Read the migration guide</a></p>
+	</div>
+</Base>
+
+<script>
+	import { connectComposeReview } from "../lib/examples/compose-panel";
+
+	connectComposeReview();
+</script>
+
+<style>
+	.move {
+		padding-block: clamp(1.8rem, 5vw, 4.5rem);
+	}
+
+	header {
+		display: flex;
+		gap: clamp(1rem, 3vw, 2rem);
+		align-items: center;
+		margin-bottom: clamp(2rem, 4vw, 3.25rem);
+	}
+
+	header :global(.bo-idle) {
+		flex-shrink: 0;
+	}
+
+	h1, h2, p, ol, ul {
+		margin: 0;
+	}
+
+	h1, h2 {
+		font: 400 2rem/1.15 var(--font-display);
+		text-wrap: balance;
+	}
+
+	h1 {
+		font-size: clamp(2.45rem, 5vw, 4.5rem);
+	}
+
+	em, #error {
+		font-style: normal;
+		color: var(--spark);
+	}
+
+	p {
+		color: var(--text-mute);
+	}
+
+	header p {
+		font-size: 1.1rem;
+		max-width: 70ch;
+		margin-top: 0.65rem;
+	}
+
+	.workspace {
+		display: grid;
+		grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+		gap: clamp(2rem, 6vw, 5rem);
+		align-items: start;
+	}
+
+	.options {
+		display: grid;
+		justify-items: start;
+		gap: 0.75rem;
+	}
+
+	.sheet-head h2 {
+		font-size: clamp(2rem, 3.5vw, 2.6rem);
+	}
+
+	.options h2:last-of-type {
+		width: 100%;
+		border-top: 1px solid var(--border-strong);
+		margin-top: 0.4rem;
+		padding-top: 1.5rem;
+	}
+
+	.btn-ghost {
+		clip-path: none;
+		border-radius: var(--radius);
+		box-shadow: inset 0 0 0 2px var(--ink);
+	}
+
+	.btn-ghost::before, .btn-ghost::after {
+		display: none;
+	}
+
+	.btn:focus-visible {
+		outline: 3px solid var(--spark);
+		outline-offset: -6px;
+	}
+
+	:global(:root[data-theme="dark"]) .btn-primary:hover {
+		color: var(--accent-ink);
+	}
+
+	summary, .text-action {
+		padding: 0.55rem 0;
+		min-height: 2.75rem;
+		font: 600 0.98rem/1.45 var(--font-sans);
+	}
+
+	.text-action {
+		color: inherit;
+		background: none;
+		border: 0;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.text-action:hover, summary:hover {
+		color: var(--spark);
+	}
+
+	.sheet {
+		background: var(--bg-raised);
+		border: 3px solid var(--ink);
+		border-radius: var(--radius);
+		box-shadow: 5px 5px 0 var(--ink);
+		padding: clamp(1.125rem, 3vw, 2rem);
+		overflow-wrap: anywhere;
+	}
+
+	.sheet-head {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		justify-content: space-between;
+		margin-bottom: 0.55rem;
+	}
+
+	ol, #services {
+		padding: 0;
+		list-style: none;
+	}
+
+	ol {
+		counter-reset: steps;
+		margin-top: 1rem;
+	}
+
+	ol li, #services > :global(li) {
+		padding-block: 1rem;
+		border-top: 1px solid var(--border-strong);
+	}
+
+	ol li {
+		counter-increment: steps;
+		padding-left: 3rem;
+		position: relative;
+	}
+
+	ol li::before {
+		content: counter(steps);
+		position: absolute;
+		top: 1rem;
+		left: 0;
+		font: 400 2rem/1 var(--font-display);
+		color: var(--spark);
+	}
+
+	ol strong {
+		display: block;
+	}
+
+	#error, #warnings {
+		font-weight: 600;
+	}
+
+	#warnings, #services :global(ul), #status[data-blocked] {
+		color: var(--spark);
+	}
+
+	#warnings:not(:empty) {
+		margin-top: 0.75rem;
+		padding-left: 1.25rem;
+	}
+
+	#services {
+		margin-top: 1rem;
+	}
+
+	#services > :global(li) {
+		display: grid;
+		grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr);
+		gap: 0.35rem 1rem;
+	}
+
+	#services :global(h3) {
+		margin: 0;
+		font: 700 1.1rem/1.5 var(--font-mono);
+	}
+
+	#services :global(small) {
+		display: block;
+		color: var(--text-mute);
+		font: 400 1rem/1.6 var(--font-sans);
+	}
+
+	#services :global(p) {
+		margin: 0;
+	}
+
+	#services :global(ul) {
+		padding-left: 1.2rem;
+	}
+
+	.next {
+		padding-top: 1rem;
+		border-top: 1px solid var(--border-strong);
+	}
+
+	.section-foot {
+		margin-top: 2rem;
+	}
+
+	@media (max-width: 760px) {
+		.workspace, #services > :global(li) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		header {
+			display: grid;
+			grid-template-columns: auto 1fr;
+		}
+
+		header div {
+			display: contents;
+		}
+
+		header p {
+			grid-column: 1 / -1;
+			margin: 0;
+			font-size: 1rem;
+		}
+	}
+</style>

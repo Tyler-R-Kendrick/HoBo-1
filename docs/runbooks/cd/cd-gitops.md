@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: GitOps publisher"
-description: "Argo CD and Flux publishing through a Git host. Assembled from the Runbook section of packages/providers/cd/gitops/README.md."
+description: "Argo CD and Flux publishing through a Git host. Assembled from the Runbook section of packages/internal/providers/cd/gitops/README.md."
 tags: [hobo, cd, runbook, cd-gitops]
 ---
 
 # HoBo.CD runbook: GitOps publisher
 
-Argo CD and Flux publishing through a Git host. This page is assembled from the **Runbook** section of `packages/providers/cd/gitops/README.md`,
+Argo CD and Flux publishing through a Git host. This page is assembled from the **Runbook** section of `packages/internal/providers/cd/gitops/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

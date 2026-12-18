@@ -1,0 +1,27 @@
+{
+	"extends": "../../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"test/binding-financial-inventory.test.ts",
+		"test/binding-financial-inventory.typecheck.ts",
+		"test/plan-binding-financial.test.ts",
+		"test/provider-binding-financial.test.ts",
+		"test/financial-routing.typecheck.ts",
+		"test/bindle-services.typecheck.ts",
+		"test/bindle-shared.test.ts",
+		"test/bindle-isolation.test.ts",
+		"test/bindle-binding-only.test.ts",
+		"test/bindle-build-order.test.ts",
+		"test/budget-integration.test.ts",
+		"test/composite.test.ts",
+		"test/existing-connection.test.ts",
+		"test/hosted-primitive.test.ts",
+		"test/core-isolation.test.ts",
+		"test/raw-source-classification.test.ts"
+	]
+}

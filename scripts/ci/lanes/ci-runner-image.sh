@@ -13,11 +13,15 @@ if ! MISE_EXPERIMENTAL=1 timeout 900 \
   node --no-warnings scripts/ci/run-job-command-report.mts \
   --label ci-runner-oci-build -- \
   bash -lc "set -euo pipefail
-bash -n packages/providers/ci/gh-actions/deploy/ci-runner/build.sh
+bash -n packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh
 pnpm run lint:shell:changed -- --base=${base}
-bash packages/providers/ci/gh-actions/deploy/ci-runner/build.sh"; then
+bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh"; then
   if [ -f "$build_log" ]; then cp "$build_log" "$LANE_ARTIFACTS/ci-runner-oci-build.log"; fi
   exit 1
+fi
+
+if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
+  exit 0
 fi
 
 head_repo="${PR_HEAD_REPO_FULL_NAME:-}"

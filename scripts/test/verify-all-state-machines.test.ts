@@ -6,7 +6,6 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -97,6 +96,14 @@ describe("state-machine verification jobs", () => {
 		[
 			'name="${1##*/}"',
 			`printf 'start %s\\n' "$name" >>'${events}'`,
+			'if [[ "${FAKE_PAIR_BARRIER:-}" == 1 && ( "$name" == verify-a || "$name" == verify-d ) ]]; then',
+			`  touch '${repo}/started-'"$name"`,
+			"  for ((attempt = 0; attempt < 1000; attempt++)); do",
+			`    [[ -f '${repo}/started-verify-a' && -f '${repo}/started-verify-d' ]] && break`,
+			"    sleep 0.01",
+			"  done",
+			`  [[ -f '${repo}/started-verify-a' && -f '${repo}/started-verify-d' ]] || exit 1`,
+			"fi",
 			'sleep "${FAKE_SKILL_SECONDS:-0.4}"',
 			`printf 'end %s\\n' "$name" >>'${events}'`,
 			'echo "checked $name"',
@@ -104,7 +111,6 @@ describe("state-machine verification jobs", () => {
 			"",
 		].join("\n"),
 	);
-	writeFileSync(join(repo, "tla2tools.jar"), "");
 	for (const name of [
 		"verify-e",
 		"verify-bad",
@@ -132,8 +138,6 @@ describe("state-machine verification jobs", () => {
 				encoding: "utf8",
 				env: {
 					...isolated,
-					"BASH_FUNC_sha256sum%%": "() {  cat >/dev/null\n}",
-					TLA2TOOLS: join(repo, "tla2tools.jar"),
 					...env,
 				},
 			},
@@ -177,6 +181,29 @@ describe("state-machine verification jobs", () => {
 		assert.equal(result.status, 0, result.stderr);
 		assert.equal(result.peak, 1);
 		assert.match(result.stdout, /with 1 jobs/u);
+	});
+
+	it("starts the longest selected skill first and preserves result order", () => {
+		const estimates = join(repo, "scripts/checks/formal-skill-seconds.tsv");
+		writeFileSync(estimates, "verify-d\t90\nverify-a\t20\nverify-bad\t100\n");
+		try {
+			const result = runWith(
+				{ FAKE_PAIR_BARRIER: "1" },
+				"--jobs=2",
+				"verify-a",
+				"verify-c",
+				"verify-d",
+			);
+			assert.equal(result.status, 0, result.stderr);
+			const first = readFileSync(events, "utf8").split("\n").slice(0, 2);
+			assert.deepEqual(first.sort(), ["start verify-a", "start verify-d"]);
+			assert.match(
+				result.stdout,
+				/^PASS verify-a .*\nPASS verify-c .*\nPASS verify-d /u,
+			);
+		} finally {
+			rmSync(estimates, { force: true });
+		}
 	});
 
 	it("fails after every skill ran and prints the failing skill's log", () => {
@@ -226,52 +253,5 @@ describe("state-machine verification jobs", () => {
 			["--jobs=2", "--jobs=3"],
 		])
 			assert.equal(run("--list", ...jobs).status, 2, jobs.join(" "));
-	});
-
-	it("skips vitest/vitest.mjs wrappers only when HOBO_SM_SKIP_VITEST_DUPLICATES=1", () => {
-		const smDir = mkdtempSync(join(tmpdir(), "hobo-sm-dedup-"));
-		after(() => rmSync(smDir, { recursive: true, force: true }));
-		spawnSync("git", ["init", "-q"], { cwd: smDir, env: isolated });
-		symlinkSync(join(root, "node_modules"), join(smDir, "node_modules"));
-		mkdirSync(join(smDir, "bin"), { recursive: true });
-		mkdirSync(join(smDir, "skill/tests"), { recursive: true });
-		mkdirSync(join(smDir, "skill/models"), { recursive: true });
-		writeFileSync(join(smDir, "bin/java"), "#!/bin/sh\nexit 0\n", {
-			mode: 0o755,
-		});
-		writeFileSync(join(smDir, "skill/models/M.tla"), "");
-		writeFileSync(join(smDir, "skill/models/M.cfg"), "");
-		writeFileSync(
-			join(smDir, "skill/tests/real-code.mts"),
-			"const marker = 'vitest/vitest.mjs'; throw new Error(`executed ${marker}`);\n",
-		);
-		writeFileSync(
-			join(smDir, "skill/tests/direct.mts"),
-			"console.log('direct ran');\n",
-		);
-		const smScript = fileURLToPath(
-			new URL("../checks/state-machine.sh", import.meta.url),
-		);
-		const runSm = (extraEnv: Record<string, string>) =>
-			spawnSync("bash", [smScript, join(smDir, "skill")], {
-				cwd: smDir,
-				encoding: "utf8",
-				env: {
-					...isolated,
-					PATH: `${join(smDir, "bin")}:${isolated.PATH ?? ""}`,
-					"BASH_FUNC_sha256sum%%": "() {  cat >/dev/null\n}",
-					TLA2TOOLS: join(repo, "tla2tools.jar"),
-					...extraEnv,
-				},
-			});
-
-		const skipped = runSm({ HOBO_SM_SKIP_VITEST_DUPLICATES: "1" });
-		assert.equal(skipped.status, 0, skipped.stderr);
-		assert.match(skipped.stdout, /Skipping vitest duplicate: real-code\.mts/u);
-		assert.match(skipped.stdout, /direct ran/u);
-
-		const included = runSm({ HOBO_SM_SKIP_VITEST_DUPLICATES: "0" });
-		assert.equal(included.status, 1);
-		assert.match(included.stderr, /executed vitest\/vitest\.mjs/u);
 	});
 });

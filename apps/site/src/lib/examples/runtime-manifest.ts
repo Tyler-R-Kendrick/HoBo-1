@@ -84,10 +84,7 @@ function parseAssets(
 		}
 		assets.push(asset);
 	}
-	if (
-		new Set(assets).size !== assets.length ||
-		!assets.includes(entryModule)
-	) {
+	if (new Set(assets).size !== assets.length || !assets.includes(entryModule)) {
 		throw new TypeError("Browser WIT runtime assets are invalid");
 	}
 	return assets;
@@ -114,9 +111,7 @@ function parseAssetDigests(
 	return assetDigests;
 }
 
-function parseToolchain(
-	value: JsonValue | undefined,
-): BrowserRuntimeToolchain {
+function parseToolchain(value: JsonValue | undefined): BrowserRuntimeToolchain {
 	if (!isJsonObject(value)) {
 		throw new TypeError("Browser WIT runtime toolchain is invalid");
 	}

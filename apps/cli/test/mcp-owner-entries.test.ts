@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -185,7 +185,7 @@ describe("a reconnecting host", () => {
 		const home = mkdtempSync(path.join(tmpdir(), "hobo-mcp-list-changed-"));
 		const child = spawn(
 			process.execPath,
-			["--import", "tsx", path.join(here, "../src/bin/hobo-mcp.ts")],
+			[path.join(here, "../dist/bin/hobo-mcp.js")],
 			{
 				cwd: path.join(here, ".."),
 				env: {
@@ -193,12 +193,28 @@ describe("a reconnecting host", () => {
 					HOME: home,
 					XDG_CONFIG_HOME: home,
 				},
-				stdio: ["pipe", "pipe", "ignore"],
+				stdio: ["pipe", "pipe", "pipe"],
 			},
 		);
 		const lines: string[] = [];
 		let buffered = "";
-		const listed = new Promise<void>((resolve) => {
+		let stderr = "";
+		child.stderr.on("data", (chunk: Buffer) => {
+			stderr = (stderr + chunk.toString()).slice(-16_384);
+		});
+		const closed = new Promise<void>((resolve) =>
+			child.once("close", () => resolve()),
+		);
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		const listed = new Promise<void>((resolve, reject) => {
+			child.once("error", reject);
+			child.once("close", (code, signal) =>
+				reject(new Error(`MCP server exited (${code ?? signal}): ${stderr}`)),
+			);
+			timeout = setTimeout(
+				() => reject(new Error(`MCP server did not list tools: ${stderr}`)),
+				55_000,
+			);
 			child.stdout.on("data", (chunk: Buffer) => {
 				buffered += chunk.toString();
 				const parts = buffered.split("\n");
@@ -207,41 +223,49 @@ describe("a reconnecting host", () => {
 				if (lines.some((line) => line.includes('"id":2'))) resolve();
 			});
 		});
-		child.stdin.write(
-			`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: { elicitation: {} }, clientInfo: { name: "t", version: "1" } } })}\n`,
-		);
-		child.stdin.write(
-			`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
-		);
-		child.stdin.write(
-			`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`,
-		);
-		await listed;
-		child.kill();
-		const messages = lines.map((line) =>
-			z
-				.object({
-					id: z.number().optional(),
-					method: z.string().optional(),
-					result: z
-						.object({
-							capabilities: z
-								.object({ tools: z.object({ listChanged: z.boolean() }) })
-								.optional(),
-							tools: z.array(z.object({ name: z.string() })).optional(),
-						})
-						.optional(),
-				})
-				.parse(JSON.parse(line)),
-		);
-		expect(
-			messages.find((m) => m.id === 1)?.result?.capabilities?.tools.listChanged,
-		).toBe(true);
-		expect(
-			messages.some((m) => m.method === "notifications/tools/list_changed"),
-		).toBe(true);
-		expect(
-			messages.find((m) => m.id === 2)?.result?.tools?.map((t) => t.name),
-		).toContain("store_owner_entries");
+		try {
+			child.stdin.on("error", () => {});
+			child.stdin.write(
+				`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: { elicitation: {} }, clientInfo: { name: "t", version: "1" } } })}\n`,
+			);
+			child.stdin.write(
+				`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+			);
+			child.stdin.write(
+				`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`,
+			);
+			await listed;
+			const messages = lines.map((line) =>
+				z
+					.object({
+						id: z.number().optional(),
+						method: z.string().optional(),
+						result: z
+							.object({
+								capabilities: z
+									.object({ tools: z.object({ listChanged: z.boolean() }) })
+									.optional(),
+								tools: z.array(z.object({ name: z.string() })).optional(),
+							})
+							.optional(),
+					})
+					.parse(JSON.parse(line)),
+			);
+			expect(
+				messages.find((m) => m.id === 1)?.result?.capabilities?.tools
+					.listChanged,
+			).toBe(true);
+			expect(
+				messages.some((m) => m.method === "notifications/tools/list_changed"),
+			).toBe(true);
+			expect(
+				messages.find((m) => m.id === 2)?.result?.tools?.map((t) => t.name),
+			).toContain("store_owner_entries");
+		} finally {
+			clearTimeout(timeout);
+			child.kill();
+			await closed;
+			rmSync(home, { recursive: true, force: true });
+		}
 	}, 60_000);
 });

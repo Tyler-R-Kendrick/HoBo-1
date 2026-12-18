@@ -12,7 +12,7 @@ import {
 	parseResourceLifecycleObservation,
 	type ResourceLifecycleContext,
 	type ResourceLifecycleObservation,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import {
 	type HostingFinancialEvidenceAttestation,
 	HostingFinancialEvidenceAttestationSchema,
@@ -32,6 +32,9 @@ export type HostingFinancialResourceScope = Omit<
 	"$typeName"
 >;
 
+/** Install an independently operated billing/prepaid/expiry integration. The
+ * issuer key and its exact account/resource scope are configuration, never data
+ * accepted from an HTTP response. No provider acknowledgement implies finality. */
 export interface HostingFinancialEvidenceSource {
 	readonly issuerId: string;
 	readonly keyId: string;
@@ -104,6 +107,10 @@ export function hostingFinancialEvidenceSigningPayload(
 	return canonicalJson(toJson(HostingFinancialEvidenceClaimsSchema, claims));
 }
 
+/** Signed readbacks are kept in a durable, monotonic evidence journal. Reusing
+ * exactly the same proof for the same operation is an idempotent read. A proof
+ * ID cannot be reassigned, an old observation cannot replace a newer one, and
+ * missing/expired/nonfinal evidence never releases financial exposure. */
 export function createHostingFinancialEvidenceReader(options: {
 	readonly store: DurableEventStore;
 	readonly tenantId: string;

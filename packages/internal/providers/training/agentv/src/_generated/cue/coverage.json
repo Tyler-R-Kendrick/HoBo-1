@@ -1,0 +1,12 @@
+{
+  "supported": 1,
+  "total": 1,
+  "definitions": [
+    {
+      "name": "AgentVGrade",
+      "file": "agent_v_grade.cue",
+      "line": 3,
+      "supported": true
+    }
+  ]
+}

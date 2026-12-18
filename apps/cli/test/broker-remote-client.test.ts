@@ -1,3 +1,19 @@
+/**
+ * The remote broker client: construction, the anonymous session, and the
+ * error it throws. Placement is in `broker-remote-place.test.ts` and claiming
+ * in `broker-remote-claim.test.ts`.
+ *
+ * Three operations — anonymous session, place, claim — each of which crosses the
+ * network and comes back as a *parsed* record rather than a response. The
+ * parsing is the point: nothing downstream re-checks a broker's payload, so a
+ * field this parser lets through is treated as real for the rest of the deploy.
+ * A missing `primaryUrl` accepted as an empty string produces a deployment
+ * receipt naming an address nobody can open, discovered by whoever tries.
+ *
+ * **Discovery is fetched once and cached.** A client that re-discovered per call
+ * could be repointed mid-deploy by a changed document, so that place and claim
+ * for one deployment went to two different brokers.
+ */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -22,20 +38,23 @@ describe("remote deployment endpoint safety", () => {
 		"https://other.example/v1/place",
 		"http://broker.example/v1/place",
 		"https://user:pass@broker.example/v1/place",
-	])("refuses unsafe discovered placement endpoint %s before sending credentials", async (placeEndpoint) => {
-		const { client: remote, seen } = client([], {
-			...DISCOVERY,
-			placeEndpoint,
-		});
-		await expect(
-			remote.place({
-				bindleName: "app",
-				projectDir: "/app",
-				credential: CREDENTIAL,
-			}),
-		).rejects.toMatchObject({ code: "HOBO_BROKER_ENDPOINT_UNSAFE" });
-		expect(seen).toHaveLength(0);
-	});
+	])(
+		"refuses unsafe discovered placement endpoint %s before sending credentials",
+		async (placeEndpoint) => {
+			const { client: remote, seen } = client([], {
+				...DISCOVERY,
+				placeEndpoint,
+			});
+			await expect(
+				remote.place({
+					bindleName: "app",
+					projectDir: "/app",
+					credential: CREDENTIAL,
+				}),
+			).rejects.toMatchObject({ code: "HOBO_BROKER_ENDPOINT_UNSAFE" });
+			expect(seen).toHaveLength(0);
+		},
+	);
 
 	it("does not follow redirects carrying anonymous-session POST bodies", async () => {
 		const { client: remote, seen } = client([{ status: 307 }]);
@@ -83,6 +102,9 @@ describe("remote deployment endpoint safety", () => {
 
 describe("construction", () => {
 	it("strips trailing slashes from the broker URI", () => {
+		// Endpoints are joined onto this. Without the strip the URL would contain
+		// `//`, which some gateways normalise and others route differently — a
+		// difference that shows up in one environment only.
 		expect(
 			createRemoteBrokerClient({
 				brokerUri: `${BROKER}///`,
@@ -96,6 +118,8 @@ describe("construction", () => {
 	});
 
 	it("caches discovery across calls", async () => {
+		// A client that re-discovered per call could be repointed mid-deploy, so
+		// that place and claim for one deployment reached two different brokers.
 		const { client: remote, discovery } = client([
 			{ json: SESSION_PAYLOAD },
 			{ json: PLACE_PAYLOAD },
@@ -117,6 +141,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("refuses when the broker does not advertise anonymous support", async () => {
+		// Checked before the request, not after. Posting to an endpoint the
+		// broker never advertised would produce a 404 that reads as an outage.
 		const { client: remote, seen } = client([], {
 			...DISCOVERY,
 			supportsAnonymous: false,
@@ -129,6 +155,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("posts the bindle name, defaulting it rather than omitting it", async () => {
+		// The broker records what was deployed. An absent name would produce a
+		// session attributed to nothing; `"unknown"` at least says so honestly.
 		const { client: remote, seen } = client([{ json: SESSION_PAYLOAD }]);
 		await remote.createAnonymousSession();
 		expect(JSON.parse(String(seen[0]?.init.body))).toEqual({
@@ -149,6 +177,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("honours an absolute endpoint the broker advertised", async () => {
+		// A broker may serve its session endpoint on a different host. Prefixing
+		// the broker URI onto an absolute URL would produce nonsense.
 		const { client: remote, seen } = client([{ json: SESSION_PAYLOAD }], {
 			...DISCOVERY,
 			anonymousSessionEndpoint: "https://auth.example/session",
@@ -175,6 +205,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("defaults the TTL rather than reporting an unbounded session", async () => {
+		// A session with no TTL would be treated as permanent by whatever
+		// reclaims them, and an anonymous deployment would outlive its lane.
 		const { client: remote } = client([{ json: SESSION_PAYLOAD }]);
 		expect((await remote.createAnonymousSession()).ttlSeconds).toBe(3600);
 	});
@@ -187,11 +219,16 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("defaults restrictions to an empty list", async () => {
+		// Not undefined: every consumer iterates restrictions, and one would
+		// forget the nullish guard.
 		const { client: remote } = client([{ json: SESSION_PAYLOAD }]);
 		expect((await remote.createAnonymousSession()).restrictions).toEqual([]);
 	});
 
 	it("keeps only string restrictions from a mixed list", async () => {
+		// A restriction that is not a string cannot be matched against anything,
+		// and carrying it would put an unenforceable entry in a policy list that
+		// reads as enforced.
 		const { client: remote } = client([
 			{ json: { ...SESSION_PAYLOAD, restrictions: ["no-egress", 7, null] } },
 		]);
@@ -210,6 +247,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("refuses a payload with no usable ephemeral principal", async () => {
+		// The principal is who the deployment is attributed to. An absent or
+		// malformed one produces a deployment belonging to nobody.
 		const principals: Array<JsonValue | undefined> = [
 			undefined,
 			null,
@@ -229,6 +268,9 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("refuses a payload missing any required string field", async () => {
+		// Each of these is a locator or a credential. An empty one accepted here
+		// becomes a receipt naming an address nobody can open, or a claim URL
+		// that leads nowhere.
 		for (const field of [
 			"accessToken",
 			"claimToken",
@@ -247,6 +289,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("treats an empty string as missing", async () => {
+		// `value.length === 0`. An empty primaryUrl is not a shorter address, it
+		// is no address.
 		const { client: remote } = client([
 			{ json: { ...SESSION_PAYLOAD, primaryUrl: "" } },
 		]);
@@ -256,6 +300,8 @@ describe("createAnonymousSession", () => {
 	});
 
 	it("names the missing field in the message", async () => {
+		// So the operator knows which of six fields the broker omitted rather
+		// than that one of them was.
 		const { client: remote } = client([
 			{ json: without(SESSION_PAYLOAD, "claimUrl") },
 		]);
@@ -273,6 +319,8 @@ describe("RemoteBrokerClientError", () => {
 	});
 
 	it("omits data entirely when there is none", () => {
+		// Absent rather than an empty object, so a reader can tell "the broker
+		// said nothing" from "the broker sent an empty body".
 		expect(new RemoteBrokerClientError("boom", "HOBO_X").data).toBeUndefined();
 	});
 

@@ -10,12 +10,14 @@
  * Requires: `astro dev` on EXAMPLES_BASE_URL (default http://127.0.0.1:4321/HoBo/)
  * with temporaryStationApiPlugin, plus network to api.cloudflare.com.
  */
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 
-const REPO_ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+const REPO_ROOT = path.resolve(
+	fileURLToPath(new URL("../../..", import.meta.url)),
+);
 const BASE = (
 	process.env.EXAMPLES_BASE_URL ?? "http://127.0.0.1:4321/HoBo/"
 ).replace(/\/?$/u, "/");
@@ -50,7 +52,10 @@ async function assertYardSurfacesStationOnly() {
 		if (!source.includes("export default")) {
 			throw new Error(`yard ${name} must export a Yard`);
 		}
-		if (/\bcapabilities\s*:/u.test(source) || /\bstationBootstrap\b/u.test(source)) {
+		if (
+			/\bcapabilities\s*:/u.test(source) ||
+			/\bstationBootstrap\b/u.test(source)
+		) {
 			throw new Error(
 				`yard ${name} must not hand-list capabilities/stationBootstrap — provider plugins own those`,
 			);
@@ -89,15 +94,24 @@ async function openConsole(page: Page) {
 	await page.goto(examplesUrl(), { waitUntil: "networkidle", timeout: 60_000 });
 	await page.evaluate(() => localStorage.clear());
 	await page.goto(examplesUrl(), { waitUntil: "networkidle", timeout: 60_000 });
-	await page.waitForFunction(() => {
-		const select = document.querySelector("[data-yard-select]");
-		return select instanceof HTMLSelectElement && select.options.length > 0;
-	}, null, { timeout: 30_000 });
+	await page.locator("#console > summary").click();
+	await page.waitForFunction(
+		() => {
+			const select = document.querySelector("[data-yard-select]");
+			return select instanceof HTMLSelectElement && select.options.length > 0;
+		},
+		null,
+		{ timeout: 30_000 },
+	);
 }
 
 async function runScenario(page: Page, browser: Browser) {
-	log("Scenario: select Cloudflare yard → Pool Code is provider-import station authoring");
+	log(
+		"Scenario: select Cloudflare yard → Pool Code is provider-import station authoring",
+	);
+	await page.selectOption("[data-demo-policy]", "cost-first-multi");
 	await page.locator("[data-yard-trigger]").click();
+	await page.locator("[data-yard-none]").click();
 	const cloudflare = page.locator('[data-yard-option="cloudflare"]');
 	if ((await cloudflare.getAttribute("aria-pressed")) !== "true") {
 		await cloudflare.click();
@@ -105,19 +119,23 @@ async function runScenario(page: Page, browser: Browser) {
 		await page.keyboard.press("Escape");
 	}
 	const code = page.locator('[data-pool-view="code"]');
-	if ((await code.getAttribute("aria-pressed")) !== "true") await code.click();
+	if ((await code.getAttribute("aria-selected")) !== "true") await code.click();
 	await page.waitForFunction(
 		() =>
-			document.querySelector("[data-pool-source-path]")?.textContent?.includes(
-				"station.deploy.ts",
-			) === true,
+			document
+				.querySelector("[data-pool-source-path]")
+				?.textContent?.includes("station.deploy.ts") === true,
 		null,
 		{ timeout: 10_000 },
 	);
-	const source = await page.locator("[data-pool-source]").innerText();
+	const source = (
+		await page.locator("[data-pool-source]").allInnerTexts()
+	).join("\n");
 	for (const pattern of BANNED_YARD_PATTERNS) {
 		if (pattern.test(source)) {
-			throw new Error(`Pool Code still exposes banned field matching ${pattern}`);
+			throw new Error(
+				`Pool Code still exposes banned field matching ${pattern}`,
+			);
 		}
 	}
 	if (!source.includes("./yards/cloudflare.deploy.js")) {
@@ -126,14 +144,21 @@ async function runScenario(page: Page, browser: Browser) {
 	if (!/export default defineStation\("examples", \{\s*yards:/u.test(source)) {
 		throw new Error("Pool Code missing the Station declaration");
 	}
-	if (/\bcapabilities\b/u.test(source) || /\bstationBootstrap\b/u.test(source)) {
-		throw new Error("Pool Code must not hand-list capabilities/stationBootstrap");
+	if (
+		/\bcapabilities\b/u.test(source) ||
+		/\bstationBootstrap\b/u.test(source)
+	) {
+		throw new Error(
+			"Pool Code must not hand-list capabilities/stationBootstrap",
+		);
 	}
 	log("✓ Cloudflare yard Pool Code is provider-import station authoring");
 
 	log("Scenario: Deploy stations → live Temporary Accounts workers.dev");
 	await page.selectOption("[data-yard-select]", ["cloudflare"]);
-	const planLine = await page.locator("[data-station-plan-line]").innerText();
+	const planLine = (
+		await page.locator("[data-station-plan-line]").allInnerTexts()
+	).join("\n");
 	if (planLine.includes("not-in-resource-pool")) {
 		throw new Error(`Cloudflare still blocked by policy: ${planLine}`);
 	}
@@ -147,14 +172,17 @@ async function runScenario(page: Page, browser: Browser) {
 		{ timeout: 180_000 },
 	);
 	const snap = await page.evaluate(() => {
-		const state = document.querySelector("[data-deploy-state]")?.textContent ?? "";
-		const terminal = document.querySelector("[data-terminal]")?.textContent ?? "";
+		const state =
+			document.querySelector("[data-deploy-state]")?.textContent ?? "";
+		const terminal =
+			document.querySelector("[data-terminal]")?.textContent ?? "";
 		const stationEl = document.querySelector("[data-station-select]");
 		const stationValue =
 			stationEl instanceof HTMLSelectElement ? stationEl.value : "";
 		const shipLocked =
-			document.querySelector('[data-board="ship"]')?.getAttribute("data-locked") ??
-			"";
+			document
+				.querySelector('[data-board="ship"]')
+				?.getAttribute("data-locked") ?? "";
 		const raw = localStorage.getItem("hobo-examples-stations");
 		type StationSnap = {
 			stations?: Array<{
@@ -167,7 +195,9 @@ async function runScenario(page: Page, browser: Browser) {
 		const registry: StationSnap = raw
 			? (JSON.parse(raw) as StationSnap)
 			: { stations: [] };
-		const cf = registry.stations?.find((entry) => entry.targetId === "cloudflare");
+		const cf = registry.stations?.find(
+			(entry) => entry.targetId === "cloudflare",
+		);
 		return {
 			state,
 			terminal,
@@ -180,16 +210,24 @@ async function runScenario(page: Page, browser: Browser) {
 	if (snap.state !== "stations-ready") {
 		throw new Error(`station deploy failed:\n${snap.terminal}`);
 	}
-	if (/bridge unreachable|examples:bridge|Docker required/i.test(snap.terminal)) {
-		throw new Error(`station path still demands bridge/Docker:\n${snap.terminal}`);
+	if (
+		/bridge unreachable|examples:bridge|Docker required/i.test(snap.terminal)
+	) {
+		throw new Error(
+			`station path still demands bridge/Docker:\n${snap.terminal}`,
+		);
 	}
-	if (/CORS relay unreachable|hobo-cors-relay\.workers\.dev/i.test(snap.terminal)) {
+	if (
+		/CORS relay unreachable|hobo-cors-relay\.workers\.dev/i.test(snap.terminal)
+	) {
 		throw new Error(
 			`station path still hits dead/external CORS relay:\n${snap.terminal}`,
 		);
 	}
 	if (/blob:/i.test(snap.terminal) || snap.endpointUrl.startsWith("blob:")) {
-		throw new Error(`Cloudflare path still used blob: station:\n${snap.terminal}`);
+		throw new Error(
+			`Cloudflare path still used blob: station:\n${snap.terminal}`,
+		);
 	}
 	if (
 		!snap.endpointUrl.endsWith(".workers.dev") &&
@@ -229,14 +267,14 @@ async function runScenario(page: Page, browser: Browser) {
 			.count()
 			.then(async (count) =>
 				count > 0
-					? stationPage.locator("[data-hobo-station]").getAttribute("data-hobo-station")
+					? stationPage
+							.locator("[data-hobo-station]")
+							.getAttribute("data-hobo-station")
 					: null,
 			);
-		lastBody = await stationPage.locator("body").innerText();
+		lastBody = (await stationPage.locator("body").allInnerTexts()).join("\n");
 		if (marker === "cloudflare") break;
-		if (
-			/error code:\s*10(42|41|4)|nothing here yet|1104/i.test(lastBody)
-		) {
+		if (/error code:\s*10(42|41|4)|nothing here yet|1104/i.test(lastBody)) {
 			log(`· edge not ready (attempt ${attempt}/40)`);
 		}
 		if (attempt < 40) await stationPage.waitForTimeout(3_000);
@@ -246,24 +284,29 @@ async function runScenario(page: Page, browser: Browser) {
 			`expected data-hobo-station=cloudflare, got ${marker}. body=${lastBody.slice(0, 400)}`,
 		);
 	}
-	await stationPage.goto(`${snap.endpointUrl.replace(/\/$/u, "")}/health`, {
-		waitUntil: "domcontentloaded",
-		timeout: 30_000,
-	});
+	const healthResponse = await stationPage.goto(
+		`${snap.endpointUrl.replace(/\/$/u, "")}/health`,
+		{
+			waitUntil: "domcontentloaded",
+			timeout: 30_000,
+		},
+	);
 	type StationHealth = { provider?: string; ok?: boolean };
 	// SAFETY: station health JSON is decoded at this test boundary.
-	const healthJson = (await stationPage.evaluate(() =>
-		JSON.parse(document.body.innerText),
-	)) as StationHealth;
+	const healthJson = (await healthResponse?.json()) as StationHealth;
 	if (!healthJson?.ok || healthJson.provider !== "cloudflare") {
-		throw new Error(`station health JSON unexpected: ${JSON.stringify(healthJson)}`);
+		throw new Error(
+			`station health JSON unexpected: ${JSON.stringify(healthJson)}`,
+		);
 	}
 	await stationPage.close();
 	log("✓ Navigated to live workers.dev station · health JSON ok");
 }
 
 async function main(): Promise<void> {
-	log("Feature: Cloudflare temporary Environment Station (live Temporary Accounts)");
+	log(
+		"Feature: Cloudflare temporary Environment Station (live Temporary Accounts)",
+	);
 	await assertYardSurfacesStationOnly();
 
 	let browser: Browser | undefined;

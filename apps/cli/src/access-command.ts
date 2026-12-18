@@ -1,3 +1,10 @@
+/**
+ * `hobo access` — elevated / cross-env access requests (observe + request).
+ * Produces auditable, expiring grants/capabilities — not raw ACL JSON.
+ *
+ * Mutations that grant production access require dual control in the control plane.
+ */
+
 import type { CommandModule } from "@hobo/commands";
 import {
 	BreakGlassService,
@@ -13,8 +20,10 @@ import {
 	LOCAL_SVID_ISSUER,
 } from "./credential-presenter.js";
 import { isJsonString, type JsonObject, type JsonValue } from "./json.js";
+import { type OperationsSession, operate } from "./operations.js";
 
 export interface AccessCommandDeps {
+	readonly operations?: OperationsSession;
 	readonly env?: NodeJS.ProcessEnv;
 	readonly membership?: EnvMembershipService;
 	readonly crossEnv?: CrossEnvGrantStore;
@@ -23,7 +32,7 @@ export interface AccessCommandDeps {
 	readonly now?: () => string;
 }
 
-const SUBCOMMANDS = ["request", "break-glass", "status"] as const;
+const SUBCOMMANDS = ["request", "break-glass", "status", "operate"] as const;
 
 function parseDurationSeconds(
 	raw: JsonValue | undefined,
@@ -44,6 +53,7 @@ export function createAccessCommand(
 ): CommandModule {
 	return {
 		run: async ({ args, flags, emitProgress }) => {
+			if (args[0] === "operate") return operate(args, deps.operations, flags);
 			const env = deps.env ?? process.env;
 			// SAFETY: assertion required at this I/O or test boundary.
 			const f = flags as JsonObject;
@@ -72,6 +82,7 @@ export function createAccessCommand(
 						"hobo access request --env production --reason '...'",
 						"hobo access break-glass --env production --reason '...'",
 						"hobo access status",
+						'hobo access operate \'{"intent":"diagnose"}\' --json',
 					],
 					data: { command: "access", subcommands: [...SUBCOMMANDS] },
 				};
@@ -131,7 +142,7 @@ export function createAccessCommand(
 					reason,
 					requester: actor,
 				});
-
+				// Dual approval: operator can pass --approver for the second party.
 				const approver = isJsonString(f.approver) ? f.approver : undefined;
 				if (approver) {
 					const granted = breakGlass.approve({
@@ -163,7 +174,7 @@ export function createAccessCommand(
 							grant: granted,
 							capabilityId: minted.capability.id,
 							tokenRef: minted.capability.tokenRef,
-
+							// token available for operator session bootstrap; not logged
 							elevatedToken: minted.token,
 							expiresAt: minted.capability.expiresAt,
 						},
@@ -186,10 +197,12 @@ export function createAccessCommand(
 				};
 			}
 
+			// request — elevated capability after lower-env evidence
 			const fromClass: IsolationClass =
 				parseIsolationClass(isJsonString(f.from) ? f.from : "development") ??
 				"development";
 
+			// Ensure membership in prior class (control-plane) for the subject.
 			if (!membership.getActive(subject, fromClass, now())) {
 				membership.assign({
 					principalId: subject,

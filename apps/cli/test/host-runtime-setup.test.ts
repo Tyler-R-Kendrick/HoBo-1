@@ -8,7 +8,6 @@ import {
 	loadPactDirectory,
 } from "@hobo/testing-contract-harness";
 import { afterEach, describe, expect, it } from "vitest";
-import { createComposedHoboCli } from "../src/cli.js";
 import {
 	COMPONENT_HOST_KINDS,
 	ensureAllRuntimeHosts,
@@ -17,13 +16,14 @@ import {
 	normalizeComponentHostKind,
 	serveProjectOnHost,
 } from "../src/index.js";
+import { rawRequest } from "./support/raw-http.js";
 
 const helloBindleDir = fileURLToPath(
 	new URL("../../../examples/hello-bindle", import.meta.url),
 );
 
 const ociContractsDir = fileURLToPath(
-	new URL("../../../packages/runtime/oci/contracts", import.meta.url),
+	new URL("../../../packages/internal/runtime/oci/contracts", import.meta.url),
 );
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -67,28 +67,30 @@ describe("host runtime packages setup", () => {
 		}
 	}, 180_000);
 
-	it.each([
-		...COMPONENT_HOST_KINDS,
-	])("yard init --host %s writes config", async (kind) => {
-		const hoboHome = await mkdtemp(join(tmpdir(), `hobo-init-${kind}-`));
-		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
-		const { config } = initBareMetalYard({
-			hoboHome,
-			componentHost: kind,
-		});
-		expect(config.componentHost).toBe(kind);
-		const host = getRuntimeHost(kind);
-		expect(host.kind).toBe(kind);
-		const ensure = await host.ensure({
-			hoboHome,
-			env: { ...process.env, HOBO_HOME: hoboHome },
-		});
-		if (kind === "oci" && !ensure.ready) {
-			expect(ensure.notes.join(" ")).toMatch(/kubectl|cluster|oci/i);
-		} else {
-			expect(ensure.ready).toBe(true);
-		}
-	}, 180_000);
+	it.each([...COMPONENT_HOST_KINDS])(
+		"persists the %s component host and checks runtime readiness",
+		async (kind) => {
+			const hoboHome = await mkdtemp(join(tmpdir(), `hobo-init-${kind}-`));
+			cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
+			const { config } = initBareMetalYard({
+				hoboHome,
+				componentHost: kind,
+			});
+			expect(config.componentHost).toBe(kind);
+			const host = getRuntimeHost(kind);
+			expect(host.kind).toBe(kind);
+			const ensure = await host.ensure({
+				hoboHome,
+				env: { ...process.env, HOBO_HOME: hoboHome },
+			});
+			if (kind === "oci" && !ensure.ready) {
+				expect(ensure.notes.join(" ")).toMatch(/kubectl|cluster|oci/i);
+			} else {
+				expect(ensure.ready).toBe(true);
+			}
+		},
+		180_000,
+	);
 
 	it("cloud-native host serves hello-bindle with howdy env", async () => {
 		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-parity-cn-"));
@@ -107,6 +109,16 @@ describe("host runtime packages setup", () => {
 			GREETING_PREFIX: "howdy",
 			APP_TITLE: "howdy",
 		});
+		expect(
+			await rawRequest(`${serve.primaryUrl}/`, { host: "evil.example" }),
+		).toBe(421);
+		expect(
+			await rawRequest(`${serve.primaryUrl}/`, {
+				host: new URL(serve.primaryUrl).host,
+				method: "POST",
+				body: Buffer.alloc(17 * 1024 * 1024),
+			}),
+		).toBe(413);
 		const html = await (await fetch(`${serve.primaryUrl}/?name=Host`)).text();
 		expect(html).toContain("howdy, Host");
 		expect(serve.isolation?.isolateBoundary).toMatch(/cloud_native/);
@@ -157,23 +169,4 @@ describe("host runtime packages setup", () => {
 			greetingPrefix: "howdy",
 		});
 	}, 60_000);
-
-	it("hobo yard ensure reports host matrix", async () => {
-		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-cli-ensure-"));
-		cleanups.push(() => rm(hoboHome, { recursive: true, force: true }));
-		const cli = createComposedHoboCli();
-		const result = await cli.run(
-			["yard", "ensure", "--home", hoboHome, "--json"],
-			{ cwd: hoboHome },
-		);
-		const envelope = JSON.parse(result.stdout) as {
-			ok: boolean;
-			code: string;
-			data: { hosts: Array<{ kind: string; ready: boolean }> };
-		};
-		expect(envelope.data.hosts).toHaveLength(4);
-		expect(envelope.data.hosts.map((h) => h.kind).sort()).toEqual(
-			["cloud-native", "local", "oci", "wasm"].sort(),
-		);
-	}, 180_000);
 });

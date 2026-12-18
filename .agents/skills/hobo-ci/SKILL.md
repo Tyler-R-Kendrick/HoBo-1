@@ -13,7 +13,7 @@ waits for a busy one, or fails with one sentence saying why. Routing happens in
 HoBo CI, never in a workflow: a workflow only sets `runs-on` to a HoBo label,
 and HoBo CI routes the job when it claims it. No workflow job routes another
 through its outputs, and none is ever added for that. The rules are ADR-0183
-(`docs/ci/runner-order.md`) and `packages/ci/core/RUNNER-ORDER.md`.
+(`docs/ci/runner-order.md`) and `packages/internal/ci/core/RUNNER-ORDER.md`.
 
 For the step-by-step of moving a repository's workflows, use the
 `hobo-ci-route-jobs` skill. For "why is CI slow / where did this job run /

@@ -38,9 +38,9 @@ export const ROUTING_NAME_PREFIXES: readonly string[] = Object.freeze([
 const SCOPES = [
 	"scripts",
 	".github",
-	"packages/providers/ci",
+	"packages/internal/providers/ci",
 	"apps/ci",
-	...readdirSync(join(ROOT, "packages"))
+	...readdirSync(join(ROOT, "packages", "internal"))
 		.filter(
 			(name) =>
 				name === "ci" ||
@@ -48,7 +48,7 @@ const SCOPES = [
 				name === "fleet" ||
 				name.startsWith("fleet-"),
 		)
-		.map((name) => `packages/${name}`),
+		.map((name) => `packages/internal/${name}`),
 ];
 const SKIP_DIRECTORIES = new Set([
 	"node_modules",
@@ -87,10 +87,11 @@ function* sourceFiles(directory: string): Generator<string> {
 	}
 }
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const escapeRegExp = (text: string) =>
+	text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 const NAME = `(?:${[
-	...ROUTING_NAMES.map((name) => `${escape(name)}(?![A-Z0-9_])`),
-	...ROUTING_NAME_PREFIXES.map((prefix) => `${escape(prefix)}[A-Z0-9_]+`),
+	...ROUTING_NAMES.map((name) => `${escapeRegExp(name)}(?![A-Z0-9_])`),
+	...ROUTING_NAME_PREFIXES.map((prefix) => `${escapeRegExp(prefix)}[A-Z0-9_]+`),
 ].join("|")})`;
 
 export function routingReads(
@@ -134,10 +135,10 @@ describe("no routing name is read from the environment or a variable (ADR-0181, 
 		assert.ok(files.length > 500, `only ${files.length} files scanned`);
 		for (const expected of [
 			"scripts/ci/route-runner.mts",
-			"packages/providers/ci/gh-actions/scripts/isolated-worker-daemon-main.mts",
+			"packages/internal/providers/ci/gh-actions/scripts/isolated-worker-daemon-main.mts",
 			".github/workflows/hobo-ci.yml",
 			".github/actions/route-runner/action.yml",
-			"packages/providers/ci/gh-actions/templates/hobo-ci-smoke.yml",
+			"packages/internal/providers/ci/gh-actions/templates/hobo-ci-smoke.yml",
 		])
 			assert.ok(files.includes(expected), expected);
 	});
@@ -198,7 +199,7 @@ describe("no routing name is read from the environment or a variable (ADR-0181, 
 
 	it("guards every name on the README's routing list, and only names the README gives", () => {
 		const readme = readFileSync(
-			join(ROOT, "packages/providers/ci/gh-actions/README.md"),
+			join(ROOT, "packages/internal/providers/ci/gh-actions/README.md"),
 			"utf8",
 		);
 		const start = readme.indexOf("### Routing list");

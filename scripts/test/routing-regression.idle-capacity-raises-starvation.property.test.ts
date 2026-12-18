@@ -27,8 +27,6 @@ it("HOB-23: a pool with capacity and eligible queued work for two ticks raises S
 	const cli = spawnSync(
 		"node",
 		[
-			"--import",
-			"tsx",
 			"scripts/ci/pick-job.mts",
 			"starved",
 			"--free",

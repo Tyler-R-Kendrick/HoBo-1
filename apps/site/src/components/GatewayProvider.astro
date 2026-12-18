@@ -1,0 +1,67 @@
+---
+import Icon from "./ExampleIcon.astro";
+---
+
+<dialog id="gateway-provider" data-settings-panel data-policy aria-labelledby="gateway-name">
+	<header>
+		<h2 id="gateway-name">Choose a model</h2>
+		<button type="button" data-dismiss aria-label="Close without saving"><Icon name="close" /></button>
+	</header>
+	<div class="policy-body">
+		<div class="gateway-editor">
+			<div class="provider-heading">
+				<span data-address></span><button type="button" data-edit-endpoint>Edit</button>
+			</div>
+			<div class="provider-heading">
+				<label for="provider-secret">API key</label><a
+					href="https://platform.openai.com/api-keys"
+					data-get-key
+					target="_blank"
+					rel="noreferrer">Get a key</a
+				>
+			</div>
+			<input
+				type="password"
+				id="provider-secret"
+				autocomplete="off"
+				maxlength="1024"
+				placeholder="Paste your key for this run"
+			/>
+			<p data-key-note>Optional for prices. Keys clear after each run.</p>
+			<div data-catalog>
+				<div class="provider-heading"><strong>Choose a model</strong><small>USD per 1M tokens</small></div>
+				<input
+					type="text"
+					data-find-model
+					placeholder="Search models"
+					aria-label="Search models"
+					autocomplete="off"
+				/>
+				<div class="model-columns"><span>Model</span><span>Input</span><span>Output</span></div>
+				<div data-model-options role="radiogroup" aria-label="Available models"></div>
+				<p data-catalog-note role="status"></p>
+			</div>
+			<div data-custom-api hidden>
+				<label>API endpoint<input type="url" data-api-url autocomplete="off" spellcheck="false" /></label>
+				<p>Use a server you trust. Your browser sends the key and question directly to this address.</p>
+				<label
+					>Model ID<input
+						data-custom-model
+						autocomplete="off"
+						placeholder="Exact model ID on this server"
+					/></label
+				>
+				<div class="model-rates">
+					<label>Input $ / 1M<input type="number" min="0" step="any" data-custom-in /></label>
+					<label>Output $ / 1M<input type="number" min="0" step="any" data-custom-out /></label>
+				</div>
+				<label data-loopback hidden><input type="checkbox" /> Use this local server without a key</label>
+			</div>
+		</div>
+	</div>
+	<footer>
+		<span role="alert" data-model-error></span>
+		<button type="button" data-dismiss>Cancel</button>
+		<button class="btn btn-primary" type="button" data-done>Use model</button>
+	</footer>
+</dialog>

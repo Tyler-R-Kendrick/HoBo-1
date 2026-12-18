@@ -1,0 +1,7 @@
+{
+	"id": "deploys-1765990000000",
+	"title": "Deploys",
+	"request": "Show deployments and incidents side by side",
+	"program": "root = Dashboard(\"Deploys\", [releases])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)",
+	"pinnedAtMs": 1765990000000
+}

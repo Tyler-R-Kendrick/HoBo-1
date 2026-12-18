@@ -1,0 +1,28 @@
+["ci:verify"]
+run = "node --no-warnings scripts/ci/workflow.mts verify"
+
+["ci:verify-manual"]
+run = "node --no-warnings scripts/ci/workflow.mts verify-manual"
+
+["release:fetch-pins"]
+run = "pnpm run pins:fetch ts-autocode"
+
+["ci:check-wide"]
+run = [
+  "pnpm run source:guard",
+  "pnpm run lint:boundaries",
+  "pnpm run fleet:vocabulary",
+  "pnpm run lint:test-deps",
+  "pnpm run architecture:guard:all",
+  "pnpm run konsistent",
+  "pnpm run lint:docs",
+  "pnpm run design:lint",
+  "pnpm run case:check",
+  "pnpm run test:schema",
+  "pnpm run test:unit",
+  "pnpm run test:behavior",
+  "pnpm run standards:check",
+  "pnpm run licenses:check",
+  "pnpm run docs:coverage",
+  "pnpm run docs:freshness",
+]

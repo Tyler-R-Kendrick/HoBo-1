@@ -51,7 +51,7 @@ function toDraft(value: ReturnType<typeof validContract>): JsonObject {
 }
 
 function objectField(parent: JsonObject, key: string): JsonObject {
-	const value = parent[key];
+	const value = Object.hasOwn(parent, key) ? parent[key] : undefined;
 	if (!isJsonObject(value)) {
 		throw new Error(`expected object field ${key}`);
 	}
@@ -66,15 +66,6 @@ function e2e(contract: JsonObject): JsonObject {
 	return objectField(contract, "e2e");
 }
 
-function setField(
-	target: JsonObject,
-	key: string,
-	value: JsonValue | undefined,
-): void {
-	target[key] = value;
-}
-
-/** Apply a mutation to a deep copy, so cases cannot leak into each other. */
 function broken(mutate: (contract: JsonObject) => void): JsonObject {
 	const contract = toDraft(validContract());
 	mutate(contract);
@@ -113,32 +104,25 @@ describe("accepting a valid contract", () => {
 });
 
 describe("root and schema", () => {
-	it.each([
-		null,
-		undefined,
-		42,
-		"contract",
-		true,
-		[],
-	])("rejects a non-record root (%p)", (input) => {
-		expect(codeOf(input)).toBe("parse.root");
-	});
+	it.each([null, undefined, 42, "contract", true, []])(
+		"rejects a non-record root (%p)",
+		(input) => {
+			expect(codeOf(input)).toBe("parse.root");
+		},
+	);
 
-	it.each([
-		"hobo.ciFabric/v2",
-		"",
-		null,
-		undefined,
-		1,
-	])("rejects the wrong schema (%p)", (schema) => {
-		expect(
-			codeOf(
-				broken((contract) => {
-					setField(contract, "schema", schema);
-				}),
-			),
-		).toBe("parse.schema");
-	});
+	it.each(["hobo.ciFabric/v2", "", null, undefined, 1])(
+		"rejects the wrong schema (%p)",
+		(schema) => {
+			expect(
+				codeOf(
+					broken((contract) => {
+						contract.schema = schema;
+					}),
+				),
+			).toBe("parse.schema");
+		},
+	);
 });
 
 describe("pull request gate", () => {
@@ -146,7 +130,7 @@ describe("pull request gate", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(contract, "workflow", "nope");
+					contract.workflow = "nope";
 				}),
 			),
 		).toBe("parse.workflow");
@@ -156,7 +140,7 @@ describe("pull request gate", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(objectField(contract, "workflow"), "pullRequestGate", []);
+					objectField(contract, "workflow").pullRequestGate = [];
 				}),
 			),
 		).toBe("parse.pull-request-gate");
@@ -167,7 +151,7 @@ describe("pull request gate", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(workflowGate(contract), "blocksPullRequest", value);
+						workflowGate(contract).blocksPullRequest = value;
 					}),
 				),
 			).toBe("parse.pull-request-gate");
@@ -177,7 +161,7 @@ describe("pull request gate", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(workflowGate(contract), "requiredChecks", "build");
+					workflowGate(contract).requiredChecks = "build";
 				}),
 			),
 		).toBe("parse.required-checks");
@@ -188,7 +172,7 @@ describe("pull request gate", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(workflowGate(contract), "requiredChecks", [check]);
+						workflowGate(contract).requiredChecks = [check];
 					}),
 				),
 			).toBe("parse.required-checks");
@@ -200,7 +184,7 @@ describe("e2e auth", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(contract, "e2e", null);
+					contract.e2e = null;
 				}),
 			),
 		).toBe("parse.e2e");
@@ -210,7 +194,7 @@ describe("e2e auth", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(e2e(contract), "auth", 1);
+					e2e(contract).auth = 1;
 				}),
 			),
 		).toBe("parse.e2e.auth");
@@ -221,7 +205,7 @@ describe("e2e auth", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(objectField(e2e(contract), "auth"), "mode", mode);
+						objectField(e2e(contract), "auth").mode = mode;
 					}),
 				),
 			).toBe("parse.e2e.auth.mode");
@@ -232,11 +216,7 @@ describe("e2e auth", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(
-							objectField(e2e(contract), "auth"),
-							"forbidsStoredSecrets",
-							value,
-						);
+						objectField(e2e(contract), "auth").forbidsStoredSecrets = value;
 					}),
 				),
 			).toBe("parse.e2e.auth.forbids-stored-secrets");
@@ -248,7 +228,7 @@ describe("e2e teardown", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(e2e(contract), "teardown", []);
+					e2e(contract).teardown = [];
 				}),
 			),
 		).toBe("parse.e2e.teardown");
@@ -258,7 +238,7 @@ describe("e2e teardown", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(objectField(e2e(contract), "teardown"), "always", false);
+					objectField(e2e(contract), "teardown").always = false;
 				}),
 			),
 		).toBe("parse.e2e.teardown.always");
@@ -269,11 +249,7 @@ describe("e2e teardown", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(
-							objectField(e2e(contract), "teardown"),
-							"orphanSweeper",
-							sweeper,
-						);
+						objectField(e2e(contract), "teardown").orphanSweeper = sweeper;
 					}),
 				),
 			).toBe("parse.e2e.teardown.orphan-sweeper");
@@ -285,7 +261,7 @@ describe("e2e quarantine", () => {
 		expect(
 			codeOf(
 				broken((contract) => {
-					setField(e2e(contract), "quarantine", 0);
+					e2e(contract).quarantine = 0;
 				}),
 			),
 		).toBe("parse.e2e.quarantine");
@@ -302,7 +278,7 @@ describe("e2e quarantine", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(e2e(contract), "quarantine", quarantine);
+						e2e(contract).quarantine = quarantine;
 					}),
 				),
 			).toBe("parse.e2e.quarantine");
@@ -315,7 +291,7 @@ describe("e2e gatedBy", () => {
 			expect(
 				codeOf(
 					broken((contract) => {
-						setField(e2e(contract), "gatedBy", gatedBy);
+						e2e(contract).gatedBy = gatedBy;
 					}),
 				),
 			).toBe("parse.e2e.gated-by");
@@ -331,7 +307,7 @@ describe("error details", () => {
 		try {
 			parseCiFabricContract(
 				broken((contract) => {
-					setField(contract, "schema", "wrong");
+					contract.schema = "wrong";
 				}),
 			);
 			throw new Error("expected a throw");

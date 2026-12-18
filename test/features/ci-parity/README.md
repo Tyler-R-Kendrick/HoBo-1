@@ -4,7 +4,7 @@ The suite turns each HoBo CI capability into one case with a pass condition,
 and checks each case at the strongest tier that fits it. The routing rules are
 in [runner order](../../../docs/ci/runner-order.md); the result is the generated
 [capability scorecard](../../../docs/ci/parity-scorecard.md).
-The catalog holds 57 cases, and
+The catalog holds 55 cases, and
 [`scripts/test/parity-scorecard.test.ts`](../../../scripts/test/parity-scorecard.test.ts)
 fails when that count changes without the test.
 
@@ -22,7 +22,7 @@ fails when that count changes without the test.
 | `*.feature` | One scenario per case, one file per area |
 | [`steps/driver.ts`](steps/driver.ts) | `ParityDriver`, the one interface routing steps drive a relay through, and `FakeParityDriver` over the in-memory ports of `@hobo/ci-core/runner-order/testing` and the real `answerRelayJob` |
 | [`steps/parity.steps.ts`](steps/parity.steps.ts) | The step definitions |
-| [`test/features/cucumber.yaml`](test/features/cucumber.yaml) | The suite on its own, without the `@pending` and `@met-differently` scenarios |
+| [`cucumber.yaml`](cucumber.yaml) | The suite on its own, without the `@pending` and `@met-differently` scenarios |
 
 ## Tags
 
@@ -52,9 +52,9 @@ command fail even if its report contains passing steps.
 ## Running it
 
 ```bash
-node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js --config test/features/ci-parity/cucumber.yaml
-node --import tsx scripts/ci/parity-scorecard.mts           # run the suite and write the scorecard
-node --import tsx scripts/ci/parity-scorecard.mts --check   # fail when the scorecard is stale or a case has no scenario
+node --import ./scripts/lib/ts-loader.mts node_modules/@cucumber/cucumber/bin/cucumber.js --config test/features/ci-parity/cucumber.yaml
+node scripts/ci/parity-scorecard.mts           # run the suite and write the scorecard
+node scripts/ci/parity-scorecard.mts --check   # fail when the scorecard is stale or a case has no scenario
 ```
 
 The repository's behaviour lane, `pnpm run test:behavior`, runs these
@@ -62,7 +62,7 @@ scenarios too, with the same tag filter, alongside the other root suites.
 `pnpm run ci:parity-scorecard:check` is the `--check` run. `pnpm run check:all`
 runs it, and `pnpm agent:check` runs it whenever a change touches this folder,
 the scorecard, its script, or the CI packages the scenarios drive
-(`packages/ci/core`, `packages/providers/ci/gh-actions`, `apps/ci-dashboard` and the
+(`packages/internal/ci/core`, `packages/internal/providers/ci/gh-actions` and the
 `ci-*` commands of `apps/cli`), so a stale scorecard fails a gate.
 
 No scenario touches a real provider, a paid service or GitHub.

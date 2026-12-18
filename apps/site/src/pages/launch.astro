@@ -1,0 +1,111 @@
+---
+import "../styles/trail/appearance.css";
+import BoIdle from "../components/BoIdle.astro";
+import Base from "../layouts/Base.astro";
+import { href } from "../lib/url";
+---
+
+<Base localFont title="Launch your first site · HoBo" description="Preview an existing site, check its local URL, or review a retained release before sending it to a Yard.">
+	<div class="container launch">
+		<header>
+			<BoIdle size="clamp(4.25rem, 10vw, 7rem)" />
+			<div>
+				<h1>Launch <em>your app</em></h1>
+				<p>Choose what you have. Run the commands on your computer. Your files stay there.</p>
+			</div>
+		</header>
+		<div class="journey">
+			<section aria-labelledby="source-heading">
+				<h2 id="source-heading">Start from</h2>
+				<label for="source">Source</label>
+				<select id="source">
+					<option value="site">Prebuilt website</option>
+					<option value="checkout">Git checkout</option>
+					<option value="release">Retained CD release</option>
+				</select>
+				<label id="value-label" for="value">Public folder</label>
+				<input type="text" id="value" value="./dist" autocomplete="off" spellcheck="false" maxlength="512" aria-describedby="hint problem" />
+				<p id="problem" role="alert"></p>
+				<p id="hint">Use a dedicated folder with an index.html and public assets only.</p>
+				<div id="starter">
+					<a download="index.html" href={href("/examples/meeting.html")}>Download a starter page</a>
+					<p>Save it as index.html in an empty folder.</p>
+				</div>
+				<label for="workspace" class="toggle"><input id="workspace" type="checkbox" checked /> Run from a HoBo checkout</label>
+				<p><a href={href("/guide/getting-started/#prerequisites")}>Set up the CLI</a> first. Avoid npx hobo, which runs a different package.</p>
+			</section>
+			<section aria-labelledby="destination">
+				<h2 id="destination">On this computer</h2>
+				<p id="summary"></p>
+				<ol id="steps"></ol>
+				<p role="status" id="notice"></p>
+				<div id="receipt">
+					<h3>Check the local URL</h3>
+					<p>Find <code>data.primaryUrl</code> in step 2. To compare the file fingerprint and HTTP result, paste both JSON responses below before stopping. Remove private details consistently. This page only reads the reports.</p>
+					<div class="reports">
+						<div><label for="plan">1. Preview JSON</label><textarea id="plan" rows="2" autocomplete="off" spellcheck="false" maxlength="16384"></textarea></div>
+						<div><label for="result">2. Start JSON</label><textarea id="result" rows="2" autocomplete="off" spellcheck="false" maxlength="16384"></textarea></div>
+					</div>
+					<div class="actions">
+						<button id="check" class="btn btn-primary" type="button">Compare reports</button>
+						<button id="clear" class="text-action" type="button">Clear</button>
+					</div>
+					<p id="outcome" role="status"></p>
+					<details>
+						<summary>Site won’t start or looks wrong?</summary>
+						<p>Check the path from your terminal. Use a fresh export without hidden files, links or server code. Check both reports point to the same folder. Repeat the preview and start after a change. If the previous version is still running, stop it first.</p>
+					</details>
+				</div>
+				<noscript>Enable JavaScript for the command builder or use the <a href={href("/guide/getting-started/")}>getting started guide</a>.</noscript>
+			</section>
+		</div>
+		<footer>
+			<h2>Moving to a real host?</h2>
+			<p>Keep your build in CI. Publish the finished package, then inspect and adopt its immutable digest in HoBo CD. Have the owner confirm the Station, Junction, Yard, service bindings, budget, credentials and rollback target. Review the exact plan and its approval before execution. Check the operation and healthy endpoint before forwarding traffic.</p>
+			<a href="https://github.com/Hobo-Labs/HoBo/blob/main/apps/cli/CD.md#enroll-a-retained-release">Configure a Yard and review delivery →</a>
+		</footer>
+	</div>
+</Base>
+
+<script>
+	import { connectFirstLaunch } from "../lib/examples/first-launch-panel";
+
+	connectFirstLaunch();
+</script>
+
+<style>
+	.launch { max-width: 68rem; padding-block: clamp(1.5rem, 4vw, 4rem); }
+	header, .actions { display:flex; gap:1.25rem; align-items:center; }
+	header :global(.bo-idle) { flex-shrink:0; }
+	h1,h2,h3,p,ol { margin:0; }
+	h1,h2,h3 { font:400 2rem/1.16 var(--font-display); text-wrap:balance; }
+	h1 { font-size:clamp(2.3rem,5vw,4.2rem); }
+	h3 { font-size:1.6rem; }
+	em, #problem { color:var(--spark); font-style:normal; }
+	p { color:var(--text-mute); max-width:72ch; margin-top:.45rem; }
+	.journey { display:grid; grid-template-columns:minmax(15rem, 18rem) minmax(0,1fr); gap:clamp(2rem,6vw,5rem); margin-block:2.25rem; }
+	label,summary { display:block; font-weight:650; margin:1rem 0 .35rem; }
+	summary { display:list-item; cursor:pointer; }
+	.toggle { display:flex; align-items:center; gap:.55rem; }
+	#workspace { width:1.1rem; height:1.1rem; accent-color:var(--spark); }
+	#starter { margin-top:1rem; }
+	input[type="text"],select,textarea { font:inherit; width:100%; padding:.6rem; border:1px solid var(--text-mute); border-radius:var(--radius-sm); background:var(--bg-raised); color:var(--text); }
+	textarea,#value { font-family:var(--font-mono); resize:vertical; }
+	ol { padding-left:1.65rem; }
+	ol :global(li) { font-weight:650; margin-top:1rem; }
+	ol :global(li::marker) { color:var(--spark); }
+	ol :global(div) { display:flex; align-items:center; justify-content:space-between; gap:.6rem; background:var(--bg-inset); padding:.45rem .8rem; border-radius:var(--radius-sm); margin-top:.3rem; }
+	ol :global(code) { font-size:.92rem; white-space:normal; overflow-wrap:anywhere; background:transparent; font-weight:400; padding:0; }
+	.launch :global(.text-action) { padding:.35rem .2rem; border:none; background:transparent; color:var(--link); font:inherit; font-weight:650; text-decoration:underline; cursor:pointer; min-height:2.5rem; }
+	#receipt,footer { border-top:1px solid var(--border); padding-top:1.25rem; margin-top:1.5rem; }
+	.reports { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:.75rem; }
+	.reports > div { min-width:0; }
+	#outcome { color:var(--text); font-weight:650; overflow-wrap:anywhere; }
+	a { text-decoration:underline; text-underline-offset:.22em; font-weight:600; }
+	footer p { margin-bottom:.7rem; }
+	@media(max-width:47rem) {
+		.journey,.reports { grid-template-columns:minmax(0,1fr); }
+		.reports { gap:0; }
+		header { align-items:flex-start; gap:.7rem; }
+	}
+</style>

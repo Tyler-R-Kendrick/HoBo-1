@@ -1,28 +1,30 @@
 {
   "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "_comment": "Mutation lane for @hobo/cd-core and @hobo/cd-resolver-components. Scoped, like the other lanes, to the decision modules where a silently-passing test is most dangerous: placement and fan-out scheduling (I18, I20), the Mann-Whitney verdict (D9), lease fencing (I4), DPoP proof and jti replay checks, the Freight manifest boundary (D2, I9), and the resolver-component egress allowlist and secret scanner (D6, I9). Run with `pnpm exec stryker run test/mutation/stryker.cd.json`.",
+  "_comment": "Mutation lane for @hobo/cd-core and @hobo/cd-resolver-components. Scoped, like the other lanes, to the decision modules where a silently-passing test is most dangerous: placement and fan-out scheduling (I18, I20), the Mann-Whitney verdict (D9), lease fencing (I4), the Freight manifest boundary (D2, I9), and the resolver-component egress allowlist and secret scanner (D6, I9). Run with `pnpm run test:mutation:cd`; `HOBO_MUTATION_SHARD=1`, `2` or `3` runs a third and `HOBO_MUTATION_TYPECHECK=1` adds the tsrs type checker (`tsrs-checker.mts`, wired in `stryker.cd.mts`).",
   "packageManager": "pnpm",
   "testRunner": "vitest",
   "vitest": {
     "configFile": "test/mutation/vitest.cd.config.ts"
   },
   "coverageAnalysis": "perTest",
+  "inPlace": true,
+  "disableTypeChecks": false,
+  "ignoreStatic": true,
+  "incremental": true,
+  "incrementalFile": "reports/mutation/cd-incremental.json",
   "mutate": [
-    "packages/cd/core/src/placement/decide.ts",
-    "packages/cd/core/src/fanout/schedule.ts",
-    "packages/cd/core/src/fanout/classify.ts",
-    "packages/cd/core/src/verification/stats.ts",
-    "packages/cd/core/src/verification/evaluate.ts",
-    "packages/cd/core/src/reconcile/transport.ts",
-    "packages/cd/core/src/agent/dpop-verifier.ts",
-    "packages/cd/core/src/agent/replay.ts",
-    "packages/cd/core/src/freight/manifest.ts",
-    "packages/cd/resolver-components/src/egress.ts",
-    "packages/cd/resolver-components/src/secrets.ts",
-    "packages/cd/resolver-components/src/manifest.ts"
+    "packages/internal/cd/core/src/placement/decide.ts",
+    "packages/internal/cd/core/src/fanout/schedule.ts",
+    "packages/internal/cd/core/src/fanout/classify.ts",
+    "packages/internal/cd/core/src/verification/stats.ts",
+    "packages/internal/cd/core/src/verification/evaluate.ts",
+    "packages/internal/cd/core/src/reconcile/transport.ts",
+    "packages/internal/cd/core/src/freight/manifest.ts",
+    "packages/internal/cd/resolver-components/src/egress.ts",
+    "packages/internal/cd/resolver-components/src/secrets.ts",
+    "packages/internal/cd/resolver-components/src/manifest.ts"
   ],
   "ignorePatterns": [
-    "examples/wasp-opensaas/app",
     "external",
     "apps/site",
     "evals",
@@ -42,10 +44,10 @@
     "low": 80,
     "break": 60
   },
-  "timeoutMS": 20000,
-  "concurrency": 4,
+  "timeoutMS": 3000,
   "plugins": [
-    "@stryker-mutator/vitest-runner"
+    "@stryker-mutator/vitest-runner",
+    "@stryker-mutator/typescript-checker"
   ],
-  "_baseline": "Unmeasured: the mutated modules land with their work packages (WP7, WP9, WP11, WP1, WP22, WP23, WP8). break starts at the repo floor of 60, as @hobo/core did; the coordinator records the first measured score here and raises break toward 80."
+  "_baseline": "Score 67.91 without the checker and 64.04 with it (2026-12-07, Stryker 10.1.1, 2,356 non-static mutants, 643 rejected by the TypeScript checker as unrepresentable; the checker removes type-invalid mutants the tests killed from both sides of the ratio). Earlier runs on Stryker 10.0.0 ran no tests under Vitest 5 and are void. break stays at the repo floor of 60 and rises toward 80 as the lane's survivors are killed."
 }

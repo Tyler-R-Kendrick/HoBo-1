@@ -1,10 +1,10 @@
 import { resolve as resolvePath } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { openSqlite } from "@hobo-labs/core/sqlite";
 
 export class LocalStateLockBusyError extends Error {}
 
 export function acquireLocalStateLock(path: string): () => void {
-	const database = new DatabaseSync(path);
+	const database = openSqlite(path);
 	try {
 		database.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE");
 	} catch (cause) {

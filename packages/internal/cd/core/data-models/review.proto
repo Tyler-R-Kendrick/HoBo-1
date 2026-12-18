@@ -1,0 +1,64 @@
+syntax = "proto3";
+package hobo.cd;
+
+message PreviewReservation {
+  string tenant = 1;
+  string repository = 2;
+  uint32 pull = 3;
+  string source_camp_id = 4;
+  string camp_id = 5;
+  string freight_id = 6;
+  string commit = 7;
+  string hostname = 8;
+  string data_namespace = 9;
+  string credential_namespace = 10;
+  string seed = 11;
+  double expires_at_ms = 12;
+  double ceiling_micros = 13;
+}
+
+message PreviewPolicy {
+  string tenant = 1;
+  string repository = 2;
+  string source_camp_id = 3;
+  string zone = 4;
+  double ttl_ms = 5;
+  double limit_micros = 6;
+  double maximum_per_launch_micros = 7;
+}
+
+message ReleasePolicy {
+  string preview = 1;
+  string staging = 2;
+  string production = 3;
+  string freight_id = 4;
+  string digest = 5;
+  string compatibility = 6;
+  double max_age_ms = 7;
+  double wait_ms = 8;
+  uint32 min_healthy = 9;
+  double deadline_ms = 10;
+  string pipeline = 11;
+  string staging_node = 12;
+  string production_node = 13;
+}
+
+message PreviewHead {
+  string state = 1;
+  string commit = 2;
+  bool trusted = 3;
+}
+
+message PreviewObservation {
+  string state = 1;
+  bool published = 2;
+  double residual_micros = 3;
+}
+
+message ReleaseObservation {
+  string set_id = 1;
+  string digest = 2;
+  double observed_at_ms = 3;
+  bool healthy = 4;
+  uint32 consecutive = 5;
+}

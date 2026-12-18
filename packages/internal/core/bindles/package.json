@@ -1,0 +1,48 @@
+{
+	"name": "@hobo/bindles",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./connector": {
+			"types": "./dist/connector.d.ts",
+			"default": "./dist/connector.js"
+		},
+		"./wiring": {
+			"types": "./dist/wiring/index.d.ts",
+			"default": "./dist/wiring/index.js"
+		},
+		"./topology": {
+			"types": "./dist/topology/index.d.ts",
+			"default": "./dist/topology/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"typecheck:types": "tsrs --noEmit -p tsconfig.types.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts --exclude test/manifest/cue-gate.test.ts",
+		"pretest:schema": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test:schema": "vitest run --config ../../../../vitest.config.ts test/manifest"
+	}
+}

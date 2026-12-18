@@ -129,7 +129,7 @@ describe("build-deps.sh peak recording", () => {
 		const build = readFileSync(
 			join(
 				REPO_ROOT,
-				"packages/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
+				"packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/build-deps.sh",
 			),
 			"utf8",
 		);

@@ -16,11 +16,12 @@ import {
 	DEPS_LAYER_ACTION_USES,
 	gateRelayIf,
 	gateRelayRunsOn,
-	HOSTED_RELAY_LABELS,
 	LANE_BUCKET_FILE,
+	lintActionsRepository,
 	lintCompositeStepFields,
 	relayIf,
 	relayRunsOn,
+	skipPropagationFindings,
 } from "../checks/lint-actions.ts";
 import { GIT_LOCATION_VARIABLES } from "../ci/local-attest.mts";
 import { testRunner } from "./support/test-runner.ts";
@@ -41,17 +42,15 @@ const offline = {
 	...process.env,
 	HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY: "1",
 };
-const hostedRequest = HOSTED_RELAY_LABELS.map(
-	([provider, label]) => `${provider}: ${label}`,
-).join("\n");
+const osLinuxRequest = "os: linux";
 const relayUses =
-	"relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52";
+	"relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf";
 
 function relayed({
 	id = "build",
 	needs = [],
 	condition,
-	request = hostedRequest,
+	request = osLinuxRequest,
 	permissions = "    permissions: {}\n",
 	uses = relayUses,
 	body = "",
@@ -78,72 +77,72 @@ function relayed({
 		.split("\n")
 		.map((line) => `      ${line}\n`)
 		.join("");
-	return `  ${relay}:\n${relayNeeds}${relayCondition}${permissions}    uses: ${uses}\n    with:\n${requestLines}  ${id}:\n    needs: [${[relay, ...needs].join(", ")}]\n    if: ${jobIf}\n    runs-on: ${runsOn}\n${body}    steps:\n${steps}`;
+	const withBlock = request ? `    with:\n${requestLines}` : "";
+	return `  ${relay}:\n${relayNeeds}${relayCondition}${permissions}    uses: ${uses}\n${withBlock}  ${id}:\n    needs: [${[relay, ...needs].join(", ")}]\n    if: ${jobIf}\n    runs-on: ${runsOn}\n${body}    steps:\n${steps}`;
 }
 
-function lintFile(file: string, text: string): number | null {
+async function lintFixture(
+	path: readonly string[],
+	text: string,
+): Promise<number> {
 	const root = mkdtempSync(join(tmpdir(), "hobo-actions-lint-"));
+	const saved = process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY;
 	try {
-		const dir = join(root, ".github", "workflows");
-		mkdirSync(dir, { recursive: true });
-		writeFileSync(join(dir, file), text);
-		return spawnSync(process.execPath, ["--experimental-strip-types", lint], {
-			cwd: root,
-			encoding: "utf8",
-			env: offline,
-		}).status;
+		const file = join(root, ...path);
+		mkdirSync(join(file, ".."), { recursive: true });
+		writeFileSync(file, text);
+		process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY = "1";
+		return (await lintActionsRepository(root)).exitCode;
+	} catch {
+		return 1;
 	} finally {
+		if (saved === undefined)
+			delete process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY;
+		else process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY = saved;
 		rmSync(root, { recursive: true, force: true });
 	}
 }
 
-function lintJobs(jobs: string): number | null {
+function lintFile(file: string, text: string): Promise<number> {
+	return lintFixture([".github", "workflows", file], text);
+}
+
+function lintJobs(jobs: string): Promise<number> {
 	return lintFile(
 		"pricing-ci.yml",
 		`name: fixture\non:\n  push:\njobs:\n${jobs}`,
 	);
 }
 
-function lintAction(text: string): number | null {
-	const root = mkdtempSync(join(tmpdir(), "hobo-actions-lint-"));
-	try {
-		const dir = join(root, ".github", "actions", "fixture");
-		mkdirSync(dir, { recursive: true });
-		writeFileSync(join(dir, "action.yml"), text);
-		return spawnSync(process.execPath, ["--experimental-strip-types", lint], {
-			cwd: root,
-			encoding: "utf8",
-			env: offline,
-		}).status;
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
+function lintAction(text: string): Promise<number> {
+	return lintFixture([".github", "actions", "fixture", "action.yml"], text);
 }
 
 const routeSteps =
 	"      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n      - id: route\n        uses: ./.github/actions/route-runner\n";
 const routeJob = relayed({ id: "route", steps: routeSteps });
+const routedBuild = relayed({
+	needs: ["route"],
+	condition: "${{ !cancelled() && needs.route.result == 'success' }}",
+});
 
 describe("Actions runner policy", () => {
-	it("accepts a job routed through its pinned relay", () => {
-		assert.equal(lintJobs(relayed()), 0);
-		assert.equal(lintJobs(relayed({ request: "github: ubuntu-latest" })), 0);
-		const bucketRequest = [
-			...HOSTED_RELAY_LABELS.filter(([provider]) => provider !== "github").map(
-				([provider, label]) =>
-					`${provider}: \${{ inputs.relay-os && '${label}' || '' }}`,
-			),
-			"github: ${{ inputs.relay-github || inputs.relay-os && 'ubuntu-latest' || '' }}",
-		].join("\n");
-		const bucket = (file: string) =>
+	it("accepts a job routed through its pinned relay", async () => {
+		assert.equal(await lintJobs(relayed()), 0);
+		assert.equal(await lintJobs(relayed({ request: "" })), 0);
+		assert.notEqual(
+			await lintJobs(relayed({ request: "github: ubuntu-latest" })),
+			0,
+		);
+		const bucket = (request: string) =>
 			lintFile(
-				file,
-				`name: fixture\non:\n  workflow_call:\n    inputs:\n      relay-os:\n        type: string\n      relay-github:\n        type: string\njobs:\n${relayed({ id: "lane", request: bucketRequest })}`,
+				LANE_BUCKET_FILE,
+				`name: fixture\non: workflow_call\njobs:\n${relayed({ id: "lane", request })}`,
 			);
-		assert.equal(bucket(LANE_BUCKET_FILE), 0);
-		assert.notEqual(bucket("pricing-ci.yml"), 0);
+		assert.equal(await bucket(""), 0);
+		assert.equal(await bucket("os: linux"), 0);
 		assert.equal(
-			lintJobs(
+			await lintJobs(
 				`${routeJob}${relayed({
 					needs: ["route"],
 					condition: "${{ !cancelled() && needs.route.result == 'success' }}",
@@ -153,7 +152,7 @@ describe("Actions runner policy", () => {
 		);
 	});
 
-	it("rejects a job that runs on anything but its relay's runner", () => {
+	it("rejects a job that runs on anything but its relay's runner", async () => {
 		const valid = relayed();
 		for (const runsOn of [
 			"ubuntu-latest",
@@ -163,7 +162,7 @@ describe("Actions runner policy", () => {
 			"${{ needs.relay-build.result == 'success' && needs.relay-build.outputs.runner || 'ubuntu-24.04' }}",
 		])
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					valid.replace(
 						`    runs-on: ${relayRunsOn("relay-build")}\n`,
 						`    runs-on: ${runsOn}\n`,
@@ -174,7 +173,7 @@ describe("Actions runner policy", () => {
 			);
 	});
 
-	it("rejects a job that runs on anything but its relay's success", () => {
+	it("rejects a job that runs on anything but its relay's success", async () => {
 		const valid = relayed();
 		for (const condition of [
 			"    if: ${{ !cancelled() && needs.relay-build.result != 'skipped' }}\n",
@@ -184,7 +183,7 @@ describe("Actions runner policy", () => {
 			"",
 		])
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					valid.replace(`    if: ${relayIf("relay-build")}\n`, condition),
 				),
 				0,
@@ -192,19 +191,19 @@ describe("Actions runner policy", () => {
 			);
 	});
 
-	it("rejects a job without its relay, or that does not need it first", () => {
+	it("rejects a job without its relay, or that does not need it first", async () => {
 		const valid = relayed();
 		const job = valid.slice(valid.indexOf("  build:\n"));
-		assert.notEqual(lintJobs(job), 0);
+		assert.notEqual(await lintJobs(job), 0);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				`${relayed({ id: "other" })}${job.replaceAll("relay-build", "relay-other")}`,
 			),
 			0,
 		);
-		const withRoute = `${routeJob}${relayed({ needs: ["route"] })}`;
+		const withRoute = `${routeJob}${routedBuild}`;
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				withRoute.replace(
 					"    needs: [relay-build, route]\n",
 					"    needs: [route, relay-build]\n",
@@ -213,22 +212,22 @@ describe("Actions runner policy", () => {
 			0,
 		);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				`${relayed()}  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n`,
 			),
 			0,
 		);
 	});
 
-	it("keeps an always-running gate running, on a hosted fallback, when its relay fails", () => {
+	it("keeps an always-running gate running, on a hosted fallback, when its relay fails", async () => {
 		const gate = relayed({
 			id: "pr-gate",
 			needs: ["build"],
 			condition: "${{ always() }}",
 		});
-		assert.equal(lintJobs(`${relayed()}${gate}`), 0);
+		assert.equal(await lintJobs(`${relayed()}${gate}`), 0);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				`${relayed()}${gate
 					.replace(gateRelayIf("relay-pr-gate"), relayIf("relay-pr-gate"))
 					.replace(
@@ -239,14 +238,14 @@ describe("Actions runner policy", () => {
 			0,
 		);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				`${relayed()}${gate.replace(gateRelayRunsOn("relay-pr-gate"), relayRunsOn("relay-pr-gate"))}`,
 			),
 			0,
 		);
 		const plain = relayed();
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				plain
 					.replace(relayIf("relay-build"), gateRelayIf("relay-build"))
 					.replace(relayRunsOn("relay-build"), gateRelayRunsOn("relay-build")),
@@ -255,16 +254,22 @@ describe("Actions runner policy", () => {
 		);
 	});
 
-	it("rejects a relay that routes no job, or whose needs differ from its job's", () => {
+	it("rejects a relay that routes no job, or whose needs differ from its job's", async () => {
 		const ghost = relayed({ id: "ghost" });
 		assert.notEqual(
-			lintJobs(`${relayed()}${ghost.slice(0, ghost.indexOf("  ghost:\n"))}`),
+			await lintJobs(
+				`${relayed()}${ghost.slice(0, ghost.indexOf("  ghost:\n"))}`,
+			),
 			0,
 		);
-		const withRoute = `${routeJob}${relayed({ needs: ["route"] })}`;
-		assert.notEqual(lintJobs(withRoute.replace("    needs: [route]\n", "")), 0);
+		const withRoute = `${routeJob}${routedBuild}`;
+		assert.equal(await lintJobs(withRoute), 0);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(withRoute.replace("    needs: [route]\n", "")),
+			0,
+		);
+		assert.notEqual(
+			await lintJobs(
 				withRoute.replace(
 					"    needs: [relay-build, route]\n",
 					"    needs: [relay-build]\n",
@@ -274,58 +279,137 @@ describe("Actions runner policy", () => {
 		);
 	});
 
-	it("rejects a relay that asks for more than one runner choice", () => {
+	it("rejects a relay after other jobs that a skipped ancestor would skip", async () => {
+		const after = (condition: string | undefined) =>
+			lintJobs(`${routeJob}${relayed({ needs: ["route"], condition })}`);
+		assert.notEqual(await after(undefined), 0);
+		assert.notEqual(await after("needs.route.outputs.groups != ''"), 0);
+		assert.equal(
+			await after(
+				"${{ !cancelled() && needs.route.result == 'success' && needs.route.outputs.groups != '' }}",
+			),
+			0,
+		);
+	});
+
+	it("requires independent hosted reporting after validation", async () => {
+		const header = "name: Fabric\non: push\njobs:\n";
+		const report =
+			"  required-checks:\n    needs: [validate, validate-direct, validate-retry, validate-parts, stack-top]\n    if: ${{ always() }}\n    runs-on: ubuntu-latest\n    env:\n      RESULTS: ${{ needs.validate.result }} ${{ needs.validate-direct.result }} ${{ needs.validate-retry.result }} ${{ needs.validate-parts.result }} ${{ needs.stack-top.result }}\n    steps:\n      - run: echo ok\n";
+		const lint = (body: string) => lintFile("hobo-ci.yml", header + body);
+		assert.equal(await lint(report), 0);
+		assert.notEqual(await lint(report.replace("ubuntu-latest", "boat")), 0);
+		assert.notEqual(await lint(report.replace("validate, ", "")), 0);
+		assert.notEqual(
+			await lint(
+				relayed({ id: "required-checks", condition: "${{ always() }}" }),
+			),
+			0,
+		);
+	});
+
+	it("rejects a relay that asks for more than one runner choice", async () => {
 		for (const request of [
-			"os: linux",
-			`${hostedRequest}\ncelesto: celesto-standard`,
-			"os: linux\ngithub: ubuntu-latest",
+			`${osLinuxRequest}\ncelesto: celesto-standard`,
+			"blacksmith: blacksmith-2vcpu-ubuntu-2404\ngithub: ubuntu-latest",
 			"os: linux\nlabels: hobo",
 			"os: windows",
 			"github: ubuntu-24.04",
 			"github: ubuntu-26.04",
 			"labels: hobo-trunk",
 		])
-			assert.notEqual(lintJobs(relayed({ request })), 0, request);
+			assert.notEqual(await lintJobs(relayed({ request })), 0, request);
 	});
 
-	it("rejects a relay that is not the pinned RelayRunner workflow", () => {
+	it("limits GitHub-hosted requests to the exact allowlisted workflow and relay", async () => {
+		const lintCi = (jobs: string) =>
+			lintFile("hobo-ci.yml", `name: fixture\non:\n  push:\njobs:\n${jobs}`);
+		assert.notEqual(await lintCi(relayed({ id: "validate", request: "" })), 0);
+		assert.equal(
+			await lintCi(
+				relayed({
+					id: "validate",
+					request: osLinuxRequest + "\ngithub: ubuntu-latest",
+				}),
+			),
+			0,
+		);
+		assert.notEqual(
+			await lintCi(
+				relayed({ id: "validate", request: "github: ubuntu-latest" }),
+			),
+			0,
+		);
+		const heavy = {
+			id: "validate-parts",
+			request: "os: linux\ncpus: 4\ngithub: ubuntu-latest",
+		};
+		assert.equal(await lintCi(relayed(heavy)), 0);
+		assert.notEqual(await lintCi(relayed({ ...heavy, id: "validate" })), 0);
+		for (const extra of ["8", "'4'", "4\nlabels: hobo"]) {
+			assert.notEqual(
+				await lintCi(
+					relayed({ ...heavy, request: `os: linux\ncpus: ${extra}` }),
+				),
+				0,
+			);
+		}
+		for (const [file, id] of [
+			["cd-site.yml", "candidate"],
+			["runner-cache-prewarm.yml", "hosted-store"],
+		] as const) {
+			const hosted = relayed({ id, request: "github: ubuntu-latest" });
+			const fixture = `name: fixture\non:\n  push:\njobs:\n${hosted}`;
+			assert.equal(await lintFile(file, fixture), 0);
+			assert.notEqual(await lintFile("pricing-ci.yml", fixture), 0);
+			assert.notEqual(await lintFile(file, fixture.replaceAll(id, "other")), 0);
+		}
+	});
+
+	it("rejects a relay that is not the pinned RelayRunner workflow", async () => {
 		for (const uses of [
 			"relayrunner/actions/.github/workflows/relay.yml@main",
 			"relayrunner/actions/.github/workflows/relay.yml@v1",
-			"relayrunner/actions/.github/workflows/relay.yml@705d718b",
-			"someone/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52",
-			"relayrunner/actions/.github/workflows/other.yml@705d718b517db4734bc71c91dfde2d52f55d6a52",
+			"relayrunner/actions/.github/workflows/relay.yml@75ca5b9b",
+			"someone/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf",
+			"relayrunner/actions/.github/workflows/other.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf",
 			"./.github/workflows/relay.yml",
 		])
-			assert.notEqual(lintJobs(relayed({ uses })), 0, uses);
+			assert.notEqual(await lintJobs(relayed({ uses })), 0, uses);
 	});
 
-	it("rejects a relay that holds or omits its empty permissions", () => {
+	it("rejects a relay that holds or omits its empty permissions", async () => {
 		for (const permissions of [
 			"    permissions:\n      contents: read\n",
 			"    permissions:\n      id-token: write\n",
 			"    permissions: read-all\n",
 			"",
 		])
-			assert.notEqual(lintJobs(relayed({ permissions })), 0, permissions);
+			assert.notEqual(await lintJobs(relayed({ permissions })), 0, permissions);
 	});
 
-	it("rejects fleet state passed to a workflow", () => {
+	it("rejects fleet state passed to a workflow", async () => {
 		const job = (body: string, steps?: string) =>
 			lintJobs(relayed({ body, steps }));
-		assert.equal(job(""), 0);
+		assert.equal(await job(""), 0);
 		assert.notEqual(
-			job("", `      - run: echo \${{ vars.${ci("FLEET", "ROUTES")} }}\n`),
+			await job(
+				"",
+				`      - run: echo \${{ vars.${ci("FLEET", "ROUTES")} }}\n`,
+			),
 			0,
 		);
-		assert.notEqual(job(`    env:\n      ${ci("FLEET", "ROUTES")}: "1"\n`), 0);
+		assert.notEqual(
+			await job(`    env:\n      ${ci("FLEET", "ROUTES")}: "1"\n`),
+			0,
+		);
 		const uses = (input: string) =>
 			job(
 				"",
 				`      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          clean: false\n      - uses: ./.github/actions/route-runner\n        with:\n          ${input}: hobo\n`,
 			);
-		assert.equal(uses("route"), 0);
-		assert.notEqual(uses("fleet-routes"), 0);
+		assert.equal(await uses("route"), 0);
+		assert.notEqual(await uses("fleet-routes"), 0);
 		for (const input of [
 			"local-runner",
 			"trunk-runner",
@@ -334,22 +418,22 @@ describe("Actions runner policy", () => {
 			"reuse-merge-queue",
 			"box-runner",
 		])
-			assert.notEqual(uses(input), 0, input);
+			assert.notEqual(await uses(input), 0, input);
 		assert.notEqual(
-			lintAction(
+			await lintAction(
 				"name: fixture\ninputs:\n  fleet-routes:\n    required: false\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo ok\n",
 			),
 			0,
 		);
 		assert.equal(
-			lintAction(
+			await lintAction(
 				"name: fixture\ninputs:\n  mode:\n    required: false\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo ok\n",
 			),
 			0,
 		);
 	});
 
-	it("rejects every routing variable and routing name ADR-0181 retires", () => {
+	it("rejects every routing variable and routing name ADR-0181 retires", async () => {
 		const job = (body: string, steps?: string) =>
 			lintJobs(relayed({ body, steps }));
 		for (const name of [
@@ -362,7 +446,7 @@ describe("Actions runner policy", () => {
 			"HOBO_CI_ANYTHING",
 		])
 			assert.notEqual(
-				job("", `      - run: echo \${{ vars.${name} }}\n`),
+				await job("", `      - run: echo \${{ vars.${name} }}\n`),
 				0,
 				name,
 			);
@@ -390,55 +474,46 @@ describe("Actions runner policy", () => {
 			"HOBO_CI_BOX_RUNNER",
 			"HOBO_CI_MAIN_REUSE_MERGE_QUEUE",
 		])
-			assert.notEqual(job(`    env:\n      ${name}: "1"\n`), 0, name);
+			assert.notEqual(await job(`    env:\n      ${name}: "1"\n`), 0, name);
 		for (const name of ["HOBO_CI_WORKER_IMAGE", "HOBO_CI_DEPS_LAYER"])
-			assert.equal(job(`    env:\n      ${name}: "1"\n`), 0, name);
+			assert.equal(await job(`    env:\n      ${name}: "1"\n`), 0, name);
 		assert.notEqual(
-			lintAction(
+			await lintAction(
 				"name: fixture\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      env:\n        HOBO_CI_ROUTE: ${{ inputs.mode }}\n      run: echo ok\n",
 			),
 			0,
 		);
 	});
 
-	it("rejects a routing variable in an installable template, but not onboarding's relay placeholder", () => {
-		const lintTemplate = (text: string) => {
-			const root = mkdtempSync(join(tmpdir(), "hobo-actions-lint-"));
-			try {
-				const dir = join(
-					root,
+	it("rejects a routing variable in an installable template, but not onboarding's relay placeholder", async () => {
+		const lintTemplate = (text: string) =>
+			lintFixture(
+				[
 					"packages",
+					"internal",
 					"providers",
 					"ci",
 					"gh-actions",
 					"templates",
-				);
-				mkdirSync(dir, { recursive: true });
-				writeFileSync(join(dir, "fixture.yml"), text);
-				return spawnSync(
-					process.execPath,
-					["--experimental-strip-types", lint],
-					{ cwd: root, encoding: "utf8" },
-				).status;
-			} finally {
-				rmSync(root, { recursive: true, force: true });
-			}
-		};
+					"fixture.yml",
+				],
+				text,
+			);
 		assert.equal(
-			lintTemplate(
+			await lintTemplate(
 				"env:\n  HOBO_CI_RELAY_URL: ${{ vars.HOBO_CI_RELAY_URL }}\n",
 			),
 			0,
 		);
 		assert.notEqual(
-			lintTemplate(
+			await lintTemplate(
 				`jobs:\n  smoke:\n    runs-on: \${{ vars.HOBO_CI_TRUNK_RUNNER }}\n`,
 			),
 			0,
 		);
 	});
 
-	it("passes on this repository's own workflows", () => {
+	it("passes on this repository's own workflows", async () => {
 		// Offline: whether a pinned action commit exists is `pnpm run actions:lint`'s
 		// question; the shape of the workflows is this one's.
 		const run = spawnSync(
@@ -469,13 +544,13 @@ describe("Actions runner policy", () => {
 		relayed({
 			id,
 			needs,
-			condition: `\${{ github.event_name == 'pull_request' && ${condition} }}`,
+			condition: `\${{ !cancelled() && github.event_name == 'pull_request' && ${condition} }}`,
 		});
 
-	it("lets a signed local run skip a covered job through its relay, by its own id", () => {
+	it("lets a signed local run skip a covered job through its relay, by its own id", async () => {
 		for (const id of ["ci-guard", "secret-scan", "pr_gate_validation"])
 			assert.equal(
-				lintJobs(
+				await lintJobs(
 					`${attestingRoute(verifierFiles)}${skippable(id, skipFor(id))}`,
 				),
 				0,
@@ -483,7 +558,7 @@ describe("Actions runner policy", () => {
 			);
 	});
 
-	it("rejects skipping a job that is not covered, or by another job's id, or by a looser condition", () => {
+	it("rejects skipping a job that is not covered, or by another job's id, or by a looser condition", async () => {
 		for (const id of [
 			"ci-runner-image",
 			"ci-deps-image",
@@ -491,7 +566,7 @@ describe("Actions runner policy", () => {
 			"build",
 		])
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					`${attestingRoute(verifierFiles)}${skippable(id, skipFor(id))}`,
 				),
 				0,
@@ -506,30 +581,32 @@ describe("Actions runner policy", () => {
 			`(${skipFor("ci-guard")} || needs.route.outputs.attested == 'true')`,
 		])
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					`${attestingRoute(verifierFiles)}${skippable("ci-guard", condition)}`,
 				),
 				0,
 				condition,
 			);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				`${attestingRoute(verifierFiles)}${relayed({ id: "other" })}${skippable("ci-guard", skipFor("ci-guard"), ["other"])}`,
 			),
 			0,
 		);
 	});
 
-	it("rejects a route job that reports an attestation without checking the verifier out", () => {
-		assert.equal(lintJobs(attestingRoute(verifierFiles)), 0);
-		assert.notEqual(lintJobs(attestingRoute("")), 0);
+	it("rejects a route job that reports an attestation without checking the verifier out", async () => {
+		assert.equal(await lintJobs(attestingRoute(verifierFiles)), 0);
+		assert.notEqual(await lintJobs(attestingRoute("")), 0);
 		assert.notEqual(
-			lintJobs(attestingRoute("            scripts/ci/attestation.mts\n")),
+			await lintJobs(
+				attestingRoute("            scripts/ci/attestation.mts\n"),
+			),
 			0,
 		);
 	});
 
-	it("makes a gate that waits on a covered job decide with the shared helper, unchanged", () => {
+	it("makes a gate that waits on a covered job decide with the shared helper, unchanged", async () => {
 		const helper = [
 			"attested() {",
 			'  [ "${ROUTE_RESULT:-}" = "success" ] || return 1',
@@ -554,13 +631,13 @@ describe("Actions runner policy", () => {
 				id: "release-pr-gate",
 				needs,
 				condition: "${{ always() }}",
-				steps: `      - env:\n${env.map((entry) => `          ${entry}\n`).join("")}        run: |\n${script.map((entry) => `          ${entry}\n`).join("")}          attested release-contract\n`,
+				steps: `      - env:\n${env.map((entry) => `          ${entry}\n`).join("")}        run: |\n${script.map((entry) => `          ${entry}\n`).join("")}          attested ci-guard\n`,
 			})}`;
-		const covered = ["route", "release-contract"];
-		assert.equal(lintJobs(gate(covered)), 0);
+		const covered = ["route", "ci-guard"];
+		assert.equal(await lintJobs(gate(covered)), 0);
 		for (const index of environment.keys())
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					gate(
 						covered,
 						environment.filter((_entry, at) => at !== index),
@@ -571,7 +648,7 @@ describe("Actions runner policy", () => {
 			);
 		for (const index of helper.keys())
 			assert.notEqual(
-				lintJobs(
+				await lintJobs(
 					gate(
 						covered,
 						environment,
@@ -582,7 +659,7 @@ describe("Actions runner policy", () => {
 				helper[index],
 			);
 		assert.notEqual(
-			lintJobs(
+			await lintJobs(
 				gate(
 					covered,
 					environment,
@@ -591,18 +668,18 @@ describe("Actions runner policy", () => {
 			),
 			0,
 		);
-		assert.notEqual(lintJobs(gate(["release-contract"])), 0);
+		assert.notEqual(await lintJobs(gate(["ci-guard"])), 0);
 		const blind = (needs: readonly string[]) =>
 			`${attestingRoute(verifierFiles)}${relayed({
 				id: "release-pr-gate",
 				needs,
 				condition: "${{ always() }}",
 			})}`;
-		assert.notEqual(lintJobs(blind(covered)), 0);
-		assert.equal(lintJobs(blind(["route"])), 0);
+		assert.notEqual(await lintJobs(blind(covered)), 0);
+		assert.equal(await lintJobs(blind(["route"])), 0);
 	});
 
-	it("makes a job reuse the deps layer through the deps-layer action, never inline steps", () => {
+	it("makes a job reuse the deps layer through the deps-layer action, never inline steps", async () => {
 		const depsJob = (steps: string) =>
 			lintJobs(
 				relayed({
@@ -610,31 +687,31 @@ describe("Actions runner policy", () => {
 				}),
 			);
 		assert.equal(
-			depsJob(
+			await depsJob(
 				`      - uses: ${DEPS_LAYER_ACTION_USES}\n        with:\n          mode: release\n`,
 			),
 			0,
 		);
 		assert.notEqual(
-			depsJob(
+			await depsJob(
 				"      - name: Link deps layer\n        run: node --experimental-strip-types scripts/ci/deps-layer.mts link\n",
 			),
 			0,
 		);
 		assert.notEqual(
-			depsJob(
+			await depsJob(
 				"      - name: Link deps layer or install\n        run: |\n          node --experimental-strip-types scripts/ci/deps-layer.mts link || pnpm install\n",
 			),
 			0,
 		);
 	});
 
-	it("keeps the deps-layer action's two modes the sequences its callers ran inline", () => {
+	it("keeps the deps-layer action's two modes the sequences its callers ran inline", async () => {
 		const action = readFileSync(
 			new URL("../../.github/actions/deps-layer/action.yml", import.meta.url),
 			"utf8",
 		);
-		assert.equal(lintAction(action), 0);
+		assert.equal(await lintAction(action), 0);
 		const step = (name: string) => {
 			const at = action.indexOf(`    - name: ${name}\n`);
 			assert.ok(at > 0, name);
@@ -659,7 +736,7 @@ describe("Actions runner policy", () => {
 		);
 	});
 
-	it("rejects unsupported keys on composite action steps", () => {
+	it("rejects unsupported keys on composite action steps", async () => {
 		assert.deepEqual(
 			[...COMPOSITE_STEP_UNSUPPORTED_KEYS],
 			[
@@ -724,7 +801,7 @@ describe("Actions runner policy", () => {
 				),
 				key,
 			);
-			assert.notEqual(lintAction(step(`      ${key}: 1\n`)), 0, key);
+			assert.notEqual(await lintAction(step(`      ${key}: 1\n`)), 0, key);
 		}
 		const later = errorsFor(
 			composite(
@@ -734,14 +811,14 @@ describe("Actions runner policy", () => {
 		assert.equal(later.length, 1);
 		assert.match(later[0] ?? "", /composite step 2 must not set runs-on/);
 		assert.equal(
-			lintAction(
+			await lintAction(
 				step("      env:\n        FOO: bar\n      continue-on-error: true\n"),
 			),
 			0,
 		);
 	});
 
-	it("exits 0 when deps materialize outputs are missing after a non-zero status", () => {
+	it("exits 0 when deps materialize outputs are missing after a non-zero status", async () => {
 		const action = readFileSync(
 			fileURLToPath(
 				new URL(
@@ -876,7 +953,29 @@ describe("Actions runner policy", () => {
 		assert.equal(succeeded.output, "materialized=true\ninstall=false\n");
 	});
 
-	it("passes on this repository's own workflows, with its pinned actions verified", () => {
+	it("reports every job the workflow from before the skip-propagation fix leaves to GitHub's implicit success()", () => {
+		assert.deepEqual(
+			skipPropagationFindings(
+				"hobo-ci.yml",
+				readFileSync(
+					new URL("./fixtures/skip-propagation-hobo-ci.yml", import.meta.url),
+					"utf8",
+				),
+			),
+			[
+				"hobo-ci.yml: relay-validate reads needs.stack-top.outputs without needs.stack-top.result; a skipped stack-top has empty outputs",
+				"hobo-ci.yml: relay-validate-parts needs validate, which can be skipped; its if must use !cancelled() or always() and check each result, or GitHub skips it with them",
+				"hobo-ci.yml: relay-validate-parts reads needs.validate.outputs without needs.validate.result; a skipped validate has empty outputs",
+				"hobo-ci.yml: validate-direct reads needs.validation-probe.outputs without needs.validation-probe.result; a skipped validation-probe has empty outputs",
+				"hobo-ci.yml: validate-retry reads needs.validation-probe.outputs without needs.validation-probe.result; a skipped validation-probe has empty outputs",
+				"hobo-ci.yml: validate-retry reads needs.direct-probe.outputs without needs.direct-probe.result; a skipped direct-probe has empty outputs",
+				"hobo-ci.yml: validate-retry reads needs.stack-top.outputs without needs.stack-top.result; a skipped stack-top has empty outputs",
+				"hobo-ci.yml: gate required-checks must run if always() and read every needs.<job>.result (missing stack-top)",
+			],
+		);
+	});
+
+	it("passes on this repository's own workflows, with its pinned actions verified", async () => {
 		const result = spawnSync(
 			process.execPath,
 			["--experimental-strip-types", lint],

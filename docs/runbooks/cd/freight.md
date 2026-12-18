@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Freight ledger"
-description: "Recording, yanking, qualifying, approving and retiring Freight. Assembled from the Runbook section of packages/cd/core/src/freight/README.md."
+description: "Recording, yanking, qualifying, approving and retiring Freight. Assembled from the Runbook section of packages/internal/cd/core/src/freight/README.md."
 tags: [hobo, cd, runbook, freight]
 ---
 
 # HoBo.CD runbook: Freight ledger
 
-Recording, yanking, qualifying, approving and retiring Freight. This page is assembled from the **Runbook** section of `packages/cd/core/src/freight/README.md`,
+Recording, yanking, qualifying, approving and retiring Freight. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/freight/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

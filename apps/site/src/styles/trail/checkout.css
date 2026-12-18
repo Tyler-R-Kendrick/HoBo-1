@@ -1,0 +1,376 @@
+:where(#trailhead) .chapter {
+	padding-block: clamp(40px, 6vw, 85px);
+	width: min(87%, 1250px);
+	margin: auto;
+	outline: none;
+	scroll-margin: 0;
+}
+:where(#trailhead) .railhead,
+:where(#trailhead) .serial,
+:where(#trailhead) .note {
+	font: 400 clamp(11px, 0.95vw, 15px) var(--font-mono);
+	line-height: 1.45;
+}
+:where(#trailhead) .railhead,
+:where(#trailhead) .serial {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1.5em;
+}
+:where(#trailhead) .railhead {
+	margin-bottom: clamp(40px, 6vw, 74px);
+	text-transform: uppercase;
+	letter-spacing: 0.12em;
+}
+:where(#trailhead) .playground,
+:where(#trailhead) .stepgrid {
+	display: grid;
+	align-items: start;
+	grid-template-columns: 0.88fr 1.1fr;
+	gap: 6%;
+}
+:where(#trailhead) .knobs,
+:where(#trailhead) .filetabs {
+	margin-top: 32px;
+}
+:where(#trailhead) .controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 18px 27px;
+	margin-top: 32px;
+}
+:where(#trailhead) .slip {
+	padding: clamp(20px, 2.5vw, 38px);
+	border: 2.5px solid var(--ink);
+	border-radius: var(--radius);
+	background: var(--bg-raised);
+}
+:where(#trailhead) .verdict {
+	border-top: 1px dashed currentColor;
+	padding-top: 1.15em;
+}
+:where(#trailhead) .ledger {
+	margin-top: 34px;
+}
+:where(#trailhead) .console {
+	min-width: 0;
+	background: var(--ink);
+	color: var(--bg);
+	padding: clamp(17px, 2vw, 34px);
+	border-radius: 10px;
+}
+:where(#trailhead) .endcap {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	max-width: 710px;
+	margin: auto;
+}
+:where(#trailhead) .still {
+	width: min(108px, 22vw);
+	aspect-ratio: 223 / 246;
+	background: var(--bo-idle-cutout) center / contain no-repeat;
+	margin: 0 0 1.4em;
+}
+:where(#trailhead) .sources {
+	display: flex;
+	align-items: center;
+	gap: 0.25em 2em;
+	margin-top: 2em;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+@media (max-width: 540px) {
+	:where(#trailhead) .sources {
+		display: grid;
+		grid-template-columns: auto auto;
+	}
+}
+:where(#trailhead) .sources :is(a, button) {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25em;
+	justify-content: center;
+}
+:where(#trailhead) .ledger > strong {
+	font: 400 clamp(11px, 0.95vw, 15px) var(--font-mono);
+	line-height: 1.45;
+}
+:where(#trailhead) .railhead button {
+	font: 650 14px var(--font-sans);
+	color: var(--text);
+	min-height: 36px;
+}
+:where(#trailhead) .knobs label {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	font-size: 17px;
+	cursor: pointer;
+	font-weight: 580;
+}
+:where(#trailhead) .knobs strong {
+	font: 600 30px var(--font-display);
+	color: var(--text);
+	margin-left: auto;
+}
+:where(#trailhead) .knobs input {
+	accent-color: var(--text);
+}
+:where(#trailhead) .controls button,
+:where(#trailhead) .sources :is(a, button) {
+	font-weight: 690;
+	font-size: clamp(14px, 1.12vw, 19px);
+	min-height: 44px;
+}
+:where(#trailhead) .verdict strong {
+	font: 680 clamp(20px, 2.4vw, 38px) / 1.18 var(--font-display);
+	letter-spacing: -0.024em;
+	color: var(--text);
+}
+:where(#trailhead) .ledger > strong {
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+:where(#trailhead) .ledger ol {
+	padding: 0;
+	margin: 12px 0;
+	list-style: none;
+	font: 400 clamp(12px, 1vw, 17px) var(--font-mono);
+}
+:where(#trailhead) .ledger li {
+	display: grid;
+	grid-template-columns: 0.65fr 1fr 1.27fr 1.4fr;
+	align-items: center;
+	gap: 0.3em;
+	padding-block: 10px;
+	border-top: 1px solid var(--border-strong);
+}
+:where(#trailhead) .filetabs button {
+	width: 100%;
+	justify-content: start;
+	font: 520 clamp(20px, 2.2vw, 34px) var(--font-display);
+	letter-spacing: -0.02em;
+	padding: 0.62em 0;
+	border-top: 1px solid var(--border-strong);
+}
+:where(#trailhead) .console pre {
+	background: none;
+	color: inherit;
+	margin: 1.65em 0;
+	padding: 0;
+	white-space: pre;
+	overflow: auto;
+}
+:where(#trailhead) .endcap details {
+	margin-top: 20px;
+	padding: 1em 0;
+}
+:where(#trailhead) .endcap summary {
+	cursor: pointer;
+	font-size: 15px;
+}
+:where(#trailhead) .filetabs button small {
+	font: 400 13px var(--font-mono);
+	letter-spacing: 0.06em;
+}
+:where(#trailhead) .console pre code {
+	font-size: clamp(12px, 1.11vw, 17px);
+	line-height: 1.72;
+}
+:where(#trailhead) .console pre::-webkit-scrollbar {
+	height: 6px;
+}
+:where(#trailhead) .console pre::-webkit-scrollbar-thumb {
+	background: #fff5;
+}
+:where(#trailhead) .chapter + .chapter {
+	border-top: 1px solid var(--border-strong);
+}
+:where(#trailhead) .railhead .dash {
+	background: var(--border-strong);
+	height: 1px;
+	flex: 1;
+}
+:where(#trailhead) .slip .serial {
+	border-bottom: 1px dashed currentColor;
+	padding-bottom: 1em;
+}
+:where(#trailhead) .console .serial {
+	color: var(--bg);
+	border-bottom: 1px solid var(--border-strong);
+	padding-bottom: 16px;
+	gap: 8px;
+}
+:where(#trailhead) .endcap .controls {
+	justify-content: center;
+}
+:where(#trailhead) .knobs input[type="range"] {
+	width: 100%;
+	margin: 8px 0 18px;
+	height: 24px;
+	cursor: pointer;
+}
+:where(#trailhead) .knobs input[type="checkbox"] {
+	appearance: none;
+	position: relative;
+	background: var(--border-strong);
+	width: 44px;
+	height: 26px;
+	border-radius: 25px;
+	cursor: pointer;
+	margin: 0;
+}
+:where(#trailhead) .sources :is(a, button):hover,
+:where(#trailhead) .railhead button:hover {
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+:where(#trailhead) .ledger li:first-child {
+	color: var(--text);
+	font-weight: bold;
+}
+:where(#trailhead) .filetabs button .icon {
+	margin-left: auto;
+	width: 0.9em;
+	opacity: 0;
+}
+:where(#trailhead) .filetabs button:hover,
+:where(#trailhead) .filetabs button[aria-pressed="true"] {
+	color: var(--text);
+}
+:where(#trailhead) .knobs input[type="checkbox"]:after {
+	content: "";
+	display: block;
+	position: absolute;
+	background: var(--bg);
+	width: 20px;
+	height: 20px;
+	border-radius: 100%;
+	top: 3px;
+	left: 3px;
+	transition: transform 0.2s;
+}
+:where(#trailhead) .ledger li span:last-child {
+	text-align: right;
+}
+:where(#trailhead) .knobs input[type="checkbox"]:checked {
+	background: var(--text);
+}
+:where(#trailhead) .controls button:not(.main):hover {
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+:where(#trailhead) .filetabs button[aria-pressed="true"] .icon {
+	opacity: 1;
+}
+:where(#trailhead) .knobs input[type="checkbox"]:checked:after {
+	transform: translateX(18px);
+}
+:where(#trailhead) #diagram {
+	display: block;
+	width: 100%;
+	margin: 1.2em 0 1em;
+}
+:where(#trailhead) #below p {
+	font: 420 clamp(16px, 1.35vw, 21px) / 1.58 var(--font-sans);
+	text-wrap: pretty;
+}
+:where(#trailhead) #diagram > path {
+	stroke: currentColor;
+	stroke-dasharray: 5 6;
+	stroke-opacity: 0.5;
+	fill: none;
+	stroke-width: 2.5;
+}
+:where(#trailhead) #diagram > circle {
+	fill: currentColor;
+}
+:where(#trailhead) #diagram > text {
+	fill: currentColor;
+	font: 600 18px var(--font-sans);
+}
+:where(#trailhead) #parcel circle {
+	fill: var(--text);
+}
+:where(#trailhead) #parcel path {
+	stroke: var(--bg);
+}
+:where(#trailhead) #below .note {
+	margin-top: 42px;
+	font-size: 14px;
+	max-width: 720px;
+}
+:where(#trailhead) #diagram > text:nth-of-type(3),
+:where(#trailhead) #diagram > text:nth-of-type(5) {
+	font: 400 16px var(--font-mono);
+}
+:where(#trailhead) #below .verdict p {
+	font-size: clamp(15px, 1.13vw, 18px);
+	margin-top: 0.5em;
+}
+:where(#trailhead) #below .console p {
+	font-size: clamp(15px, 1.18vw, 18px);
+	border-top: 1px solid var(--border-strong);
+	padding-top: 1.3em;
+}
+:where(#trailhead) #below #agentText {
+	font: 400 14px / 1.65 var(--font-mono);
+	text-align: left;
+	margin: 1em 0;
+}
+:where(#trailhead) #diagram[data-active="0"] #fork0,
+:where(#trailhead) #diagram[data-active="1"] #fork1,
+:where(#trailhead) #diagram[data-active="2"] #fork2 {
+	stroke: var(--text);
+	stroke-width: 4;
+	stroke-opacity: 1;
+	stroke-dasharray: none;
+}
+@media (max-width: 860px) {
+	:where(#trailhead) .playground,
+	:where(#trailhead) .stepgrid {
+		grid-template-columns: 100%;
+		gap: 42px;
+	}
+	:where(#trailhead) .chapter {
+		width: min(88%, 610px);
+	}
+	:where(#trailhead) .railhead {
+		gap: 12px;
+		font-size: 11px;
+		letter-spacing: 0.05em;
+	}
+	:where(#trailhead) .report,
+	:where(#trailhead) .column {
+		min-width: 0;
+	}
+	:where(#trailhead) .controls {
+		gap: 17px;
+	}
+	:where(#trailhead) .serial {
+		font-size: 11px;
+	}
+	:where(#trailhead) .railhead button {
+		font-size: 12px;
+	}
+	:where(#trailhead) .ledger li {
+		font-size: clamp(10px, 2.65vw, 14px);
+	}
+	:where(#trailhead) .controls .main {
+		padding: 1em 1.2em;
+	}
+	:where(#trailhead) .console .serial {
+		font-size: 10.4px;
+	}
+	:where(#trailhead) #diagram {
+		width: calc(100% + 14px);
+		margin-inline: -7px;
+	}
+	:where(#trailhead) #below h2 {
+		font-size: clamp(41px, 10.6vw, 65px);
+	}
+}

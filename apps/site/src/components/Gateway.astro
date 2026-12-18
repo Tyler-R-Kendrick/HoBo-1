@@ -1,0 +1,92 @@
+---
+import { providers } from "../lib/examples/live/gateway/catalog";
+import Icon from "./ExampleIcon.astro";
+import Provider from "./GatewayProvider.astro";
+import Setting from "./GatewaySetting.astro";
+import RouteOrigin from "./RouteOrigin.astro";
+import RouteStrip from "./RouteStrip.astro";
+import "../styles/example-gateway.css";
+---
+
+<div class="guide-fields" data-model>
+	<label
+		>Question<textarea name="prompt" rows="1" maxlength="500" set:text={"What is Japan’s capital?"} /></label
+	>
+	<fieldset data-paid class="price-control" aria-label="Budget per question">
+		<strong>Limit per question</strong>
+		{
+			[0, 0.05, 0.2, 0.5].map((limit) => (
+				<button type="button" data-price={limit} aria-pressed={limit === 0.2}>
+					{limit ? limit + "¢" : "Free"}
+				</button>
+			))
+		}
+		<label
+			><input
+				type="number"
+				name="model-cost"
+				step="0.0001"
+				min="0"
+				max="100"
+				value="0.2"
+				aria-label="Custom limit in cents"
+			/>¢</label
+		>
+	</fieldset>
+</div>
+<div class="route-map model-map" data-paid data-routes>
+	<RouteOrigin icon="route" name="LLM gateway" source="Gateway" four trace />
+	<fieldset class="route-targets" aria-label="Choose a provider and model">
+		{
+			providers.map((provider, i) => (
+				<button
+					type="button"
+					class="route-target"
+					data-provider={provider.tag}
+					data-model-id={provider.initial}
+					aria-pressed={i === 0}
+					aria-haspopup="dialog"
+					aria-controls="gateway-provider"
+				>
+					<span class="model-label">
+						<>
+							<strong>
+								<span data-provider-name>{provider.name}</span> <Icon name="settings" size={14} />
+							</strong>
+							<small data-vendor>Loading models…</small>
+						</>
+					</span>
+					<span class="model-detail">
+						<>
+							<b data-price-label>…</b>
+							<small data-model-status />
+						</>
+					</span>
+				</button>
+			))
+		}
+	</fieldset>
+</div>
+<RouteStrip />
+<div class="model-decision" role="status" data-paid>
+	<strong data-model-winner>Checking prices…</strong>
+	<p data-model-why>Click a provider to choose a model and add a key.</p>
+</div>
+<Provider />
+<Setting>
+	<fieldset class="guide-setting" aria-label="Host the gateway">
+		<strong>Host the gateway</strong>
+		<button type="button" data-host="local" aria-pressed="true"><span data-name>This device</span></button>
+		<button type="button" data-host="cloudflare" aria-pressed="false">Cloudflare relay</button>
+	</fieldset>
+	<div class="guide-fields">
+		<label
+			>Model service
+			<select name="models"
+				><option value="cloud" selected>Compare model providers</option><option value="local"
+					>Ollama on this device</option
+				><option value="device">SmolLM2 in this browser</option></select
+			>
+		</label>
+	</div>
+</Setting>

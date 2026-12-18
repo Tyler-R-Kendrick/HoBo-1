@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package hobo.claude_app;
+
+message PinnedDashboard {
+  string id = 1;
+  string title = 2;
+  string request = 3;
+  string program = 4;
+  int64 pinned_at_ms = 5;
+}

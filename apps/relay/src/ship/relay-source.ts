@@ -85,6 +85,23 @@ export function pnpmWorkspaceClosure(
 	return [...seen].sort();
 }
 
+function submoduleRootEntries(
+	cwd: string,
+	sha: string,
+	env: NodeJS.ProcessEnv,
+): string[] {
+	const listing = spawnSync("git", ["ls-tree", "-z", "--name-only", sha], {
+		cwd,
+		env,
+		encoding: "utf8",
+		maxBuffer: 1024 * 1024,
+		timeout: 30_000,
+	});
+	if (listing.status !== 0 || listing.error !== undefined)
+		throw new Error("The pinned submodule tree could not be read.");
+	return listing.stdout.split("\0").filter(Boolean);
+}
+
 export function readRelaySource(cwd: string, sha: string): PinnedGitSource {
 	const env = pinnedGitEnvironment();
 	const rootResult = spawnSync("git", ["rev-parse", "--show-toplevel"], {
@@ -133,7 +150,9 @@ export function readRelaySource(cwd: string, sha: string): PinnedGitSource {
 	const repoDirectories: string[] = [];
 	const submoduleDirectories = new Map<string, string[]>();
 	for (const dir of directories) {
-		const mount = mounts.find((path) => dir.startsWith(`${path}/`));
+		const mount = mounts.find(
+			(path) => dir === path || dir.startsWith(`${path}/`),
+		);
 		if (mount === undefined) repoDirectories.push(dir);
 		else {
 			const stripped = dir.slice(mount.length + 1);
@@ -150,10 +169,14 @@ export function readRelaySource(cwd: string, sha: string): PinnedGitSource {
 		}).files,
 	];
 	for (const mount of [...submoduleDirectories.keys()].sort()) {
+		const pin = gitlinkPins.get(mount) ?? "";
+		const selected = submoduleDirectories.get(mount) ?? [];
 		const pinned = readPinnedGitSource({
 			cwd: join(root, mount),
-			sha: gitlinkPins.get(mount) ?? "",
-			paths: submoduleDirectories.get(mount) ?? [],
+			sha: pin,
+			paths: selected.includes("")
+				? submoduleRootEntries(join(root, mount), pin, env)
+				: selected,
 		});
 		for (const file of pinned.files)
 			files.push({ ...file, path: posix.join(mount, file.path) });

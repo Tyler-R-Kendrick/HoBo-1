@@ -21,10 +21,12 @@ import {
 	HostingQuoteComponentSchema,
 	HostingQuoteSchema,
 	ProviderAccountExposureSchema,
-} from "@hobo/economics-broker";
+} from "@hobo-labs/engine/matching/broker";
 
 const hostingFreeTierKind = "allowance";
 
+/** Trusted adapter wiring: these callbacks read server-owned evidence, never
+ * return the caller's proposal unchanged without independently verifying it. */
 export function createHostingBudgetAuthorityBridge(options: {
 	authority: BudgetAdmissionAuthority | AsyncBudgetAdmissionAuthority;
 	scopeId: string;
@@ -460,7 +462,8 @@ export function createHostingBudgetAuthorityBridge(options: {
 					expectedSeq: commitment.ledgerSeq,
 					now: iso(at),
 				});
-
+				// A slow transaction may commit a hold after the caller's execution window.
+				// Keep that durable hold, but do not authorize activation after it expired.
 				checkAuthorization(commitment, now());
 				return { ok: true, reservationId: request.reservationId };
 			} catch (error) {

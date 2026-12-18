@@ -4,12 +4,17 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { GET } from "../../pages/examples/yards-deploy.json.js";
+import {
+	loadYardDeploySources,
+	yardDeployByTarget,
+} from "./yard-deploy-source.js";
 import { composePoolDeploySource } from "./yard-deploy-source-contract.js";
-import { loadYardDeploySources, yardDeployByTarget } from "./yard-deploy-source.js";
 
 describe("Yard deploy sources", () => {
 	it("keeps Node fs out of the browser controller entry", async () => {
-		const controllerPath = fileURLToPath(new URL("./controller.ts", import.meta.url));
+		const controllerPath = fileURLToPath(
+			new URL("./controller.ts", import.meta.url),
+		);
 		const contractPath = fileURLToPath(
 			new URL("./yard-deploy-source-contract.ts", import.meta.url),
 		);
@@ -60,17 +65,29 @@ describe("Yard deploy sources", () => {
 			],
 		});
 		expect(composed.pathLabel).toBe("examples/try-site/station.deploy.ts");
-		expect(composed.source).toContain('import { defineStation } from "@hobo/stations/yard"');
-		expect(composed.source).toContain('import yard1 from "@example/compute/production"');
-		expect(composed.source).toContain('import yard2 from "./yards/overflow.deploy.js"');
+		expect(composed.source).toContain(
+			'import { defineStation } from "@hobo/stations/yard"',
+		);
+		expect(composed.source).toContain(
+			'import yard1 from "@example/compute/production"',
+		);
+		expect(composed.source).toContain(
+			'import yard2 from "./yards/overflow.deploy.js"',
+		);
 		expect(composed.source).toContain("yards: [yard1, yard2]");
 		expect(composed.source).not.toContain("yard3");
 	});
 
 	it("requires a registered module for every target in the provision plan", () => {
-		expect(() => composePoolDeploySource({ provision: [{ target: { id: "unknown" } }], yards: [] }))
-			.toThrow(/No Yard module registered/u);
-		expect(composePoolDeploySource({ provision: [], yards: [] }).source).toContain("Select a Yard");
+		expect(() =>
+			composePoolDeploySource({
+				provision: [{ target: { id: "unknown" } }],
+				yards: [],
+			}),
+		).toThrow(/No Yard module registered/u);
+		expect(
+			composePoolDeploySource({ provision: [], yards: [] }).source,
+		).toContain("Select a Yard");
 	});
 
 	it("prerenders yards-deploy.json for the console", async () => {
@@ -79,7 +96,12 @@ describe("Yard deploy sources", () => {
 		const body = (await response.json()) as DeployRow[];
 		expect(response.headers.get("content-type")).toContain("application/json");
 		expect(body.map((entry) => entry.targetId)).toEqual(
-			expect.arrayContaining(["browser-wasm", "cloudflare", "netlify", "lakebed"]),
+			expect.arrayContaining([
+				"browser-wasm",
+				"cloudflare",
+				"netlify",
+				"lakebed",
+			]),
 		);
 	});
 });

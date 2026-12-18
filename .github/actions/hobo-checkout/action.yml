@@ -83,7 +83,6 @@ runs:
           tsconfig.json
           vitest.config.ts
           vitest.coverage.config.ts
-          media/package.json
         )
         is_root_file() {
           local candidate="$1"
@@ -252,7 +251,7 @@ runs:
         if [ "${#root[@]}" -gt 0 ]; then
           git checkout HEAD -- "${root[@]}"
         fi
-        # Cone mode only tracks directories. A nested file (media/package.json)
+        # Cone mode only tracks directories. A nested file
         # is not in any cone, so `git checkout HEAD --` says pathspec did not
         # match (Main Fabric 42054416861). --skip-checks adds the file pattern
         # without pulling the sibling asset tree.

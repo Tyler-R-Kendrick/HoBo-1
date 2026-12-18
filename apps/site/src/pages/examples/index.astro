@@ -1,29 +1,30 @@
 ---
+import ExamplesGuide from "../../components/ExamplesGuide.astro";
 import Base from "../../layouts/Base.astro";
+import { type ExecutionEvidence, executionEvidenceLabel } from "../../lib/examples/execution-evidence";
+
+const browserTrial = { mode: "browser", availability: "available" } satisfies ExecutionEvidence;
 ---
 
 <Base
-	title="Try HoBo — station-first Examples"
-	description="1 Pool stations · 2 Ship bindles · 3 Live preview and logs — browser Home Station."
+	localFont
+	title="Examples — See HoBo in action"
+	description="Explore an app you can host on your own computer or try a browser example without an account."
 >
 
-	<section class="ex-hero">
-		<div class="container">
-			<h1>
-				Stations.<br />
-				<em>Apps. Live.</em>
-			</h1>
-			<p>
-				Pool stamps Environment Stations, Ship loads a catalog Bindle, Live
-				previews the host. Lifecycle on the CLI is <code>hobo up</code> /
-				<code>hobo down</code> — <code>hobo deploy</code> is observe-only.
-				On GitHub Pages, pick a local-bridge app and start
-				<code>pnpm --filter @hobo/site run examples:bridge</code>. Browser-WIT
-				hello-world needs local <code>astro dev</code> (Pages omits the wasm).
-			</p>
-		</div>
-	</section>
+	<p class="container" data-execution-mode={browserTrial.mode} data-availability={browserTrial.availability}>
+		<strong>{executionEvidenceLabel(browserTrial, Date.now())}</strong> for supported browser trials.
+		A deployment plan describes the proposed destination and configuration. An active deployment starts after the selected host applies it.
+		<a href={`${import.meta.env.BASE_URL}/guide/status/`}>Check provider readiness</a>.
+	</p>
+	<ExamplesGuide />
 
+	<details class="ex-advanced" id="console">
+		<summary>Developer console <span>Deploy to connected providers, view code and inspect logs</span></summary>
+		<p class="ex-setup">
+			Start with a browser station for Hello World or Todo API. Other hosts need a connected service. GitHub Pages alone can’t create cloud accounts.
+			For local deployments, run <code>pnpm --filter @hobo/site run examples:bridge</code>.
+		</p>
 	<section
 		class="ex-console"
 		data-examples-console
@@ -31,12 +32,12 @@ import Base from "../../layouts/Base.astro";
 		data-station-broker={import.meta.env.PUBLIC_HOBO_STATION_BROKER_URL ?? ""}
 	>
 		<div class="container">
-			<div class="ex-strip" aria-label="Deploy storyboard" data-phase="pool">
+			<section class="ex-strip" aria-label="Deploy storyboard" data-phase="pool">
 				<section class="ex-board" aria-labelledby="board-pool" data-board="pool">
 					<h2 id="board-pool"><span class="ex-board-num" aria-hidden="true">1</span> Pool</h2>
 					<p class="ex-board-lead">
-						Pick yards and stamp stations. Code shows every yard in the
-						deploy plan — the station bootstrap you type and run.
+						Choose the hosting providers (Yards) for your Station.
+						The Code tab shows how to create the Station.
 						<code class="ex-mono" data-station-id>station:browser:…</code>
 					</p>
 
@@ -83,8 +84,8 @@ import Base from "../../layouts/Base.astro";
 					</div>
 
 					<div class="ex-view-tabs" role="tablist" aria-label="Station config">
-						<button type="button" role="tab" aria-pressed="true" data-pool-view="policy">Policy</button>
-						<button type="button" role="tab" aria-pressed="false" data-pool-view="code">Code</button>
+						<button type="button" role="tab" aria-selected="true" data-pool-view="policy">Policy</button>
+						<button type="button" role="tab" aria-selected="false" data-pool-view="code">Code</button>
 					</div>
 
 					<div class="ex-board-panel" data-pool-panel="policy">
@@ -98,7 +99,7 @@ import Base from "../../layouts/Base.astro";
 
 					<div class="ex-board-panel" data-pool-panel="code" hidden>
 						<div class="ex-source-path" data-pool-source-path></div>
-						<pre class="ex-code" tabindex="0"><code data-pool-source></code></pre>
+						<pre class="ex-code"><code data-pool-source></code></pre>
 					</div>
 
 					<button class="btn btn-primary ex-stamp" type="button" data-deploy-stations disabled>
@@ -116,13 +117,17 @@ import Base from "../../layouts/Base.astro";
 								<option value="">None yet</option>
 							</select>
 						</label>
+						<span class="ex-claim-link" data-pool-claim-url hidden></span>
+						<p class="ex-claim-note" data-pool-claim-note hidden>
+							Save this claim link before switching hosts or reloading.
+						</p>
 						<button type="button" class="ex-text-btn" data-remove-station disabled>Remove selected</button>
 					</div>
 				</section>
 
 				<section class="ex-board" aria-labelledby="board-ship" data-board="ship" data-locked="true">
 					<h2 id="board-ship"><span class="ex-board-num" aria-hidden="true">2</span> Ship</h2>
-					<p class="ex-board-lead">Pick one catalog app Bindle and ship it to pooled stations.</p>
+					<p class="ex-board-lead">Choose an application Bindle and deploy it through your Station.</p>
 
 					<div class="ex-ship-gate" data-ship-gate>
 						<p class="ex-empty-stamp" aria-hidden="true">1 → 2</p>
@@ -140,7 +145,7 @@ import Base from "../../layouts/Base.astro";
 						<div class="ex-bindle-block">
 							<span class="ex-field-label">Bindle source</span>
 							<div class="ex-source-path" data-ship-source-path></div>
-							<pre class="ex-code" tabindex="0"><code data-ship-source></code></pre>
+							<pre class="ex-code"><code data-ship-source></code></pre>
 						</div>
 
 						<details class="ex-policy-fold">
@@ -178,9 +183,9 @@ import Base from "../../layouts/Base.astro";
 					<div class="ex-claim-codes" data-claim-codes hidden>
 						<span class="ex-field-label">Claim code</span>
 						<p class="ex-claim-note">
-							Anonymous deploys stay temporary until you claim them.
+							This host is temporary. Save the claim link before switching hosts or reloading.
 						</p>
-						<a class="ex-claim-link" data-claim-url rel="noopener" target="_blank" hidden></a>
+						<span class="ex-claim-link" data-claim-url hidden></span>
 						<p class="ex-claim-missing" data-claim-missing hidden>No claim URL on this host.</p>
 					</div>
 
@@ -188,10 +193,10 @@ import Base from "../../layouts/Base.astro";
 						<header class="ex-stage-head">
 							<h3 id="workspace-title" data-example-title>Stage</h3>
 							<div class="ex-stage-actions">
-								<a class="ex-text-btn" data-open-preview hidden rel="noopener" target="_blank">Open</a>
+								<span class="ex-text-btn" data-open-preview hidden>Open</span>
 								<div class="ex-view-tabs" role="tablist" aria-label="Live stage">
-									<button type="button" role="tab" aria-pressed="true" data-view="preview">Preview</button>
-									<button type="button" role="tab" aria-pressed="false" data-view="logs">Logs</button>
+									<button type="button" role="tab" aria-selected="true" data-view="preview">Preview</button>
+									<button type="button" role="tab" aria-selected="false" data-view="logs">Logs</button>
 								</div>
 							</div>
 						</header>
@@ -229,13 +234,19 @@ import Base from "../../layouts/Base.astro";
 
 					<p class="ex-placement-line" data-placement>Ship an app to see placement.</p>
 				</section>
-			</div>
+			</section>
 		</div>
 	</section>
 
+	</details>
 	<script>
-		import { bootExamplesConsole } from "../../lib/examples/controller.ts";
-		void bootExamplesConsole().catch((error) => {
+		import { bootExamplesConsole, connectBrowserTrials } from "../../lib/examples/controller.ts";
+		import {guideElement} from "../../lib/examples/guide-element";
+
+		connectBrowserTrials(guideElement<HTMLElement>(document, "[data-browser-trials]"));
+		const panel = guideElement<HTMLDetailsElement>(document,"#console");
+		const startConsole = bootExamplesConsole;
+		function showError(error: Error) {
 			const message = error instanceof Error ? error.message : String(error);
 			const terminal = document.querySelector<HTMLElement>("[data-terminal]");
 			const state = document.querySelector<HTMLElement>("[data-deploy-state]");
@@ -262,35 +273,42 @@ import Base from "../../layouts/Base.astro";
 				line.textContent = `Could not start Home Station: ${message}`;
 				terminal.replaceChildren(line);
 			}
-		});
+		}
+		function openConsole() {
+			if (!panel.open) return;
+			panel.removeEventListener("toggle", openConsole);
+			void startConsole().catch(showError);
+		}
+		panel.addEventListener("toggle", openConsole);
+		openConsole();
 	</script>
 </Base>
 
 <style is:global>
 
-	.ex-hero {
-		padding: clamp(2rem, 5vw, 3.25rem) 0 1.5rem;
-		border-bottom: 3px solid var(--ink);
+	.ex-advanced {
+		max-width: var(--container);
+		margin: 2rem auto 4rem;
 	}
-
-	.ex-hero h1 {
-		margin: 0 0 0.65rem;
-		font-family: var(--font-display);
-		font-size: clamp(2.5rem, 6vw, 3.75rem);
-		line-height: 1.05;
-		letter-spacing: 0.01em;
+	.ex-advanced > summary,
+	.ex-setup {
+		margin-inline: clamp(1rem, 4vw, 2rem);
 	}
-
-	.ex-hero h1 em {
-		font-style: normal;
-		color: var(--spark);
+	.ex-advanced > summary {
+		border-top: 1px solid var(--border-strong);
+		padding-block: 1rem;
+		font-weight: 700;
 	}
-
-	.ex-hero p {
-		max-width: 40rem;
-		margin: 0;
+	.ex-advanced > summary span {
+		margin-left: 1rem;
+		font-weight: 400;
 		color: var(--text-mute);
-		font-size: 1.05rem;
+	}
+	.ex-setup {
+		overflow-wrap: anywhere;
+	}
+	@media (max-width: 760px) {
+		.ex-advanced > summary span { display: none; }
 	}
 
 	.ex-console {
@@ -406,7 +424,6 @@ import Base from "../../layouts/Base.astro";
 		overflow-wrap: anywhere;
 	}
 
-	.ex-board-lead .ex-mono,
 	.ex-mono {
 		display: inline;
 		overflow-wrap: anywhere;
@@ -441,13 +458,12 @@ import Base from "../../layouts/Base.astro";
 		font-weight: 500;
 	}
 
-	.ex-field select.ex-yard-native,
-	select.ex-yard-native {
+	.ex-field select.ex-yard-native {
 		position: absolute;
 		inset: 0 auto auto 0;
-		width: 1px !important;
-		height: 1px !important;
-		min-height: 0 !important;
+		width: 1px;
+		height: 1px;
+		min-height: 0;
 		max-width: 1px;
 		padding: 0;
 		margin: 0;
@@ -458,7 +474,7 @@ import Base from "../../layouts/Base.astro";
 		border: 0;
 		opacity: 0;
 		pointer-events: none;
-		box-shadow: none !important;
+		box-shadow: none;
 	}
 
 	.ex-yard-field {
@@ -524,7 +540,7 @@ import Base from "../../layouts/Base.astro";
 	}
 
 	.ex-yard-menu[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-yard-menu-bar {
@@ -661,7 +677,7 @@ import Base from "../../layouts/Base.astro";
 		cursor: var(--cursor-point, pointer);
 	}
 
-	.ex-view-tabs button[aria-pressed="true"] {
+	.ex-view-tabs button[aria-selected="true"] {
 		background: var(--ink);
 		color: var(--paper, #fff);
 	}
@@ -675,7 +691,7 @@ import Base from "../../layouts/Base.astro";
 
 	.ex-board-panel[hidden],
 	.ex-stage-body[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-console .code-block {
@@ -822,7 +838,7 @@ import Base from "../../layouts/Base.astro";
 	}
 
 	.ex-text-btn[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-ship-gate {
@@ -841,7 +857,7 @@ import Base from "../../layouts/Base.astro";
 
 	.ex-ship-gate[hidden],
 	.ex-ship-body[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-ship-body {
@@ -870,7 +886,7 @@ import Base from "../../layouts/Base.astro";
 	}
 
 	.ex-claim-codes[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-claim-note,
@@ -895,7 +911,7 @@ import Base from "../../layouts/Base.astro";
 	}
 
 	.ex-claim-link[hidden] {
-		display: none !important;
+		display: none;
 	}
 
 	.ex-stage {

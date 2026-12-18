@@ -1,0 +1,12 @@
+{
+	"v": 1,
+	"verb": "propose",
+	"app": "checkout",
+	"subjectId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	"params": {
+		"targetId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	},
+	"expectedVersion": 3,
+	"reason": "Review version 2.4.0",
+	"idempotencyKey": "review-2"
+}

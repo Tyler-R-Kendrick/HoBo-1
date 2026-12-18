@@ -38,13 +38,17 @@ const L23_IMAGES = [
 describe("the release workflow's fleet service images", () => {
 	const block = job("release-service-images");
 
-	it("builds one leg per image L23 defines, one at a time", () => {
+	it("builds one independently named image and journal per runner", () => {
 		assert.deepEqual([...SERVICE_IMAGE_IDS], [...L23_IMAGES]);
 		assert.match(
 			block,
 			/ {8}image_id: \[hobo-fleet-authority, hobo-fleet-witness, hobo-fleet-relay\]\n/u,
 		);
-		assert.match(block, /max-parallel: 1/u);
+		assert.match(block, /max-parallel: 3/u);
+		assert.match(
+			block,
+			/name: hobo-service-freight-\$\{\{ matrix\.image_id \}\}/u,
+		);
 		assert.match(block, /fail-fast: false/u);
 	});
 
@@ -143,20 +147,21 @@ describe("the release workflow's fleet service images", () => {
 			condition,
 			/needs\.release-oci-build-cli\.result == 'success'/u,
 		);
-		assert.match(
-			condition,
-			/needs\.release-oci-build-mcp\.result == 'success'/u,
+		assert.ok(
+			condition.includes(
+				"(needs.release-qualify.result == 'success' || github.event_name != 'schedule')",
+			),
 		);
 		assert.match(condition, /needs\.release-hobo-cli\.result == 'success'/u);
 		assert.match(condition, /!startsWith\(github\.ref, 'refs\/tags\/sdk-v'\)/u);
 		assert.match(condition, /!startsWith\(github\.ref, 'refs\/tags\/cli-v'\)/u);
 		assert.match(
 			relay,
-			/ {4}needs: \[release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli\]\n/u,
+			/ {4}needs: \[release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify\]\n/u,
 		);
 		assert.match(
 			block,
-			/ {4}needs: \[relay-release-service-images, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli\]\n/u,
+			/ {4}needs: \[relay-release-service-images, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify\]\n/u,
 		);
 		assert.match(
 			block,
@@ -184,7 +189,7 @@ describe("the release workflow's fleet service images", () => {
 
 	it("stages the authority's package for the authority and the witness, and nothing for the relay", () => {
 		const pkg: { name: string; bin: Record<string, string> } = JSON.parse(
-			read("packages/fleet/authority/package.json"),
+			read("packages/internal/fleet/authority/package.json"),
 		);
 		for (const id of ["hobo-fleet-authority", "hobo-fleet-witness"] as const) {
 			const stage = SERVICE_IMAGES[id].stage;

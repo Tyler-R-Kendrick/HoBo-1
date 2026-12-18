@@ -1,0 +1,2775 @@
+{
+  "supported": 228,
+  "total": 290,
+  "definitions": [
+    {
+      "name": "Digest",
+      "file": "artifacts.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Timestamp",
+      "file": "artifacts.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Text",
+      "file": "artifacts.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "Backend",
+      "file": "artifacts.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "ArtifactKind",
+      "file": "artifacts.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "Ecosystem",
+      "file": "artifacts.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "Coordinate",
+      "file": "artifacts.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "ArtifactRef",
+      "file": "artifacts.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "StoredArtifactRef",
+      "file": "artifacts.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "ArtifactStoredRecord",
+      "file": "artifacts.cue",
+      "line": 41,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "interpolation",
+          "at": "artifacts.cue:46:24"
+        }
+      ]
+    },
+    {
+      "name": "ArtifactDeletedRecord",
+      "file": "artifacts.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "ProvenanceRef",
+      "file": "artifacts.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "ProvenanceTrustPolicy",
+      "file": "artifacts.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "ArtifactReasonCode",
+      "file": "artifacts.cue",
+      "line": 87,
+      "supported": true
+    },
+    {
+      "name": "ProvenanceReasonCode",
+      "file": "artifacts.cue",
+      "line": 89,
+      "supported": true
+    },
+    {
+      "name": "ReasonRecord",
+      "file": "artifacts.cue",
+      "line": 91,
+      "supported": true
+    },
+    {
+      "name": "UInt64",
+      "file": "failover.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "Id",
+      "file": "failover.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "FailoverId",
+      "file": "failover.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Principal",
+      "file": "failover.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "PurgeMode",
+      "file": "failover.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "FailoverState",
+      "file": "failover.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "FailoverPolicyRecord",
+      "file": "failover.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "RailFailoverRecord",
+      "file": "failover.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "FailoverRecord",
+      "file": "failover.cue",
+      "line": 45,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:61:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:68:2"
+        }
+      ]
+    },
+    {
+      "name": "RebalanceMoveRecord",
+      "file": "failover.cue",
+      "line": 73,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "failover.cue:75:20"
+        }
+      ]
+    },
+    {
+      "name": "RebalanceRecord",
+      "file": "failover.cue",
+      "line": 78,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "failover.cue:75:20",
+          "via": "#RebalanceMoveRecord"
+        }
+      ]
+    },
+    {
+      "name": "FailoverBody",
+      "file": "failover.cue",
+      "line": 92,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:104:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:109:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:61:2",
+          "via": "#FailoverRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "failover.cue:68:2",
+          "via": "#FailoverRecord"
+        }
+      ]
+    },
+    {
+      "name": "RebalanceRequestedBody",
+      "file": "failover.cue",
+      "line": 115,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "failover.cue:75:20",
+          "via": "#RebalanceMoveRecord"
+        }
+      ]
+    },
+    {
+      "name": "Percent",
+      "file": "fanout.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "Slug",
+      "file": "fanout.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "FanoutId",
+      "file": "fanout.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "FanoutStrategy",
+      "file": "fanout.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "DepartureAction",
+      "file": "fanout.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "FanoutState",
+      "file": "fanout.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "FanoutRecord",
+      "file": "fanout.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2"
+        }
+      ]
+    },
+    {
+      "name": "QuorumRecord",
+      "file": "fanout.cue",
+      "line": 53,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2"
+        }
+      ]
+    },
+    {
+      "name": "FanoutStatusRecord",
+      "file": "fanout.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "FanoutStartedBody",
+      "file": "fanout.cue",
+      "line": 80,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "field-reference",
+          "at": "fanout.cue:98:22"
+        },
+        {
+          "construct": "field-reference",
+          "at": "fanout.cue:99:22"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        }
+      ]
+    },
+    {
+      "name": "SlotOutcome",
+      "file": "fanout.cue",
+      "line": 102,
+      "supported": true
+    },
+    {
+      "name": "FanoutProgressedBody",
+      "file": "fanout.cue",
+      "line": 104,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "fanout.cue:113:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "fanout.cue:116:2"
+        }
+      ]
+    },
+    {
+      "name": "FanoutHaltedBody",
+      "file": "fanout.cue",
+      "line": 121,
+      "supported": true
+    },
+    {
+      "name": "FanoutResumedBody",
+      "file": "fanout.cue",
+      "line": 127,
+      "supported": true
+    },
+    {
+      "name": "FanoutStatusBody",
+      "file": "fanout.cue",
+      "line": 134,
+      "supported": true
+    },
+    {
+      "name": "CampDepartedBody",
+      "file": "fanout.cue",
+      "line": 141,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "fanout.cue:150:2"
+        }
+      ]
+    },
+    {
+      "name": "Bindle",
+      "file": "freight.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "SourceRef",
+      "file": "freight.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "FreightSubject",
+      "file": "freight.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "FreightManifestRecord",
+      "file": "freight.cue",
+      "line": 62,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "freight.cue:72:2"
+        }
+      ]
+    },
+    {
+      "name": "Freight",
+      "file": "freight.cue",
+      "line": 78,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "freight.cue:72:2",
+          "via": "#FreightManifestRecord"
+        }
+      ]
+    },
+    {
+      "name": "FreightOrigin",
+      "file": "freight.cue",
+      "line": 80,
+      "supported": true
+    },
+    {
+      "name": "FreightRecord",
+      "file": "freight.cue",
+      "line": 82,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "freight.cue:72:2",
+          "via": "#FreightManifestRecord"
+        }
+      ]
+    },
+    {
+      "name": "FreightYankedRecord",
+      "file": "freight.cue",
+      "line": 93,
+      "supported": true
+    },
+    {
+      "name": "FreightQualifiedRecord",
+      "file": "freight.cue",
+      "line": 100,
+      "supported": true
+    },
+    {
+      "name": "FreightApprovedRecord",
+      "file": "freight.cue",
+      "line": 109,
+      "supported": true
+    },
+    {
+      "name": "FreightRetiredRecord",
+      "file": "freight.cue",
+      "line": 119,
+      "supported": true
+    },
+    {
+      "name": "RetentionPolicyRecord",
+      "file": "freight.cue",
+      "line": 125,
+      "supported": true
+    },
+    {
+      "name": "TrustedPublisherRecord",
+      "file": "freight.cue",
+      "line": 133,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "freight.cue:138:19"
+        }
+      ]
+    },
+    {
+      "name": "Key",
+      "file": "inventory.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "ClaimName",
+      "file": "inventory.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "Short",
+      "file": "inventory.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "CampManagement",
+      "file": "inventory.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "CampConditionType",
+      "file": "inventory.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "ConditionStatus",
+      "file": "inventory.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "SignalSource",
+      "file": "inventory.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "TaintEffect",
+      "file": "inventory.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "EnrollmentState",
+      "file": "inventory.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "SelectorRecord",
+      "file": "inventory.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19"
+        }
+      ]
+    },
+    {
+      "name": "CampConditionRecord",
+      "file": "inventory.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "CampClaimRecord",
+      "file": "inventory.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "TaintRecord",
+      "file": "inventory.cue",
+      "line": 61,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "inventory.cue:70:2"
+        }
+      ]
+    },
+    {
+      "name": "TolerationRecord",
+      "file": "inventory.cue",
+      "line": 75,
+      "supported": true
+    },
+    {
+      "name": "CampStatusRecord",
+      "file": "inventory.cue",
+      "line": 83,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "inventory.cue:70:2",
+          "via": "#TaintRecord"
+        }
+      ]
+    },
+    {
+      "name": "CampSetRecord",
+      "file": "inventory.cue",
+      "line": 92,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19",
+          "via": "#SelectorRecord"
+        }
+      ]
+    },
+    {
+      "name": "Availability",
+      "file": "pipelines.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "AutoPromotion",
+      "file": "pipelines.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "RolloutStrategy",
+      "file": "pipelines.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "PolicyMode",
+      "file": "pipelines.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "HookKind",
+      "file": "pipelines.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "HookPoint",
+      "file": "pipelines.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "HookRecord",
+      "file": "pipelines.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "FreightOriginSlotRecord",
+      "file": "pipelines.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "StagePercents",
+      "file": "pipelines.cue",
+      "line": 71,
+      "supported": true
+    },
+    {
+      "name": "NodeCommon",
+      "file": "pipelines.cue",
+      "line": 74,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "ListNode",
+      "file": "pipelines.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "PlacedNode",
+      "file": "pipelines.cue",
+      "line": 101,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "BindleNode",
+      "file": "pipelines.cue",
+      "line": 113,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "RailNode",
+      "file": "pipelines.cue",
+      "line": 114,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:15"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:57"
+        }
+      ]
+    },
+    {
+      "name": "PipelineNodeRecord",
+      "file": "pipelines.cue",
+      "line": 117,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:15",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:57",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "PipelineBase",
+      "file": "pipelines.cue",
+      "line": 119,
+      "supported": true
+    },
+    {
+      "name": "PipelineRecord",
+      "file": "pipelines.cue",
+      "line": 126,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:127:2"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:131:2"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:15",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:57",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "Pipeline",
+      "file": "pipelines.cue",
+      "line": 138,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:127:2",
+          "via": "#PipelineRecord"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:131:2",
+          "via": "#PipelineRecord"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:15",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "embedding:open-nested",
+          "at": "pipelines.cue:114:57",
+          "via": "#RailNode"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:45:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:48:2",
+          "via": "#FanoutRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "fanout.cue:56:2",
+          "via": "#QuorumRecord"
+        }
+      ]
+    },
+    {
+      "name": "FreightAvailabilityRecord",
+      "file": "pipelines.cue",
+      "line": 140,
+      "supported": true
+    },
+    {
+      "name": "ScoreName",
+      "file": "placement.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "SpreadConstraintRecord",
+      "file": "placement.cue",
+      "line": 45,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "placement.cue:49:2"
+        }
+      ]
+    },
+    {
+      "name": "ScoreWeightRecord",
+      "file": "placement.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "ScoreSnapshotRecord",
+      "file": "placement.cue",
+      "line": 61,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:63:15"
+        }
+      ]
+    },
+    {
+      "name": "PlacementGroupRecord",
+      "file": "placement.cue",
+      "line": 77,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19",
+          "via": "#SelectorRecord"
+        }
+      ]
+    },
+    {
+      "name": "PlacementRecord",
+      "file": "placement.cue",
+      "line": 84,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "placement.cue:99:2"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "placement.cue:49:2",
+          "via": "#SpreadConstraintRecord"
+        }
+      ]
+    },
+    {
+      "name": "ExclusionCode",
+      "file": "placement.cue",
+      "line": 107,
+      "supported": true
+    },
+    {
+      "name": "PlacementCandidateRecord",
+      "file": "placement.cue",
+      "line": 109,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "placement.cue:115:2"
+        }
+      ]
+    },
+    {
+      "name": "PlacementGroupDecisionRecord",
+      "file": "placement.cue",
+      "line": 122,
+      "supported": true
+    },
+    {
+      "name": "PlacementDecisionRecord",
+      "file": "placement.cue",
+      "line": 129,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "placement.cue:115:2",
+          "via": "#PlacementCandidateRecord"
+        }
+      ]
+    },
+    {
+      "name": "Position",
+      "file": "posture.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "Effect",
+      "file": "posture.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "Severity",
+      "file": "posture.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "Control",
+      "file": "posture.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "RuleKey",
+      "file": "posture.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "ComplianceState",
+      "file": "posture.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "RemediationMode",
+      "file": "posture.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "PolicyBindingRecord",
+      "file": "posture.cue",
+      "line": 44,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:52:2"
+        }
+      ]
+    },
+    {
+      "name": "ShadowDecisionRecord",
+      "file": "posture.cue",
+      "line": 58,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:67:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:68:2"
+        }
+      ]
+    },
+    {
+      "name": "PostureFindingRecord",
+      "file": "posture.cue",
+      "line": 71,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:80:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:83:2"
+        }
+      ]
+    },
+    {
+      "name": "ComplianceRecord",
+      "file": "posture.cue",
+      "line": 88,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:97:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:80:2",
+          "via": "#PostureFindingRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "posture.cue:83:2",
+          "via": "#PostureFindingRecord"
+        }
+      ]
+    },
+    {
+      "name": "PostureRemediationRecord",
+      "file": "posture.cue",
+      "line": 101,
+      "supported": true
+    },
+    {
+      "name": "RailEnrollmentRecord",
+      "file": "posture.cue",
+      "line": 120,
+      "supported": true
+    },
+    {
+      "name": "RailDeliveryRecord",
+      "file": "posture.cue",
+      "line": 126,
+      "supported": true
+    },
+    {
+      "name": "RailPostureBindingRecord",
+      "file": "posture.cue",
+      "line": 136,
+      "supported": true
+    },
+    {
+      "name": "CampId",
+      "file": "promotion.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "PromotionId",
+      "file": "promotion.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "PromotionState",
+      "file": "promotion.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "DeltaIntent",
+      "file": "promotion.cue",
+      "line": 44,
+      "supported": true
+    },
+    {
+      "name": "ObligationRef",
+      "file": "promotion.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "PromotionRecord",
+      "file": "promotion.cue",
+      "line": 62,
+      "supported": true
+    },
+    {
+      "name": "PreviewEnvironmentRecord",
+      "file": "promotion.cue",
+      "line": 94,
+      "supported": true
+    },
+    {
+      "name": "PromotionSagaStarted",
+      "file": "promotion.cue",
+      "line": 108,
+      "supported": true
+    },
+    {
+      "name": "StepName",
+      "file": "promotion.cue",
+      "line": 114,
+      "supported": true
+    },
+    {
+      "name": "PromotionSagaStep",
+      "file": "promotion.cue",
+      "line": 120,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "promotion.cue:120:1"
+        }
+      ]
+    },
+    {
+      "name": "PromotionProgressStep",
+      "file": "promotion.cue",
+      "line": 122,
+      "supported": true
+    },
+    {
+      "name": "RollbackExecutionClaimStep",
+      "file": "promotion.cue",
+      "line": 128,
+      "supported": true
+    },
+    {
+      "name": "SourceDigest",
+      "file": "sources.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "SourceSlug",
+      "file": "sources.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "SourceBindle",
+      "file": "sources.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "SourceText",
+      "file": "sources.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "SourceTimestamp",
+      "file": "sources.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "SourceUint64",
+      "file": "sources.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "SourceKind",
+      "file": "sources.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "SourceSelection",
+      "file": "sources.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "SourceAssembly",
+      "file": "sources.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "SourceArtifactKind",
+      "file": "sources.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "SourcePath",
+      "file": "sources.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "SourceLocator",
+      "file": "sources.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "SourceSubscription",
+      "file": "sources.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:60:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:65:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "sources.cue:70:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:75:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:78:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:85:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:89:2"
+        }
+      ]
+    },
+    {
+      "name": "SourceFreightSource",
+      "file": "sources.cue",
+      "line": 95,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:106:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:111:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:60:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:65:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "sources.cue:70:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:75:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:78:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:85:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:89:2",
+          "via": "#SourceSubscription"
+        }
+      ]
+    },
+    {
+      "name": "SourceArtifactRef",
+      "file": "sources.cue",
+      "line": 117,
+      "supported": true
+    },
+    {
+      "name": "SourceProvenanceRef",
+      "file": "sources.cue",
+      "line": 127,
+      "supported": true
+    },
+    {
+      "name": "SourceDiscoveredArtifact",
+      "file": "sources.cue",
+      "line": 139,
+      "supported": true
+    },
+    {
+      "name": "SubscriptionKind",
+      "file": "sources.cue",
+      "line": 150,
+      "supported": true
+    },
+    {
+      "name": "SelectionStrategy",
+      "file": "sources.cue",
+      "line": 151,
+      "supported": true
+    },
+    {
+      "name": "AssemblyRule",
+      "file": "sources.cue",
+      "line": 152,
+      "supported": true
+    },
+    {
+      "name": "SubscriptionRecord",
+      "file": "sources.cue",
+      "line": 153,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:60:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:65:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "sources.cue:70:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:75:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:78:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:85:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:89:2",
+          "via": "#SourceSubscription"
+        }
+      ]
+    },
+    {
+      "name": "FreightSourceRecord",
+      "file": "sources.cue",
+      "line": 154,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:106:2",
+          "via": "#SourceFreightSource"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:111:2",
+          "via": "#SourceFreightSource"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:60:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:65:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "sources.cue:70:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:75:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:78:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:85:2",
+          "via": "#SourceSubscription"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:89:2",
+          "via": "#SourceSubscription"
+        }
+      ]
+    },
+    {
+      "name": "DiscoveredArtifactRecord",
+      "file": "sources.cue",
+      "line": 155,
+      "supported": true
+    },
+    {
+      "name": "SourceReasonCode",
+      "file": "sources.cue",
+      "line": 157,
+      "supported": true
+    },
+    {
+      "name": "SourceReason",
+      "file": "sources.cue",
+      "line": 159,
+      "supported": true
+    },
+    {
+      "name": "SourceDiscoveryMeta",
+      "file": "sources.cue",
+      "line": 169,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:177:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sources.cue:180:2"
+        }
+      ]
+    },
+    {
+      "name": "RrulePart",
+      "file": "windows.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "Rrule",
+      "file": "windows.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "WindowKind",
+      "file": "windows.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "ChangeWindowRecord",
+      "file": "windows.cue",
+      "line": 34,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "windows.cue:48:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "windows.cue:53:2"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19",
+          "via": "#SelectorRecord"
+        }
+      ]
+    },
+    {
+      "name": "ChangeWindow",
+      "file": "windows.cue",
+      "line": 58,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "windows.cue:48:2",
+          "via": "#ChangeWindowRecord"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "windows.cue:53:2",
+          "via": "#ChangeWindowRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "inventory.cue:36:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "placement.cue:31:19",
+          "via": "#SelectorRecord"
+        },
+        {
+          "construct": "pattern-label",
+          "at": "windows.cue:20:19",
+          "via": "#SelectorRecord"
+        }
+      ]
+    },
+    {
+      "name": "WindowOverrideRecord",
+      "file": "windows.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "WindowOverride",
+      "file": "windows.cue",
+      "line": 69,
+      "supported": true
+    },
+    {
+      "name": "ReconcilerMode",
+      "file": "reconcile.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "ReconcileStatus",
+      "file": "reconcile.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "reconcileDecimal",
+      "file": "reconcile.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "reconcileTimestamp",
+      "file": "reconcile.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "reconcileDriftKind",
+      "file": "reconcile.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "reconcileReasonStructured",
+      "file": "reconcile.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "reconcileReason",
+      "file": "reconcile.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "ReconcilerRecord",
+      "file": "reconcile.cue",
+      "line": 44,
+      "supported": true
+    },
+    {
+      "name": "ResourceObservation",
+      "file": "reconcile.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "ReconcileObservationRecord",
+      "file": "reconcile.cue",
+      "line": 75,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "reconcile.cue:99:2"
+        }
+      ]
+    },
+    {
+      "name": "DeliveryFeedFrame",
+      "file": "reconcile.cue",
+      "line": 104,
+      "supported": true
+    },
+    {
+      "name": "ReconcileStatusEvent",
+      "file": "reconcile.cue",
+      "line": 114,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "reconcile.cue:99:2",
+          "via": "#ReconcileObservationRecord"
+        }
+      ]
+    },
+    {
+      "name": "Sha256",
+      "file": "sets.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "SetOrigin",
+      "file": "sets.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ChangeKind",
+      "file": "sets.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "DeltaIntent",
+      "file": "sets.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "SetRecord",
+      "file": "sets.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "ResourceChange",
+      "file": "sets.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sets.cue:46:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sets.cue:47:2"
+        }
+      ]
+    },
+    {
+      "name": "DeltaRecord",
+      "file": "sets.cue",
+      "line": 50,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "sets.cue:46:2",
+          "via": "#ResourceChange"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "sets.cue:47:2",
+          "via": "#ResourceChange"
+        }
+      ]
+    },
+    {
+      "name": "DeltaDecisionRecord",
+      "file": "sets.cue",
+      "line": 64,
+      "supported": true
+    },
+    {
+      "name": "Reference",
+      "file": "installed.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Identifier",
+      "file": "installed.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Instant",
+      "file": "installed.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Revision",
+      "file": "installed.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "InstallationWindowRecord",
+      "file": "installed.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "InstallationReportRecord",
+      "file": "installed.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "InstallationObservedRecord",
+      "file": "installed.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "InstallationClosedRecord",
+      "file": "installed.cue",
+      "line": 42,
+      "supported": true
+    },
+    {
+      "name": "Digest",
+      "file": "release.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "ReleaseId",
+      "file": "release.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Timestamp",
+      "file": "release.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Key",
+      "file": "release.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "Label",
+      "file": "release.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "Opaque",
+      "file": "release.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "OS",
+      "file": "release.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "Arch",
+      "file": "release.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "Entry",
+      "file": "release.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "ProviderRevisionRecord",
+      "file": "release.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "ReleaseFile",
+      "file": "release.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "ReleaseOCI",
+      "file": "release.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "ReleaseRevision",
+      "file": "release.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "ReleaseMemberRecord",
+      "file": "release.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "ReleaseRecord",
+      "file": "release.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "ReleaseBindingRecord",
+      "file": "release.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "ReleaseRecordedRecord",
+      "file": "release.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "ReleaseWithdrawnRecord",
+      "file": "release.cue",
+      "line": 75,
+      "supported": true
+    },
+    {
+      "name": "ActionDigest",
+      "file": "release_action_request.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ActionName",
+      "file": "release_action_request.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "RequestReason",
+      "file": "release_action_request.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "RequestKey",
+      "file": "release_action_request.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "InspectParameters",
+      "file": "release_action_request.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "AdoptParameters",
+      "file": "release_action_request.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "ProposeParameters",
+      "file": "release_action_request.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "PlanParameters",
+      "file": "release_action_request.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "ResolveParameters",
+      "file": "release_action_request.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "ReleaseActionParameters",
+      "file": "release_action_request.cue",
+      "line": 18,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "release_action_request.cue:18:1"
+        }
+      ]
+    },
+    {
+      "name": "InspectAction",
+      "file": "release_action_request.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "AdoptAction",
+      "file": "release_action_request.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "ProposeAction",
+      "file": "release_action_request.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "PlanAction",
+      "file": "release_action_request.cue",
+      "line": 46,
+      "supported": true
+    },
+    {
+      "name": "ResolveAction",
+      "file": "release_action_request.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "ReleaseActionRequest",
+      "file": "release_action_request.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "ReleaseActionReason",
+      "file": "release_action_request.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "ReleaseActionResponse",
+      "file": "release_action_request.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "Digest",
+      "file": "release_trail.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Name",
+      "file": "release_trail.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Set",
+      "file": "release_trail.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Entry",
+      "file": "release_trail.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "TrafficRestored",
+      "file": "release_trail.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "AuthorityObserved",
+      "file": "release_trail.cue",
+      "line": 50,
+      "supported": true
+    },
+    {
+      "name": "ResolutionPendingMeta",
+      "file": "source_resolution.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "ResolutionVerifiedMeta",
+      "file": "source_resolution.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "PrivateSourceOrigin",
+      "file": "source_resolution.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "PrivateSourceOrigins",
+      "file": "source_resolution.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "Positive",
+      "file": "review.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Camp",
+      "file": "review.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "Repository",
+      "file": "review.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Host",
+      "file": "review.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Identity",
+      "file": "review.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "PreviewReservation",
+      "file": "review.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "PreviewPolicy",
+      "file": "review.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "ReleasePolicy",
+      "file": "review.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "PreviewHead",
+      "file": "review.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "PreviewObservation",
+      "file": "review.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "ReleaseObservation",
+      "file": "review.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "Timestamp",
+      "file": "rollout.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Id",
+      "file": "rollout.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "RolloutId",
+      "file": "rollout.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "ReasonRecord",
+      "file": "rollout.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "RolloutStrategy",
+      "file": "rollout.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "TrafficRung",
+      "file": "rollout.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "RolloutLoweringRecord",
+      "file": "rollout.cue",
+      "line": 35,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:42:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:43:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:44:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:50:2"
+        }
+      ]
+    },
+    {
+      "name": "StagePercent",
+      "file": "rollout.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "RolloutPlanRecord",
+      "file": "rollout.cue",
+      "line": 57,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:68:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:69:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:71:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:72:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:75:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:42:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:43:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:44:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:50:2",
+          "via": "#RolloutLoweringRecord"
+        }
+      ]
+    },
+    {
+      "name": "ObligationRef",
+      "file": "rollout.cue",
+      "line": 82,
+      "supported": true
+    },
+    {
+      "name": "RolloutLowered",
+      "file": "rollout.cue",
+      "line": 90,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:98:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:99:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:102:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:68:2",
+          "via": "#RolloutPlanRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:69:2",
+          "via": "#RolloutPlanRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:71:2",
+          "via": "#RolloutPlanRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:72:2",
+          "via": "#RolloutPlanRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:75:2",
+          "via": "#RolloutPlanRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:42:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "rollout.cue:43:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:44:2",
+          "via": "#RolloutLoweringRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:50:2",
+          "via": "#RolloutLoweringRecord"
+        }
+      ]
+    },
+    {
+      "name": "ShiftPhase",
+      "file": "rollout.cue",
+      "line": 107,
+      "supported": true
+    },
+    {
+      "name": "RolloutShiftRequested",
+      "file": "rollout.cue",
+      "line": 109,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:117:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:121:2"
+        }
+      ]
+    },
+    {
+      "name": "RolloutShifted",
+      "file": "rollout.cue",
+      "line": 127,
+      "supported": true
+    },
+    {
+      "name": "RolloutVerificationPhase",
+      "file": "rollout.cue",
+      "line": 137,
+      "supported": true
+    },
+    {
+      "name": "RolloutStageVerified",
+      "file": "rollout.cue",
+      "line": 139,
+      "supported": true
+    },
+    {
+      "name": "RolloutHeld",
+      "file": "rollout.cue",
+      "line": 148,
+      "supported": true
+    },
+    {
+      "name": "RolloutRollbackDeltaOpened",
+      "file": "rollout.cue",
+      "line": 153,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:158:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:161:2"
+        }
+      ]
+    },
+    {
+      "name": "RolloutFinished",
+      "file": "rollout.cue",
+      "line": 166,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "rollout.cue:171:2"
+        }
+      ]
+    },
+    {
+      "name": "Uint64",
+      "file": "verification.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "Timestamp",
+      "file": "verification.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "Name",
+      "file": "verification.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "Https",
+      "file": "verification.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "Text",
+      "file": "verification.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "ReasonRecord",
+      "file": "verification.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "HealthSourceKind",
+      "file": "verification.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "Cohort",
+      "file": "verification.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "Comparator",
+      "file": "verification.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "Aggregation",
+      "file": "verification.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "Direction",
+      "file": "verification.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "Sensitivity",
+      "file": "verification.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "VerificationVerdict",
+      "file": "verification.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "HealthQueryRecord",
+      "file": "verification.cue",
+      "line": 40,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:41:2"
+        },
+        {
+          "construct": "embedding:binaryexpr",
+          "at": "verification.cue:43:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:51:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:54:2"
+        }
+      ]
+    },
+    {
+      "name": "ThresholdCheckRecord",
+      "file": "verification.cue",
+      "line": 59,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:41:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "embedding:binaryexpr",
+          "at": "verification.cue:43:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:51:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:54:2",
+          "via": "#HealthQueryRecord"
+        }
+      ]
+    },
+    {
+      "name": "ComparisonCheckRecord",
+      "file": "verification.cue",
+      "line": 66,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:71:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:41:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "embedding:binaryexpr",
+          "at": "verification.cue:43:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:51:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:54:2",
+          "via": "#HealthQueryRecord"
+        }
+      ]
+    },
+    {
+      "name": "ProbeCheckRecord",
+      "file": "verification.cue",
+      "line": 76,
+      "supported": true
+    },
+    {
+      "name": "SuiteCheckRecord",
+      "file": "verification.cue",
+      "line": 85,
+      "supported": true
+    },
+    {
+      "name": "VerificationSpecRecord",
+      "file": "verification.cue",
+      "line": 88,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:99:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:100:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:101:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:102:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:103:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:104:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:105:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:106:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:111:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:114:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:115:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:117:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:124:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:71:2",
+          "via": "#ComparisonCheckRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "verification.cue:41:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "embedding:binaryexpr",
+          "at": "verification.cue:43:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:51:2",
+          "via": "#HealthQueryRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:54:2",
+          "via": "#HealthQueryRecord"
+        }
+      ]
+    },
+    {
+      "name": "CheckOutcomeRecord",
+      "file": "verification.cue",
+      "line": 132,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:140:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:143:2"
+        }
+      ]
+    },
+    {
+      "name": "VerificationResultRecord",
+      "file": "verification.cue",
+      "line": 150,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:159:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:140:2",
+          "via": "#CheckOutcomeRecord"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "verification.cue:143:2",
+          "via": "#CheckOutcomeRecord"
+        }
+      ]
+    },
+    {
+      "name": "EvidenceObservationRecord",
+      "file": "verification.cue",
+      "line": 165,
+      "supported": true
+    },
+    {
+      "name": "VerificationStarted",
+      "file": "verification.cue",
+      "line": 176,
+      "supported": true
+    }
+  ]
+}

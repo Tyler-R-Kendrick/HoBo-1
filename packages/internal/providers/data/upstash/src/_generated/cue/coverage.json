@@ -1,0 +1,178 @@
+{
+  "supported": 13,
+  "total": 19,
+  "definitions": [
+    {
+      "name": "UpstashDestroyOutcome",
+      "file": "teardown.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "teardown.cue:9:2"
+        }
+      ]
+    },
+    {
+      "name": "Uuid4",
+      "file": "temporary_redis.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "SecretRefLocator",
+      "file": "temporary_redis.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "UpstashHostname",
+      "file": "temporary_redis.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "MetricsUrlPrefix",
+      "file": "temporary_redis.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "ConsoleUrlPrefix",
+      "file": "temporary_redis.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "CalendarDate",
+      "file": "temporary_redis.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "Instant",
+      "file": "temporary_redis.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "UpstashClaimState",
+      "file": "temporary_redis.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "UpstashProviderFactKind",
+      "file": "temporary_redis.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "StartRedisDatabase",
+      "file": "temporary_redis.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "expression:+",
+          "at": "temporary_redis.cue:48:22"
+        },
+        {
+          "construct": "expression:+",
+          "at": "temporary_redis.cue:54:22"
+        },
+        {
+          "construct": "expression:+",
+          "at": "temporary_redis.cue:58:15"
+        }
+      ]
+    },
+    {
+      "name": "UpstashUnclaimedLimits",
+      "file": "temporary_redis.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "UpstashNonSecretEndpoint",
+      "file": "temporary_redis.cue",
+      "line": 73,
+      "supported": true
+    },
+    {
+      "name": "UpstashClaimAction",
+      "file": "temporary_redis.cue",
+      "line": 80,
+      "supported": true
+    },
+    {
+      "name": "UpstashClaimPlan",
+      "file": "temporary_redis.cue",
+      "line": 89,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "temporary_redis.cue:104:2"
+        }
+      ]
+    },
+    {
+      "name": "UpstashTemporaryRedis",
+      "file": "temporary_redis.cue",
+      "line": 109,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "expression:+",
+          "at": "temporary_redis.cue:117:27"
+        },
+        {
+          "construct": "expression:+",
+          "at": "temporary_redis.cue:134:18"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "temporary_redis.cue:141:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "temporary_redis.cue:104:2",
+          "via": "#UpstashClaimPlan"
+        }
+      ]
+    },
+    {
+      "name": "UpstashClaimSummary",
+      "file": "temporary_redis.cue",
+      "line": 146,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "temporary_redis.cue:156:2"
+        }
+      ]
+    },
+    {
+      "name": "UpstashProvisionReceipt",
+      "file": "temporary_redis.cue",
+      "line": 161,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "temporary_redis.cue:156:2",
+          "via": "#UpstashClaimSummary"
+        }
+      ]
+    },
+    {
+      "name": "UpstashProviderFact",
+      "file": "temporary_redis.cue",
+      "line": 195,
+      "supported": true
+    }
+  ]
+}

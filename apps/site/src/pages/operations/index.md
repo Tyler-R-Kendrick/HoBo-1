@@ -8,6 +8,14 @@ description: "Built-in Yard operator agents: SRE, Endpoint Monitor, GitOps, Plat
 
 Built-in **Yard operator agents** (the historical “Crew roster”) that detect, diagnose, and **policy-gated** remediate. Custom third-party agents live under [The Crew](/HoBo/crew/) (ACP).
 
+## Before switching traffic
+
+[Open the production readiness check](/HoBo/operations/readiness/) for a manual review. Your answers stay on the page and clear when you leave or reset. Completing it doesn’t measure app health or grant permission to deploy.
+
+Name the person who can reverse the change. Check access, secrets and the spending limit. Verify the domain and TLS certificate, try a real user task on the new version and rehearse routing traffic back to the previous one.
+
+If the app saves data, compare the latest backup with your acceptable data loss. Restore it into an isolated copy and time the recovery. If you don’t know where the app saves data, ask the owner before proceeding.
+
 ## Roster
 
 | Operator | Mission | Deep dive |

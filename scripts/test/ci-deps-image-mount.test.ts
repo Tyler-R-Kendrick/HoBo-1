@@ -6,7 +6,7 @@ import { chown, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { createNodeWorkerStorageFileSystem } from "../../packages/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts";
+import { createNodeWorkerStorageFileSystem } from "../../packages/internal/providers/ci/gh-actions/src/isolated-worker/worker-storage-fs.ts";
 
 const required = process.env.HOBO_CI_DEPS_MOUNT_CONTRACT === "1";
 const root = join(import.meta.dirname, "..", "..");
@@ -105,14 +105,14 @@ describe("CI deps image mounted-job contract", () => {
 				"node --experimental-strip-types scripts/ci/deps-layer.mts link",
 				"node --experimental-strip-types scripts/ci/deps-layer.mts check --require",
 				`git init ${workTarget}/HoBo/HoBo-check`,
-				"node -e 'require.resolve(\"tsx\")'",
-				"test -f packages/providers/ci/gh-actions/node_modules/@hobo/ci-core/package.json",
-				"test -f packages/runtime/core/node_modules/ts-autocode-grounding/package.json",
+				"node -e 'require.resolve(\"oxc-transform\")'",
+				"test -f packages/internal/providers/ci/gh-actions/node_modules/@hobo/ci-core/package.json",
+				"test -f packages/internal/runtime/core/node_modules/ts-autocode-grounding/package.json",
 				"test -f external/ts-autocode/packages/training/node_modules/@agentv/core/package.json",
-				"cd packages/providers/ci/gh-actions",
-				"node -e 'require.resolve(\"tsx\")'",
+				"cd packages/internal/providers/ci/gh-actions",
+				"node -e 'require.resolve(\"oxc-transform\")'",
 				"cd ../..",
-				"pnpm exec tsx --version",
+				"pnpm exec turbo --version",
 			].join(" && ");
 			const result = spawnSync(
 				"docker",

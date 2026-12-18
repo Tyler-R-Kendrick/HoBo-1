@@ -1,0 +1,249 @@
+name: HoBo site release
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Republish the selected main revision
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hobo-release-pages
+  cancel-in-progress: false
+
+env:
+  HOBO_RELEASE_TURBO_BASE: ""
+  HOBO_RELEASE_CHECKOUT_REF: ${{ github.sha }}
+  HOBO_PAGES_STRIP_WIT: "0"
+  ASTRO_TELEMETRY_DISABLED: "1"
+  RELEASE_PAGES_SPARSE_PATHS: |
+    .github
+    .hobo
+    scripts
+    packages
+    apps
+    tools
+    docs
+    deploy
+    external
+    examples
+    .mise/locks
+    .mise/tasks
+    patches
+    mise.toml
+    mise.lock
+    package.json
+    pnpm-lock.yaml
+    pnpm-workspace.yaml
+    turbo.json
+    tsconfig.base.json
+  RELEASE_PAGES_MATERIALIZE_PATHS: |
+    examples/browser-runtime/wit
+
+jobs:
+  relay-freshness:
+    if: github.repository == 'Hobo-Labs/HoBo' && github.ref == 'refs/heads/main'
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      os: linux
+
+  freshness:
+    name: Pages freshness gate
+    needs: [relay-freshness]
+    if: ${{ !cancelled() && needs.relay-freshness.result == 'success' }}
+    runs-on: ${{ needs.relay-freshness.outputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.stale.outputs.deploy }}
+    env:
+      HOBO_RELEASE_CHECKOUT_REF: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.HOBO_RELEASE_CHECKOUT_REF }}
+          persist-credentials: false
+          clean: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/workflows/cd-site.yml
+            .github/actions/ci-runner-preflight/hosted-toolchain.sh
+            scripts/release/check-release-pages-stale.mts
+            scripts/lib/release-pages-stale.mts
+            scripts/lib/release-path-filters.mts
+            scripts/ci/lanes/release-contract.json
+            scripts/lib/pins-json.ts
+            scripts/lib/pins-error.ts
+      - name: Node that runs TypeScript as written
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash .github/actions/ci-runner-preflight/hosted-toolchain.sh
+      - name: Is gh-pages behind this commit?
+        id: stale
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          set -euo pipefail
+          force=()
+          if [ "$PAGES_FORCE" = "--force" ]; then force=(--force); fi
+          node --no-warnings scripts/release/check-release-pages-stale.mts \
+            --head "$HOBO_RELEASE_CHECKOUT_REF" "${force[@]}" \
+            --github-output "$GITHUB_OUTPUT"
+
+  relay-candidate:
+    needs: freshness
+    if: ${{ !cancelled() && needs.freshness.result == 'success' && needs.freshness.outputs.deploy == 'true' }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      # GitHub-hosted: OIDC for build attestations.
+      github: ubuntu-latest
+
+  candidate:
+    name: Build and verify the Pages candidate
+    needs: [relay-candidate, freshness]
+    if: ${{ !cancelled() && needs.relay-candidate.result == 'success' && needs.freshness.result == 'success' && needs.freshness.outputs.deploy == 'true' }}
+    runs-on: ${{ needs.relay-candidate.outputs.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Bootstrap repo-local composite actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          clean: false
+          persist-credentials: false
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+      - uses: $/.github/actions/hobo-checkout
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+          sparse-paths: ${{ env.RELEASE_PAGES_SPARSE_PATHS }}
+          materialize-paths: ${{ env.RELEASE_PAGES_MATERIALIZE_PATHS }}
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          install-toolchain: "false"
+      - run: mise run --skip-tools release:fetch-pins
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
+      - uses: $/.github/actions/turbo-cache
+        with:
+          main-build: "true"
+          archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+      - name: Build and verify the site
+        run: |
+          chromium="$(bash scripts/ci/chromium.sh)"
+          export PLAYWRIGHT_CHROMIUM_PATH="$chromium"
+          mise run --skip-tools --output interleave --jobs 2 pages:candidate
+      - name: Attest the Pages manifest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/candidate/manifest.json
+      - name: Upload the verified Pages candidate
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hobo-pages-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - name: Prune Turbo task results
+        id: turbo-prune
+        continue-on-error: true
+        run: node --no-warnings scripts/ci/turbo-cache-prune.mts
+      - name: Save new Turbo task results
+        if: steps.turbo-prune.outcome == 'success' && steps.turbo-prune.outputs.save != 'false'
+        continue-on-error: true
+        uses: $/.github/actions/turbo-cache
+        with:
+          mode: save
+          archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+
+  relay-publish:
+    needs: candidate
+    if: ${{ !cancelled() && needs.candidate.result == 'success' }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      # GitHub-hosted: OIDC for GitHub Pages deployment.
+      github: ubuntu-latest
+
+  publish:
+    name: Promote Pages candidate and stable
+    needs: [relay-publish, candidate]
+    if: ${{ !cancelled() && needs.relay-publish.result == 'success' }}
+    runs-on: ${{ needs.relay-publish.outputs.runner }}
+    timeout-minutes: 45
+    environment: github-pages
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+      attestations: read
+    steps:
+      - name: Bootstrap repo-local composite actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          clean: false
+          persist-credentials: false
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+      - uses: $/.github/actions/hobo-checkout
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+          sparse-paths: ${{ env.RELEASE_PAGES_SPARSE_PATHS }}
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          install-toolchain: "false"
+      - run: mise run --skip-tools release:fetch-pins
+      - uses: $/.github/actions/deps-layer
+        with:
+          mode: release
+      - name: Download the verified Pages candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact-id }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify provenance and promote through HoBo Freight
+        id: promote
+        timeout-minutes: 38
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HOBO_RELEASE_CD_HOME: ${{ runner.temp }}/hobo-release-cd/pages
+          HOBO_RELEASE_REVISION: ${{ github.sha }}
+          HOBO_RELEASE_PAGES_WALL_BUDGET_MS: "1080000"
+          PAGES_FORCE: ${{ inputs.force || false }}
+        run: mise run --skip-tools --output interleave pages:publish
+      - name: Upload the Pages Freight journal
+        if: ${{ !cancelled() && steps.promote.outputs.candidate-recorded == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hobo-release-freight-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hobo-release-cd/pages
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1

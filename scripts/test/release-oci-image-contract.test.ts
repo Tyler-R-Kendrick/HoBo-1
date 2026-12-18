@@ -1,10 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	type DockerInspectConfig,
 	evaluateImageConfig,
 	expectedConfig,
 	loadReleaseOciManifest,
@@ -16,6 +13,12 @@ import {
 	loadNpmScopeMap,
 	mapPackageName,
 } from "../release/npm-publish-scope.mts";
+
+import {
+	dockerInspectConfig,
+	dockerRunVersion,
+	LIVE_DOCKER_TEST_TIMEOUT_MS,
+} from "../release/verify-release-oci-image.mts";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -84,6 +87,16 @@ describe("release OCI image contract (manifest)", () => {
 		});
 	}
 
+	it("inherits the verified CLI application and runtime layers for MCP", () => {
+		const image = manifest.images.find((entry) => entry.id === "hobo-mcp");
+		if (!image) throw new Error("missing hobo-mcp contract");
+		const dockerfile = readFileSync(join(root, image.dockerfile), "utf8");
+		expect(dockerfile.match(/^FROM .+$/gmu)).toEqual([
+			"FROM ${HOBO_CLI_CANDIDATE}",
+		]);
+		expect(dockerfile).not.toMatch(/^(?:COPY|ADD|RUN)\b/mu);
+	});
+
 	it("server images declare health checks and ports", () => {
 		const servers = manifest.images.filter((i) => i.expose?.length);
 		for (const image of servers) {
@@ -92,59 +105,6 @@ describe("release OCI image contract (manifest)", () => {
 		}
 	});
 });
-
-const DOCKER_COMMAND_TIMEOUT_MS = 90_000;
-const LIVE_DOCKER_TEST_TIMEOUT_MS = DOCKER_COMMAND_TIMEOUT_MS + 30_000;
-
-function dockerInspectConfig(tag: string): DockerInspectConfig {
-	const result = spawnSync(
-		"docker",
-		["inspect", "--format", "{{json .Config}}", tag],
-		{ encoding: "utf8", timeout: DOCKER_COMMAND_TIMEOUT_MS },
-	);
-	if (result.status !== 0 || result.error) {
-		throw new Error(
-			[result.stderr, result.error?.message].filter(Boolean).join("\n") ||
-				"docker inspect failed",
-		);
-	}
-	const raw: unknown = JSON.parse(result.stdout);
-	return raw as DockerInspectConfig;
-}
-
-function dockerRunVersion(tag: string, probe: string[]) {
-	const name = `hobo-release-probe-${process.pid}-${randomUUID()}`;
-	const result = spawnSync(
-		"docker",
-		[
-			"run",
-			"--rm",
-			"--init",
-			"--sig-proxy=false",
-			"--name",
-			name,
-			"--entrypoint",
-			"",
-			tag,
-			...probe,
-		],
-		{
-			encoding: "utf8",
-			timeout: DOCKER_COMMAND_TIMEOUT_MS,
-			killSignal: "SIGKILL",
-		},
-	);
-	if (result.error)
-		spawnSync("docker", ["rm", "--force", name], {
-			encoding: "utf8",
-			timeout: DOCKER_COMMAND_TIMEOUT_MS,
-			killSignal: "SIGKILL",
-		});
-	return {
-		ok: result.status === 0 && !result.error,
-		out: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? `\n${result.error.message}` : ""}`,
-	} as const;
-}
 
 describe("release OCI image contract (live docker)", () => {
 	const live = process.env.HOBO_RELEASE_OCI_CONTRACT === "live";

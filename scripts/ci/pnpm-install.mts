@@ -2,14 +2,25 @@
 import { spawn } from "node:child_process";
 import type { EventEmitter } from "node:events";
 import { accessSync, constants, mkdirSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import process from "node:process";
 import type { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
+import { readWorkspace, selectBuild } from "../dev/build-workspace.mts";
+import { changedFiles } from "./ci-lanes.mts";
+import { turboCacheEmpty } from "./turbo-invoke.mts";
+import { validationPart } from "./validation-pool.mts";
+import {
+	providerInstallDirs,
+	verificationInstallDirs,
+} from "./verification-install-scope.mts";
+import { planVerification, verificationContext } from "./workflow.mts";
 
 const DEFAULT_TIMEOUT_SECONDS = 180;
 const KILL_GRACE_MS = 2_000;
 const DIAGNOSTIC_LIMIT = 65_536;
+const PLUGIN_BUILD_PACKAGES = ["@hobo/cli", "@hobo/agent-skills"];
 
 export type SpawnedInstall = EventEmitter &
 	Readonly<{
@@ -29,6 +40,7 @@ export type InstallSpawner = (
 
 export type InstallRunOptions = Readonly<{
 	env?: NodeJS.ProcessEnv;
+	parallelism?: number;
 	storeWritable?: (path: string) => boolean;
 	spawn?: InstallSpawner;
 	now?: () => number;
@@ -161,7 +173,7 @@ async function runAttempt(
 		const capture = (stream: "stdout" | "stderr", text: string) => {
 			options.writeOutput(stream, text);
 			diagnostics = `${diagnostics}${text}`.slice(-DIAGNOSTIC_LIMIT);
-			const latest = latestProgress(text);
+			const latest = latestProgress(diagnostics);
 			if (latest !== undefined && latest !== progress && !timedOut) {
 				progress = latest;
 				cancelDeadline();
@@ -234,9 +246,15 @@ async function runAttempt(
 		}
 		armDeadline();
 	});
+	const [resolved, reused, downloaded, added] =
+		latestProgress(diagnostics)?.split(",").map(Number) ?? [];
 	options.log(
 		JSON.stringify({
 			attempt,
+			resolved,
+			reused,
+			downloaded,
+			added,
 			args: childArgs,
 			outcome: result.outcome,
 			durationMs: options.now() - startedAt,
@@ -249,10 +267,35 @@ export async function runPnpmInstall(
 	args: readonly string[],
 	runOptions: InstallRunOptions = {},
 ): Promise<number> {
-	const env = withFleetPnpmStore(
+	const storeEnv = withFleetPnpmStore(
 		runOptions.env ?? process.env,
 		runOptions.storeWritable,
 	);
+	const pluginOnly = storeEnv.HOBO_CI_PLUGIN_DEPENDENCIES_ONLY === "true";
+	const workers = Math.max(
+		2,
+		Math.min(8, 2 * (runOptions.parallelism ?? availableParallelism())),
+	);
+	const bounded =
+		pluginOnly ||
+		storeEnv.HOBO_CI_SCOPE_INSTALL === "true" ||
+		Boolean(storeEnv.HOBO_CI_PRICING_FILTERS);
+	const env = bounded
+		? { ...storeEnv, PNPM_MAX_WORKERS: String(workers) }
+		: storeEnv;
+	const installArgs = bounded
+		? [
+				...args,
+				...(pluginOnly
+					? [
+							"--config.ignore-dep-scripts=true",
+							"--config.prefer-symlinked-executables=true",
+						]
+					: []),
+				`--network-concurrency=${workers * 4}`,
+				`--child-concurrency=${workers}`,
+			]
+		: args;
 	const timeoutSeconds = parseInstallTimeoutSeconds(
 		env.HOBO_PNPM_INSTALL_TIMEOUT_S,
 	);
@@ -271,7 +314,10 @@ export async function runPnpmInstall(
 
 	let finalStatus = 1;
 	for (const attempt of [1, 2]) {
-		const attemptArgs = attempt === 1 ? args : [...args, "--prefer-offline"];
+		const attemptArgs =
+			attempt === 1 || installArgs.includes("--prefer-offline")
+				? installArgs
+				: [...installArgs, "--prefer-offline"];
 		const result = await runAttempt(
 			attemptArgs,
 			timeoutSeconds * 1_000,
@@ -291,13 +337,96 @@ export async function runPnpmInstall(
 	return finalStatus;
 }
 
+export async function installWithPluginTools(
+	planned: readonly string[],
+	install: () => Promise<number>,
+	prepare: () => Promise<void> = async () => {
+		const { prepareNbgvToolchain } = await import(
+			"../release/ensure-nbgv-toolchain.mts"
+		);
+		await prepareNbgvToolchain();
+	},
+	cold = turboCacheEmpty(),
+): Promise<number> {
+	if (!cold || !planned.includes("pr-gate-validation")) return install();
+	const [packages, tools] = await Promise.allSettled([install(), prepare()]);
+	if (packages.status === "rejected") throw packages.reason;
+	if (packages.value !== 0) return packages.value;
+	if (tools.status === "rejected") throw tools.reason;
+	return 0;
+}
+
 const invokedPath = process.argv[1];
 if (
 	invokedPath &&
 	import.meta.url === pathToFileURL(resolve(invokedPath)).href
 ) {
 	try {
-		process.exitCode = await runPnpmInstall(process.argv.slice(2));
+		const args = process.argv.slice(2);
+		let lanes: readonly string[] = [];
+		if (process.env.HOBO_CI_PROVIDER) {
+			const dirs = providerInstallDirs(process.env.HOBO_CI_PROVIDER);
+			console.log(
+				"Provider install selected",
+				dirs.length,
+				"workspace projects",
+			);
+			for (const dir of dirs) args.push("--filter", dir);
+		} else if (process.env.HOBO_CI_PLUGIN_DEPENDENCIES_ONLY === "true") {
+			if (process.env.HOBO_CI_SCOPE_INSTALL === "true")
+				lanes = ["pr-gate-validation"];
+			const packages = selectBuild(
+				readWorkspace(),
+				PLUGIN_BUILD_PACKAGES,
+				true,
+			);
+			args.push("--filter", ".");
+			for (const pkg of packages) args.push("--filter", `./${pkg.dir}`);
+		} else if (
+			process.env.HOBO_CI_SCOPE_INSTALL === "true" ||
+			process.env.HOBO_CI_PRICING_FILTERS
+		) {
+			try {
+				let dirs: string[] | undefined;
+				if (process.env.HOBO_CI_PRICING_FILTERS) {
+					const { pricingInstallDirs } = await import("./pricing-check.mts");
+					dirs = pricingInstallDirs(process.env.HOBO_CI_PRICING_FILTERS);
+				} else {
+					const { event, base } = verificationContext();
+					const selected = planVerification(event, base);
+					const planned =
+						validationPart(selected.planned, process.env) ?? selected.planned;
+					lanes = planned;
+					dirs = verificationInstallDirs({ planned }, base, event);
+					const lane = planned[0];
+					if (
+						!dirs &&
+						event === "pull_request" &&
+						planned.length === 1 &&
+						lane?.startsWith("pricing-gate:") &&
+						process.env.HOBO_TURBO_USE_AFFECTED !== "1"
+					) {
+						const { isolatedPricingInstallDirs } = await import(
+							"./pricing-check.mts"
+						);
+						dirs = isolatedPricingInstallDirs(lane, changedFiles(base));
+					}
+				}
+				if (dirs) {
+					console.log(
+						`Installing dependencies for ${dirs.length} workspace projects`,
+					);
+					for (const dir of dirs) args.push("--filter", dir);
+				} else {
+					console.log("The selected checks need a full workspace install");
+				}
+			} catch (error) {
+				console.warn(`Full workspace install: ${String(error)}`);
+			}
+		}
+		process.exitCode = await installWithPluginTools(lanes, () =>
+			runPnpmInstall(args),
+		);
 	} catch (error) {
 		console.error(
 			errorText(error instanceof Error ? error : new Error(String(error))),

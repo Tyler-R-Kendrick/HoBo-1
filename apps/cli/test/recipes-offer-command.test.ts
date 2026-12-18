@@ -7,7 +7,10 @@ import {
 	STANDARD_CAPABILITY_PROFILES,
 } from "@hobo/manifest-profiles";
 import { afterEach, describe, expect, it } from "vitest";
-import { createOfferCommand } from "../src/offer-command.js";
+import {
+	createOfferCommand,
+	formatGuestOfferReview,
+} from "../src/offer-command.js";
 import {
 	deploymentRequestFromBindle,
 	listRecipeSummaries,
@@ -17,6 +20,11 @@ import {
 	summarizeRecipe,
 } from "../src/recipe-plane.js";
 import { createRecipesCommand } from "../src/recipes-command.js";
+
+// `hobo recipes` and `hobo offer` are the pre-provision half of the anonymous
+// path: what HoBo can deploy before any provider login, and the proposal the
+// human is asked to consent to. Neither may touch a provider, and the offer
+// may never carry credential material.
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -94,7 +102,7 @@ describe("recipe summaries", () => {
 	it("reports a sponsored recipe as sponsored", () => {
 		const summaries = listRecipeSummaries();
 		const sponsored = summaries.filter((summary) => summary.sponsored);
-
+		// Vercel Claim Deployments are sponsor-backed, not provider-anonymous.
 		expect(
 			sponsored.some((summary) => summary.providerIds.includes("vercel")),
 		).toBe(true);
@@ -196,7 +204,7 @@ describe("bindle to deployment request", () => {
 		);
 		expect(byRef.get("db")).toEqual(["data.postgres/v1"]);
 		expect(byRef.get("edge")).toEqual(["api.http/v1"]);
-
+		// The dependency survives into the request so the compiler can bind it.
 		expect(request.dependencies).toEqual([
 			{ fromCapabilityRef: "edge", toCapabilityRef: "db" },
 		]);
@@ -245,6 +253,28 @@ describe("published trust evidence", () => {
 		);
 		await expect(loadTrustEvidence(dir)).rejects.toThrow(/evidence-invalid/u);
 	});
+});
+
+it("explains claim deadlines and release terms without assuming billed expiry", () => {
+	const deadline = 1_800_000_000_000;
+	expect(formatGuestOfferReview([])).toEqual([]);
+	const lease = {
+		leaseId: "guest",
+		yardId: "edge",
+		bootstrapClass: "guest",
+		cleanupPolicy: "retain-until-provider-expiry",
+		renewable: false,
+		claimByMs: deadline,
+	};
+	expect(formatGuestOfferReview([lease])).toEqual([
+		expect.stringMatching(
+			/edge claim deadline .*Z .* local time.*provider may retain/u,
+		),
+		expect.stringContaining("Confirm renewed terms"),
+	]);
+	expect(
+		formatGuestOfferReview([{ ...lease, cleanupPolicy: "delete" }])[0],
+	).toContain("deletes unclaimed resources");
 });
 
 describe("hobo offer", () => {
@@ -323,7 +353,7 @@ it("lists a project recipe installed with a native Yard and refuses a serialized
 	const authored = path.join(dir, ".hobo");
 	await mkdir(authored, { recursive: true });
 	const example = new URL(
-		"../../../packages/manifest/recipes/examples/edge-cache.mjs",
+		"../../../packages/internal/manifest/recipes/examples/edge-cache.mjs",
 		import.meta.url,
 	);
 	await writeFile(

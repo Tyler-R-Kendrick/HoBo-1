@@ -1,4 +1,4 @@
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import type { SavedSettings } from "@hobo/ui-connect";
 import { describe, expect, it } from "vitest";
@@ -72,17 +72,19 @@ function memoryLocator() {
 }
 
 /** GitHub: the pact's App endpoints, plus the owner's account lookup. */
-function github(ownerId = OWNER_ID) {
+function github(ownerId = OWNER_ID, lookup = true) {
 	const fake = fakeGithub(ownerId);
 	const send: typeof fetch = async (input, init) =>
 		new URL(String(input)).pathname === "/users/octo"
-			? Response.json({ id: OWNER_ID, type: "User", login: "octo" })
+			? lookup
+				? Response.json({ id: OWNER_ID, type: "User", login: "octo" })
+				: new Response("{}", { status: 404 })
 			: fake.fetch(input, init);
 	return { ...fake, fetch: send };
 }
 
 async function remoteCi(
-	options: { ownerId?: number; settings?: boolean } = {},
+	options: { ownerId?: number; settings?: boolean; pinnedOwner?: boolean } = {},
 ) {
 	const { store, names } = memoryStore();
 	if (options.settings !== false)
@@ -95,11 +97,19 @@ async function remoteCi(
 		);
 	const locator = memoryLocator();
 	const owner = heldOwnerChannel();
-	const api = github(options.ownerId);
+	const api = github(options.ownerId, options.pinnedOwner !== true);
 	const run = async () => {
 		const progress: string[] = [];
 		const outcome = await prepareGithubConnection(handOff(progress), {
-			env: { CLAUDE_CODE_REMOTE: "true" },
+			env: {
+				CLAUDE_CODE_REMOTE: "true",
+				...(options.pinnedOwner
+					? {
+							HOBO_CI_GITHUB_OWNER_ID: String(OWNER_ID),
+							HOBO_CI_GITHUB_OWNER_TYPE: "User",
+						}
+					: undefined),
+			},
 			vault: handedOverInfisicalToken(),
 			locator,
 			openStore: async () => ({ ok: true, store }),
@@ -204,6 +214,16 @@ describe("SPEC remote GitHub App: created from the owner's own browser", () => {
 		expect(result).toMatchObject({ kind: "ready" });
 	});
 
+	it("a pinned GitHub owner creates the App without looking the login up", async () => {
+		const ci = await remoteCi({ pinnedOwner: true });
+		const turn = await ci.run();
+		expect(turn.lines.join("\n")).not.toContain("HOBO_CI_GITHUB_OWNER_UNKNOWN");
+		expect(readOwnerTurn(false, turn.lines)).toMatchObject({
+			kind: "act",
+			action: { kind: "sign-in", capture: GITHUB_APP_CODE_CAPTURE },
+		});
+	});
+
 	it("a spent code (redeemed already) is refused with something the owner can do", async () => {
 		const ci = await remoteCi();
 		await ci.run();
@@ -241,6 +261,18 @@ describe("SPEC remote GitHub App: created from the owner's own browser", () => {
 		await ci.locator.write({
 			...ci.locator.now(),
 			HOBO_CI_GITHUB_APP_STATE_AT: String(Date.now() - 2 * 60 * 60_000),
+		});
+		await ci.run();
+		expect(ci.locator.now().HOBO_CI_GITHUB_APP_STATE).not.toBe(first);
+	});
+
+	it("a link stamped in the future is replaced, never kept fresh", async () => {
+		const ci = await remoteCi();
+		await ci.run();
+		const first = ci.locator.now().HOBO_CI_GITHUB_APP_STATE;
+		await ci.locator.write({
+			...ci.locator.now(),
+			HOBO_CI_GITHUB_APP_STATE_AT: String(Date.now() + 24 * 60 * 60_000),
 		});
 		await ci.run();
 		expect(ci.locator.now().HOBO_CI_GITHUB_APP_STATE).not.toBe(first);

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { isJsonNumber } from "./json.js";
 import type { CueVetResult, CueViolation, DataModelPackage } from "./types.js";
 
-const CUE_VERSION = "v0.14.0";
+const CUE_VERSION = "v0.18.0";
 
 function cuePlatform(os = platform()): string {
 	if (os === "linux") return "linux";
@@ -51,13 +51,22 @@ async function runCommand(
 		execFile(
 			command,
 			[...args],
-			{ cwd, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+			{
+				cwd,
+				env: { ...process.env, GOMAXPROCS: process.env.GOMAXPROCS ?? "1" },
+				encoding: "utf8",
+				maxBuffer: 10 * 1024 * 1024,
+			},
 			(error, stdout, stderr) => {
 				if (error && (error as NodeJS.ErrnoException).code === "ENOENT") {
 					reject(new Error(`command not found: ${command}`));
 					return;
 				}
-				const code = isJsonNumber(error?.code) ? error.code : error ? 1 : 0;
+				if (error && !isJsonNumber(error.code)) {
+					reject(error);
+					return;
+				}
+				const code = isJsonNumber(error?.code) ? error.code : 0;
 				resolvePromise({
 					stdout: String(stdout),
 					stderr: String(stderr),
@@ -73,7 +82,7 @@ async function pathCueMatches(cuePath: string): Promise<boolean> {
 		const result = await runCommand(cuePath, ["version"]);
 		return (
 			result.code === 0 &&
-			(result.stdout.includes(CUE_VERSION) || result.stdout.includes("0.14.0"))
+			(result.stdout.includes(CUE_VERSION) || result.stdout.includes("0.18.0"))
 		);
 	} catch {
 		return false;
@@ -95,12 +104,12 @@ async function downloadCue(repoRoot: string): Promise<string> {
 		response = await fetch(url);
 	} catch (error) {
 		throw new Error(
-			`CUE ${CUE_VERSION} is not cached at ${target} and download failed (offline?). Install cue ${CUE_VERSION} on PATH or pre-cache under .tools/cue/${CUE_VERSION}/. ${String(error)}`,
+			`CUE ${CUE_VERSION} is not cached at ${target} and download failed (offline?). Run mise install to put cue ${CUE_VERSION} on PATH. ${String(error)}`,
 		);
 	}
 	if (!response.ok || !response.body) {
 		throw new Error(
-			`CUE ${CUE_VERSION} download failed (${response.status}). Cache manually at ${target} or install cue ${CUE_VERSION} on PATH.`,
+			`CUE ${CUE_VERSION} download failed (${response.status}). Run mise install to put cue ${CUE_VERSION} on PATH.`,
 		);
 	}
 
@@ -169,6 +178,12 @@ async function unifiedSchemas(
 	return unified;
 }
 
+const UNVETTED_INPUT = [/reference "#\w+" not found/u, /^invalid JSON:/mu];
+
+function isUnvettedInput(output: string): boolean {
+	return UNVETTED_INPUT.some((pattern) => pattern.test(output));
+}
+
 async function vetFixture(
 	cueBinary: string,
 	schemaPath: string,
@@ -185,16 +200,24 @@ async function vetFixture(
 		pkg.dataModelsDir,
 	);
 	const passed = result.code === 0;
+	const output = result.stderr || result.stdout;
 	if (expectValid && passed) return [];
-	if (!expectValid && !passed) return [];
+	if (!expectValid && result.code === 1 && !isUnvettedInput(output)) return [];
+	if (!passed && result.code !== 1) {
+		throw new Error(
+			`cue vet exited ${result.code} for ${fixturePath}: ${output}`,
+		);
+	}
 
 	return [
 		{
 			package: pkg.name,
 			constraint: schemaPath,
 			message: expectValid
-				? `expected valid fixture ${fixturePath} but cue vet failed: ${result.stderr || result.stdout}`
-				: `expected invalid fixture ${fixturePath} but cue vet passed`,
+				? `expected valid fixture ${fixturePath} but cue vet failed: ${output}`
+				: passed
+					? `expected invalid fixture ${fixturePath} but cue vet passed`
+					: `expected invalid fixture ${fixturePath} to violate ${definition} but cue vet could not check it: ${output}`,
 		},
 	];
 }
@@ -203,7 +226,12 @@ export async function vetCueConstraints(
 	pkg: DataModelPackage,
 	repoRoot: string,
 ): Promise<CueVetResult> {
-	const cueBinary = await ensureCueBinary(repoRoot);
+	return vetPackageFixtures(pkg, await ensureCueBinary(repoRoot));
+}
+export async function vetPackageFixtures(
+	pkg: DataModelPackage,
+	cueBinary: string,
+): Promise<CueVetResult> {
 	const violations: CueViolation[] = [];
 	const unified = await unifiedSchemas(pkg.cueSchemas);
 
@@ -223,6 +251,25 @@ export async function vetCueConstraints(
 				const fixtures = (await readdir(directory))
 					.filter((name) => name.endsWith(".json"))
 					.sort();
+				const paths = fixtures.map((name) => join(directory, name));
+				if (expectValid && paths.length > 1 && paths.join(" ").length < 16000) {
+					const batch = await runCommand(
+						cueBinary,
+						[
+							"vet",
+							"-d",
+							cueDefinitionName(schemaPath),
+							...schemaArgs,
+							...paths,
+						],
+						pkg.dataModelsDir,
+					);
+					if (batch.code === 0) continue;
+					if (batch.code !== 1)
+						throw new Error(
+							`cue vet exited ${batch.code}: ${batch.stderr || batch.stdout}`,
+						);
+				}
 				for (const fixture of fixtures) {
 					violations.push(
 						...(await vetFixture(

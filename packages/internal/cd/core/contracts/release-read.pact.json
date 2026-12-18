@@ -1,0 +1,141 @@
+{
+	"consumer": {
+		"name": "@hobo/cli"
+	},
+	"provider": {
+		"name": "@hobo/ui-control-api"
+	},
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	},
+	"interactions": [
+		{
+			"description": "GET scoped release page",
+			"providerState": "an authorized reader of a deployed release",
+			"request": {
+				"method": "GET",
+				"path": "/v1/cd/releases"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"ok": true,
+					"value": {
+						"v": 1,
+						"items": [
+							{
+								"app": "shop",
+								"releaseId": "sha256:6d820a3a0fc4a9594d347a627465c867e8eb4cc2a5c5b7529852fc1d5dc45357",
+								"version": "3.1.0"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"description": "GET immutable release and evidence",
+			"providerState": "an authorized reader of a deployed release",
+			"request": {
+				"method": "GET",
+				"path": "/v1/cd/releases/sha256:6d820a3a0fc4a9594d347a627465c867e8eb4cc2a5c5b7529852fc1d5dc45357"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"ok": true,
+					"value": {
+						"v": 1,
+						"app": "shop",
+						"releaseId": "sha256:6d820a3a0fc4a9594d347a627465c867e8eb4cc2a5c5b7529852fc1d5dc45357",
+						"version": "3.1.0",
+						"identity": {
+							"members": [
+								{
+									"key": "web",
+									"type": "static"
+								}
+							]
+						},
+						"assurance": "identical-bytes"
+					}
+				}
+			}
+		},
+		{
+			"description": "GET reviewed plan and destination",
+			"providerState": "an authorized reader of a deployed release",
+			"request": {
+				"method": "GET",
+				"path": "/v1/cd/plans/sha256:ca0aab4580b5b4783988099e49c8ad4cac01c70966056ae77bb500da4d7909d4"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"ok": true,
+					"value": {
+						"v": 1,
+						"app": "shop",
+						"releaseId": "sha256:6d820a3a0fc4a9594d347a627465c867e8eb4cc2a5c5b7529852fc1d5dc45357",
+						"version": "3.1.0",
+						"planId": "sha256:ca0aab4580b5b4783988099e49c8ad4cac01c70966056ae77bb500da4d7909d4",
+						"generation": 0,
+						"desired": [
+							{
+								"stepId": "publish",
+								"unit": "assignments",
+								"percent": 100
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"description": "GET accepted operation",
+			"providerState": "an authorized reader of a deployed release",
+			"request": {
+				"method": "GET",
+				"path": "/v1/cd/operations/sha256:5932f7005109b73d9fb77cccbc22b8f2380674fd75436a82afa82b183d87d9e3"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"ok": true,
+					"value": {
+						"v": 1,
+						"app": "shop",
+						"releaseId": "sha256:6d820a3a0fc4a9594d347a627465c867e8eb4cc2a5c5b7529852fc1d5dc45357",
+						"version": "3.1.0",
+						"planId": "sha256:ca0aab4580b5b4783988099e49c8ad4cac01c70966056ae77bb500da4d7909d4",
+						"operationId": "sha256:5932f7005109b73d9fb77cccbc22b8f2380674fd75436a82afa82b183d87d9e3",
+						"state": "accepted",
+						"stateVersion": 2,
+						"observed": {
+							"currentVersion": "3.1.0",
+							"previousVersion": "3.0.0"
+						}
+					}
+				}
+			}
+		}
+	]
+}

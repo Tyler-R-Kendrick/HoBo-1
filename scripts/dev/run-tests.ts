@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { sanitizeNodeOptions } from "../lib/env.ts";
+import { isManualVerificationTest } from "../lib/manual-verification-tests.mts";
 import { nodeTestArguments } from "../lib/node-test-arguments.ts";
 import {
 	gitLsFiles,
@@ -17,6 +18,7 @@ import {
 
 const args = new Set(process.argv.slice(2));
 const quiet = args.has("--quiet");
+
 const categoryArg = process.argv.find((arg) => arg.startsWith("--category="));
 const category = categoryArg?.slice("--category=".length) ?? "unit";
 const finalValidation = process.argv.includes("--final");
@@ -41,19 +43,20 @@ const categories = {
 	scripts: ["scripts/test/*.test.ts"],
 	types: ["**/*.test-d.ts"],
 	"contract-consumer": [
-		"packages/runtime/*/contracts/consumer/*test.ts",
+		"packages/internal/runtime/*/contracts/consumer/*test.ts",
 		"packages/**/*.contract.test.ts",
 		"test/*contract*.test.ts",
 	],
 	"contract-provider": ["test/*provider*.test.ts"],
 	chaos: [
 		"packages/**/test/*chaos*.test.ts",
+		"tools/provider-conformance/test/*chaos*.test.ts",
 		"examples/cd-*/test/*chaos*.test.ts",
 	],
 	load: [
 		"examples/cd-*/test/*-load.test.ts",
-		"packages/cd/core/test/**/*-load.test.ts",
-		"packages/cd/resolver-components/test/**/*-load.test.ts",
+		"packages/internal/cd/core/test/**/*-load.test.ts",
+		"packages/internal/cd/resolver-components/test/**/*-load.test.ts",
 	],
 	dom: ["tests/dom/**/*test.ts", "test/dom/**/*test.ts"],
 	component: ["tests/component/**/*test.ts", "test/component/**/*test.ts"],
@@ -80,8 +83,16 @@ if (!patterns) {
 
 const nodeTestFiles = new Set<string>();
 const only = readFilesFrom(process.argv.slice(2));
+const manualOnly = process.argv.includes("--manual");
+const promotion =
+	process.argv.includes("--promotion") ||
+	(process.env.GITHUB_ACTIONS === "true" && !args.has("--include-manual"));
 const listedFiles = gitLsFiles(patterns).filter(
-	(file) => only === undefined || only.has(file),
+	(file) =>
+		(only === undefined || only.has(file)) &&
+		(manualOnly
+			? isManualVerificationTest(file)
+			: !promotion || !isManualVerificationTest(file)),
 );
 const selectedFiles = listedFiles.filter((file) => {
 	if (file.endsWith(".feature")) return false;

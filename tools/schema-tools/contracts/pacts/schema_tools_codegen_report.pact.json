@@ -55,7 +55,7 @@
           "status": "DRIFT",
           "drift": [
             {
-              "path": "packages/core/kernel/src/_generated/example_pb.ts",
+              "path": "packages/internal/core/kernel/src/_generated/example_pb.ts",
               "kind": "changed"
             }
           ]

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { HttpsOrigin } from "@hobo/ci";
 import { z } from "zod";
 
@@ -13,6 +14,7 @@ import {
 	type RelayOwnerSessions,
 } from "./relay-owner-session.js";
 
+// public-contract: the MCP tool that signs this HoBo server in to the owner's already configured CI relay.
 export const RELAY_LOGIN_TOOL = "relay_login";
 
 type ToolResult = CallToolResult;
@@ -87,9 +89,7 @@ export function createRelayLoginTool(options: {
 	readonly sleep?: (ms: number) => Promise<void>;
 	readonly waitMs?: number;
 }): RelayLoginTool {
-	const sleep =
-		options.sleep ??
-		((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = options.sleep ?? ((ms: number) => delay(ms));
 	const waitMs = options.waitMs ?? 120_000;
 
 	const settled = async (grant: Promise<unknown>) => {

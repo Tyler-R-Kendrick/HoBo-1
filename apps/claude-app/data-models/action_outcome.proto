@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package hobo.claude_app;
+
+message ActionOutcome {
+  string action_id = 1;
+  string tool = 2;
+  optional string server = 3;
+  string state = 4;
+  optional string code = 5;
+  string text = 6;
+}
+
+message CallFailure {
+  string code = 1;
+  optional string message = 2;
+  optional bool retryable = 3;
+}

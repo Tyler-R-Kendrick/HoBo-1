@@ -5,6 +5,7 @@ import {
 } from "@hobo/secrets-infisical";
 import { describe, expect, it } from "vitest";
 import { RelayRuntimeConfigSchema as RelayRuntimeConfigProto } from "../src/_generated/relay_runtime_config_pb.js";
+import { relayConfigurationGaps } from "../src/index.js";
 import {
 	deriveRelayKey,
 	RELAY_DERIVED_KEYS,
@@ -23,6 +24,7 @@ import {
 	RELAY_RUNTIME_CONFIG_KEYS,
 	RELAY_RUNTIME_CONFIG_SETTINGS,
 } from "../src/relay-runtime-config-schema.js";
+import { ORIGIN, relayEntries } from "./stateless-harness.js";
 
 const pem = generateKeyPairSync("rsa", { modulusLength: 2048 })
 	.privateKey.export({ type: "pkcs8", format: "pem" })
@@ -147,14 +149,25 @@ describe("parseRelayRuntimeConfig", () => {
 		expect(error.message).not.toContain("valkey-password");
 	});
 
-	it("rejects unknown fleet verdict settings instead of ignoring them", () => {
+	it("ignores the three retired fleet verdict settings at startup", () => {
+		expect(
+			parseRelayRuntimeConfig({
+				...entries,
+				HOBO_CI_FLEET_REPORTERS_JSON: "legacy content",
+				HOBO_CI_FLEET_VERDICT_SERVING: "on",
+				HOBO_CI_FLEET_VERDICT_DAILY_BLOCK_MINUTES: "120",
+			}),
+		).toEqual(parseRelayRuntimeConfig(entries));
+	});
+
+	it("rejects unknown fleet verdict settings", () => {
 		const error = errorOf(() =>
 			parseRelayRuntimeConfig({
 				...entries,
-				HOBO_CI_FLEET_VERDICT_SERVING: "on",
+				HOBO_CI_FLEET_VERDICT_UNKNOWN: "on",
 			}),
 		);
-		expect(error.keys).toEqual(["HOBO_CI_FLEET_VERDICT_SERVING"]);
+		expect(error.keys).toEqual(["HOBO_CI_FLEET_VERDICT_UNKNOWN"]);
 	});
 
 	it("treats an empty entry as unset", () => {
@@ -312,12 +325,12 @@ describe("sources", () => {
 		);
 		expect(error.keys).toEqual(["deploy/secret-store.binding.json"]);
 		expect(error.message).not.toContain("00000000");
-		expect(
+		expect(() =>
 			relayConfigSourceFromEnv(
 				{ ...coordinates, HOBO_CI_CONFIG_SERVICE: undefined },
 				{ bundled: () => undefined },
-			).kind,
-		).toBe("env");
+			),
+		).toThrow(/binding/u);
 	});
 });
 
@@ -500,22 +513,72 @@ describe("secretless first: the store coordinates HoBo bundles into the build", 
 		]);
 	});
 
-	it("leaves previews and an explicit HOBO_CI_CONFIG_SERVICE as they were", () => {
+	it("keeps previews isolated and refuses an environment override in production", () => {
 		const bundled = () => parseBundledStoreCoordinates(JSON.stringify(binding));
 		expect(
 			relayConfigSourceFromEnv({ VERCEL_ENV: "preview" }, { bundled }).kind,
 		).toBe("env");
-		expect(
+		expect(() =>
 			relayConfigSourceFromEnv(
 				{ VERCEL_ENV: "production", HOBO_CI_CONFIG_SERVICE: "env" },
 				{ bundled },
-			).kind,
-		).toBe("env");
+			),
+		).toThrow(/HOBO_CI_CONFIG_SERVICE/u);
+	});
+});
+
+describe("production configuration preflight", () => {
+	it("derives runtime keys and checks the same documents and owner access as startup", () => {
+		const config = Object.fromEntries(
+			Object.entries(
+				relayEntries(Date.now(), randomBytes(32).toString("base64url")),
+			).filter(([name]) => !RELAY_DERIVED_KEYS.some((key) => key === name)),
+		);
+		expect(relayConfigurationGaps(config, ORIGIN)).toEqual({
+			missing: [],
+			invalid: [],
+		});
 		expect(
-			relayConfigSourceFromEnv(
-				{ VERCEL_ENV: "production" },
-				{ bundled: () => undefined },
-			).kind,
-		).toBe("env");
+			relayConfigurationGaps(
+				{
+					...config,
+					HOBO_CI_WEBHOOK_SECRET: "",
+					HOBO_CI_GITHUB_APP_CLIENT_SECRET: "short",
+				},
+				ORIGIN,
+			),
+		).toEqual({
+			missing: ["HOBO_CI_WEBHOOK_SECRET"],
+			invalid: ["HOBO_CI_GITHUB_APP_CLIENT_SECRET"],
+		});
+		expect(
+			relayConfigurationGaps(
+				{
+					...config,
+					HOBO_CI_CONFIG_JSON: "broken-json",
+					HOBO_CI_PUBLIC_URL: "https://different.example.test",
+				},
+				ORIGIN,
+			),
+		).toEqual({
+			missing: [],
+			invalid: ["HOBO_CI_CONFIG_JSON", "HOBO_CI_PUBLIC_URL"],
+		});
+		expect(
+			relayConfigurationGaps(
+				{
+					...config,
+					HOBO_CI_ONBOARDING_CONTROL_TOKEN: "",
+					HOBO_CI_CONTROL_TOKENS_JSON: '{"tokens":[]}',
+				},
+				ORIGIN,
+			),
+		).toEqual({ missing: [], invalid: ["HOBO_CI_CONTROL_TOKENS_JSON"] });
+		expect(
+			relayConfigurationGaps(
+				{ ...config, untrustedField: "sensitive" },
+				ORIGIN,
+			),
+		).toEqual({ missing: [], invalid: ["(document)"] });
 	});
 });

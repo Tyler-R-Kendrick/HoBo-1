@@ -4,7 +4,7 @@
     {
       "kind": "product-cli",
       "id": "bin:hobo",
-      "command": "node packages/core/commands/dist/bin/hobo.js",
+      "command": "node packages/internal/core/commands/dist/bin/hobo.js",
       "confidence": "high"
     },
     {

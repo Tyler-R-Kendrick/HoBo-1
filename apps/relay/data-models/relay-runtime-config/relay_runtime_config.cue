@@ -1,6 +1,5 @@
 package vercel
 
-
 #canonicalKey: string & =~"^[A-Za-z0-9_-]{43}$"
 
 #RelayRuntimeConfig: {
@@ -26,9 +25,9 @@ package vercel
 	HOBO_CI_GITHUB_APP_CLIENT_ID:      string & =~"^[A-Za-z0-9._-]{1,100}$"
 	HOBO_CI_GITHUB_APP_CLIENT_SECRET:  string & =~"^[!-~]{20,256}$"
 	HOBO_CI_SANDBOX_PROXY_TOKEN_KEY?:  #canonicalKey
-	VALKEY_URL?:                string & =~"^rediss?://[^\\s]+$"
-	TURSO_DATABASE_URL?:        string & =~"^(libsql|https)://[^\\s@]+$"
-	TURSO_AUTH_TOKEN?:          string & =~"^[!-~]{1,4096}$"
-	BLOB_STORE_ID?:             string & =~"^(store_)?[A-Za-z0-9]{1,64}$"
-	HOBO_CI_CACHE_OFFERS_JSON?: string & =~"(?s)^.{2,}$"
+	VALKEY_URL?:                       string & =~"^rediss?://[^\\s]+$"
+	TURSO_DATABASE_URL?:               string & =~"^(libsql|https)://[^\\s@]+$"
+	TURSO_AUTH_TOKEN?:                 string & =~"^[!-~]{1,4096}$"
+	BLOB_STORE_ID?:                    string & =~"^(store_)?[A-Za-z0-9]{1,64}$"
+	HOBO_CI_CACHE_OFFERS_JSON?:        string & =~"(?s)^.{2,}$"
 }

@@ -1,0 +1,7 @@
+{
+	"title": "Release health",
+	"widgets": [
+		{ "id": "health", "kind": "status", "title": "Service health", "source": "monitoring-health", "span": 2 },
+		{ "id": "incidents", "kind": "table", "title": "Open incidents", "source": "monitoring-incidents" }
+	]
+}

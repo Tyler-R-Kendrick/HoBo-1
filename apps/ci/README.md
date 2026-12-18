@@ -41,10 +41,24 @@ credentials are in the owner's secret store.
    Without a person at a browser (CI, no TTY), `up` refuses with the reason;
    later runs find the connection and skip the page.
 
+**Reusing a saved sign-in.** Run the CLI and MCP server as the same operating
+system user with the same state directory and project path. CI and CD keep
+separate sessions. The first time the project opens its write guard, HoBo
+checks the existing encrypted sign-in, seals it for the initial store
+selection and retires the old key. Changing the selection invalidates that
+sign-in. An unsafe cache, a missing saved session or an unresolved write
+cannot authorize recovery. Keep the original checkout and state directory
+in place across restarts. Copying a cache between projects does not transfer
+access. A Linux sandbox may place an empty, read-only temporary filesystem
+at `/tmp/.git`. The session check recognizes that mount while still refusing
+state directories inside Git repositories. Do not delete or modify a mount
+to recover a sign-in.
+
 **Connection credentials.** Setup filters known secret environment names and
 secret-shaped values, but that heuristic cannot identify every possible secret.
 The browser opener receives only an allowlist of desktop and process-location
 variables; loader hooks and arbitrary application variables are excluded.
+Filtered environments are built from entries and keep keys such as `__proto__` as data.
 Other CI paths still read credentials from the environment. The store is found through
 a locator in the owner's HoBo settings
 (`~/.config/hobo/projects/<project>/secret-store.json`, never the repository:
@@ -185,6 +199,8 @@ construction. Proxy selection uses the first nonempty `HTTPS_PROXY`,
 `https_proxy`, `ALL_PROXY`, or `all_proxy`;
 the bypass list uses `NO_PROXY` then `no_proxy`. The extra CA bundle uses
 `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, then `REQUESTS_CA_BUNDLE`.
+The process keeps the TLS contexts built for at most 16 distinct trust bundles
+and drops the least recently used one beyond that.
 Oversized responses and cancellation after dispatch fail with an uncertain
 outcome. `PrivateOwnerRequestError` indicates the request could not be prepared;
 cancellation before dispatch raises `AbortError`. `PrivateOwnerDispatchError`

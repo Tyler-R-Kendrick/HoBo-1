@@ -32,4 +32,4 @@ the namespace. The policy defaults to manual synchronization with pruning disabl
 The returned ticket identifies the reconciler, target and CD promotion. Publisher
 mode also identifies the publisher. CD records convergence when the GitOps engine
 reports the target state. For enrollment and topology, see the
-[agent runbook](../runbooks/cd/agent.md) and [CD design](../../packages/cd/core/README.md).
+[agent runbook](../runbooks/cd/agent.md) and [CD design](../../packages/internal/cd/core/README.md).

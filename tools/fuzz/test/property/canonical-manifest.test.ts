@@ -1,4 +1,3 @@
-import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,21 +7,18 @@ import {
 } from "../../src/index.js";
 
 describe("equivalent manifests produce equivalent normalized plans", () => {
-	it("shuffled resource insertion order keeps the canonical hash", () => {
-		fc.assert(
-			fc.property(
-				fc.shuffledSubarray(["db", "api", "site"] as const, {
-					minLength: 3,
-					maxLength: 3,
-				}),
-				(order) => {
-					expect(hashManifest(sampleManifestRecord(order))).toBe(
-						hashManifest(sampleManifestRecord(["site", "api", "db"])),
-					);
-				},
-			),
-			{ numRuns: 32 },
-		);
+	it("every resource insertion order keeps the canonical hash", () => {
+		const ids = ["db", "api", "site"];
+		const expected = hashManifest(sampleManifestRecord(ids));
+		for (const first of ids) {
+			for (const second of ids) {
+				if (first === second) continue;
+				const rest = ids.filter((id) => id !== first && id !== second);
+				expect(
+					hashManifest(sampleManifestRecord([first, second, ...rest])),
+				).toBe(expected);
+			}
+		}
 	});
 
 	it("unknown top-level keys do not change the canonical hash", () => {

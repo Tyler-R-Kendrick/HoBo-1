@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import {
 	asBoolean,
 	asList,
@@ -12,10 +11,12 @@ import {
 	type JsonValue,
 	parseJson,
 } from "../ci/attestation.mts";
-import { assertTlcExited, runBoundedTlc } from "./bounded-tlc.ts";
+import {
+	assertModelCheckExited,
+	type ModelCheckOptions,
+	runBoundedModelCheck,
+} from "./model-check.mts";
 
-export const PINNED_TLC_SHA256 =
-	"936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 export const SPECS_MANIFEST_PATH = "specs/specs.json";
 
 export interface TlaTextEdit {
@@ -30,6 +31,8 @@ export interface TlaViolationMutationCase {
 	readonly expectPass?: false;
 	readonly edits: readonly TlaTextEdit[];
 	readonly cfgEdits?: readonly TlaTextEdit[];
+	readonly cfgOverride?: string;
+	readonly cfgAppend?: string;
 }
 
 export interface TlaPassMutationCase {
@@ -37,6 +40,8 @@ export interface TlaPassMutationCase {
 	readonly expectPass: true;
 	readonly edits: readonly TlaTextEdit[];
 	readonly cfgEdits?: readonly TlaTextEdit[];
+	readonly cfgOverride?: string;
+	readonly cfgAppend?: string;
 }
 
 export type TlaMutationCase = TlaViolationMutationCase | TlaPassMutationCase;
@@ -52,8 +57,7 @@ export interface TlaSpecEntry {
 }
 
 export interface TlaSpecsManifest {
-	readonly version: 1;
-	readonly tlcSha256: string;
+	readonly version: 2;
 	readonly specs: readonly TlaSpecEntry[];
 }
 
@@ -61,17 +65,6 @@ export interface TlaMaterializedCase {
 	readonly label: string;
 	readonly tla: string;
 	readonly cfg: string;
-}
-
-export function verifyTlcJar(jarPath: string): string {
-	const resolved = resolve(jarPath);
-	const digest = createHash("sha256")
-		.update(readFileSync(resolved))
-		.digest("hex");
-	if (digest !== PINNED_TLC_SHA256) {
-		throw new Error("TLA+ tool digest does not match the pinned release");
-	}
-	return resolved;
 }
 
 function replaceOnce(
@@ -118,9 +111,12 @@ export function materializeMutation(
 	for (const edit of mutation.edits) {
 		tla = applyTextEdit(tla, edit, `${mutation.label} (tla)`);
 	}
-	let cfg = origCfg;
+	let cfg = mutation.cfgOverride ?? origCfg;
 	for (const edit of mutation.cfgEdits ?? []) {
 		cfg = applyTextEdit(cfg, edit, `${mutation.label} (cfg)`);
+	}
+	if (mutation.cfgAppend !== undefined) {
+		cfg = `${cfg}\n${mutation.cfgAppend}\n`;
 	}
 	return {
 		label: mutation.label,
@@ -203,6 +199,36 @@ function parseEdit(value: JsonValue, context: string): TlaTextEdit {
 		: { find, replace, afterMarker };
 }
 
+function optionalNonEmptyText(
+	obj: JsonObject,
+	key: string,
+	context: string,
+): string | undefined {
+	const text = optionalText(obj, key, context);
+	if (text !== undefined && text.length === 0) {
+		throw new Error(`${context}: field "${key}" must be a non-empty string`);
+	}
+	return text;
+}
+
+interface MutablePassMutation {
+	readonly label: string;
+	readonly expectPass: true;
+	readonly edits: readonly TlaTextEdit[];
+	cfgEdits?: readonly TlaTextEdit[];
+	cfgOverride?: string;
+	cfgAppend?: string;
+}
+
+interface MutableViolationMutation {
+	readonly label: string;
+	readonly invariant: string;
+	readonly edits: readonly TlaTextEdit[];
+	cfgEdits?: readonly TlaTextEdit[];
+	cfgOverride?: string;
+	cfgAppend?: string;
+}
+
 function parseMutation(value: JsonValue, context: string): TlaMutationCase {
 	const obj = requireObject(value, context);
 	const label = requireText(obj, "label", context);
@@ -226,22 +252,26 @@ function parseMutation(value: JsonValue, context: string): TlaMutationCase {
 			: requireList(rawCfgEdits, `${context}.cfgEdits`).map((entry, index) =>
 					parseEdit(entry, `${context}.cfgEdits[${index}]`),
 				);
+	const cfgOverride = optionalNonEmptyText(obj, "cfgOverride", context);
+	const cfgAppend = optionalNonEmptyText(obj, "cfgAppend", context);
 	if (expectPass) {
 		if (obj.invariant !== undefined) {
 			throw new Error(
 				`${context}: "expectPass: true" mutation cannot specify "invariant"`,
 			);
 		}
-		if (cfgEdits === undefined) {
-			return { label, expectPass: true, edits };
-		}
-		return { label, expectPass: true, edits, cfgEdits };
+		const draft: MutablePassMutation = { label, expectPass: true, edits };
+		if (cfgEdits !== undefined) draft.cfgEdits = cfgEdits;
+		if (cfgOverride !== undefined) draft.cfgOverride = cfgOverride;
+		if (cfgAppend !== undefined) draft.cfgAppend = cfgAppend;
+		return draft;
 	}
 	const invariant = requireText(obj, "invariant", context);
-	if (cfgEdits === undefined) {
-		return { label, invariant, edits };
-	}
-	return { label, invariant, edits, cfgEdits };
+	const draft: MutableViolationMutation = { label, invariant, edits };
+	if (cfgEdits !== undefined) draft.cfgEdits = cfgEdits;
+	if (cfgOverride !== undefined) draft.cfgOverride = cfgOverride;
+	if (cfgAppend !== undefined) draft.cfgAppend = cfgAppend;
+	return draft;
 }
 
 function parseSpecEntry(value: JsonValue, index: number): TlaSpecEntry {
@@ -274,12 +304,11 @@ function parseSpecEntry(value: JsonValue, index: number): TlaSpecEntry {
 export function parseSpecsManifest(raw: string): TlaSpecsManifest {
 	const root = requireObject(parseJson(raw), "specs manifest");
 	const version = asNumber(root.version);
-	if (version !== 1) {
-		throw new Error("specs manifest version must be 1");
+	if (version !== 2) {
+		throw new Error("specs manifest version must be 2");
 	}
-	const tlcSha256 = requireText(root, "tlcSha256", "specs manifest");
 	const specs = requireList(root.specs, "specs").map(parseSpecEntry);
-	return { version: 1, tlcSha256, specs };
+	return { version: 2, specs };
 }
 
 export function loadSpecsManifest(repoRoot: string): TlaSpecsManifest {
@@ -287,17 +316,16 @@ export function loadSpecsManifest(repoRoot: string): TlaSpecsManifest {
 	return parseSpecsManifest(raw);
 }
 
-function runTlcCase(
-	jar: string,
+function runModelCase(
 	scratch: string,
 	materialized: TlaMaterializedCase,
 	expectedViolation?: string,
+	options: Pick<ModelCheckOptions, "timeoutMs" | "checkers"> = {},
 ): void {
 	const base = join(scratch, materialized.label);
 	writeFileSync(`${base}.tla`, materialized.tla);
 	writeFileSync(`${base}.cfg`, materialized.cfg);
-	const result = runBoundedTlc(
-		jar,
+	const result = runBoundedModelCheck(
 		[
 			"-workers",
 			"1",
@@ -308,8 +336,9 @@ function runTlcCase(
 			`${base}.tla`,
 		],
 		scratch,
+		options,
 	);
-	assertTlcExited(result);
+	assertModelCheckExited(result);
 	const output = `${result.stdout}\n${result.stderr}`;
 	if (expectedViolation === undefined) {
 		if (result.status !== 0 || !output.includes("No error has been found")) {
@@ -325,7 +354,10 @@ function runTlcCase(
 	}
 	if (
 		result.status === 0 ||
-		!output.includes(`Invariant ${expectedViolation} is violated`)
+		(!output.includes(`Invariant ${expectedViolation} is violated`) &&
+			!output.includes(
+				`The invariant of ${expectedViolation} is equal to FALSE`,
+			))
 	) {
 		throw new Error(
 			`${materialized.label} did not violate ${expectedViolation}:\n${output}`,
@@ -338,33 +370,38 @@ function runTlcCase(
 
 export function runSpecEntry(
 	repoRoot: string,
-	jar: string,
 	spec: TlaSpecEntry,
+	options: Pick<ModelCheckOptions, "timeoutMs" | "checkers"> = {},
 ): void {
 	const origTla = readFileSync(join(repoRoot, spec.tla), "utf8");
 	const origCfg = readFileSync(join(repoRoot, spec.cfg), "utf8");
 	const baseLabel = spec.baseLabel ?? spec.module;
 	const scratch = mkdtempSync(join(tmpdir(), `hobo-tla-${spec.id}-`));
 	try {
-		runTlcCase(jar, scratch, {
-			label: baseLabel,
-			tla: origTla.replaceAll(spec.module, baseLabel),
-			cfg: origCfg,
-		});
+		runModelCase(
+			scratch,
+			{
+				label: baseLabel,
+				tla: origTla.replaceAll(spec.module, baseLabel),
+				cfg: origCfg,
+			},
+			undefined,
+			options,
+		);
 		for (const mutation of spec.mutations) {
-			runTlcCase(
-				jar,
+			runModelCase(
 				scratch,
 				materializeMutation(origTla, origCfg, spec.module, mutation),
 				mutation.expectPass === true ? undefined : mutation.invariant,
+				options,
 			);
 		}
 		for (const witness of spec.witnesses) {
-			runTlcCase(
-				jar,
+			runModelCase(
 				scratch,
 				materializeWitness(origTla, origCfg, spec.module, witness),
 				witness,
+				options,
 			);
 		}
 	} finally {

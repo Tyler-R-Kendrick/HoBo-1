@@ -1,3 +1,11 @@
+import {
+	allowed,
+	conjunction,
+	type Decision,
+	denied,
+	undetermined,
+	type Verdict,
+} from "@hobo/core/decision";
 import type {
 	CheckEvidence,
 	CheckResult,
@@ -40,12 +48,24 @@ export function requiredEvidenceOf(
 	);
 }
 
+const RECORD_STATUS_BY_VERDICT = {
+	allow: "passed",
+	deny: "failed",
+	unknown: "not_run",
+} as const satisfies Record<Verdict, RecordStatus>;
+
+function checkDecision(check: CheckResult): Decision {
+	if (check.status === "passed") return allowed();
+	if (check.status === "failed") return denied(`${check.checkId} failed`);
+	return undetermined(`${check.checkId} ${check.status}`);
+}
+
+export function gateDecision(checks: readonly CheckResult[]): Decision {
+	return conjunction(checks.map(checkDecision), denied("no checks ran"));
+}
+
 export function recordStatusOf(checks: readonly CheckResult[]): RecordStatus {
-	if (checks.some((check) => check.status === "failed")) return "failed";
-	if (checks.some((check) => check.status === "not_run")) return "not_run";
-	return checks.every((check) => check.status === "passed")
-		? "passed"
-		: "failed";
+	return RECORD_STATUS_BY_VERDICT[gateDecision(checks).verdict];
 }
 
 export function runnerExitCodeOf(status: RecordStatus): number {

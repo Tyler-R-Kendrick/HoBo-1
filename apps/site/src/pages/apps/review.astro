@@ -1,0 +1,64 @@
+---
+import "../../styles/trail/appearance.css";
+import Base from "../../layouts/Base.astro";
+import {appDirectory} from "../../lib/examples/directory-source";
+import {href} from "../../lib/url";
+
+const {directory}=await appDirectory();
+---
+<Base localFont title="Review a request · HoBo" description="Check the source, revision and destination before running anything.">
+	<article class="container request" data-catalog={JSON.stringify(directory)}>
+		<a href={href("/apps/")}>← All apps</a>
+		<h1>Review this request</h1>
+		<div data-unsupported hidden>
+			<h2>We can’t verify this link</h2>
+			<p>Don’t enter account details. Ask the maintainer for a link pinned to the exact revision in the public directory.</p>
+			<details>
+				<summary>Review an unlisted repository</summary>
+				<ol><li>Confirm that the owner and repository are public. Check the full commit hash on GitHub.</li><li>Read the configuration files without running any scripts. Identify storage, credentials and paid services.</li><li>Ask the maintainer to document the first successful action, backup and cleanup. Wait for a reviewed version in the directory.</li></ol>
+			</details>
+			<a href={href("/apps/buttons/")}>Create a link from the reviewed directory</a>
+		</div>
+		<section hidden data-supported>
+			<h2 data-title>App details</h2>
+			<dl>
+				<dt>Verified publisher</dt><dd data-owner></dd>
+				<dt>Source</dt><dd data-kind></dd>
+				<dt>Repository</dt><dd><a data-source href={href("/apps/")}>Reviewed source</a></dd>
+				<dt>Reviewed revision</dt><dd><code data-revision></code></dd>
+				<dt>Requested action</dt><dd data-mode></dd>
+				<dt>Destination</dt><dd data-target></dd>
+				<dt>Data</dt><dd data-custody></dd>
+			</dl>
+			<p data-explanation></p>
+			<button type="button" class="btn btn-primary" data-confirm>Finish review</button>
+			<a data-trial href={href("/apps/")} class="btn btn-primary" hidden>Open browser trial</a>
+			<a data-details href={href("/apps/")} hidden>Read setup instructions</a>
+		</section>
+		<p role="status">Checking the link against the app directory…</p>
+		<noscript>Enable JavaScript to verify the request.</noscript>
+		<p>Opening a link or finishing this review creates no infrastructure and authorizes no charges.</p>
+		<button type="button" class="btn" hidden data-cancel>Cancel</button>
+		<button type="button" class="btn" hidden data-resume>Review again</button>
+	</article>
+</Base>
+<script>
+	import {connectReview} from "../../lib/examples/review-controls";
+
+	connectReview();
+</script>
+<style>
+	.request{max-width:52rem;padding-block:clamp(1.5rem,5vw,4rem) 5rem}
+	h1,h2{font-family:var(--font-display);font-weight:400;line-height:1.15}
+	h1{font-size:clamp(2.4rem,6vw,4.4rem);margin:1rem 0 1.5rem}
+	h2{font-size:1.9rem;margin:.25rem 0 1rem}
+	details{margin-bottom:1rem}summary{cursor:pointer}
+	section,div{border-block:2px solid var(--ink);padding-block:1rem 1.5rem}
+	dl{display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,2.5fr);gap:.55rem 1.25rem}
+	dt{font-weight:650}
+	dd{margin:0;overflow-wrap:anywhere}
+	code{font-size:.85rem}
+	.request [hidden]{display:none}
+	[role="status"]{color:var(--text-mute)}
+	@media(max-width:600px){dl{grid-template-columns:1fr;gap:.1rem}dd{margin-bottom:.6rem}}
+</style>

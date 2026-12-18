@@ -29,7 +29,8 @@ export type MergeGroupEnv = {
 export const STALE_EXIT_CODE = 3;
 
 const LOOKUP_TIMEOUT_MS = 15_000;
-const QUEUE_REF = /^refs\/heads\/gh-readonly-queue\/(.+)\/pr-\d+-[0-9a-f]{40}$/u;
+const QUEUE_REF =
+	/^refs\/heads\/gh-readonly-queue\/(.+)\/pr-\d+-[0-9a-f]{40}$/u;
 
 function apiBase(env: MergeGroupEnv): string {
 	return (env.GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/u, "");
@@ -119,7 +120,11 @@ async function goneGroup(
 		};
 	}
 	if (response.status !== 200) {
-		return { kind: "unknown", ref, reason: `compare answered HTTP ${response.status}` };
+		return {
+			kind: "unknown",
+			ref,
+			reason: `compare answered HTTP ${response.status}`,
+		};
 	}
 	const status = text(member(parseBody(response.body), "status"));
 	if (status === "identical" || status === "behind") {

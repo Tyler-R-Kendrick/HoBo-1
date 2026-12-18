@@ -53,7 +53,7 @@ import { isJsonObject, isJsonString, parseJsonValue } from "../src/json.js";
 
 const FAKE_OPENSESAME = fileURLToPath(
 	new URL(
-		"../../../packages/providers/secrets/opensesame/test/fixtures/fake-opensesame.mts",
+		"../../../packages/internal/providers/secrets/opensesame/test/fixtures/fake-opensesame.mts",
 		import.meta.url,
 	),
 );
@@ -129,13 +129,12 @@ function readEnv(path: string) {
 	if (!existsSync(path)) return {};
 	const parsed = parseJsonValue(readFileSync(path, "utf8"));
 	const env = isJsonObject(parsed) ? parsed.env : undefined;
-	const out: Record<string, string> = {};
-	if (isJsonObject(env)) {
-		for (const [key, value] of Object.entries(env)) {
-			if (isJsonString(value)) out[key] = value;
-		}
-	}
-	return out;
+	if (!isJsonObject(env)) return {};
+	return Object.fromEntries(
+		Object.entries(env).filter((entry): entry is [string, string] =>
+			isJsonString(entry[1]),
+		),
+	);
 }
 
 async function relaunch(

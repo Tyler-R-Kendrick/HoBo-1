@@ -1,0 +1,285 @@
+{
+	"name": "@hobo-labs/platform-sdk",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Configure stations, providers, runtime targets and provisioning.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": {
+			"browser": {
+				"types": "./dist/browser.d.ts",
+				"default": "./dist/browser.js"
+			},
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./yard": {
+			"types": "./dist/yard/index.d.ts",
+			"default": "./dist/yard/index.js"
+		},
+		"./operators": {
+			"types": "./dist/operators/index.d.ts",
+			"default": "./dist/operators/index.js"
+		},
+		"./orchestration": {
+			"types": "./dist/orchestration/index.d.ts",
+			"default": "./dist/orchestration/index.js"
+		},
+		"./runtimes/local": {
+			"types": "./dist/runtimes/local/index.d.ts",
+			"default": "./dist/runtimes/local/index.js"
+		},
+		"./runtimes/wasm": {
+			"types": "./dist/runtimes/wasm/index.d.ts",
+			"default": "./dist/runtimes/wasm/index.js"
+		},
+		"./runtimes/oci": {
+			"types": "./dist/runtimes/oci/index.d.ts",
+			"default": "./dist/runtimes/oci/index.js"
+		},
+		"./runtimes/kubernetes": {
+			"types": "./dist/runtimes/kubernetes/index.d.ts",
+			"default": "./dist/runtimes/kubernetes/index.js"
+		},
+		"./runtimes/rivet": {
+			"types": "./dist/runtimes/rivet/index.d.ts",
+			"default": "./dist/runtimes/rivet/index.js"
+		},
+		"./providers/prebuilt": {
+			"types": "./dist/providers/prebuilt/index.d.ts",
+			"default": "./dist/providers/prebuilt/index.js"
+		},
+		"./providers/prebuilt/application": {
+			"types": "./dist/providers/prebuilt/application/index.d.ts",
+			"default": "./dist/providers/prebuilt/application/index.js"
+		},
+		"./providers/aws/cryptography-mapper": {
+			"types": "./dist/providers/aws/cryptography-mapper/index.d.ts",
+			"default": "./dist/providers/aws/cryptography-mapper/index.js"
+		},
+		"./providers/aws/kv-mapper": {
+			"types": "./dist/providers/aws/kv-mapper/index.d.ts",
+			"default": "./dist/providers/aws/kv-mapper/index.js"
+		},
+		"./providers/aws/notification-mapper": {
+			"types": "./dist/providers/aws/notification-mapper/index.d.ts",
+			"default": "./dist/providers/aws/notification-mapper/index.js"
+		},
+		"./providers/aws/queue-mapper": {
+			"types": "./dist/providers/aws/queue-mapper/index.d.ts",
+			"default": "./dist/providers/aws/queue-mapper/index.js"
+		},
+		"./providers/aws/s3-mapper": {
+			"types": "./dist/providers/aws/s3-mapper/index.d.ts",
+			"default": "./dist/providers/aws/s3-mapper/index.js"
+		},
+		"./providers/aws/secret-mapper": {
+			"types": "./dist/providers/aws/secret-mapper/index.d.ts",
+			"default": "./dist/providers/aws/secret-mapper/index.js"
+		},
+		"./providers/aws/topic-mapper": {
+			"types": "./dist/providers/aws/topic-mapper/index.d.ts",
+			"default": "./dist/providers/aws/topic-mapper/index.js"
+		},
+		"./providers/cloudflare/container-mapper": {
+			"types": "./dist/providers/cloudflare/container-mapper/index.d.ts",
+			"default": "./dist/providers/cloudflare/container-mapper/index.js"
+		},
+		"./providers/cloudflare/d1-document-mapper": {
+			"types": "./dist/providers/cloudflare/d1-document-mapper/index.d.ts",
+			"default": "./dist/providers/cloudflare/d1-document-mapper/index.js"
+		},
+		"./providers/cloudflare/d1-queue-mapper": {
+			"types": "./dist/providers/cloudflare/d1-queue-mapper/index.d.ts",
+			"default": "./dist/providers/cloudflare/d1-queue-mapper/index.js"
+		},
+		"./providers/cloudflare/d1-topic-bus": {
+			"types": "./dist/providers/cloudflare/d1-topic-bus/index.d.ts",
+			"default": "./dist/providers/cloudflare/d1-topic-bus/index.js"
+		},
+		"./providers/cloudflare/kv": {
+			"types": "./dist/providers/cloudflare/kv/index.d.ts",
+			"default": "./dist/providers/cloudflare/kv/index.js"
+		},
+		"./providers/cloudflare/r2": {
+			"types": "./dist/providers/cloudflare/r2/index.d.ts",
+			"default": "./dist/providers/cloudflare/r2/index.js"
+		},
+		"./providers/cloudflare/static-schedule": {
+			"types": "./dist/providers/cloudflare/static-schedule/index.d.ts",
+			"default": "./dist/providers/cloudflare/static-schedule/index.js"
+		},
+		"./provisioning/alchemy/existing-connection": {
+			"types": "./dist/provisioning/alchemy/existing-connection/index.d.ts",
+			"default": "./dist/provisioning/alchemy/existing-connection/index.js"
+		},
+		"./provisioning/alchemy/hosted-primitive": {
+			"types": "./dist/provisioning/alchemy/hosted-primitive/index.d.ts",
+			"default": "./dist/provisioning/alchemy/hosted-primitive/index.js"
+		},
+		"./provisioning/alchemy/rivet/bindle-messaging-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/bindle-messaging-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/bindle-messaging-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/external-environment": {
+			"types": "./dist/provisioning/alchemy/rivet/external-environment/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/external-environment/index.js"
+		},
+		"./provisioning/alchemy/rivet/external-pool-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/external-pool-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/external-pool-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/http-job-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/http-job-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/http-job-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/http-scheduler-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/http-scheduler-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/http-scheduler-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/job-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/job-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/job-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/namespace": {
+			"types": "./dist/provisioning/alchemy/rivet/namespace/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/namespace/index.js"
+		},
+		"./provisioning/alchemy/yard": {
+			"types": "./dist/provisioning/alchemy/yard/index.d.ts",
+			"default": "./dist/provisioning/alchemy/yard/index.js"
+		},
+		"./providers/aws": {
+			"types": "./dist/providers/aws/index.d.ts",
+			"default": "./dist/providers/aws/index.js"
+		},
+		"./providers/cloudflare": {
+			"types": "./dist/providers/cloudflare/index.d.ts",
+			"default": "./dist/providers/cloudflare/index.js"
+		},
+		"./providers/vercel": {
+			"types": "./dist/providers/vercel/index.d.ts",
+			"default": "./dist/providers/vercel/index.js"
+		},
+		"./providers/azure": {
+			"types": "./dist/providers/azure/index.d.ts",
+			"default": "./dist/providers/azure/index.js"
+		},
+		"./providers/gcp": {
+			"types": "./dist/providers/gcp/index.d.ts",
+			"default": "./dist/providers/gcp/index.js"
+		},
+		"./providers/kubernetes": {
+			"types": "./dist/providers/kubernetes/index.d.ts",
+			"default": "./dist/providers/kubernetes/index.js"
+		},
+		"./providers/local": {
+			"types": "./dist/providers/local/index.d.ts",
+			"default": "./dist/providers/local/index.js"
+		},
+		"./provisioning/alchemy/domain/identity": {
+			"types": "./dist/provisioning/alchemy/domain/identity/index.d.ts",
+			"default": "./dist/provisioning/alchemy/domain/identity/index.js"
+		},
+		"./provisioning/alchemy/host/identity/sqlite": {
+			"types": "./dist/provisioning/alchemy/host/identity/sqlite/index.d.ts",
+			"default": "./dist/provisioning/alchemy/host/identity/sqlite/index.js"
+		},
+		"./provisioning/alchemy": {
+			"types": "./dist/provisioning/alchemy/index.d.ts",
+			"default": "./dist/provisioning/alchemy/index.js"
+		},
+		"./provisioning/alchemy/rivet": {
+			"types": "./dist/provisioning/alchemy/rivet/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/index.js"
+		},
+		"./provisioning/pulumi": {
+			"types": "./dist/provisioning/pulumi/index.d.ts",
+			"default": "./dist/provisioning/pulumi/index.js"
+		},
+		"./testing": {
+			"types": "./dist/testing/index.d.ts",
+			"default": "./dist/testing/index.js"
+		},
+		"./testing/providers": {
+			"types": "./dist/testing/providers/index.d.ts",
+			"default": "./dist/testing/providers/index.js"
+		},
+		"./storage/sqlite/install": {
+			"types": "./dist/storage/sqlite/install/index.d.ts",
+			"default": "./dist/storage/sqlite/install/index.js"
+		},
+		"./provisioning/alchemy/rivet/scheduler-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/scheduler-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/scheduler-mapper/index.js"
+		},
+		"./provisioning/alchemy/rivet/bindle-kv-mapper": {
+			"types": "./dist/provisioning/alchemy/rivet/bindle-kv-mapper/index.d.ts",
+			"default": "./dist/provisioning/alchemy/rivet/bindle-kv-mapper/index.js"
+		},
+		"./providers/aws/container": {
+			"types": "./dist/providers/aws/container/index.d.ts",
+			"default": "./dist/providers/aws/container/index.js"
+		},
+		"./providers/aws/mappers": {
+			"types": "./dist/providers/aws/mappers/index.d.ts",
+			"default": "./dist/providers/aws/mappers/index.js"
+		},
+		"./providers/cloudflare/mappers": {
+			"types": "./dist/providers/cloudflare/mappers/index.d.ts",
+			"default": "./dist/providers/cloudflare/mappers/index.js"
+		},
+		"./storage/sqlite": {
+			"types": "./dist/storage/sqlite/index.d.ts",
+			"default": "./dist/storage/sqlite/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.consumer.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts test/"
+	},
+	"dependencies": {
+		"@hobo/bindles": "workspace:*",
+		"@hobo/cd-core": "workspace:*",
+		"@hobo/cloud-aws": "workspace:*",
+		"@hobo/cloud-azure": "workspace:*",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/cloud-gcp": "workspace:*",
+		"@hobo/cloud-kubernetes": "workspace:*",
+		"@hobo/cloud-local": "workspace:*",
+		"@hobo/control-plane": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-eventstore-sqlite": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/iac-alchemy-rivet": "workspace:*",
+		"@hobo/iac-pulumi": "workspace:*",
+		"@hobo/management": "workspace:*",
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/runtime-local": "workspace:*",
+		"@hobo/runtime-oci": "workspace:*",
+		"@hobo/runtime-rivet": "workspace:*",
+		"@hobo/runtime-wasm": "workspace:*",
+		"@hobo/sdk": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@hobo/testing-conformance": "workspace:*",
+		"@hobo/trails": "workspace:*",
+		"@hobo/yard-aws": "workspace:*",
+		"@hobo/yard-cloudflare": "workspace:*",
+		"@hobo/yard-vercel": "workspace:*",
+		"@hobo/yards": "workspace:*",
+		"effect": "4.2.1",
+		"zod": "^4.1.13"
+	},
+	"devDependencies": {
+		"alchemy": "2.0.0-beta.88",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	}
+}

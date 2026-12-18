@@ -7,12 +7,12 @@
 	"description": "Fan a release out to a retail edge fleet: Camp sets, a residency-aware Placement, a mandatory pilot group, a failure budget and governed failover.",
 	"scripts": {
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test": "vitest run",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check --no-errors-on-unmatched ."
+		"test": "vitest run --config ../../vitest.config.ts",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here"
 	},
 	"dependencies": {
-		"@bufbuild/protobuf": "^2.12.1",
+		"@bufbuild/protobuf": "2.17.0",
 		"@hobo/cd-core": "workspace:*",
 		"@hobo/testing-conformance": "workspace:*"
 	}

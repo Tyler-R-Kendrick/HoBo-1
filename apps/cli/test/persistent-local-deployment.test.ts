@@ -21,11 +21,15 @@ import {
 	readLocalDeployment,
 	startLocalDeployment,
 } from "../src/local-deployment.js";
+import { localUpDiagnostic } from "./support/local-up-diagnostic.js";
 
 const exec = promisify(execFile);
 const bin = fileURLToPath(new URL("../dist/bin/hobo.js", import.meta.url));
 const bindles = fileURLToPath(
-	new URL("../../../packages/core/bindles/dist/index.js", import.meta.url),
+	new URL(
+		"../../../packages/internal/core/bindles/dist/index.js",
+		import.meta.url,
+	),
 );
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -264,7 +268,16 @@ return new Response("application unavailable", {status: 503});
 	it("expires a real self-hosted --anonymous deployment without a hosted service", async () => {
 		await setup(async (project, env, command) => {
 			env.HOBO_LOCAL_DEPLOYMENT_TTL_SECONDS = "3";
-			const up = await command(["up", "--anonymous"]);
+			let up: Awaited<ReturnType<typeof command>>;
+			try {
+				up = await command(["up", "--anonymous"]);
+			} catch (error) {
+				throw new Error(
+					localUpDiagnostic(
+						error instanceof Error || isJsonObject(error) ? error : null,
+					),
+				);
+			}
 			expect(up).toMatchObject({
 				ok: true,
 				data: { persistent: true, expiresAt: expect.any(String) },

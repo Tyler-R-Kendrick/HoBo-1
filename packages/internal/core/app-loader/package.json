@@ -1,0 +1,40 @@
+{
+	"name": "@hobo/app-loader",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"description": "Load authored Bindles and verify packaged TypeScript HTTP applications.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		"./inspection": {
+			"types": "./dist/source-inspection.d.ts",
+			"default": "./dist/source-inspection.js"
+		},
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@hobo/app-build": "workspace:*",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/cli-shell": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"ts-autocode-grounding": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"typecheck": "tsrs --noEmit -p tsconfig.json"
+	}
+}

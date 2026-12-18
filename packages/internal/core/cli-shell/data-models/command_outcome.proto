@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hobo.clishell;
+
+message CommandOutcome {
+  bool ok = 1;
+  string status = 2;
+  string code = 3;
+}

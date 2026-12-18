@@ -1,0 +1,21 @@
+{
+	"name": "@hobo/service-emulators",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"devDependencies": {
+		"@hobo/bindles": "workspace:*",
+		"@hobo/ci-gh-actions": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/testing-conformance": "workspace:*",
+		"@hobo/testing-core": "workspace:*",
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here"
+	}
+}

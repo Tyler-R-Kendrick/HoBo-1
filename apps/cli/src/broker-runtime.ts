@@ -1,18 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import {
-	assertNoBindleProviderSelection,
-	BINDLE_PROVIDER_SELECTION_FORBIDDEN,
-	BINDLE_PROVIDER_SELECTION_REMEDIATION,
-	type BindleDefinition,
-	collectRequiredRuntimes,
-	type RequiredRuntimeKind,
-} from "@hobo/bindles";
 import { YARD_GENERATION_CONNECTORS } from "@hobo/cloud-defaults/broker-connectors";
-import type { HoboRuntimeHost } from "@hobo/core";
-import { must } from "@hobo/core/total-access";
+import { ensureHoboHome } from "@hobo/core/hobo-home";
+import type { HoboRuntimeHost } from "@hobo-labs/core";
+import { must } from "@hobo-labs/core/total-access";
 import {
 	type BrokerCatalog,
 	type BrokerCatalogDefinition,
@@ -30,14 +23,25 @@ import {
 	LOCAL_HOST_REGION,
 	resolveBindleDeployment,
 	type YardPlacementReceipt,
-} from "@hobo/economics-broker";
-import { ensureIsolatedWasmToolchain } from "@hobo/runtime-wasm";
+} from "@hobo-labs/engine/matching/broker";
 import {
 	initStation,
 	listStationIds,
 	resolveStationContext,
-} from "@hobo/stations";
-import { isProviderYard, type ProviderYard } from "@hobo/yards";
+} from "@hobo-labs/platform-sdk";
+import {
+	isProviderYard,
+	type ProviderYard,
+} from "@hobo-labs/platform-sdk/orchestration";
+import { ensureIsolatedWasmToolchain } from "@hobo-labs/platform-sdk/runtimes/wasm";
+import {
+	assertNoBindleProviderSelection,
+	BINDLE_PROVIDER_SELECTION_FORBIDDEN,
+	BINDLE_PROVIDER_SELECTION_REMEDIATION,
+	type BindleDefinition,
+	collectRequiredRuntimes,
+	type RequiredRuntimeKind,
+} from "@hobo-labs/sdk";
 import {
 	type ComponentHostKind,
 	DEFAULT_COMPONENT_HOST,
@@ -58,9 +62,12 @@ import {
 	isRuntimeInstalled,
 } from "./installed-runtimes.js";
 import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
+import { approvedLocalContainers } from "./local-containers.js";
 import { RUNTIME_PROVIDER_IDS } from "./runtime-catalog.js";
 
+// public-contract: embedded broker-runtime document schema id.
 export const EMBEDDED_BROKER_SCHEMA = "hobo.broker-runtime/v1" as const;
+// public-contract: provider id the wasm-sandbox yard registers under.
 
 const EMBEDDED_LOCAL_FEE_POLICY_HASH = contentHashOf({
 	schema: "hobo.embedded-local-service-fee/v1",
@@ -94,6 +101,7 @@ export interface PlacementResult {
 	readonly message: string;
 	readonly remediation?: readonly string[];
 	readonly workloadDigest?: `sha256:${string}`;
+	readonly localContainerDigest?: `sha256:${string}`;
 }
 
 function brokerStatePath(hoboHome: string): string {
@@ -113,7 +121,7 @@ function portForResourceKind(kind: string): string {
 	return `hobo:${kind}`;
 }
 
-export { collectRequiredRuntimes } from "@hobo/bindles";
+export { collectRequiredRuntimes } from "@hobo-labs/sdk";
 
 function definitionEntry(options: {
 	readonly id: string;
@@ -287,7 +295,7 @@ export function saveEmbeddedBrokerState(
 	state: EmbeddedBrokerState,
 	hoboHome: string = defaultHoboHome(),
 ): string {
-	mkdirSync(hoboHome, { recursive: true });
+	ensureHoboHome(hoboHome);
 	const path = brokerStatePath(hoboHome);
 	writeFileSync(path, `${JSON.stringify(state, null, "\t")}\n`, "utf8");
 	return path;
@@ -422,26 +430,76 @@ export async function ensureEmbeddedBroker(
 	return { state, broker, catalog, wasmAvailable: preferWasm, pins };
 }
 
-export function resolveEmbeddedBindlePlacement(
+async function localContainerApproval(
 	options: Omit<Parameters<typeof resolveBindlePlacement>[0], "yard">,
+	hoboHome: string,
+	runtimes: readonly string[],
+) {
+	const { projectDir, workloadDigest, definition } = options;
+	if (
+		!projectDir ||
+		!workloadDigest ||
+		!/^sha256:[a-f0-9]{64}$/u.test(workloadDigest) ||
+		!runtimes.includes("oci") ||
+		runtimes.some((runtime) => runtime !== "oci")
+	)
+		return undefined;
+	const resources = Object.values(definition.resources);
+	if (
+		!resources.length ||
+		resources.some((resource) => resource.kind !== "container")
+	)
+		return undefined;
+	try {
+		assertNoBindleProviderSelection(definition);
+	} catch {
+		return undefined;
+	}
+	const request = Object.freeze({
+		projectDir,
+		hoboHome,
+		definition,
+		workloadDigest,
+	});
+	const graph = contentHashOf(definition);
+	const approval = await approvedLocalContainers(request);
+	if (!approval || !/^sha256:[a-f0-9]{64}$/u.test(approval.digest))
+		return undefined;
+	const { digest } = approval;
+	return {
+		digest,
+		workloadDigest,
+		async current() {
+			const latest = await approvedLocalContainers(request);
+			return latest?.digest === digest && contentHashOf(definition) === graph;
+		},
+	};
+}
+
+export async function resolveEmbeddedBindlePlacement(
+	input: Omit<Parameters<typeof resolveBindlePlacement>[0], "yard">,
 ): Promise<PlacementResult> {
+	const options = { ...input };
 	const hoboHome = options.hoboHome ?? defaultHoboHome();
 	const runtimes = [
 		...collectRequiredRuntimes(options.definition),
 		...(options.definition.requirements?.runtimes ?? []),
 	];
-	const host = runtimes.includes("oci")
-		? "oci"
-		: isRuntimeInstalled("wasm", hoboHome)
-			? "wasm"
-			: "local";
+	const approval = await localContainerApproval(options, hoboHome, runtimes);
+	const host = approval
+		? "local"
+		: runtimes.includes("oci")
+			? "oci"
+			: isRuntimeInstalled("wasm", hoboHome)
+				? "wasm"
+				: "local";
 	const yard = embeddedExecutionYard(
 		loadBareMetalYardConfig(hoboHome)?.name ?? "local",
 		host,
 		options.projectDir,
 		hoboHome,
 	);
-	return resolveBindlePlacement({ ...options, yard });
+	return resolvePlacement({ ...options, hoboHome, yard }, approval);
 }
 
 export async function resolveBindlePlacement(options: {
@@ -455,6 +513,13 @@ export async function resolveBindlePlacement(options: {
 	readonly emitProgress?: (message: string) => void;
 	readonly runtimeHost?: (kind: ComponentHostKind) => HoboRuntimeHost;
 }): Promise<PlacementResult> {
+	return resolvePlacement(options);
+}
+
+async function resolvePlacement(
+	options: Parameters<typeof resolveBindlePlacement>[0],
+	approval?: Awaited<ReturnType<typeof localContainerApproval>>,
+): Promise<PlacementResult> {
 	const requestedCampId = options.campId;
 	const hoboHome = options.hoboHome ?? defaultHoboHome();
 	const emit = options.emitProgress ?? (() => {});
@@ -549,7 +614,9 @@ export async function resolveBindlePlacement(options: {
 		nativeHost === undefined
 			? []
 			: requiredRuntimes.filter(
-					(runtime) => !isRuntimeInstalled(runtime, hoboHome),
+					(runtime) =>
+						!(runtime === "oci" && approval) &&
+						!isRuntimeInstalled(runtime, hoboHome),
 				);
 	if (missingRuntimes.length > 0) {
 		const message = `bindle requires runtime(s) [${missingRuntimes.join(", ")}] that are not installed on this yard/broker`;
@@ -582,7 +649,7 @@ export async function resolveBindlePlacement(options: {
 			message,
 			remediation: [
 				...missingRuntimes.map((r) => `Install: hobo add runtime-${r}`),
-				"Then equip toolchains: hobo yard ensure",
+				"Run `hobo up` again to prepare the runtime.",
 				`Installed runtimes: ${installedHostKinds(hoboHome).join(", ") || "(none)"}`,
 			],
 		};
@@ -668,14 +735,12 @@ export async function resolveBindlePlacement(options: {
 		catalog,
 		ownerTenantId: "local",
 		seedLocalYard: nativeHost !== undefined,
-		authorizeLocalHosting(input) {
+		async authorizeLocalHosting(input) {
 			if (
 				input.ownerTenantId !== "local" ||
 				nativeHost === undefined ||
 				input.providerId !== LOCAL_HOST_PROVIDER_ID ||
 				!runtimeRequirementsCurrent() ||
-				requiredRuntimes.length !== 0 ||
-				declaredRuntimes.some((runtime) => runtime !== "local") ||
 				input.catalogHash !== catalog.catalogHash ||
 				input.request.spendEstimateUsd !== 0 ||
 				input.placements.some(
@@ -686,6 +751,41 @@ export async function resolveBindlePlacement(options: {
 						placement.unit !== "hour" ||
 						placement.marginalPrice !== "0.00",
 				)
+			)
+				return undefined;
+			if (approval) {
+				if (
+					nativeHost !== "local" ||
+					requiredRuntimes.length !== 1 ||
+					requiredRuntimes[0] !== "oci" ||
+					declaredRuntimes.some((runtime) => runtime !== "oci") ||
+					input.request.manifestHash !== approval.workloadDigest ||
+					input.request.resources.length === 0 ||
+					input.request.resources.some(
+						(resource) => resource.port !== "hobo:container",
+					) ||
+					!(await approval.current()) ||
+					!runtimeRequirementsCurrent()
+				)
+					return undefined;
+				return {
+					schemaVersion: "hobo.local-hosting-proof/v1",
+					bindingDigest: input.bindingDigest,
+					effect: "allow",
+					obligationsSatisfied: true,
+					policyHash: contentHashOf({
+						schema: "hobo.embedded-local-container-service-fee/v1",
+						feePolicy: EMBEDDED_LOCAL_FEE_POLICY_HASH,
+						approvedPlan: approval.digest,
+						workloadDigest: approval.workloadDigest,
+					}),
+					evidenceRef: `embedded-local-containers:${approval.digest}`,
+					liabilityBoundMicros: 0,
+				};
+			}
+			if (
+				requiredRuntimes.length !== 0 ||
+				declaredRuntimes.some((runtime) => runtime !== "local")
 			)
 				return undefined;
 			return {
@@ -700,22 +800,36 @@ export async function resolveBindlePlacement(options: {
 		},
 	});
 
+	const approvalChanged =
+		approval !== undefined &&
+		yardFirst.outcome !== "rejected" &&
+		!(await approval.current());
 	const runtimeRequirementsChanged = !runtimeRequirementsCurrent();
 	if (
 		yardFirst.outcome === "rejected" ||
 		!yardFirst.receipt ||
+		approvalChanged ||
 		runtimeRequirementsChanged
 	) {
-		const rejectionReasons = runtimeRequirementsChanged
+		const rejectionReasons = approvalChanged
 			? [
 					{
 						plane: "placement",
-						code: "runtime-requirements-changed",
+						code: "local-container-approval-changed",
 						message:
-							"runtime requirements changed while placement was being resolved",
+							"local container approval changed while placement was being resolved",
 					},
 				]
-			: (yardFirst.reasons ?? []);
+			: runtimeRequirementsChanged
+				? [
+						{
+							plane: "placement",
+							code: "runtime-requirements-changed",
+							message:
+								"runtime requirements changed while placement was being resolved",
+						},
+					]
+				: (yardFirst.reasons ?? []);
 		const reasons =
 			rejectionReasons.map((r) => r.message).join("; ") ||
 			"yard-first placement rejected";
@@ -748,7 +862,7 @@ export async function resolveBindlePlacement(options: {
 			message: `broker rejected placement: ${reasons}`,
 			remediation: [
 				"Request a compatible Yard shape or register a ready Yard instance.",
-				"Run `hobo yard ensure` so local component hosts are available.",
+				"Run `hobo doctor` to check local component hosts.",
 				"Provider selection belongs on a Yard, not the Bindle.",
 			],
 		};
@@ -763,7 +877,7 @@ export async function resolveBindlePlacement(options: {
 			? "wasm"
 			: (nativeHost ?? "cloud-native");
 
-	openBareMetalYard({ hoboHome });
+	openBareMetalYard({ hoboHome }).close();
 
 	const resolution: BrokerResolution = {
 		outcome: "resolved",
@@ -791,6 +905,7 @@ export async function resolveBindlePlacement(options: {
 		resolution,
 		requiredRuntimes,
 		yardPlacement: receipt,
+		...(approval ? { localContainerDigest: approval.digest } : undefined),
 		...(options.workloadDigest !== undefined
 			? { workloadDigest: deploymentRequest.manifestHash }
 			: undefined),

@@ -1,0 +1,92 @@
+---
+import { services } from "../lib/examples/live/connection/providers";
+import { href } from "../lib/url";
+import Icon from "./ExampleIcon.astro";
+import "../styles/example-connections.css";
+
+interface Props { companion: string }
+const { companion } = Astro.props;
+---
+<dialog data-connections aria-labelledby="connections-title">
+ <header>
+  <h2 id="connections-title">Connections</h2>
+  <button type="button" data-exit aria-label="Close connections"><Icon name="close" /></button>
+ </header>
+ <div role="status" data-feedback></div>
+ <div class="connection-body">
+ <section data-start>
+  <h3>One GitHub App for every example</h3>
+  <p>Install a private App on a test repository to run GitHub tests and reuse your choices as you switch apps.</p>
+  <details data-org-settings>
+   <summary>Install for an organization</summary>
+   <label>Organization name<input data-org autocomplete="off" placeholder="Leave blank for a personal account" /></label>
+  </details>
+  <button class="btn btn-primary" data-link-github type="button">Connect GitHub <Icon name="arrow" size={18}/></button>
+  <button data-stop-github hidden type="button">Cancel setup</button>
+  <small data-duration>Access lasts for this tab. The App stays installed on GitHub.</small>
+ </section>
+ <section data-project hidden>
+  <h3><Icon name="check" size={18}/> GitHub connected</h3>
+  <label>Use this repository<select data-project-name></select></label>
+  <p data-project-info></p><button type="button" data-refresh-access>Refresh access</button>
+  <div class="connection-links"><a data-manage href="https://github.com/settings/apps" target="_blank" rel="noreferrer">Manage on GitHub</a><button type="button" data-sign-out>Disconnect</button></div>
+ </section>
+ <section data-vault hidden>
+  <h3>HoBo secret store</h3>
+  <p data-store-hint>Unlock an Infisical folder to restore a saved GitHub App or remember a new one. Use a folder only you can read.</p>
+  <details data-unlock>
+   <summary>Unlock Infisical</summary>
+   <form data-signin autocomplete="off">
+   <label>Infisical Cloud<select name="region"><option value="us">US</option><option value="eu">EU</option></select></label>
+   <label>Project ID<input name="project" required maxlength="64" /></label>
+   <div class="connection-pair">
+    <label>Environment<input name="environment" placeholder="dev" required maxlength="64"/></label>
+    <label>Folder<input name="folder" value="/" maxlength="512" required /></label>
+   </div>
+   <label>Infisical access token<input type="password" name="accessToken" autocomplete="off" required maxlength="16384" /></label>
+   <small>HoBo uses this sign-in in memory. Only the selected folder keeps the App key and the provider keys you save.</small>
+   <button class="btn btn-primary" type="submit">Unlock &amp; remember</button>
+   </form>
+  </details>
+  <button data-lock hidden type="button">Lock and disconnect</button>
+ </section>
+ <section data-cloud-prefs hidden>
+  <h3>Preferred clouds</h3>
+  <p>Apply these choices to compatible apps in this repository. You still approve each deployment.</p>
+  <div class="connection-links">
+   <label><input data-default="cloudflare" type="checkbox"/>Cloudflare</label>
+   <label><input data-default="netlify" type="checkbox"/>Netlify</label>
+  </div>
+  <button data-save-targets type="button">Apply choices</button>
+ </section>
+ <section data-services hidden>
+  <h3>Provider keys</h3>
+  <p>Saved keys work only with the official provider APIs for this repository. Custom endpoints and hosted relays require separate, one-time keys.</p>
+  {services.map(p=><details data-service={p.id}>
+    <summary>{p.name}<span>Connect</span></summary>
+    <form autocomplete="off">
+     <a href={p.url} target="_blank" rel="noreferrer">Get a key from {p.name}</a>
+     <label>API key<input required type="password" autocomplete="off" maxlength="1024" /></label>
+     <div class="connection-links"><button type="submit">Save key</button><button type="button" data-disable hidden>Disable</button></div>
+    </form>
+   </details>)}
+  <small>Disabling stops future use. Revoke keys at the provider to invalidate them.</small>
+ </section>
+ <section data-resume>
+  <h3>Keep your connections</h3>
+  <p>For access across visits, start in the companion. Save your GitHub App and provider keys in HoBo’s secret store.</p>
+  <div class="connection-links"><a data-desktop-link href={companion}>Open companion</a><a href={href("/examples/HoBo-examples.zip")} download>Download</a></div>
+  <small>Unzip and start HoBo with Node.js 22.18 or newer.</small>
+ </section>
+ <section data-job hidden>
+  <details>
+   <summary>Use OIDC in GitHub Actions</summary>
+   <p>A protected job can sign in directly to OpenAI or Anthropic, or use HoBo to read approved keys from Infisical. No provider keys go into GitHub.</p>
+   <p>Repository scope for the companion’s <code>scripts/route.mjs</code></p>
+   <code data-job-scope></code>
+   <p><a href="https://github.com/Hobo-Labs/HoBo/blob/main/apps/site/README.md#protected-github-actions-jobs" target="_blank" rel="noreferrer">Set up a protected job</a></p>
+  </details>
+ </section>
+ <p class="connection-guest">Prefer to stay anonymous? Close this panel to try an app or publish a temporary copy.</p>
+ </div>
+</dialog>

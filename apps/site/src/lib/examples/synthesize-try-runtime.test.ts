@@ -23,8 +23,8 @@ export declare class Hello {
 	});
 
 	it("fails closed when no trainable operations are declared", () => {
-		expect(() => synthesizeTryRuntimeFromDeclared("export const x = 1;")).toThrow(
-			/No ambient @trainable/,
-		);
+		expect(() =>
+			synthesizeTryRuntimeFromDeclared("export const x = 1;"),
+		).toThrow(/No ambient @trainable/);
 	});
 });

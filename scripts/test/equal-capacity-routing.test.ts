@@ -19,6 +19,9 @@ import {
 	trafficSample,
 } from "../ci/route-runner.mts";
 
+import { directValidationRunner } from "../ci/validation-fallback.mts";
+import { withFields } from "./support/json-overlay.ts";
+
 const NOW = Date.parse("2026-11-10T18:00:00Z");
 const LIMITS = { maxWaitSeconds: 120, maxQueued: 4 };
 
@@ -708,6 +711,125 @@ describe("saturated PR batch divert across every pool (2026-12-04 14:45)", () =>
 					]),
 				),
 			}),
+	});
+	const failure = (label: string) => ({
+		jobs: [{ labels: [label], conclusion: "failure" }],
+	});
+	it("excludes failed providers across runner sizes and falls through when remaining credit is unknown", async () => {
+		const input = {
+			repository: "o/r",
+			ownRunId: 99,
+			now: () => NOW,
+			publicRepository: true,
+			event: "pull_request",
+			read: readQueue(
+				runnerPage({ label: "boat", idle: 1 }),
+				timelyJobs(["boat"]).jobs,
+			),
+		};
+		assert.equal(
+			await directValidationRunner(config, failure("relayrunner"), input),
+			"boat",
+		);
+		assert.equal(
+			await directValidationRunner(config, failure("boat-small"), input),
+			undefined,
+		);
+		const replacement = await directValidationRunner(config, failure("boat"), {
+			...input,
+			observePrepaid: ledger,
+		});
+		assert.ok(replacement && metered.includes(replacement));
+		assert.equal(
+			await directValidationRunner(config, failure("boat"), {
+				...input,
+				observePrepaid: async () => ({
+					minutesRemaining: 0,
+					observedAtMs: NOW,
+				}),
+			}),
+			undefined,
+		);
+	});
+	it("keeps a merge group's recovery runner on pools whose measured health meets the committed tier", async () => {
+		const mergeGroup = {
+			repository: "o/r",
+			ownRunId: 99,
+			now: () => NOW,
+			publicRepository: true,
+			event: "merge_group",
+		};
+		const healthyBoat = readQueue(
+			runnerPage({ label: "boat", idle: 1 }),
+			timelyJobs(["boat"]).jobs,
+		);
+		assert.equal(
+			await directValidationRunner(config, failure("relayrunner"), {
+				...mergeGroup,
+				read: healthyBoat,
+			}),
+			"boat",
+		);
+		assert.equal(
+			await directValidationRunner(config, failure("boat"), {
+				...mergeGroup,
+				observePrepaid: ledger,
+				read: healthyBoat,
+			}),
+			undefined,
+		);
+		const quietBoat = readQueue(runnerPage({ label: "boat", idle: 1 }), []);
+		assert.equal(
+			await directValidationRunner(config, failure("relayrunner"), {
+				...mergeGroup,
+				event: "pull_request",
+				read: quietBoat,
+			}),
+			"boat",
+		);
+		assert.equal(
+			await directValidationRunner(config, failure("relayrunner"), {
+				...mergeGroup,
+				read: quietBoat,
+			}),
+			undefined,
+		);
+		const slowBoat = readQueue(runnerPage({ label: "boat", idle: 1 }), [
+			...timelyJobs(["boat"]).jobs.slice(0, 1),
+			{
+				id: 90,
+				run_id: 22,
+				labels: ["boat"],
+				runner_name: "boat-runner",
+				created_at: new Date(NOW - 900_000).toISOString(),
+				started_at: new Date(NOW - 600_000).toISOString(),
+				completed_at: new Date(NOW - 60_000).toISOString(),
+				status: "completed",
+				conclusion: "success",
+			},
+		]);
+		assert.equal(
+			await directValidationRunner(config, failure("relayrunner"), {
+				...mergeGroup,
+				read: slowBoat,
+			}),
+			undefined,
+		);
+		const permissive = JSON.stringify(
+			withFields(JSON.parse(config), {
+				runnerRouting: {
+					...JSON.parse(config).runnerRouting,
+					mergeGroup: { reusePrFabric: true, minPoolHealth: "unproven" },
+				},
+			}),
+		);
+		assert.equal(
+			await directValidationRunner(permissive, failure("relayrunner"), {
+				...mergeGroup,
+				read: quietBoat,
+			}),
+			"boat",
+		);
 	});
 	const job = (
 		id: number,

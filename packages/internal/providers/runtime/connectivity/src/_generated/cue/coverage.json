@@ -1,0 +1,24 @@
+{
+  "supported": 3,
+  "total": 3,
+  "definitions": [
+    {
+      "name": "NetbirdPeer",
+      "file": "netbird_peer.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "NetbirdNameserver",
+      "file": "netbird_peer.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "NetbirdDnsNameserverGroup",
+      "file": "netbird_peer.cue",
+      "line": 16,
+      "supported": true
+    }
+  ]
+}

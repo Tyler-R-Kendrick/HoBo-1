@@ -22,7 +22,7 @@ import {
 } from "../src/provider-hosting-catalog.js";
 
 const PACKAGES_ROOT = fileURLToPath(
-	new URL("../../../packages/providers/", import.meta.url),
+	new URL("../../../packages/internal/providers/", import.meta.url),
 );
 const PORTABLE_OFFERINGS = 17;
 const COVERAGE_CONTRACT = "hobo.provider-hosting-coverage/v1";

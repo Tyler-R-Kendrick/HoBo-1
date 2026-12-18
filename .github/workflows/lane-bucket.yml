@@ -12,9 +12,6 @@ on:
       install:
         type: boolean
         required: true
-      browser:
-        type: boolean
-        required: true
       java:
         type: boolean
         required: true
@@ -27,17 +24,7 @@ on:
       timeout:
         type: number
         required: true
-      relay-os:
-        type: string
-        required: true
-      relay-github:
-        type: string
-        required: true
       privileged:
-        type: boolean
-        required: false
-        default: false
-      save-playwright-cache:
         type: boolean
         required: false
         default: false
@@ -70,14 +57,7 @@ env:
 jobs:
   relay-lane:
     permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      blacksmith: ${{ inputs.relay-os && 'blacksmith-2vcpu-ubuntu-2404' || '' }}
-      depot: ${{ inputs.relay-os && 'depot-ubuntu-24.04' || '' }}
-      starsling: ${{ inputs.relay-os && 'starsling-ubuntu-24.04-2' || '' }}
-      latchkey: ${{ inputs.relay-os && 'latchkey-small' || '' }}
-      groundbox: ${{ inputs.relay-os && 'groundbox-2vcpu' || '' }}
-      github: ${{ inputs.relay-github || inputs.relay-os && 'ubuntu-latest' || '' }}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
 
   lane:
     name: ${{ inputs.name }}
@@ -112,9 +92,7 @@ jobs:
           fetch-depth: 0
       - uses: $/.github/actions/ci-runner-preflight
         with:
-          browser: ${{ inputs.browser && 'true' || 'false' }}
           tools: ${{ inputs.tools }}
-          save-playwright-cache: ${{ inputs.save-playwright-cache && 'true' || 'false' }}
       - name: Turbo cache
         uses: $/.github/actions/turbo-cache
         with:
@@ -140,7 +118,7 @@ jobs:
         run: node --experimental-strip-types scripts/ci/deps-layer.mts check
       - name: Verify deps layer sibling links
         if: inputs.install && steps.deps-layer.outputs.match == 'true'
-        run: node --import tsx scripts/dev/ensure-ts-autocode-links.mts
+        run: node scripts/dev/ensure-ts-autocode-links.mts
       - name: Install dependencies
         if: inputs.install && steps.deps-layer.outputs.match != 'true'
         run: node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --config.confirmModulesPurge=false

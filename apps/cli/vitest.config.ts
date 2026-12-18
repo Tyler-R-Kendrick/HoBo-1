@@ -19,8 +19,9 @@ export default mergeConfig(
 			maxConcurrency: 2,
 			server: {
 				deps: {
+					// need Vite to resolve .js specifiers in TypeScript sources.
 					external: [
-						/\/packages\/(?!core\/commands\/).*\/dist\//u,
+						/\/packages\/(?!internal\/core\/(?:commands|app-loader)\/).*\/dist\//u,
 						/[/\\]node_modules[/\\]typescript[/\\]/,
 					],
 				},

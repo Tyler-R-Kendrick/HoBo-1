@@ -1,0 +1,22 @@
+{
+	"consumer": {
+		"name": "@hobo/provider-conformance"
+	},
+	"provider": {
+		"name": "provider transport guards"
+	},
+	"interactions": [
+		{
+			"description": "rejects plaintext transport before dispatch",
+			"request": {
+				"scheme": "http://"
+			},
+			"response": {
+				"body": {
+					"code": "TRANSPORT_SCHEME_FORBIDDEN",
+					"forwarded": 0
+				}
+			}
+		}
+	]
+}

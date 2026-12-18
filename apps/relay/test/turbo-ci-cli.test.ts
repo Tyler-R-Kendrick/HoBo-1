@@ -15,6 +15,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { isolateTurboEnv } from "./isolated-turbo-env.js";
 
+const TS_SOURCE_LOADER = createRequire(import.meta.url).resolve(
+	"@hobo/testing-contract-harness/ts-source-loader",
+);
+
 isolateTurboEnv();
 const require = createRequire(import.meta.url);
 const cli = fileURLToPath(new URL("../src/turbo-ci-cli.ts", import.meta.url));
@@ -66,7 +70,7 @@ async function fixture(tagged: boolean) {
 function start(cwd: string, args: string[]) {
 	const child = spawn(
 		process.execPath,
-		["--import", require.resolve("tsx"), cli, "--cwd", cwd, ...args],
+		["--import", TS_SOURCE_LOADER, cli, "--cwd", cwd, ...args],
 		{ stdio: ["ignore", "pipe", "pipe"] },
 	);
 	const stdout: Buffer[] = [];

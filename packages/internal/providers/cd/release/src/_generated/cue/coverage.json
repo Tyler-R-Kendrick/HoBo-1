@@ -1,0 +1,78 @@
+{
+  "supported": 6,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "releaseFreightCredentialRef",
+      "file": "release_reason.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "releaseFreightScope",
+      "file": "release_reason.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "reconcileReasonStructuredScope",
+      "file": "release_reason.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "reconcileReasonStructuredRepositoryMismatch",
+      "file": "release_reason.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "reconcileReasonStructuredGithubPages",
+      "file": "release_reason.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "ociHttpStatusScope",
+      "file": "release_reason.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "reconcileReasonStructuredOci",
+      "file": "release_reason.cue",
+      "line": 26,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "release_reason.cue:26:1"
+        }
+      ]
+    },
+    {
+      "name": "reconcileReasonStructured",
+      "file": "release_reason.cue",
+      "line": 53,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "release_reason.cue:53:1"
+        }
+      ]
+    },
+    {
+      "name": "ReleaseFreightFields",
+      "file": "release_reason.cue",
+      "line": 61,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "object-disjunction",
+          "at": "release_reason.cue:61:1"
+        }
+      ]
+    }
+  ]
+}

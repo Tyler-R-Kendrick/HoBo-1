@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Resolver components"
-description: "Out-of-tree hobo:resolver WASM components. Assembled from the Runbook section of packages/cd/resolver-components/README.md."
+description: "Out-of-tree hobo:resolver WASM components. Assembled from the Runbook section of packages/internal/cd/resolver-components/README.md."
 tags: [hobo, cd, runbook, resolver-components]
 ---
 
 # HoBo.CD runbook: Resolver components
 
-Out-of-tree hobo:resolver WASM components. This page is assembled from the **Runbook** section of `packages/cd/resolver-components/README.md`,
+Out-of-tree hobo:resolver WASM components. This page is assembled from the **Runbook** section of `packages/internal/cd/resolver-components/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

@@ -1,0 +1,36 @@
+{
+  "name": "@hobo/cloud-config",
+	"hobo": {
+		"delivery": "refused"
+	},
+  "version": "0.0.1",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "description": "HoBo wasi:config/store capability provider — import-optional, memory offline, value-ref + sensitivity (ADR-0142). Not a residual vault.",
+  "files": [
+    "LICENSE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsrs -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+    "pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+    "test": "vitest run --config ../../../../../vitest.config.ts"
+  },
+  "dependencies": {
+    "@hobo/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": ">=24.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -154,8 +154,14 @@ const importOwners = new Map<string, string | readonly string[]>([
 	["saga", "@hobo/data-events"],
 	["subscribe", "@hobo/data-events"],
 	["camp", "@hobo/camps"],
-	["configureYard", ["@hobo/iac-alchemy/yard", "@hobo-labs/iac-alchemy/yard"]],
-	["defineStation", ["@hobo/stations/yard", "@hobo-labs/stations/yard"]],
+	[
+		"configureYard",
+		[
+			"@hobo/iac-alchemy/yard",
+			"@hobo-labs/platform-sdk/provisioning/alchemy/yard",
+		],
+	],
+	["defineStation", ["@hobo/stations/yard", "@hobo-labs/platform-sdk/yard"]],
 	["yard", "@hobo/yards/catalog"],
 	["defineYard", "@hobo/yards/catalog"],
 	["junction", "@hobo/junctions"],
@@ -200,11 +206,13 @@ function sectionFor(markdown: string, heading: string) {
 }
 
 function importedBindingName(specifier: string) {
-	return specifier
-		.trim()
-		.replace(/^type\s+/, "")
-		.split(/\s+as\s+/i)[0]!
-		.trim();
+	return (
+		specifier
+			.trim()
+			.replace(/^type\s+/, "")
+			.split(/\s+as\s+/i)[0]
+			?.trim() ?? ""
+	);
 }
 
 function validateContractDoc() {
@@ -334,11 +342,12 @@ function validateImportOwners() {
 		const relativePath = path.relative(root, filePath);
 		const markdown = read(filePath);
 		for (const match of markdown.matchAll(importPattern)) {
-			const specifiers = match[1]!
+			const [, specifierList, packageName] = match;
+			if (specifierList === undefined || packageName === undefined) continue;
+			const specifiers = specifierList
 				.split(",")
 				.map((specifier) => specifier.trim())
 				.filter(Boolean);
-			const packageName = match[2]!;
 
 			for (const specifier of specifiers) {
 				const bindingName = importedBindingName(specifier);

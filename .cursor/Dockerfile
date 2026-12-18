@@ -28,3 +28,21 @@ RUN npm install -g "@moonshot-ai/kimi-code@${KIMI_CODE_VERSION}" \
 USER node
 ENV PATH="/home/node/.local/bin:${PATH}"
 RUN curl -fsSL https://mise.run | sh
+
+ARG T3_VERSION=0.1.15
+ARG T3_RUNTIME_SHA256_X64=ea80913cdfb6c823614cac110dc86b32dc7a9fb3369cedacea029ef08414e7a4
+ARG T3_RUNTIME_SHA256_ARM64=e7dc5bb8d5fd0059fbca314810fd12e5e42b65f4222514059e6cd1b8c4670015
+ARG TARGETARCH
+RUN set -eux \
+	&& case "${TARGETARCH}" in \
+		amd64) t3_asset="linux-x64"; t3_sha256="${T3_RUNTIME_SHA256_X64}" ;; \
+		arm64) t3_asset="linux-arm64"; t3_sha256="${T3_RUNTIME_SHA256_ARM64}" ;; \
+		*) printf '%s\n' "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+	esac \
+	&& mkdir -p "/home/node/vendor-cache/v${T3_VERSION}" \
+	&& archive="t3-${T3_VERSION}-${t3_asset}.tar.gz" \
+	&& curl -fsSL -o "/home/node/vendor-cache/v${T3_VERSION}/${archive}" \
+		"https://github.com/pingdotgg/t3code/releases/download/v${T3_VERSION}/${archive}" \
+	&& printf '%s  %s\n' "${t3_sha256}" \
+		"/home/node/vendor-cache/v${T3_VERSION}/${archive}" \
+	| sha256sum -c -

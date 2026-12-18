@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/data-sqlite",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo SQLite data engine: the @hobo/data-core SPI over the @hobo/core/sqlite provider port \u2014 typed tables from the canonical schema, transactional-outbox change capture, idempotent apply with watermarks, bucketed digests, durable write fences, guarded retire, file-snapshot schema apply \u2014 plus the sync dual-run and schema-apply ports @hobo/trails runs its live lanes on.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./atomic-document": {
+			"types": "./dist/atomic-document.d.ts",
+			"default": "./dist/atomic-document.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.atomic-document-tests.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types test/ensure-built.mts",
+		"pretest:unit": "node --experimental-strip-types test/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+	}
+}

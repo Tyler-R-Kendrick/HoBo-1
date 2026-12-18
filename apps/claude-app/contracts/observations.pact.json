@@ -1,0 +1,359 @@
+{
+	"consumer": {
+		"name": "HoBo Claude app"
+	},
+	"provider": {
+		"name": "HoBo MCP local monitor"
+	},
+	"interactions": [
+		{
+			"type": "Synchronous/Messages",
+			"description": "Read an observation page from the local monitor",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "data",
+									"result": {
+										"payload": {
+											"schemaVersion": "hobo.observations/v1",
+											"source": "monitoring-health",
+											"rows": [
+												{
+													"seq": 1,
+													"observedAtMs": 1765990000000,
+													"evidence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+													"state": "healthy",
+													"metric": "health"
+												},
+												{
+													"seq": 2,
+													"observedAtMs": 1765990060000,
+													"evidence": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+													"state": "unhealthy",
+													"metric": "errors",
+													"amount": 3,
+													"unit": "requests",
+													"severity": "error"
+												}
+											],
+											"complete": true
+										},
+										"cache": {
+											"storedAt": 1765990070000
+										}
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "live",
+									"storedAtMs": 1765990070000
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report the source unavailable when the local monitor is not running",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "error",
+									"error": {
+										"code": "server_not_connected"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "unavailable",
+									"reason": "server_not_connected"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report the source unavailable when the page may not call the tool",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "error",
+									"error": {
+										"code": "not_in_manifest"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "unavailable",
+									"reason": "not_in_manifest"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Retract the source when the viewer has not allowed the page",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "error",
+									"error": {
+										"code": "not_granted"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "denied",
+									"reason": "not_granted"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Keep the last page when the local monitor is briefly unavailable",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "data",
+									"result": {
+										"payload": {
+											"schemaVersion": "hobo.observations/v1",
+											"source": "monitoring-health",
+											"rows": [
+												{
+													"seq": 1,
+													"observedAtMs": 1765990000000,
+													"evidence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+													"state": "healthy",
+													"metric": "health"
+												},
+												{
+													"seq": 2,
+													"observedAtMs": 1765990060000,
+													"evidence": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+													"state": "unhealthy",
+													"metric": "errors",
+													"amount": 3,
+													"unit": "requests",
+													"severity": "error"
+												}
+											],
+											"complete": true
+										}
+									}
+								},
+								{
+									"type": "error",
+									"error": {
+										"code": "server_unavailable"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "live"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "stale",
+									"reason": "server_unavailable"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Reject an answer that is not an observation page",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"widget": {
+							"id": "health",
+							"source": "monitoring-health"
+						},
+						"server": "host:hobo-monitor",
+						"events": {
+							"host:hobo-monitor": [
+								{
+									"type": "data",
+									"result": {
+										"payload": {
+											"rows": "nope"
+										}
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"states": [
+								{
+									"server": "host:hobo-monitor",
+									"state": "connecting"
+								},
+								{
+									"server": "host:hobo-monitor",
+									"state": "invalid",
+									"reason": "not an observation page"
+								}
+							]
+						}
+					}
+				}
+			]
+		}
+	]
+}

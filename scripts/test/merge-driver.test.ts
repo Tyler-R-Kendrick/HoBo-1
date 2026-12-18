@@ -94,7 +94,7 @@ function repository(registerDrivers: boolean): string {
 	copyFileSync(join(root, ".gitattributes"), join(repo, ".gitattributes"));
 	put(
 		repo,
-		"packages/ci/core/src/a.ts",
+		"packages/internal/ci/core/src/a.ts",
 		codeSource("HOBO_CI_ALPHA", "Alpha failed."),
 	);
 	put(
@@ -103,7 +103,7 @@ function repository(registerDrivers: boolean): string {
 		catalogOf(
 			new Map([
 				[
-					"packages/ci/core/src/a.ts",
+					"packages/internal/ci/core/src/a.ts",
 					codeSource("HOBO_CI_ALPHA", "Alpha failed."),
 				],
 			]),
@@ -134,7 +134,7 @@ function divergeOnCodes(repo: string): void {
 	ok(repo, ["checkout", "--quiet", "-b", "side"]);
 	put(
 		repo,
-		"packages/ci/core/src/b.ts",
+		"packages/internal/ci/core/src/b.ts",
 		codeSource("HOBO_CI_BETA", "Beta failed."),
 	);
 	put(
@@ -143,11 +143,11 @@ function divergeOnCodes(repo: string): void {
 		catalogOf(
 			new Map([
 				[
-					"packages/ci/core/src/a.ts",
+					"packages/internal/ci/core/src/a.ts",
 					codeSource("HOBO_CI_ALPHA", "Alpha failed."),
 				],
 				[
-					"packages/ci/core/src/b.ts",
+					"packages/internal/ci/core/src/b.ts",
 					codeSource("HOBO_CI_BETA", "Beta failed."),
 				],
 			]),
@@ -157,7 +157,7 @@ function divergeOnCodes(repo: string): void {
 	ok(repo, ["checkout", "--quiet", "main"]);
 	put(
 		repo,
-		"packages/ci/core/src/c.ts",
+		"packages/internal/ci/core/src/c.ts",
 		codeSource("HOBO_CI_GAMMA", "Gamma failed."),
 	);
 	put(
@@ -166,11 +166,11 @@ function divergeOnCodes(repo: string): void {
 		catalogOf(
 			new Map([
 				[
-					"packages/ci/core/src/a.ts",
+					"packages/internal/ci/core/src/a.ts",
 					codeSource("HOBO_CI_ALPHA", "Alpha failed."),
 				],
 				[
-					"packages/ci/core/src/c.ts",
+					"packages/internal/ci/core/src/c.ts",
 					codeSource("HOBO_CI_GAMMA", "Gamma failed."),
 				],
 			]),
@@ -208,8 +208,8 @@ describe("merge driver for the error catalog", () => {
 			catalogOf(
 				new Map(
 					["a", "b", "c"].map((name) => [
-						`packages/ci/core/src/${name}.ts`,
-						read(repo, `packages/ci/core/src/${name}.ts`),
+						`packages/internal/ci/core/src/${name}.ts`,
+						read(repo, `packages/internal/ci/core/src/${name}.ts`),
 					]),
 				),
 			),
@@ -225,7 +225,7 @@ describe("merge driver for the error catalog", () => {
 		ok(repo, ["checkout", "--quiet", "-b", "side"]);
 		put(
 			repo,
-			"packages/ci/core/src/a.ts",
+			"packages/internal/ci/core/src/a.ts",
 			codeSource("HOBO_CI_ALPHA", "Alpha broke."),
 		);
 		put(
@@ -234,7 +234,7 @@ describe("merge driver for the error catalog", () => {
 			catalogOf(
 				new Map([
 					[
-						"packages/ci/core/src/a.ts",
+						"packages/internal/ci/core/src/a.ts",
 						codeSource("HOBO_CI_ALPHA", "Alpha broke."),
 					],
 				]),
@@ -244,7 +244,7 @@ describe("merge driver for the error catalog", () => {
 		ok(repo, ["checkout", "--quiet", "main"]);
 		put(
 			repo,
-			"packages/ci/core/src/a.ts",
+			"packages/internal/ci/core/src/a.ts",
 			codeSource("HOBO_CI_ALPHA", "Alpha stopped."),
 		);
 		put(
@@ -253,7 +253,7 @@ describe("merge driver for the error catalog", () => {
 			catalogOf(
 				new Map([
 					[
-						"packages/ci/core/src/a.ts",
+						"packages/internal/ci/core/src/a.ts",
 						codeSource("HOBO_CI_ALPHA", "Alpha stopped."),
 					],
 				]),
@@ -265,7 +265,7 @@ describe("merge driver for the error catalog", () => {
 		const conflicted = ok(repo, ["diff", "--name-only", "--diff-filter=U"]);
 		assert.deepEqual(conflicted.split("\n").sort(), [
 			CATALOG_PATH,
-			"packages/ci/core/src/a.ts",
+			"packages/internal/ci/core/src/a.ts",
 		]);
 		assert.match(merged.stderr + merged.stdout, /merge-driver\.mts refresh/u);
 	});

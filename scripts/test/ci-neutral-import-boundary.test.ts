@@ -9,7 +9,7 @@ import {
 } from "../lib/ci-neutral-import-boundary.mts";
 
 const repoRoot = join(import.meta.dirname, "../..");
-const ciCore = join(repoRoot, "packages/ci/core");
+const ciCore = join(repoRoot, "packages/internal/ci/core");
 
 describe("ci-neutral-import-boundary", () => {
 	it("builds a transitive workspace closure for @hobo/ci-core without ci-gh-actions", () => {
@@ -28,7 +28,7 @@ describe("ci-neutral-import-boundary", () => {
 				"../../../../economics/broker/src/index.js",
 				repoRoot,
 			),
-			"packages/economics/broker",
+			"packages/internal/economics/broker",
 		);
 		assert.equal(
 			crossPackageFolderFromRelativeImport(from, "../cluster/bar.js", repoRoot),
@@ -51,7 +51,7 @@ describe("ci-neutral-import-boundary", () => {
 		assert.match(
 			neutralCiCrossPackageImportViolation(
 				from,
-				"../../../../../apps/cli/src/index.js",
+				"../../../../../../apps/cli/src/index.js",
 				repoRoot,
 				allow,
 			) ?? "",

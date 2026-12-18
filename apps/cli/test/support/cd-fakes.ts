@@ -28,6 +28,7 @@ const LIST_METHODS = new Set([
 	"remediations",
 	"history",
 	"available",
+	"autoPromotionHolds",
 	"listPreviews",
 	"camps",
 ]);
@@ -95,7 +96,7 @@ export const FREIGHT: FreightRecord = create(FreightRecordSchema, {
 });
 
 export function promotion(
-	over: Partial<PromotionRecord> = {},
+	over: Partial<Omit<PromotionRecord, "$typeName" | "$unknown">> = {},
 ): PromotionRecord {
 	return create(PromotionRecordSchema, {
 		promotionId: "prm-1",

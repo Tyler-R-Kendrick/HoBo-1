@@ -10,7 +10,7 @@ describe("check-site-nav", () => {
 	it("exits 0 and reports zero missing nav pages against real apps/site/src/nav.ts", () => {
 		const result = spawnSync(
 			process.execPath,
-			["--import", "tsx", join(root, "scripts/checks/site-nav.mts")],
+			[join(root, "scripts/checks/site-nav.mts")],
 			{ cwd: root, encoding: "utf8" },
 		);
 		assert.equal(result.status, 0, result.stdout + result.stderr);

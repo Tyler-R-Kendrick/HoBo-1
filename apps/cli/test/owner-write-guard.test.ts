@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { OwnerStoreOperationUncertainError } from "@hobo/ci/owner-store-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ownerWriteGuard } from "../src/owner-write-guard.js";
+import { typescriptLoaderFile } from "../src/typescript-loader-file.js";
 import { supportsOwnerGuard } from "./support/owner-guard-support.js";
 
 let home: string;
@@ -57,7 +58,7 @@ function start(action: string, env: NodeJS.ProcessEnv = {}) {
 		process.execPath,
 		[
 			"--import",
-			"tsx",
+			typescriptLoaderFile(),
 			fileURLToPath(
 				new URL("./support/owner-write-guard-child.ts", import.meta.url),
 			),
@@ -538,37 +539,37 @@ describe.runIf(supportsOwnerGuard())("durable owner write guard", () => {
 		}
 	});
 
-	it.each([
-		false,
-		true,
-	])("rechecks local uncertainty after a competing cleanup lock (uncertain: %s)", async (closeSession) => {
-		let uncertain = false;
-		let locker: ReturnType<typeof start> | undefined;
-		try {
-			const result = guard().run(
-				async () => {
-					locker = start("lock");
-					expect(await locker.output).toBe("locked\n");
-					setTimeout(() => {
-						uncertain = closeSession;
-						writeFileSync(join(project, "synthetic-release"), "continue");
-					}, 100);
-					return "completed";
-				},
-				() => uncertain,
-			);
-			if (closeSession)
-				await expect(result).rejects.toThrow(/uncertain outcome/u);
-			else await expect(result).resolves.toBe("completed");
-			await locker?.closed;
-			if (closeSession)
-				expect(() => guard().assertClear()).toThrow(/uncertain outcome/u);
-			else expect(() => guard().assertClear()).not.toThrow();
-		} finally {
-			locker?.child.kill("SIGKILL");
-			await locker?.closed;
-		}
-	});
+	it.each([false, true])(
+		"rechecks local uncertainty after a competing cleanup lock (uncertain: %s)",
+		async (closeSession) => {
+			let uncertain = false;
+			let locker: ReturnType<typeof start> | undefined;
+			try {
+				const result = guard().run(
+					async () => {
+						locker = start("lock");
+						expect(await locker.output).toBe("locked\n");
+						setTimeout(() => {
+							uncertain = closeSession;
+							writeFileSync(join(project, "synthetic-release"), "continue");
+						}, 100);
+						return "completed";
+					},
+					() => uncertain,
+				);
+				if (closeSession)
+					await expect(result).rejects.toThrow(/uncertain outcome/u);
+				else await expect(result).resolves.toBe("completed");
+				await locker?.closed;
+				if (closeSession)
+					expect(() => guard().assertClear()).toThrow(/uncertain outcome/u);
+				else expect(() => guard().assertClear()).not.toThrow();
+			} finally {
+				locker?.child.kill("SIGKILL");
+				await locker?.closed;
+			}
+		},
+	);
 
 	it("retains the nonce if the cleanup lock stays busy", async () => {
 		let locker: ReturnType<typeof start> | undefined;
@@ -695,25 +696,25 @@ describe.runIf(supportsOwnerGuard())("durable owner write guard", () => {
 		).rejects.toThrow(/guard is unavailable/u);
 	});
 
-	it.each([
-		"directory",
-		"file",
-	])("refuses guard state in a checkout with a symlinked Git %s", async (kind) => {
-		const metadata = join(home, "metadata");
-		await mkdir(metadata);
-		await writeFile(join(metadata, "HEAD"), "ref: refs/heads/main\n");
-		const target = kind === "directory" ? metadata : join(home, "git-link");
-		if (kind === "file") await writeFile(target, `gitdir: ${metadata}\n`);
-		await symlink(target, join(project, ".git"));
-		vi.stubEnv("XDG_STATE_HOME", join(project, "state"));
-		await expect(
-			guard().run(
-				async () => undefined,
-				() => false,
-			),
-		).rejects.toThrow(/guard is unavailable/u);
-		expect(await readdir(project)).toEqual([".git"]);
-	});
+	it.each(["directory", "file"])(
+		"refuses guard state in a checkout with a symlinked Git %s",
+		async (kind) => {
+			const metadata = join(home, "metadata");
+			await mkdir(metadata);
+			await writeFile(join(metadata, "HEAD"), "ref: refs/heads/main\n");
+			const target = kind === "directory" ? metadata : join(home, "git-link");
+			if (kind === "file") await writeFile(target, `gitdir: ${metadata}\n`);
+			await symlink(target, join(project, ".git"));
+			vi.stubEnv("XDG_STATE_HOME", join(project, "state"));
+			await expect(
+				guard().run(
+					async () => undefined,
+					() => false,
+				),
+			).rejects.toThrow(/guard is unavailable/u);
+			expect(await readdir(project)).toEqual([".git"]);
+		},
+	);
 
 	it("refuses guard state inside a bare repository", async () => {
 		const bare = join(home, "bare-repository");

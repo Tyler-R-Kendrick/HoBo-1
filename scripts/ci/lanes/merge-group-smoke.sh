@@ -19,6 +19,7 @@ if printf '%s\n' "${FILTERS[@]}" | grep -qxF -- '--filter=*'; then
 	echo "The group widens to every package, which the classifier should have sent to the full run" >&2
 	exit 1
 fi
+build_workers=$(node --no-warnings scripts/ci/dependent-tests.mts --build-concurrency)
 pnpm exec turbo run build typecheck \
 	"${FILTERS[@]}" \
-	--continue=never --concurrency="${HOBO_TURBO_CONCURRENCY:-100%}"
+	--continue=never --concurrency="$build_workers"

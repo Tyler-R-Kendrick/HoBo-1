@@ -41,7 +41,9 @@ export type JsonValue =
 	| JsonValue[]
 	| JsonObject;
 
-export function isJsonObject(value: JsonValue | undefined): value is JsonObject {
+export function isJsonObject(
+	value: JsonValue | undefined,
+): value is JsonObject {
 	return (
 		value !== undefined &&
 		value !== null &&
@@ -121,7 +123,8 @@ function parseFixtureFailures(value: JsonValue): FixtureFailure[] {
 }
 
 export function parseFixtureDocument(value: JsonValue): FixtureDocument {
-	if (!isJsonObject(value)) throw new TypeError("fixture document must be an object");
+	if (!isJsonObject(value))
+		throw new TypeError("fixture document must be an object");
 	const fixture: FixtureDocument = {};
 	if (value.registryDocument !== undefined) {
 		fixture.registryDocument = value.registryDocument;
@@ -137,7 +140,11 @@ export function parseFixtureDocument(value: JsonValue): FixtureDocument {
 	return fixture;
 }
 
-function asArray(value: JsonValue | undefined, field: string, problems: string[]): JsonValue[] {
+function asArray(
+	value: JsonValue | undefined,
+	field: string,
+	problems: string[],
+): JsonValue[] {
 	if (Array.isArray(value)) return value;
 	problems.push(`${field} must be an array`);
 	return [];
@@ -193,7 +200,9 @@ export function parseRegistryDocument(raw: JsonValue): ParsedRegistry {
 	const providerById = new Map<string, RunnerProviderProfile>();
 	for (const provider of providers) {
 		if (!PROVIDER_ID.test(provider.id)) {
-			problems.push(`provider id ${JSON.stringify(provider.id)} is not snake_case`);
+			problems.push(
+				`provider id ${JSON.stringify(provider.id)} is not snake_case`,
+			);
 			continue;
 		}
 		if (providerById.has(provider.id)) {
@@ -262,13 +271,15 @@ export function parseUsageSnapshots(raw: JsonValue): UsageSnapshot[] {
 			) {
 				snapshots.push(snapshot);
 			}
-		} catch {
-		}
+		} catch {}
 	}
 	return snapshots;
 }
 
-export function unknownUsage(providerId: string, source: string): UsageSnapshot {
+export function unknownUsage(
+	providerId: string,
+	source: string,
+): UsageSnapshot {
 	return create(UsageSnapshotSchema, {
 		providerId,
 		spendUsd: 0,

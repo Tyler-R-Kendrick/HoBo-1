@@ -20,7 +20,6 @@ import {
 	readRunnerOverflowPolicy,
 	SIGNOFF_CLOCK_SKEW_MS,
 } from "../ci/fleet-signoff.mts";
-import { readRunnerRouting } from "../ci/runner-routing.mts";
 import { GIT_LOCATION_VARIABLES } from "../ci/local-attest.mts";
 import {
 	type QueueView,
@@ -28,6 +27,7 @@ import {
 	type SeenJob,
 	type SlipReading,
 } from "../ci/route-runner.mts";
+import { readRunnerRouting } from "../ci/runner-routing.mts";
 
 const COMMITTED_INTEGRATIONS = [
 	{

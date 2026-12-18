@@ -1,0 +1,201 @@
+{
+  "supported": 22,
+  "total": 26,
+  "definitions": [
+    {
+      "name": "RoutingControlStateRecord",
+      "file": "routing_control.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "routing_control.cue:20:2"
+        }
+      ]
+    },
+    {
+      "name": "CutoverHealthObservationRecord",
+      "file": "routing_control.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "StationIsolation",
+      "file": "station.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "StationRecord",
+      "file": "station.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "RailRecord",
+      "file": "station.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "StationCapabilityRecord",
+      "file": "station.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "MatchedStationCapabilityRecord",
+      "file": "station.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "StationCapabilityManifestRecord",
+      "file": "station.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "StationCreatedEventData",
+      "file": "station.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "RailActivatedEventData",
+      "file": "station.cue",
+      "line": 73,
+      "supported": true
+    },
+    {
+      "name": "StationCapabilityProfileId",
+      "file": "station_capability_coverage.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "StationCapabilityOfferingRecord",
+      "file": "station_capability_coverage.cue",
+      "line": 27,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:34:2"
+        }
+      ]
+    },
+    {
+      "name": "ServedStationCapabilityRecord",
+      "file": "station_capability_coverage.cue",
+      "line": 37,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:44:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:34:2",
+          "via": "#StationCapabilityOfferingRecord"
+        }
+      ]
+    },
+    {
+      "name": "StationCapabilityGapRecord",
+      "file": "station_capability_coverage.cue",
+      "line": 47,
+      "supported": true
+    },
+    {
+      "name": "StationProviderConcentrationRecord",
+      "file": "station_capability_coverage.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "StationCapabilityCoverageRecord",
+      "file": "station_capability_coverage.cue",
+      "line": 63,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:75:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:44:2",
+          "via": "#ServedStationCapabilityRecord"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "station_capability_coverage.cue:34:2",
+          "via": "#StationCapabilityOfferingRecord"
+        }
+      ]
+    },
+    {
+      "name": "CutoverTtlPrecondition",
+      "file": "traffic_cutover.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CutoverValidation",
+      "file": "traffic_cutover.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "CutoverPreconditionRecord",
+      "file": "traffic_cutover.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "CutoverReason",
+      "file": "traffic_cutover.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "CutoverRefusedEventData",
+      "file": "traffic_cutover.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "TtlLoweredEventData",
+      "file": "traffic_cutover.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "CutoverStartedEventData",
+      "file": "traffic_cutover.cue",
+      "line": 44,
+      "supported": true
+    },
+    {
+      "name": "RampAdvancedEventData",
+      "file": "traffic_cutover.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "RoutingChangedEventData",
+      "file": "traffic_cutover.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "RolledBackEventData",
+      "file": "traffic_cutover.cue",
+      "line": 68,
+      "supported": true
+    }
+  ]
+}

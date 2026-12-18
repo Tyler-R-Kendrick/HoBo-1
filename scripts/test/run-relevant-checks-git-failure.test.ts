@@ -5,10 +5,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { GIT_LOCATION_VARIABLES } from "../ci/local-attest.mts";
+
+for (const name of GIT_LOCATION_VARIABLES) delete process.env[name];
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const runner = join(root, "scripts/dev/run-relevant-checks.ts");
-const tsx = import.meta.resolve("tsx");
 
 const scratch: string[] = [];
 after(() => {
@@ -56,7 +58,7 @@ function repoWithCommits(count: number): string {
 }
 
 function runChecks(cwd: string, ...flags: string[]) {
-	return spawnSync(process.execPath, ["--import", tsx, runner, ...flags], {
+	return spawnSync(process.execPath, [runner, ...flags], {
 		cwd,
 		encoding: "utf8",
 	});

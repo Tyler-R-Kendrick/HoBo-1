@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { discoverProduct } from "../lib/repo-discover.mts";
 
-const trustedScript = "node --import tsx scripts/checks/visual-tokens.mts";
+const trustedScript = "node scripts/checks/visual-tokens.mts";
 
 function visualFixture(designLint?: string, withContract = false): string {
 	const root = mkdtempSync(path.join(tmpdir(), "hobo-visual-discovery-"));

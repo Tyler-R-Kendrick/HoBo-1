@@ -1,65 +1,54 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
-import { GIT_OUTPUT_MAX_BUFFER } from "./git-output.ts";
 import { defaultShards, type LintEngine } from "./lint-cache.mts";
+import { isLinted } from "./lint-scope.mts";
 
 const OXLINT_SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|astro|vue|svelte)$/u;
 const BIOME_PROJECT_SCOPE =
 	/"domains"|noPrivateImports|noImportCycles|noUnresolvedImports|noFloatingPromises|noMisusedPromises|noUndeclaredDependencies|noDeprecatedImports/u;
 
-function trackedUnder(root: string, prefix: string): string[] {
-	const result = spawnSync("git", ["ls-files", "-z", "--", prefix], {
-		cwd: root,
-		encoding: "utf8",
-		maxBuffer: GIT_OUTPUT_MAX_BUFFER,
-	});
-	return result.status === 0 ? result.stdout.split("\0").filter(Boolean) : [];
-}
+const BIOME_CONFIG = /(?:^|\/)biome\.jsonc?$/u;
 
-function biomeConfigs(root: string): string[] {
-	const result = spawnSync(
-		"git",
-		[
-			"ls-files",
-			"-z",
-			"--",
-			"biome.json",
-			"biome.jsonc",
-			"**/biome.json",
-			"**/biome.jsonc",
-		],
-		{ cwd: root, encoding: "utf8", maxBuffer: GIT_OUTPUT_MAX_BUFFER },
-	);
-	return result.status === 0
-		? result.stdout.split("\0").filter(Boolean)
-		: ["biome.json"];
-}
-
-function underAny(prefixes: readonly string[]) {
-	return (file: string) => prefixes.some((prefix) => file.startsWith(prefix));
-}
+const BIOME_SOURCE =
+	/\.(?:[cm]?[jt]s|[jt]sx|jsonc|css|graphql|gql|html|astro|vue|svelte|svg)$/u;
 
 const UNIX_FINDING = /^(.+?):\d+:\d+: /u;
-const GITHUB_ERROR = /^::error [^:]*?file=([^,:]+)/u;
+const GITHUB_FINDING = /^::(?:error|warning) [^:]*?file=([^,:]+)/u;
 const OXLINT_SUMMARY = /^\d+ problems?$/mu;
-const BIOME_SUMMARY =
-	/Some errors were emitted while (?:running checks|formatting)/u;
+const BIOME_SUMMARY = /Some errors were emitted while running checks/u;
 
-function findingsByFile(pattern: RegExp) {
+function findingsByFile(pattern: RegExp, root?: string) {
 	return (output: string): ReadonlyMap<string, string> => {
 		const findings = new Map<string, string>();
 		for (const line of output.split(/\r?\n/u)) {
-			const file = pattern.exec(line)?.[1]?.split(path.sep).join("/");
-			if (file === undefined) continue;
+			const reported = pattern.exec(line)?.[1];
+			if (reported === undefined) continue;
+			const file = (
+				root !== undefined && path.isAbsolute(reported)
+					? path.relative(root, reported)
+					: reported
+			)
+				.split(path.sep)
+				.join("/");
 			findings.set(file, `${findings.get(file) ?? ""}${line}\n`);
 		}
 		return findings;
 	};
 }
 
-export function slopEngine(root: string, oxlint: string): LintEngine {
+export function oxlintCommand(root: string): readonly string[] {
+	const entry = path.join(root, "node_modules", "oxlint", "bin", "oxlint");
+	return existsSync(entry)
+		? [process.execPath, entry]
+		: [path.join(root, "node_modules", ".bin", "oxlint")];
+}
+
+export function slopEngine(
+	oxlint: readonly string[],
+	files: readonly string[],
+): LintEngine {
 	return {
 		name: "slop",
 		fingerprintFiles: [
@@ -67,13 +56,13 @@ export function slopEngine(root: string, oxlint: string): LintEngine {
 			".gitignore",
 			"node_modules/oxlint/package.json",
 			"node_modules/@oxlint/plugins/package.json",
-			...trackedUnder(root, "tools/oxlint"),
+			...files.filter((file) => file.startsWith("tools/oxlint/")),
 		],
-		selects: (file) => OXLINT_SOURCE.test(file),
-		bypassCache: false,
+		selects: (file) => OXLINT_SOURCE.test(file) && isLinted(file),
+		crossFile: false,
 		shards: defaultShards(),
 		command: (files) => [
-			oxlint,
+			...oxlint,
 			"--format=unix",
 			"--threads=1",
 			"--deny-warnings",
@@ -86,14 +75,38 @@ export function slopEngine(root: string, oxlint: string): LintEngine {
 	};
 }
 
-function biomeEngine(
+export function biomeBinary(
 	root: string,
-	name: string,
-	verb: "check" | "format",
-	prefixes: readonly string[],
+	platform: string = process.platform,
+	arch: string = process.arch,
+): string {
+	const launcher = path.join(root, "node_modules", ".bin", "biome");
+	const override = process.env.BIOME_BINARY;
+	if (override !== undefined && override !== "") return override;
+	const manifest = path.join(
+		root,
+		"node_modules",
+		"@biomejs",
+		"biome",
+		"package.json",
+	);
+	if (!existsSync(manifest)) return launcher;
+	const resolve = createRequire(realpathSync(manifest)).resolve;
+	const executable = platform === "win32" ? "biome.exe" : "biome";
+	for (const variant of [`${platform}-${arch}`, `${platform}-${arch}-musl`]) {
+		try {
+			return resolve(`@biomejs/cli-${variant}/${executable}`);
+		} catch {}
+	}
+	return launcher;
+}
+
+export function biomeEngine(
+	root: string,
+	files: readonly string[],
 ): LintEngine {
-	const biome = path.join(root, "node_modules", ".bin", "biome");
-	const configs = biomeConfigs(root);
+	const biome = biomeBinary(root);
+	const configs = files.filter((file) => BIOME_CONFIG.test(file));
 	const projectScoped = configs.some((config) => {
 		const absolute = path.join(root, config);
 		return (
@@ -105,19 +118,26 @@ function biomeEngine(
 		"--files-ignore-unknown=true",
 		"--no-errors-on-unmatched",
 		"--max-diagnostics=none",
+		"--error-on-warnings",
 	];
 	return {
-		name,
+		name: "biome",
 		fingerprintFiles: [
 			...configs,
 			".editorconfig",
 			"node_modules/@biomejs/biome/package.json",
 		],
-		selects: underAny(prefixes),
-		bypassCache: projectScoped,
+		selects: (file) => BIOME_SOURCE.test(file) && isLinted(file),
+		crossFile: projectScoped,
 		shards: 1,
-		command: (files) => [biome, verb, "--reporter=github", ...common, ...files],
-		findingsByFile: findingsByFile(GITHUB_ERROR),
+		command: (files) => [
+			biome,
+			"check",
+			"--reporter=github",
+			...common,
+			...files,
+		],
+		findingsByFile: findingsByFile(GITHUB_FINDING, root),
 		completed: (status, output) =>
 			status === 0 || (status === 1 && BIOME_SUMMARY.test(output)),
 	};
@@ -126,17 +146,8 @@ function biomeEngine(
 export const ENGINES = new Map([
 	[
 		"slop",
-		(root: string) =>
-			slopEngine(root, path.join(root, "node_modules", ".bin", "oxlint")),
+		(root: string, files: readonly string[]) =>
+			slopEngine(oxlintCommand(root), files),
 	],
-	[
-		"biome",
-		(root: string) =>
-			biomeEngine(root, "biome", "check", ["packages/", "apps/", "tools/"]),
-	],
-	[
-		"format",
-		(root: string) =>
-			biomeEngine(root, "format", "format", ["scripts/", "test/"]),
-	],
+	["biome", biomeEngine],
 ]);

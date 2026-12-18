@@ -140,13 +140,22 @@ function limitedProxyClientFactory(
 	};
 }
 
+const TRUST_CONTEXT_LIMIT = 16;
 const trustContexts = new Map<string, tls.SecureContext>();
 
-function trustContext(ca: readonly string[]): tls.SecureContext {
+export function trustContext(ca: readonly string[]): tls.SecureContext {
 	const key = ca.join("\n");
 	const known = trustContexts.get(key);
-	if (known !== undefined) return known;
+	if (known !== undefined) {
+		trustContexts.delete(key);
+		trustContexts.set(key, known);
+		return known;
+	}
 	const created = tls.createSecureContext({ ca: [...ca] });
+	if (trustContexts.size >= TRUST_CONTEXT_LIMIT) {
+		const oldest = trustContexts.keys().next();
+		if (!oldest.done) trustContexts.delete(oldest.value);
+	}
 	trustContexts.set(key, created);
 	return created;
 }
@@ -302,9 +311,9 @@ export function childEgressEnv(
 	env: Readonly<Record<string, string | undefined>>,
 	egress: Egress,
 ): NodeJS.ProcessEnv {
-	const out: NodeJS.ProcessEnv = {};
-	for (const [name, value] of Object.entries(withoutSecretEnv(env)))
-		if (value !== undefined) out[name] = value;
+	const out: NodeJS.ProcessEnv = Object.fromEntries(
+		Object.entries(withoutSecretEnv(env)),
+	);
 	if (egress.proxy !== undefined)
 		for (const name of [
 			"HTTPS_PROXY",

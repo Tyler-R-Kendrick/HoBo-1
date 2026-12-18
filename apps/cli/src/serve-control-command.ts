@@ -1,18 +1,41 @@
-import type { CommandModule, CommandResult } from "@hobo/commands";
-import { createControlApiServer } from "@hobo/ui-control-api";
+import {
+	type CommandModule,
+	type CommandResult,
+	UsageError,
+} from "@hobo/commands";
+import {
+	type ControlApiServerOptions,
+	createControlApiServer,
+} from "@hobo/ui-control-api";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import { cdFlagsOf } from "./cd-render.js";
 import { topologyFilesOf } from "./cd-topology.js";
 import { isJsonNumber, isJsonString, type JsonObject } from "./json.js";
 
+export type ControlMounts = Pick<
+	ControlApiServerOptions,
+	Extract<keyof ControlApiServerOptions, "operations" | "projects">
+>;
+
+export async function startControlServer(
+	listener: Pick<ControlApiServerOptions, "hoboHome" | "host" | "port">,
+	mounts: ControlMounts = {},
+) {
+	const selected = { ...mounts };
+	if (Object.keys(selected).some((k) => k !== "operations" && k !== "projects"))
+		throw new UsageError("Unknown control API mount", [
+			"Only operations and project readers may be mounted.",
+		]);
+	return createControlApiServer({ ...selected, ...listener });
+}
+
 export interface ServeControlCommandDeps {
+	readonly controlMounts?: ControlMounts;
 	readonly env?: NodeJS.ProcessEnv;
 	readonly hoboHome?: string;
 	readonly port?: number;
 	readonly host?: string;
 	readonly once?: boolean;
-	readonly demo?: boolean;
-	readonly demoSeed?: number;
 	readonly log?: (line: string) => void;
 	readonly serveCd?: (input: {
 		readonly env: NodeJS.ProcessEnv;
@@ -28,6 +51,7 @@ export interface ServeControlCommandDeps {
 				readonly ok: true;
 				readonly url: string;
 				readonly port: number;
+				reload?(): Promise<void>;
 				close(): Promise<void>;
 		  }
 		| {
@@ -42,6 +66,28 @@ export interface ServeControlCommandDeps {
 async function defaultServeCd(
 	input: Parameters<NonNullable<ServeControlCommandDeps["serveCd"]>>[0],
 ): ReturnType<NonNullable<ServeControlCommandDeps["serveCd"]>> {
+	if (input.env.HOBO_CD_RELEASE_HOST !== undefined) {
+		if (!input.simulate && input.env.HOBO_CD_RELEASE_HOST === "enabled") {
+			const { serveProductionCd } = await import("./cd-production-host.js");
+			const server = await serveProductionCd(input).catch(() => undefined);
+			if (server)
+				return {
+					ok: true,
+					url: server.url,
+					port: server.port,
+					close: server.close,
+					reload: server.reload,
+				};
+		}
+		return {
+			ok: false,
+			code: "cd-operator-host-refused",
+			message: "The authenticated release host could not start.",
+			remediation: [
+				"Use HOBO_CD_RELEASE_HOST=enabled without --simulate. Verify the owner's session, operator grants, HTTPS identity and release bindings.",
+			],
+		};
+	}
 	const { openCdRuntime } = await import("./cd-runtime.js");
 	const { withOwnerJournalFleet } = await import("./cd-owner-journal.js");
 	const journal = await withOwnerJournalFleet(input.env, input.cwd);
@@ -97,11 +143,11 @@ export function createServeControlCommand(
 					code: "HOBO_SERVE_USAGE",
 					message: `hobo serve: unknown target '${target}' (supported: control, cd)`,
 					remediation: [
-						"hobo serve control [--port 8790] [--demo] [--demo-seed 42]",
+						"hobo serve control [--port 8790]",
 						"hobo serve cd [--port 8791] [--host 127.0.0.1] [--simulate]",
 					],
 					data: {
-						usage: "hobo serve control [--port 8790] [--demo] [--demo-seed 42]",
+						usage: "hobo serve control [--port 8790]",
 					},
 				};
 			}
@@ -119,29 +165,16 @@ export function createServeControlCommand(
 						: Number(env.HOBO_CONTROL_PORT ?? 8790));
 			const host = deps.host ?? (isJsonString(f.host) ? f.host : "127.0.0.1");
 			const log = deps.log ?? ((line: string) => console.error(line));
-			const demo =
-				deps.demo ?? (f.demo === true || env.HOBO_CONTROL_DEMO === "1");
-			const seedFlag = isJsonString(f.demoSeed)
-				? Number(f.demoSeed)
-				: Number.NaN;
-			const seedEnv = Number(env.HOBO_CONTROL_DEMO_SEED);
-			const demoSeed =
-				deps.demoSeed ??
-				(Number.isFinite(seedFlag)
-					? seedFlag
-					: Number.isFinite(seedEnv)
-						? seedEnv
-						: undefined);
-
-			const server = await createControlApiServer({
-				hoboHome,
-				host,
-				port: Number.isFinite(port) ? port : 8790,
-				demo,
-				...(demoSeed === undefined ? undefined : { demoSeed }),
-			});
+			const server = await startControlServer(
+				{
+					hoboHome,
+					host,
+					port: Number.isFinite(port) ? port : 8790,
+				},
+				deps.controlMounts,
+			);
 			log(
-				`hobo serve control: ${server.url} (HOBO_HOME=${hoboHome}) yard=/v1/yard/snapshot stream=/v1/yard/stream world=/v1/world/snapshot otlp=/v1/otlp${demo ? ` demo=on seed=${server.demoSeed}` : ""}`,
+				`hobo serve control: ${server.url} (HOBO_HOME=${hoboHome}) yard=/v1/yard/snapshot stream=/v1/yard/stream`,
 			);
 
 			if (deps.once) {
@@ -223,7 +256,18 @@ async function serveCd(
 		};
 	}
 	await new Promise<void>((resolve, reject) => {
+		const refresh = () => {
+			void started.reload?.().then(
+				() => log("hobo serve cd: reloaded owner enrollment"),
+				() =>
+					log(
+						"hobo serve cd: reload refused. Check enrollment, listener health and journal access.",
+					),
+			);
+		};
+		if (started.reload) process.on("SIGHUP", refresh);
 		const stop = () => {
+			process.removeListener("SIGHUP", refresh);
 			process.removeListener("SIGINT", stop);
 			process.removeListener("SIGTERM", stop);
 			void started.close().then(resolve, reject);

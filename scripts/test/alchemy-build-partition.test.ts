@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 it("builds every adapter source in one of the bounded TypeScript projects", () => {
 	const root = resolve(
 		import.meta.dirname,
-		"../../packages/providers/iac/alchemy",
+		"../../packages/internal/providers/iac/alchemy",
 	);
 	const files = (name: string): string[] => {
 		const path = resolve(root, name);

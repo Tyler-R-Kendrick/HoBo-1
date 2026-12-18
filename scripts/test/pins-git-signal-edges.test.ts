@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
+import { constants } from "node:os";
 import { describe, it } from "node:test";
 
 import { lib, runWithStandIn } from "./support/pins-signal-support.ts";
@@ -21,14 +22,12 @@ const fastest = (action) => [time(action), time(action), time(action)].sort((a, 
 console.log(JSON.stringify({ exit: fastest("exit:3"), pipe: fastest("kill:SIGPIPE") }));
 `;
 
-const CORE_PATTERN = (() => {
-	try {
-		return readFileSync("/proc/sys/kernel/core_pattern", "utf8").trim();
-	} catch {
-		return "";
-	}
-})();
-const CORE_IN_CWD = /^[^/|]/u.test(CORE_PATTERN);
+const WRAPPER_EXIT = `
+const { spawnSync } = await import("node:child_process");
+const { UNDER_DEADLINE } = await import(${lib("pins-git-core.ts")});
+const child = spawnSync(process.execPath, ["-e", UNDER_DEADLINE, "30000", "ls-remote", "x"]);
+console.log(JSON.stringify({ status: child.status, signal: child.signal }));
+`;
 
 describe("the wrapper and the signals it does not re-raise", () => {
 	it("SIGUSR1 in git: no inspector, the signal named", () => {
@@ -58,19 +57,17 @@ describe("the wrapper and the signals it does not re-raise", () => {
 		);
 	});
 
-	for (const signal of ["SIGSEGV", "SIGABRT", "SIGQUIT"]) {
-		it(`${signal} in git: the wrapper writes no core file of its own`, {
-			skip: CORE_IN_CWD
-				? false
-				: `core_pattern is "${CORE_PATTERN}": a core file would not land in the working directory`,
-		}, () => {
-			const { dir, run } = runWithStandIn(WRAPPED, `kill:${signal}`, true);
+	for (const signal of ["SIGSEGV", "SIGABRT", "SIGQUIT"] as const) {
+		it(`${signal} in git: the wrapper exits normally and writes no core of its own`, () => {
+			const { dir, run } = runWithStandIn(WRAPPER_EXIT, `kill:${signal}`, true);
 			assert.equal(run.status, 0, run.stderr);
-			assert.equal(JSON.parse(run.stdout).signal, signal);
+			assert.deepEqual(JSON.parse(run.stdout), {
+				status: 128 + constants.signals[signal],
+				signal: null,
+			});
 			assert.deepEqual(
 				readdirSync(dir).filter((name) => name.startsWith("core")),
 				[],
-				"a core file in the directory git ran in (ulimit -c unlimited)",
 			);
 		});
 	}

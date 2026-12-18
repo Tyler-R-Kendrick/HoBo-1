@@ -20,7 +20,7 @@ function job(id: string): string {
 const guard = job("release-npm-required");
 const guardRelay = job("relay-release-npm-required");
 const script = guard.split("        run: |\n")[1] ?? "";
-const met = Array.from({ length: 8 }, () => "success").join(" ");
+const met = Array.from({ length: 6 }, () => "success").join(" ");
 
 function runGuard(env: Record<string, string>) {
 	return spawnSync("bash", ["-e", "-c", script], {
@@ -55,9 +55,7 @@ test("the SDK publication gate runs for every train that would publish npm", () 
 		"release-main-train-gate",
 		"release-oci-build-tag",
 		"release-oci-build-cli",
-		"release-oci-build-mcp",
 		"release-hobo-cli",
-		"release-hobo-integration",
 	]) {
 		assert.match(npm, new RegExp(`needs\\.${need}\\.result == 'success'`));
 		assert.match(
@@ -65,16 +63,16 @@ test("the SDK publication gate runs for every train that would publish npm", () 
 			new RegExp(`\\$\\{\\{ needs\\.${need}\\.result \\}\\}`),
 		);
 	}
-	assert.match(
-		guard,
-		/needs\.release-main-train-gate\.outputs\.run == 'true' && 'success' \|\| needs\.release-contract\.result/,
-	);
+	const qualified =
+		"(needs.release-qualify.result == 'success' || github.event_name != 'schedule')";
+	assert.ok(npm.includes(qualified));
+	assert.ok(guard.includes(`\${{ ${qualified} && 'success' || 'failure' }}`));
 	assert.ok(script);
 });
 
 function needsOf(text: string): string[] {
 	return (
-		/\n    needs: \[([^\]]*)\]/u
+		/\n {4}needs: \[([^\]]*)\]/u
 			.exec(text)?.[1]
 			?.split(",")
 			.map((need) => need.trim()) ?? []
@@ -83,7 +81,7 @@ function needsOf(text: string): string[] {
 
 test("the gate mirrors every clause of release-npm's condition except the switch", () => {
 	const npm = job("relay-release-npm");
-	const condition = /\n    if: >-\n((?:      .*\n)+)/u
+	const condition = /\n {4}if: >-\n((?: {6}.*\n)+)/u
 		.exec(npm)?.[1]
 		?.replace(/\s+/gu, " ")
 		.trim();
@@ -96,10 +94,8 @@ test("the gate mirrors every clause of release-npm's condition except the switch
 			"needs.release-main-train-gate.result == 'success' &&",
 			"needs.release-oci-build-tag.result == 'success' &&",
 			"needs.release-oci-build-cli.result == 'success' &&",
-			"needs.release-oci-build-mcp.result == 'success' &&",
-			"needs.release-hobo-integration.result == 'success' &&",
+			"(needs.release-qualify.result == 'success' || github.event_name != 'schedule') &&",
 			"( needs.release-main-train-gate.outputs.run == 'true' || startsWith(github.ref, 'refs/tags/sdk-v') || (github.event_name == 'workflow_dispatch' && inputs.push_images) ) &&",
-			"( needs.release-main-train-gate.outputs.run == 'true' || needs.release-contract.result == 'success' ) &&",
 			"needs.release-hobo-cli.result == 'success'",
 		].join(" "),
 	);
@@ -115,11 +111,11 @@ test("the gate mirrors every clause of release-npm's condition except the switch
 		needsOf(job("release-npm")),
 		[...needsOf(npm), "relay-release-npm"].sort(),
 	);
-	const prerequisites = /PREREQUISITES: >-\n((?:            .*\n)+)/u
+	const prerequisites = /PREREQUISITES: >-\n((?: {12}.*\n)+)/u
 		.exec(guard)?.[1]
 		?.trim()
 		.split(/\s*\n\s*/u);
-	assert.equal(prerequisites?.length, 8);
+	assert.equal(prerequisites?.length, 6);
 });
 
 test("the gate passes a published SDK and an owner switch-off, and fails anything else", () => {

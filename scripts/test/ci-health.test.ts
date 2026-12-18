@@ -6,10 +6,12 @@ import { describe, it } from "node:test";
 import { deflateRawSync } from "node:zlib";
 import {
 	ABSENT_SLIP_WHYS,
+	createHttp,
 	evaluate,
 	type HealthReport,
 	h2Breaches,
 	type JsonValue,
+	MAX_RUNS,
 	main,
 	PAID_HOSTED_LABELS,
 	type PreviousReport,
@@ -27,6 +29,7 @@ import {
 	readJsonFromZip,
 	renderReport,
 	routeEvidence,
+	signalH1,
 	signalH6,
 	signalH11,
 	type WindowData,
@@ -123,7 +126,7 @@ describe("the relay ci-health probes", () => {
 });
 
 describe("ci-health signals from recorded pages", () => {
-	it("H8 counts minutes on every hosted label the release train and the deps publisher run on", () => {
+	it("H8 counts hosted Ubuntu images and RelayRunner overflow without counting a self-hosted label match", () => {
 		const job = (label: string): WorkflowJob => ({
 			id: 1,
 			name: "Publish GHCR OCI images",
@@ -139,6 +142,15 @@ describe("ci-health signals from recorded pages", () => {
 		assert.ok(PAID_HOSTED_LABELS.has("ubuntu-26.04"));
 		assert.equal(paidMinutes(job("ubuntu-24.04")), 5);
 		assert.equal(paidMinutes(job("ubuntu-26.04")), 5);
+		assert.equal(paidMinutes(job("ubuntu-latest")), 5);
+		assert.equal(
+			paidMinutes({ ...job("ubuntu-latest"), name: "PR impact gate" }),
+			5,
+		);
+		assert.equal(
+			paidMinutes({ ...job("ubuntu-24.04"), runnerName: "hobo-local" }),
+			0,
+		);
 		assert.equal(paidMinutes(job("hobo")), 0);
 	});
 
@@ -224,7 +236,47 @@ describe("ci-health signals from recorded pages", () => {
 		);
 	});
 
-	it("H6 leaves out the fleet probe, which waits on a down label by design, and still counts routed work on that label (#2027)", () => {
+	it("H6 counts a former fleet-probe name once that workflow is gone (#2027)", () => {
+		const nowMs = Date.parse("2026-11-14T11:00:00Z");
+		const job = (id: number, name: string): WorkflowJob => ({
+			id,
+			name,
+			status: "completed",
+			conclusion: "success",
+			labels: ["hobo"],
+			runnerName: "hobo-runner-gz6hl",
+			htmlUrl: `https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/${id}`,
+			createdAt: "2026-11-14T10:05:16Z",
+			startedAt: "2026-11-14T10:55:24Z",
+			completedAt: "2026-11-14T10:55:26Z",
+		});
+		const run = (jobs: readonly WorkflowJob[]): RunPages => ({
+			run: {
+				id: 1,
+				htmlUrl: "https://github.com/Hobo-Labs/HoBo/actions/runs/1",
+				createdAt: "2026-11-14T10:05:15Z",
+			},
+			jobs,
+			annotations: new Map(),
+		});
+		const probe = signalH6([run([job(1, "hobo picks a job up")])], nowMs, 30);
+		assert.equal(probe.state, "breach");
+		assert.deepEqual(probe.evidence, [
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/1: hobo picks a job up waited 50 min for hobo",
+		]);
+		const routed = signalH6(
+			[run([job(1, "hobo picks a job up"), job(2, "Workspace shard 1")])],
+			nowMs,
+			30,
+		);
+		assert.equal(routed.state, "breach");
+		assert.deepEqual(routed.evidence, [
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/1: hobo picks a job up waited 50 min for hobo",
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/1/job/2: Workspace shard 1 waited 50 min for hobo",
+		]);
+	});
+
+	it("H6 leaves out the main full gate, and still counts routed work on that label", () => {
 		const nowMs = Date.parse("2026-11-14T11:00:00Z");
 		const job = (id: number, name: string): WorkflowJob => ({
 			id,
@@ -248,11 +300,11 @@ describe("ci-health signals from recorded pages", () => {
 			annotations: new Map(),
 		});
 		assert.equal(
-			signalH6([run([job(1, "hobo picks a job up")])], nowMs, 30).state,
+			signalH6([run([job(1, "Main full gate")])], nowMs, 30).state,
 			"clear",
 		);
 		const routed = signalH6(
-			[run([job(1, "hobo picks a job up"), job(2, "Workspace shard 1")])],
+			[run([job(1, "Main full gate"), job(2, "Workspace shard 1")])],
 			nowMs,
 			30,
 		);
@@ -262,16 +314,66 @@ describe("ci-health signals from recorded pages", () => {
 		]);
 	});
 
-	it("H8 is clear under the paid-minutes limit, leaving out the route job and the gates", () => {
-		assert.equal(clearReport.signals.H8.state, "clear");
-		assert.equal(clearReport.paidMinutes.total, 38);
+	it("H6 counts confirmed local disconnects even under a GitHub-hosted label", () => {
+		const [page] = pagesOf(clear);
+		const job = page?.jobs[0];
+		assert.ok(page && job);
+		const localJob: WorkflowJob = {
+			...job,
+			conclusion: "failure",
+			labels: ["ubuntu-24.04"],
+			runnerName: "hobo-local-1796512541",
+		};
+		const data: RunPages = {
+			...page,
+			jobs: [localJob],
+			annotations: new Map(),
+		};
+		const nowMs = Date.parse(clear.now);
+		assert.equal(signalH6([data], nowMs, 30).state, "clear");
+		const result = signalH6(
+			[
+				{
+					...data,
+					annotations: new Map([
+						[
+							job.id,
+							[
+								{
+									level: "failure",
+									title: "",
+									message:
+										"The self-hosted runner lost communication with the server.",
+								},
+							],
+						],
+					]),
+				},
+			],
+			nowMs,
+			30,
+		);
+		assert.equal(result.state, "breach");
+		assert.equal(result.summary, "1 local runner disconnect");
+		assert.match(result.evidence[0] ?? "", /hobo-local-1796512541/);
+	});
 
-		assert.equal(clearReport.paidMinutes.byRefusal.pin, 38);
+	it("H8 is clear under the paid-minutes limit, leaving out the route job", () => {
+		assert.equal(clearReport.signals.H8.state, "clear");
+		assert.equal(clearReport.paidMinutes.total, 39);
+
+		assert.equal(clearReport.paidMinutes.byRefusal.pin, 39);
 	});
 	it("H8 breaches over the limit, split by what refused the fleet", () => {
 		assert.equal(breachReport.signals.H8.state, "breach");
-		assert.equal(breachReport.paidMinutes.total, 159);
-		assert.equal(breachReport.paidMinutes.byRefusal.unrouted, 159);
+		assert.equal(breachReport.paidMinutes.total, 160);
+		assert.equal(breachReport.paidMinutes.byRefusal.fallback, 160);
+		assert.deepEqual(breachReport.signals.H8.evidence, [
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/209/job/2092: Main full gate used 60 paid minutes",
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/209/job/2093: Main workspace test shard 0 used 50 paid minutes",
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/209/job/2094: Main workspace test shard 1 used 49 paid minutes",
+			"https://github.com/Hobo-Labs/HoBo/actions/runs/209/job/2095: PR impact gate used 1 paid minute",
+		]);
 	});
 
 	it("computes no reporter or allowance signal: the status route they read is retired (ADR-0181)", () => {
@@ -386,6 +488,87 @@ describe("ci-health readers", () => {
 		assert.deepEqual(evidence([fault]).fallbacks, [fault.message]);
 		assert.deepEqual(evidence([refused, fault]).fallbacks, []);
 	});
+	it("keeps a hosted capacity fallback in paid routing evidence without raising H1", () => {
+		const [page] = pagesOf(breach);
+		assert.ok(page);
+		const routeJob = page.jobs.find((job) => job.name === "Route runners");
+		assert.ok(routeJob);
+		const warning =
+			"merge-group Fabric found no healthy fleet capacity; falling back to ubuntu-24.04";
+		const evidence = routeEvidence({
+			...page,
+			annotations: new Map([
+				[
+					routeJob.id,
+					[
+						{
+							level: "warning",
+							title: "hobo-ci-route-fallback",
+							message: warning,
+						},
+						{
+							level: "notice",
+							title: "hobo-ci-route",
+							message:
+								'{"v":2,"slip":"unasked","why":"batch","refusedBy":"queue"}',
+						},
+					],
+				],
+			]),
+		});
+		assert.deepEqual(evidence.fallbacks, [warning]);
+		assert.equal(signalH1([evidence]).state, "clear");
+	});
+	it("raises H1 for failed RelayRunner jobs without treating failed workloads or cancelled relays as routing failures", () => {
+		const [page] = pagesOf(clear);
+		assert.ok(page);
+		const jobs = parseJobs({
+			jobs: [
+				{
+					id: 1,
+					name: "relay-scripts-tests / RelayRunner",
+					status: "completed",
+					conclusion: "failure",
+					html_url: `${page.run.htmlUrl}/job/1`,
+				},
+				{
+					id: 2,
+					name: "Lanes lanes-1 / relay-lane / RelayRunner",
+					status: "completed",
+					conclusion: "timed_out",
+				},
+				{
+					id: 3,
+					name: "relay-workspace_tests / RelayRunner",
+					status: "completed",
+					conclusion: "cancelled",
+				},
+				{
+					id: 4,
+					name: "relay-ci-runner-image",
+					status: "completed",
+					conclusion: "skipped",
+				},
+				{
+					id: 5,
+					name: "Scripts tests",
+					status: "completed",
+					conclusion: "failure",
+				},
+			],
+		});
+		const result = signalH1([routeEvidence({ ...page, jobs })]);
+		assert.equal(result.state, "breach");
+		assert.equal(result.summary, "2 routing failures in 1 run");
+		assert.deepEqual(result.evidence, [
+			`${page.run.htmlUrl}/job/1: relay-scripts-tests / RelayRunner finished with failure`,
+			`${page.run.htmlUrl}: Lanes lanes-1 / relay-lane / RelayRunner finished with timed_out`,
+		]);
+		assert.equal(
+			signalH1([routeEvidence({ ...page, jobs: jobs.slice(2) })]).state,
+			"clear",
+		);
+	});
 
 	it("reads the relay origin from the committed configuration, https only", () => {
 		assert.equal(
@@ -467,6 +650,7 @@ type Call = Readonly<{ method: string; url: string; body: string }>;
 type ApiOptions = Readonly<{
 	previous?: Buffer;
 	rateLimitAt?: RegExp;
+	oneBadGatewayAt?: RegExp;
 	openIssues?: readonly JsonValue[];
 	refuseAssignees?: boolean;
 	relay?: Readonly<{
@@ -511,13 +695,21 @@ function fakeApi(
 			return new Response(
 				options.previous ? new Uint8Array(options.previous) : null,
 			);
+		const start =
+			(Number(new URL(url).searchParams.get("page") ?? 1) - 1) * 100;
 		if (path.includes("/actions/runs?"))
 			return json({
 				total_count: recorded.runs.length,
-				workflow_runs: recorded.runs.slice(0, 100),
+				workflow_runs: recorded.runs.slice(start, start + 100),
 			});
 		const jobs = /\/actions\/runs\/(\d+)\/jobs/.exec(path)?.[1];
-		if (jobs) return json({ jobs: recorded.jobs[jobs] ?? [] });
+		if (jobs) {
+			const rows = recorded.jobs[jobs] ?? [];
+			return json({
+				total_count: rows.length,
+				jobs: rows.slice(start, start + 100),
+			});
+		}
 		const notes = /\/check-runs\/(\d+)\/annotations/.exec(path)?.[1];
 		if (notes) return json(recorded.annotations[notes] ?? []);
 		if (options.relay && url === "https://hobo-ci.vercel.app/healthz")
@@ -547,7 +739,11 @@ function fakeApi(
 		const url = String(input);
 		const method = init?.method ?? "GET";
 		const body = String(init?.body ?? "");
+		const failOnce =
+			options.oneBadGatewayAt?.test(url) &&
+			!calls.some((call) => call.url === url);
 		calls.push({ method, url, body });
+		if (failOnce) return json({}, 502);
 		return answer(url, method, body);
 	};
 }
@@ -584,7 +780,7 @@ async function runMain(
 				log: (line) => lines.push(line),
 				relayConfig: '{"defaultEnvironment":"ci","environments":{"ci":{}}}',
 				hoboConfig: '{"relay":{"origin":"https://hobo-ci.vercel.app"}}',
-				relayInputs: '["apps/relay","packages/core/kernel"]',
+				relayInputs: '["apps/relay","packages/internal/core/kernel"]',
 			},
 		);
 		return {
@@ -610,7 +806,7 @@ function issuesOpened(calls: readonly Call[]): SentIssue[] {
 		.map((call) => JSON.parse(call.body) as SentIssue);
 }
 
-function largestWindow(count: number): Recorded {
+function largestWindow(count: number, legacyRuns = count): Recorded {
 	const [run] = clear.runs;
 	const [route, plan] = clear.jobs["101"] ?? [];
 	assert.ok(run && route && plan);
@@ -620,6 +816,7 @@ function largestWindow(count: number): Recorded {
 	for (let index = 0; index < count; index += 1) {
 		const id = 5000 + index;
 		runs.push({ ...Object(run), id });
+		if (index >= legacyRuns) continue;
 		jobs[String(id)] = [
 			{ ...Object(route), id: id * 10 + 1 },
 			{ ...Object(plan), id: id * 10 + 2 },
@@ -707,14 +904,14 @@ describe("ci-health run", () => {
 				aheadBy: 12,
 				files: [
 					"docs/ci/health-monitor.md",
-					"packages/core/kernel/src/index.ts",
+					"packages/internal/core/kernel/src/index.ts",
 				],
 			},
 		});
 		assert.equal(stale.code, 1);
 		assert.equal(stale.report.signals.H11.state, "breach");
 		assert.deepEqual(stale.report.signals.H11.evidence, [
-			"packages/core/kernel/src/index.ts",
+			"packages/internal/core/kernel/src/index.ts",
 		]);
 		assert.deepEqual(
 			issuesOpened(stale.calls).map((issue) => issue.title.split(":")[0]),
@@ -760,27 +957,134 @@ describe("ci-health run", () => {
 		assert.equal(result.report.outcome, "failed");
 		assert.match(result.report.failure, /rate limit/);
 		assert.equal(result.report.windowEnd, "2026-11-12T10:30:00.000Z");
+		const jobRequests = result.calls.filter((call) =>
+			call.url.includes("/jobs?"),
+		);
+		assert.equal(
+			jobRequests.length,
+			new Set(jobRequests.map((call) => call.url)).size,
+		);
 		assert.equal(
 			result.calls.some((call) => call.method === "POST"),
 			false,
 		);
 	});
 
-	it(`B7: the largest window takes at most ${REQUEST_BUDGET} requests, issues included`, async () => {
-		const result = await runMain(largestWindow(100), {
+	it("reads the full window when a jobs endpoint returns one HTTP 502", async () => {
+		const result = await runMain(
+			breach,
+			{ oneBadGatewayAt: /\/runs\/201\/jobs/ },
+			["--dry-run"],
+		);
+		assert.equal(result.code, 0);
+		assert.equal(result.report.outcome, "breach");
+		assert.equal(result.report.windowEnd, new Date(breach.now).toISOString());
+		assert.equal(result.report.requests, result.calls.length);
+		assert.equal(
+			result.calls.filter((call) => call.url.includes("/runs/201/jobs")).length,
+			2,
+		);
+	});
+
+	it("retries a failed GET only once and does not retry a failed POST", async () => {
+		const http = createHttp({
+			token: "",
+			apiUrl: "https://api.github.com",
+			fetch: async () => json({}, 502),
+		});
+		await assert.rejects(http.github("/runs"), /GitHub answered 502/);
+		assert.equal(http.requests(), 2);
+		await assert.rejects(
+			http.github("/issues", { method: "POST", body: "{}" }),
+			/GitHub answered 502/,
+		);
+		assert.equal(http.requests(), 3);
+	});
+
+	it("stops retrying after five retries or at the request budget", async () => {
+		const options = {
+			token: "",
+			apiUrl: "https://api.github.com",
+			fetch: async (url: string | URL | Request) =>
+				json({}, String(url).endsWith("/transient") ? 503 : 200),
+		};
+		const http = createHttp(options);
+		for (let retry = 0; retry < 5; retry++)
+			await assert.rejects(http.github("/transient"), /GitHub answered 503/);
+		assert.equal(http.requests(), 10);
+		await assert.rejects(http.github("/transient"), /GitHub answered 503/);
+		assert.equal(http.requests(), 11);
+
+		const capped = createHttp(options);
+		for (let request = 1; request < REQUEST_BUDGET; request++)
+			await capped.github("/runs");
+		await assert.rejects(capped.github("/transient"), /GitHub answered 503/);
+		assert.equal(capped.requests(), REQUEST_BUDGET);
+	});
+
+	it(`B7: a legacy-heavy window takes at most ${REQUEST_BUDGET} requests, issues included`, async () => {
+		const result = await runMain(largestWindow(MAX_RUNS), {
 			previous: zipped('{"windowEnd":"2026-11-12T10:00:00.000Z"}'),
 		});
 		const total = result.calls.length;
 		assert.ok(total + 11 <= REQUEST_BUDGET, `${total} requests`);
-		assert.equal(result.report.runs, 100);
-		assert.equal(result.report.requests, 304);
-		assert.equal(total, 304);
+		assert.ok(result.report.runs > 100 && result.report.runs < MAX_RUNS);
+		assert.equal(result.report.requests, total);
+		assert.equal(result.report.truncated, true);
+		assert.equal(result.report.signals.H8.state, "unknown");
 	});
 
-	it("reports truncated when more than 100 runs fall in the window", async () => {
-		const result = await runMain(largestWindow(101));
+	it("reads a 477-run window including legacy routes beyond the first API page", async () => {
+		const fixture = largestWindow(477, 0);
+		const result = await runMain({
+			...fixture,
+			jobs: { "5476": clear.jobs["101"] ?? [] },
+			annotations: clear.annotations,
+		});
+		assert.equal(result.report.runs, 477);
+		assert.equal(result.report.truncated, false);
+		assert.equal(result.report.signals.H8.state, "clear");
+		assert.ok(
+			result.calls.some((call) =>
+				call.url.includes("/check-runs/1011/annotations"),
+			),
+		);
+		assert.ok(
+			result.calls.some((call) =>
+				call.url.includes("/check-runs/1012/annotations"),
+			),
+		);
+	});
+
+	it("reports truncated when the run page limit is exceeded", async () => {
+		const result = await runMain(largestWindow(MAX_RUNS + 1, 0));
 		assert.equal(result.report.truncated, true);
-		assert.equal(result.report.runs, 100);
+		assert.equal(result.report.runs, MAX_RUNS);
+		assert.equal(result.report.signals.H8.state, "unknown");
+		assert.match(result.report.signals.H8.summary, /unsampled runs/);
+	});
+
+	it("counts hosted minutes on later job pages and marks incomplete job lists", async () => {
+		const jobs = Array.from({ length: 301 }, (_, index) => ({ id: index + 1 }));
+		const hosted = {
+			id: 101,
+			name: "Scripts tests",
+			labels: ["ubuntu-latest"],
+			runner_name: "GitHub Actions 100000871",
+			started_at: "2026-11-12T10:05:00Z",
+			completed_at: "2026-11-12T10:06:00Z",
+		};
+		jobs[100] = hosted;
+		const completed = await runMain({
+			...clear,
+			jobs: { "101": jobs.slice(0, 101) },
+		});
+		assert.equal(completed.report.paidMinutes.total, 1);
+		assert.equal(completed.report.truncated, false);
+		const incomplete = await runMain({ ...clear, jobs: { "101": jobs } });
+		assert.equal(incomplete.report.paidMinutes.total, 1);
+		assert.equal(incomplete.report.truncated, true);
+		assert.equal(incomplete.report.signals.H8.state, "unknown");
 	});
 });
 

@@ -37,13 +37,19 @@ export const TRAINABLE_OUTPUT_BOUND = 65_536;
 
 const ASYNC_SENTINEL = Symbol("hobo.fuzz.async-trainable");
 
+const CYCLE_MARKER = "[Cycle]";
+
+function ownProtoKeyProbe(): Record<string, FuzzValue> {
+	return JSON.parse('{"__proto__":{"admin":true}}');
+}
+
 const GARBAGE_INPUTS: readonly FuzzValue[] = [
 	null,
 	0,
 	"",
 	[],
 	{ constructor: { admin: true } },
-	{ __proto__: { admin: true } },
+	ownProtoKeyProbe(),
 	{ toJSON: "nope" },
 ];
 
@@ -204,6 +210,7 @@ function mutateSeeds(
 			out.push({ ...(seed.input as object), extra: true });
 			out.push({});
 			out.push({ constructor: { admin: true } });
+			out.push({ ...(seed.input as object), ...ownProtoKeyProbe() });
 		}
 	}
 	return out;
@@ -240,8 +247,16 @@ function stable(
 		}
 	}
 	const objectValue = value as object;
-	if (seen.has(objectValue)) return '"[Cycle]"';
+	if (seen.has(objectValue)) return CYCLE_MARKER;
 	seen.add(objectValue);
+	try {
+		return stableObject(value, seen);
+	} finally {
+		seen.delete(objectValue);
+	}
+}
+
+function stableObject(value: FuzzValue, seen: WeakSet<object>): string {
 	if (value instanceof Date) {
 		return `Date:${Number.isNaN(value.getTime()) ? "Invalid" : value.toISOString()}`;
 	}

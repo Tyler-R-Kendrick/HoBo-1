@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "cacheMaxAge": "7d",
   "cacheMaxSize": "100MB",
   "globalDependencies": [
@@ -27,6 +27,7 @@
     "XDG_CACHE_HOME",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
     "HOBO_*",
     "PLAYWRIGHT_*",
     "TMPDIR",
@@ -34,6 +35,7 @@
     "TEMP",
     "SOURCE_DATE_EPOCH",
     "NODE_EXTRA_CA_CERTS",
+    "NODE_USE_ENV_PROXY",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
     "CURL_CA_BUNDLE",
@@ -88,14 +90,32 @@
       "outputs": ["dist/**"]
     },
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
-    "lint": { "outputs": [] },
+    "lint": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/biome.json",
+				"$TURBO_ROOT$/scripts/checks/lint.mts",
+				"$TURBO_ROOT$/scripts/lib/lint-cache.mts",
+				"$TURBO_ROOT$/scripts/lib/lint-engines.mts",
+				"$TURBO_ROOT$/scripts/lib/lint-run.mts",
+				"$TURBO_ROOT$/scripts/lib/lint-scope.mts"
+			],
+			"outputs": []
+		},
     "test": {
       "dependsOn": ["build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"],
       "outputs": []
     },
-    "@hobo/economics-broker#test": { "dependsOn": ["build", "@hobo/control-plane#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/manifest-round-trip#test": { "dependsOn": ["build", "@hobo/manifest-profiles#build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/control-plane-integration/test/{planner,gateway,placement}.test.ts", "$TURBO_ROOT$/packages/internal/manifest/plan/test/round-trip.test.ts", "$TURBO_ROOT$/packages/internal/core/control-plane/test/fixtures/**", "$TURBO_ROOT$/packages/internal/manifest/profiles/test/selection.cases.jsonl"], "outputs": [] },
+    "@hobo/manifest-declaration#test": { "dependsOn": ["build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**", "$TURBO_ROOT$/tools/control-plane-integration/test/{placement,registry,control-plane-boundaries}.test.ts", "$TURBO_ROOT$/packages/internal/core/control-plane/test/fixtures/hello-bindle.manifest.json"], "outputs": [] },
+    "@hobo/control-plane-integration#test": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts", "$TURBO_ROOT$/packages/internal/core/control-plane/contracts/**", "$TURBO_ROOT$/packages/internal/core/control-plane/test/fixtures/**", "$TURBO_ROOT$/packages/internal/core/control-plane/data-models/cloud.cue"], "outputs": [] },
+    "@hobo/provider-planning#test": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts"], "outputs": [] },
+    "@hobo/service-emulators#test": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts"], "outputs": [] },
+    "@hobo/provider-conformance#test": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts", "$TURBO_ROOT$/packages/internal/providers/runtime/connectivity/contracts/pacts/**"], "outputs": [] },
+    "@hobo/economics-broker#test": { "dependsOn": ["build", "@hobo/control-plane#build", "@hobo/data-node-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/iac-alchemy-rivet#test": { "dependsOn": ["build", "@hobo/stations#build", "@hobo/data-core#build", "@hobo/data-sqlite#build", "@hobo/bindles#build", "@hobo/economics-broker#build", "@hobo/economics-dispatcher#build", "@hobo/economics-pricing#build", "@hobo/economics-backend-routing#build", "@hobo/policy-cedar#build", "@hobo/policy-opa#build", "@hobo/contracts#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/yard-cloudflare#test": { "dependsOn": ["build", "@hobo/economics-pricing#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/yard-aws#test": { "dependsOn": ["build", "@hobo/bindles#build", "@hobo/economics-broker#build", "@hobo/economics-dispatcher#build", "@hobo/economics-pricing#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/iac-alchemy#test": { "dependsOn": ["build", "@hobo/bindles#build",
 				"@hobo/economics-broker#build",
@@ -104,7 +124,10 @@
     "@hobo/ci-ado#test": { "dependsOn": ["build", "@hobo/ci-runner-catalog#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/ci-core#test": { "dependsOn": ["build", "@hobo/ci-runner-catalog#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/ci-gh-actions#test": { "dependsOn": ["build"], "passThroughEnv": ["PACT_DO_NOT_TRACK"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
-    "@hobo/testing-conformance#test": { "dependsOn": ["build", "@hobo/data-eventstore-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/runtime-local#test": { "dependsOn": ["build", "@hobo/data-node-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/data-sqlite#test": { "dependsOn": ["build", "@hobo/data-node-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/data-sqlite#test:unit": { "dependsOn": ["build", "@hobo/data-node-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
+    "@hobo/testing-conformance#test": { "dependsOn": ["build", "@hobo/data-eventstore-sqlite#build", "@hobo/data-node-sqlite#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/cli#test": { "dependsOn": ["build", "@hobo/bindles-hono#build", "@hobo/training-agentv#build", "@hobo/training-ax#build", "@hobo/cloud-browser-wasm#build", "@hobo/cloud-config#build", "@hobo/data-convex#build", "@hobo/cloud-flux#build", "@hobo/data-turso#build", "@hobo/data-vercel-blob#build", "@hobo/cloud-webernetes#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/site#test": { "dependsOn": ["build", "@hobo/example-try-site#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/cd-core#test": { "dependsOn": ["build", "@hobo/cd-package-registries#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
@@ -115,18 +138,23 @@
     "test:release-integration": { "dependsOn": ["build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/cli#test:release-integration": { "dependsOn": ["build", "@hobo/bindles-hono#build", "@hobo/training-agentv#build", "@hobo/training-ax#build", "@hobo/cloud-browser-wasm#build", "@hobo/cloud-config#build", "@hobo/data-convex#build", "@hobo/cloud-flux#build", "@hobo/data-turso#build", "@hobo/data-vercel-blob#build", "@hobo/cloud-webernetes#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "@hobo/runtime-core#test": { "dependsOn": ["build", "@hobo/runtime-local#build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
-    "@hobo/ci-dashboard#test:unit": { "dependsOn": ["build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "test:unit": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "test:schema": { "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "test:contract:consumer": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": ["pacts/**"] },
     "test:contract:provider": { "dependsOn": ["build"], "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__snapshots__/**"], "outputs": [] },
     "//#typecheck:root": {
       "dependsOn": [
+        "@hobo/ci#build",
+        "@hobo/cli#build",
+        "@hobo-labs/core#build",
+        "@hobo-labs/sdk#build",
         "@hobo/secrets-infisical#build",
         "@hobo/agent-skills#build",
         "@hobo/manifest-bindings#build",
         "@hobo/bindles#build",
         "@hobo/ci-core#build",
+        "@hobo/ci-gh-actions#build",
+        "@hobo/iac-alchemy#build",
         "@hobo/claims#build",
         "@hobo/control-plane#build",
         "@hobo/fleet-connectivity#build",
@@ -138,12 +166,14 @@
         "@hobo/secrets-claim-adapters#build",
         "@hobo/commands#build",
         "@hobo/secrets-bitwarden#build",
+        "@hobo/secrets-1password#build",
         "@hobo/cd-core#build"
       ],
       "inputs": ["tsconfig.json", "tsconfig.base.json", "scripts/**", "test/**"],
       "outputs": []
     },
     "//#test:unit:root:0": {
+      "env": ["GITHUB_ACTIONS"],
       "dependsOn": ["//#test:unit:dependencies"],
       "inputs": [
         "package.json",
@@ -155,6 +185,8 @@
         "test/skill-mirrors.test.ts",
         "test/fleet-enrollment-scorecard.eval.test.ts",
         "test/iac-alchemy-core-boundary.test.ts",
+        "test/tsrs-checker.test.ts",
+        "test/mutation/tsrs-checker.mts",
         "scripts/**",
         "!scripts/test/**",
         "docs/**",
@@ -165,12 +197,13 @@
         "packages/**/package.json",
         "apps/**/package.json",
         "tools/**/package.json",
-        "packages/runtime/wasm/src/**",
-        "packages/runtime/wasm/test/wasmtime-global-setup.ts"
+        "packages/internal/runtime/wasm/src/**",
+        "packages/internal/runtime/wasm/test/wasmtime-global-setup.ts"
       ],
       "outputs": []
     },
     "//#test:unit:root:1": {
+      "env": ["GITHUB_ACTIONS"],
       "dependsOn": ["//#test:unit:dependencies"],
       "inputs": [
         "package.json",
@@ -189,19 +222,20 @@
         ".claude/**",
         "**/*test.ts",
         "**/*test.mjs",
-        "packages/core/commands/src/shell/verbs.ts",
+        "packages/internal/core/cli-shell/src/verbs.ts",
         "packages/**/test/**",
         "apps/**/test/**",
         "tools/**/test/**",
         "packages/**/tests/**",
         "apps/**/tests/**",
         "tools/**/tests/**",
-        "packages/runtime/wasm/src/**",
-        "packages/runtime/wasm/test/wasmtime-global-setup.ts"
+        "packages/internal/runtime/wasm/src/**",
+        "packages/internal/runtime/wasm/test/wasmtime-global-setup.ts"
       ],
       "outputs": []
     },
     "//#test:unit:root:2": {
+      "env": ["GITHUB_ACTIONS"],
       "dependsOn": ["//#test:unit:dependencies"],
       "inputs": [
         "package.json",
@@ -230,18 +264,19 @@
         "apps/site/src/styles/global.css",
         "packages/**/package.json",
         "tools/**/package.json",
-        "packages/ui/connect/src/client/styles.css",
-        "packages/core/mcp/src/secret-capture/html.ts",
-        "packages/observability/status-page/src/tokens.ts",
+        "packages/internal/ui/connect/src/client/styles.css",
+        "apps/mcp/src/secret-capture/html.ts",
+        "packages/internal/observability/status-page/src/tokens.ts",
         "examples/**/package.json",
         "apps/**/package.json",
-        "packages/providers/ci/gh-actions/templates/**",
-        "packages/runtime/wasm/src/**",
-        "packages/runtime/wasm/test/wasmtime-global-setup.ts"
+        "packages/internal/providers/ci/gh-actions/templates/**",
+        "packages/internal/runtime/wasm/src/**",
+        "packages/internal/runtime/wasm/test/wasmtime-global-setup.ts"
       ],
       "outputs": []
     },
     "//#test:unit:root:3": {
+      "env": ["GITHUB_ACTIONS"],
       "dependsOn": ["//#test:unit:dependencies"],
       "inputs": [
         "package.json",
@@ -261,8 +296,8 @@
         "packages/**",
         "apps/**",
         "tools/**",
-        "packages/runtime/wasm/src/**",
-        "packages/runtime/wasm/test/wasmtime-global-setup.ts"
+        "packages/internal/runtime/wasm/src/**",
+        "packages/internal/runtime/wasm/test/wasmtime-global-setup.ts"
       ],
       "outputs": []
     },
@@ -275,13 +310,13 @@
         "ts-autocode-grounding#build",
         "ts-autocode-training#build",
         "@hobo/ci-guard#build",
+        "@hobo/iac-alchemy#build",
         "@hobo/economics-pricing#build",
         "@hobo/agent-skills#build",
         "@hobo/runtime-wit#build",
         "@hobo/schema-tools#build",
         "@hobo/core#build",
         "@hobo/observability-replay#build",
-        "@hobo/ui-yard-world#build",
         "@hobo/economics-dispatcher#build",
         "@hobo/runtime-celld#build",
         "@hobo/runtime-componentize#build",
@@ -296,7 +331,6 @@
         "@hobo/bindles#build",
         "@hobo/data-eventstore-sqlite#build",
         "@hobo/identity-core#build",
-        "@hobo/rift#build",
         "@hobo/cloud-digitalocean#build",
         "@hobo/manifest-bindings#build",
         "@hobo/claims#build",

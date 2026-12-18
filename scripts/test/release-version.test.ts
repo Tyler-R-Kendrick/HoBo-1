@@ -27,21 +27,20 @@ describe("parseReleaseRef (semver gate)", () => {
 		expect(parsed.ghcrTag).toBe(ref);
 	});
 
-	it.each([
-		"v",
-		"sdk-v",
-		"cli-v",
-	])("encodes build metadata in the OCI tag for %s without changing the release ref", (prefix) => {
-		const ref = `${prefix}1.2.3-rc.1+build.9`;
-		const parsed = parseReleaseRef(ref);
-		expect(parsed.ref).toBe(ref);
-		expect(parsed.semver).toBe("1.2.3-rc.1+build.9");
-		expect(parsed.npmDistTag).toBe("rc");
-		expect(parsed.ghcrTag).toBe(`${prefix}1.2.3-rc.1_build.9`);
-		expect(ghcrImageTags("Hobo-Labs/HoBo", "hobo-sdk", parsed)).toEqual([
-			`ghcr.io/hobo-labs/hobo/hobo-sdk:${prefix}1.2.3-rc.1_build.9`,
-		]);
-	});
+	it.each(["v", "sdk-v", "cli-v"])(
+		"encodes build metadata in the OCI tag for %s without changing the release ref",
+		(prefix) => {
+			const ref = `${prefix}1.2.3-rc.1+build.9`;
+			const parsed = parseReleaseRef(ref);
+			expect(parsed.ref).toBe(ref);
+			expect(parsed.semver).toBe("1.2.3-rc.1+build.9");
+			expect(parsed.npmDistTag).toBe("rc");
+			expect(parsed.ghcrTag).toBe(`${prefix}1.2.3-rc.1_build.9`);
+			expect(ghcrImageTags("Hobo-Labs/HoBo", "hobo-sdk", parsed)).toEqual([
+				`ghcr.io/hobo-labs/hobo/hobo-sdk:${prefix}1.2.3-rc.1_build.9`,
+			]);
+		},
+	);
 
 	it("enforces the OCI tag length without conflating release refs", () => {
 		const prefix = "v1.2.3+";

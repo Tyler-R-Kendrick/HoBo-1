@@ -113,6 +113,25 @@ describe("hobo ci route", () => {
 		expect(envelope.message).toContain(
 			"Runner order (.hobo/ci.json): github (under 80% of included minutes) → depot (under $50 a month)",
 		);
+		expect(envelope.data.receipt).toMatchObject({
+			mode: "preview",
+			quotedUsage: {
+				includedMinutes: 2000,
+				usedMinutes: 1900,
+				monthlySpendUsd: { depot: 12.5 },
+			},
+			jobsStarted: 0,
+			reservationsCreated: 0,
+			reconciliation: "unknown",
+			actualJobChargeUsd: null,
+		});
+		expect(envelope.message).toContain("Included minutes: 1900 used of 2000.");
+		expect(envelope.message).toContain(
+			"Reported monthly spend (USD): depot 12.5.",
+		);
+		expect(envelope.message).toContain(
+			"Actual job charge and reconciliation are unknown.",
+		);
 		expect(envelope.message).not.toContain("No --facts given");
 	});
 

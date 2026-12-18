@@ -11,7 +11,7 @@
 			"command": [
 				"node",
 				"--import",
-				"tsx",
+				"./scripts/lib/ts-loader.mts",
 				"tools/stage-gate/scripts/check-acceptance.mts",
 				"plans-fresh"
 			],
@@ -29,7 +29,7 @@
 			"command": [
 				"node",
 				"--import",
-				"tsx",
+				"./scripts/lib/ts-loader.mts",
 				"tools/stage-gate/scripts/check-acceptance.mts",
 				"replay"
 			],
@@ -58,7 +58,7 @@
 			"command": [
 				"node",
 				"--import",
-				"tsx",
+				"./scripts/lib/ts-loader.mts",
 				"tools/stage-gate/scripts/check-acceptance.mts",
 				"evidence-intact"
 			],

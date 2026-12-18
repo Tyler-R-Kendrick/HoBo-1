@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import fc from "fast-check";
 import {
 	type BuildSteps,
 	dependencyClosure,
@@ -11,6 +12,7 @@ import {
 	parseBuildScript,
 	planBuild,
 	type ResolvedConfig,
+	readWorkspace,
 	resolveConfig,
 	selectBuild,
 	staleBuildInfo,
@@ -19,6 +21,7 @@ import {
 	withLifecycle,
 	wrapperPath,
 } from "../dev/build-workspace.mts";
+import { readWorkspaceInventory } from "../lib/workspace-packages.mts";
 
 const ROOT = "/repo";
 const emitting: ResolvedConfig = {
@@ -75,6 +78,55 @@ describe("parseBuildScript", () => {
 		assert.deepEqual(
 			parseBuildScript("tsrs -p a.json && node x.mjs && tsrs -p b.json"),
 			{ pre: [], configs: ["a.json"], post: ["node x.mjs", "tsrs -p b.json"] },
+		);
+	});
+
+	it("moves all declared checked-in generator checks after the single compile", () => {
+		const build = parseBuildScript("node gen.mts && tsrs -p tsconfig.json");
+		const scripts = { "build:verify-generated": "node gen.mts --check" };
+		assert.deepEqual(withLifecycle(build, scripts), build);
+		assert.deepEqual(withLifecycle(build, scripts, true), {
+			pre: [],
+			configs: ["tsconfig.json"],
+			post: ["node gen.mts --check"],
+		});
+		assert.throws(
+			() =>
+				withLifecycle(build, { ...scripts, prebuild: "node new.mts" }, true),
+			/must cover every precompile step/u,
+		);
+	});
+
+	it("accepts a checked-in generator sequence only when every step is verified in order", () => {
+		fc.assert(
+			fc.property(
+				fc.uniqueArray(fc.integer({ min: 0, max: 100 }), {
+					minLength: 2,
+					maxLength: 6,
+				}),
+				(ids) => {
+					const generators = ids.map((id) => `node gen-${id}.mts`);
+					const checks = generators.map((command) => `${command} --check`);
+					const build = parseBuildScript(
+						[...generators, "tsrs -p tsconfig.json"].join(" && "),
+					);
+					const scripts = { "build:verify-generated": checks.join(" && ") };
+					assert.deepEqual(withLifecycle(build, scripts, true).post, checks);
+					for (const incomplete of [
+						checks.slice(1),
+						[...checks].reverse(),
+						generators,
+					]) {
+						const mutated = {
+							"build:verify-generated": incomplete.join(" && "),
+						};
+						assert.throws(
+							() => withLifecycle(build, mutated, true),
+							/must cover every precompile step/u,
+						);
+					}
+				},
+			),
 		);
 	});
 });
@@ -158,6 +210,17 @@ describe("selectBuild", () => {
 		assert.deepEqual(
 			selectBuild(packages, ["app"]).map((p) => p.name),
 			["core", "lib", "app"],
+		);
+	});
+
+	it("includes packages without build steps when selecting install dependencies", () => {
+		const runtimeOnly = pkg("runtime-only", [], parseBuildScript(""));
+		const application = pkg("application", ["runtime-only"]);
+		assert.deepEqual(
+			selectBuild([application, runtimeOnly], ["application"], true).map(
+				({ name }) => name,
+			),
+			["runtime-only", "application"],
 		);
 	});
 
@@ -344,4 +407,47 @@ describe("parseArgs", () => {
 		assert.throws(() => parseArgs(["--builders", "0"]), /positive integer/u);
 		assert.throws(() => parseArgs(["--nope"]), /unknown argument/u);
 	});
+});
+
+it("shares discovery while keeping build-only edges out of the dependency inventory", () => {
+	const root = mkdtempSync(join(tmpdir(), "hobo-inventory-"));
+	try {
+		writeFileSync(
+			join(root, "pnpm-workspace.yaml"),
+			"packages:\n  - 'pkgs/*' # nested\n  - pkgs/a\n",
+		);
+		for (const name of ["a", "b", "c"]) {
+			const dir = join(root, "pkgs", name);
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(
+				join(dir, "package.json"),
+				JSON.stringify(
+					name === "a"
+						? {
+								name,
+								dependencies: { external: "1" },
+								devDependencies: { b: "workspace:*" },
+								peerDependencies: { b: "*" },
+								optionalDependencies: { a: "*" },
+							}
+						: { name },
+				),
+			);
+		}
+		writeFileSync(
+			join(root, "turbo.json"),
+			JSON.stringify({ tasks: { "a#build": { dependsOn: ["c#build"] } } }),
+		);
+		const packages = readWorkspaceInventory(root);
+		assert.deepEqual(
+			packages.map(({ name }) => name),
+			["a", "b", "c"],
+		);
+		assert.deepEqual(packages[0]?.dependencies, ["external", "b", "b", "a"]);
+		assert.deepEqual(readWorkspace(root)[0]?.dependencies, ["b", "c"]);
+		writeFileSync(join(root, "pkgs/b/package.json"), "{");
+		assert.throws(() => readWorkspaceInventory(root), SyntaxError);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

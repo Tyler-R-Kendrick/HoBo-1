@@ -3,7 +3,11 @@ name: Runner cache prewarm
 on:
   push:
     branches: [main]
-    paths: [pnpm-lock.yaml]
+    paths:
+      - pnpm-lock.yaml
+      - .github/workflows/runner-cache-prewarm.yml
+      - .github/actions/pnpm-store/action.yml
+      - scripts/ci/prewarm-runner-store.mts
   workflow_dispatch:
 
 permissions:
@@ -12,14 +16,9 @@ permissions:
 jobs:
   relay-pnpm-store:
     permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      blacksmith: blacksmith-2vcpu-ubuntu-2404
-      depot: depot-ubuntu-24.04
-      starsling: starsling-ubuntu-24.04-2
-      latchkey: latchkey-small
-      groundbox: groundbox-2vcpu
-      github: ubuntu-latest
+      os: linux
 
   pnpm-store:
     name: Prewarm the runner's shared pnpm store
@@ -36,10 +35,88 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
           clean: false
+          submodules: ${{ runner.environment == 'github-hosted' && 'recursive' || 'false' }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            ${{ runner.environment == 'github-hosted' && '/*' || '' }}
+            .github/actions/pnpm-store/action.yml
+            patches/
             pnpm-lock.yaml
+            pnpm-workspace.yaml
+            scripts/checks/effect-tsgo.mts
+            scripts/ci/affected-lanes.mts
+            scripts/ci/ci-lanes.mts
+            scripts/ci/dependent-tests.mts
+            scripts/ci/job-scope.mts
+            scripts/ci/lane-checkpoints.mts
+            scripts/ci/merge-group-classifier.mts
             scripts/ci/pnpm-install.mts
+            scripts/ci/pr-fabric-reuse.mts
             scripts/ci/prewarm-runner-store.mts
+            scripts/ci/proven-tree.mts
+            scripts/ci/runner-routing.mts
+            scripts/ci/turbo-invoke.mts
+            scripts/ci/validation-pool.mts
+            scripts/ci/verification-install-scope.mts
+            scripts/ci/workflow.mts
+            scripts/ci/workspace-test-durations.mts
+            scripts/dev/build-workspace.mts
+            scripts/dev/relevant-check-policy.ts
+            scripts/lib/manual-verification-tests.mts
+            scripts/lib/pins-error.ts
+            scripts/lib/pins-json.ts
+            scripts/lib/read-stdin.mts
+            scripts/lib/turbo-concurrency.ts
+            scripts/lib/workspace-packages.mts
+      - uses: $/.github/actions/ci-runner-preflight
+        if: runner.environment == 'github-hosted'
+        with:
+          install-toolchain: "false"
+      - name: Populate the hosted plugin store from the frozen lockfile
+        if: runner.environment == 'github-hosted' && github.ref == 'refs/heads/main'
+        env:
+          HOBO_CI_PLUGIN_DEPENDENCIES_ONLY: "true"
+        run: node --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --ignore-scripts
+      - uses: $/.github/actions/pnpm-store
+        if: runner.environment == 'github-hosted' && github.ref == 'refs/heads/main'
+        with:
+          mode: save
+          plugin-only: "true"
+      - uses: $/.github/actions/pnpm-store
+        if: runner.environment == 'self-hosted' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          compact: "true"
       - name: Fetch the lockfile into the shared store
+        id: fetch
+        if: runner.environment == 'self-hosted'
         run: node --experimental-strip-types --no-warnings scripts/ci/prewarm-runner-store.mts
+      - uses: $/.github/actions/pnpm-store
+        if: steps.fetch.outputs.compact == 'true' && github.ref == 'refs/heads/main'
+        with:
+          mode: save
+          compact: "true"
+
+  relay-hosted-store:
+    if: github.ref == 'refs/heads/main'
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
+    with:
+      github: ubuntu-latest
+
+  hosted-store:
+    name: Prewarm the GitHub-hosted compact pnpm store
+    needs: [relay-hosted-store]
+    if: ${{ !cancelled() && needs.relay-hosted-store.result == 'success' }}
+    runs-on: ${{ needs.relay-hosted-store.outputs.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          install-toolchain: "false"
+      - uses: $/.github/actions/pnpm-store
+        with:
+          mode: prewarm

@@ -20,14 +20,7 @@ jobs:
       github.event_name == 'schedule' ||
       contains(github.event.pull_request.labels.*.name, 'hobo/e2e'))
     permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      blacksmith: blacksmith-2vcpu-ubuntu-2404
-      depot: depot-ubuntu-24.04
-      starsling: starsling-ubuntu-24.04-2
-      latchkey: latchkey-small
-      groundbox: groundbox-2vcpu
-      github: ubuntu-latest
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
 
   hello-bindle-fixture:
     name: hello-bindle sandbox fixture (simulate)
@@ -46,25 +39,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          submodules: recursive
           clean: false
       - run: corepack enable pnpm
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+          package-manager-cache: false
+      - name: Install the locked fixture loader
+        run: |
+          node --no-warnings scripts/ci/locked-tools.mts examples
+          pnpm --ignore-workspace --dir .tmp/examples-tools install --frozen-lockfile --ignore-scripts --prefer-offline --modules-dir ../../node_modules
       - name: Assert keyless CI contract
-        run: node --import tsx tools/ci-guard/bin/assert-ci-contract.ts
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/assert-ci-contract.ts
       - name: Deploy and assert hello-bindle fixture
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}"
       - name: Tear down hello-bindle fixture
         if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}"
       - name: Sweep orphaned hello-bindle fixtures
         if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}"
 
   relay-hello-bindle-fixture-quarantine:
     if: >-
@@ -72,14 +66,7 @@ jobs:
       (github.event.pull_request.draft == false) &&
       contains(github.event.pull_request.labels.*.name, 'hobo/e2e-quarantine')
     permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      blacksmith: blacksmith-2vcpu-ubuntu-2404
-      depot: depot-ubuntu-24.04
-      starsling: starsling-ubuntu-24.04-2
-      latchkey: latchkey-small
-      groundbox: groundbox-2vcpu
-      github: ubuntu-latest
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
 
   hello-bindle-fixture-quarantine:
     name: hello-bindle fixture quarantine (simulate)
@@ -96,22 +83,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          submodules: recursive
           clean: false
       - run: corepack enable pnpm
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+          package-manager-cache: false
+      - name: Install the locked fixture loader
+        run: |
+          node --no-warnings scripts/ci/locked-tools.mts examples
+          pnpm --ignore-workspace --dir .tmp/examples-tools install --frozen-lockfile --ignore-scripts --prefer-offline --modules-dir ../../node_modules
       - name: Assert keyless CI contract
-        run: node --import tsx tools/ci-guard/bin/assert-ci-contract.ts
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/assert-ci-contract.ts
       - name: Run quarantine fixture lane
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}-quarantine"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase deploy-and-assert --run-id "${{ github.run_id }}-quarantine"
       - name: Tear down quarantine fixture
         if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}-quarantine"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase teardown --run-id "${{ github.run_id }}-quarantine"
       - name: Sweep orphaned quarantine fixtures
         if: always()
-        run: node --import tsx tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}-quarantine"
+        run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}-quarantine"

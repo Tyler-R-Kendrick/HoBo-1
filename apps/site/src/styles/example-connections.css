@@ -1,0 +1,202 @@
+.guide .guide-intro {
+	position: relative;
+}
+.guide .guide-intro button[data-open-connections] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.6rem 0.85rem;
+	max-width: 12.5rem;
+	min-height: 2.75rem;
+	margin-top: 0.65rem;
+	border: 2px solid var(--border-strong);
+	border-radius: 0.85rem;
+	font-size: 0.95rem;
+	font-weight: 650;
+}
+.guide [data-open-connections] span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.guide [data-open-connections] svg {
+	flex: none;
+}
+.guide [data-connections] h3 svg {
+	vertical-align: middle;
+}
+.guide [data-project] h3 svg,
+.guide [data-open-connections][data-linked] svg {
+	color: var(--go);
+}
+@media (min-width: 55rem) {
+	.guide .guide-intro button[data-open-connections] {
+		position: absolute;
+		right: max(0px, 50% - 28.5rem);
+		top: 0.12rem;
+		margin-top: 0;
+	}
+}
+.guide dialog[data-connections] {
+	margin: auto;
+	width: min(31rem, 94vw);
+	max-height: 90dvh;
+	border: 3px solid var(--ink);
+	border-radius: var(--radius-lg);
+	background: var(--bg-raised);
+	padding: 0;
+	color: var(--ink);
+	overflow: hidden;
+	box-shadow: 4px 4px var(--ink);
+}
+.guide dialog[data-connections][open] {
+	display: flex;
+	flex-direction: column;
+}
+.guide [data-connections]::backdrop {
+	background: color-mix(in srgb, var(--bg) 76%, transparent);
+}
+.guide [data-connections] header,
+.connection-links,
+.connection-pair {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+}
+.guide [data-connections] header {
+	padding: 0.8rem 1.25rem;
+	border-bottom: 2px solid var(--ink);
+}
+.guide [data-connections] h2 {
+	font: 400 2rem / 1.16 var(--font-display);
+}
+.guide [data-connections] h3 {
+	font: 700 1.13rem / 1.3 var(--font-sans);
+	margin: 0;
+}
+.connection-body {
+	padding-inline: 1.25rem;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	font-size: 0.96rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.guide .connection-body section:where(:not([hidden])),
+.connection-body form {
+	display: grid;
+	gap: 0.7rem;
+	grid-template-columns: minmax(0, 1fr);
+	padding-block: 1.1rem;
+}
+.guide .connection-body section {
+	border-bottom: 1px solid var(--border-strong);
+}
+.guide .connection-body section:last-of-type {
+	border: 0;
+}
+.guide [data-connections] [data-feedback] {
+	padding: 0.5rem 1.25rem;
+	flex: none;
+	min-height: 3.6rem;
+	display: flex;
+	align-items: center;
+	font-size: 0.9rem;
+	background: var(--bg-inset);
+	border-bottom: 1px solid var(--border);
+	line-height: 1.4;
+	color: var(--text-mute);
+}
+.guide [data-connections] [data-notice] {
+	color: var(--ink);
+	box-shadow: inset 4px 0 var(--spark);
+}
+.guide [data-job] code {
+	font: 0.82rem / 1.45 var(--font-mono);
+}
+.guide [data-job] p {
+	margin-block: 0.6rem;
+}
+.guide [data-connections] button:disabled {
+	opacity: 0.7;
+	cursor: wait;
+}
+.guide [data-connections] button:not(.btn) {
+	font-size: 0.94rem;
+	font-weight: 650;
+	padding: 0.5rem 0.75rem;
+	min-height: 2.75rem;
+	border: 2px solid var(--border-strong);
+	border-radius: 0.7rem;
+}
+.guide [data-connections] button[data-exit] {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	width: 2.75rem;
+}
+.guide .guide-intro button[data-open-connections]:hover,
+.guide [data-connections] button:not(.btn):hover {
+	border-color: var(--spark);
+}
+.connection-body label {
+	display: block;
+	font-weight: 650;
+	min-width: 0;
+}
+.connection-body input:not([type="checkbox"]),
+.connection-body select {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	min-height: 2.75rem;
+	margin-top: 0.35rem;
+	padding: 0.5rem 0.65rem;
+	border-radius: 0.6rem;
+	background: var(--bg-inset);
+	border: 1px solid var(--border-strong);
+	color: var(--ink);
+	font: 400 1rem var(--font-sans);
+}
+.connection-body input[type="checkbox"] {
+	width: 1.15rem;
+	height: 1.15rem;
+	vertical-align: middle;
+	margin-right: 0.5rem;
+	accent-color: var(--spark);
+}
+.connection-body small,
+.guide p.connection-guest {
+	color: var(--text-mute);
+	font-size: 0.88rem;
+}
+.guide p.connection-guest {
+	padding-block: 1rem;
+}
+.connection-body a {
+	color: var(--spark);
+	text-underline-offset: 0.2rem;
+	font-weight: 650;
+}
+.connection-links {
+	flex-wrap: wrap;
+}
+.connection-body summary {
+	cursor: var(--cursor-point);
+	padding: 0.6rem 0;
+	font-weight: 650;
+}
+.connection-body [data-service] {
+	border-top: 1px solid var(--border);
+}
+.connection-body [data-service] summary span {
+	float: right;
+	color: var(--spark);
+	font-size: 0.9rem;
+}
+.connection-body [data-saved] summary span {
+	color: var(--go);
+}

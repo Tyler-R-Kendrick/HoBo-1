@@ -1,0 +1,110 @@
+{
+  "supported": 8,
+  "total": 11,
+  "definitions": [
+    {
+      "name": "RelativePath",
+      "file": "project_codegen.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "UnitScore",
+      "file": "project_codegen.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "CodegenArtifact",
+      "file": "project_codegen.cue",
+      "line": 6,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:10:2"
+        }
+      ]
+    },
+    {
+      "name": "DriftEntry",
+      "file": "project_codegen.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "CodegenReport",
+      "file": "project_codegen.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "TrainableStub",
+      "file": "project_codegen.cue",
+      "line": 26,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:30:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:35:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:40:2"
+        }
+      ]
+    },
+    {
+      "name": "CodegenFieldSchema",
+      "file": "project_codegen.cue",
+      "line": 47,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:59:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:60:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:61:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "project_codegen.cue:62:2"
+        }
+      ]
+    },
+    {
+      "name": "GeneratedJson",
+      "file": "project_codegen.cue",
+      "line": 65,
+      "supported": true
+    },
+    {
+      "name": "GeneratedResourcePut",
+      "file": "project_codegen.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "GeneratedResourceRemoved",
+      "file": "project_codegen.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "GeneratedResourceSnapshot",
+      "file": "project_codegen.cue",
+      "line": 68,
+      "supported": true
+    }
+  ]
+}

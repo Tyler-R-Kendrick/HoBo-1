@@ -56,7 +56,8 @@ else
 	done
 fi
 if (( ${#skills[@]} > 0 )); then
-	mapfile -t skills < <(printf '%s\n' "${skills[@]}" | LC_ALL=C sort -u)
+	sorted_skills="$(printf '%s\n' "${skills[@]}" | LC_ALL=C sort -u)" || exit 2
+	mapfile -t skills <<< "$sorted_skills"
 fi
 if (( ${#skills[@]} == 0 )); then
 	echo 'No state-machine verification skills found.' >&2
@@ -82,43 +83,43 @@ fi
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/hobo-all-state-checks.XXXXXX")"
 trap 'rm -rf -- "$scratch_dir"' EXIT
 
-if [[ -z "${TLA2TOOLS:-}" ]]; then
-	TLA2TOOLS="$scratch_dir/tla2tools.jar"
-	if ! curl -fsSL --retry 2 --max-time 60 \
-		'https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar' \
-		-o "$TLA2TOOLS"; then
-		echo 'Unable to download TLC 1.7.4; set TLA2TOOLS to its jar.' >&2
+if [[ "${HOBO_MODEL_CHECKER:-default}" != default ]]; then
+	if [[ -z "${TLA2TOOLS:-}" ]]; then
+		TLA2TOOLS="$scratch_dir/tla2tools.jar"
+		if ! curl -fsSL --retry 2 --max-time 60 \
+			'https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar' \
+			-o "$TLA2TOOLS"; then
+			echo 'Unable to download TLC 1.7.4; set TLA2TOOLS to its jar.' >&2
+			exit 2
+		fi
+	fi
+	if [[ ! -f "$TLA2TOOLS" ]] || ! printf '%s  %s\n' \
+		'936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' \
+		"$TLA2TOOLS" | sha256sum -c --status; then
+		echo 'TLA2TOOLS must be the checksum-pinned TLC 1.7.4 jar.' >&2
 		exit 2
 	fi
+	export TLA2TOOLS
 fi
-if [[ ! -f "$TLA2TOOLS" ]] || ! printf '%s  %s\n' \
-	'936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' \
-	"$TLA2TOOLS" | sha256sum -c --status; then
-	echo 'TLA2TOOLS must be the checksum-pinned TLC 1.7.4 jar.' >&2
-	exit 2
-fi
-export TLA2TOOLS
 
 needs_z3=false
 for skill in "${skills[@]}"; do
 	[[ -f "$skill/tests/proof.mts" ]] && needs_z3=true
 done
 if [[ "$needs_z3" == true ]]; then
-	if [[ -n "${BUDGET_Z3_PYTHONPATH:-}" ]]; then
-		if ! PYTHONPATH="$BUDGET_Z3_PYTHONPATH" python3 -c $'import sys, z3\nversion = z3.get_version_string()\nif version != "4.15.4":\n\tprint(f"Z3 4.15.4 is required; found {version}.", file=sys.stderr)\n\tsys.exit(1)'; then
-			echo 'BUDGET_Z3_PYTHONPATH must contain z3-solver 4.15.4.0.' >&2
+	if [[ -z "${HOBO_Z3:-}" ]]; then
+		HOBO_Z3="$(mise which z3 2>/dev/null)" || {
+			mise install --locked z3 >&2 && HOBO_Z3="$(mise which z3)"
+		} || {
+			echo 'Unable to install the mise-pinned Z3; run mise install or set HOBO_Z3.' >&2
 			exit 2
-		fi
-	elif ! python3 -c $'import sys, z3\nversion = z3.get_version_string()\nif version != "4.15.4":\n\tprint(f"Z3 4.15.4 is required; found {version}.", file=sys.stderr)\n\tsys.exit(1)' 2>/dev/null; then
-		if ! python3 -m pip install --disable-pip-version-check --no-cache-dir --no-deps \
-			--require-hashes --only-binary=:all: --target "$scratch_dir/python" \
-			-r "$repo_dir/.agents/skills/verify-broker-budget-authority/proof/requirements-z3.txt"; then
-			echo 'Unable to install hash-pinned Z3; set BUDGET_Z3_PYTHONPATH.' >&2
-			exit 2
-		fi
-		BUDGET_Z3_PYTHONPATH="$scratch_dir/python"
-		export BUDGET_Z3_PYTHONPATH
+		}
 	fi
+	if [[ "$("$HOBO_Z3" --version 2>/dev/null)" != "Z3 version 4.15.4 "* ]]; then
+		echo 'HOBO_Z3 must be the Z3 4.15.4 binary.' >&2
+		exit 2
+	fi
+	export HOBO_Z3
 fi
 
 run_skill() {
@@ -128,8 +129,25 @@ run_skill() {
 	printf '%s %s\n' "$status" "$((SECONDS - started))" >"$scratch_dir/$name.result"
 }
 
+execution=("${skills[@]}")
+durations="$repo_dir/scripts/checks/formal-skill-seconds.tsv"
+if (( jobs > 1 )) && [[ -r "$durations" ]]; then
+	declare -A duration_by_skill=()
+	while IFS=$'\t' read -r name seconds; do
+		if [[ "$name" =~ ^verify-[a-z0-9-]+$ && "$seconds" =~ ^[1-9][0-9]{0,5}$ ]]; then
+			duration_by_skill["$name"]="$seconds"
+		fi
+	done < "$durations"
+	sorted_execution="$(
+		for skill in "${skills[@]}"; do
+			name="${skill##*/}"
+			printf '%s\t%s\n' "${duration_by_skill[$name]:-0}" "$skill"
+		done | LC_ALL=C sort -s -t $'\t' -k1,1nr | cut -f2-
+	)" || exit 2
+	mapfile -t execution <<< "$sorted_execution"
+fi
 running=0
-for skill in "${skills[@]}"; do
+for skill in "${execution[@]}"; do
 	if (( running >= jobs )); then
 		wait -n
 		running=$((running - 1))

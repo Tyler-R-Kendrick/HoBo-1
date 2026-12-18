@@ -1,11 +1,9 @@
 import { createStationBindleRuntimeContext } from "@hobo/stations";
 import { describe, expect, it, vi } from "vitest";
-
-import {
+import definition, {
 	createFirecrawlResearchBindle,
 	type FirecrawlClient,
 } from "../src/bindle.js";
-import definition from "../src/bindle.js";
 
 describe("firecrawl-research", () => {
 	it("declares Firecrawl as a connector rather than a resource", () => {
@@ -21,7 +19,9 @@ describe("firecrawl-research", () => {
 			},
 			allow: ["search"],
 		});
-		expect(definition.resources.api?.dependsOn).toContain("connector:firecrawl");
+		expect(definition.resources.api?.dependsOn).toContain(
+			"connector:firecrawl",
+		);
 		expect(definition.edges).toContainEqual({
 			from: "api",
 			to: "connector:firecrawl",

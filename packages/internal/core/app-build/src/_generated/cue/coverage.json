@@ -1,0 +1,143 @@
+{
+  "supported": 8,
+  "total": 12,
+  "definitions": [
+    {
+      "name": "Digest",
+      "file": "build_manifest.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ServiceName",
+      "file": "build_manifest.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "RelativePath",
+      "file": "build_manifest.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ArtifactKind",
+      "file": "build_manifest.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ServiceDeclaration",
+      "file": "build_manifest.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "BuildArtifact",
+      "file": "build_manifest.cue",
+      "line": 17,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:28:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:31:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:34:2"
+        }
+      ]
+    },
+    {
+      "name": "BuildManifest",
+      "file": "build_manifest.cue",
+      "line": 39,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:28:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:31:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:34:2",
+          "via": "#BuildArtifact"
+        }
+      ]
+    },
+    {
+      "name": "BuildStarted",
+      "file": "build_manifest.cue",
+      "line": 47,
+      "supported": true
+    },
+    {
+      "name": "BuildArtifactProduced",
+      "file": "build_manifest.cue",
+      "line": 52,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:28:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:31:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:34:2",
+          "via": "#BuildArtifact"
+        }
+      ]
+    },
+    {
+      "name": "BuildCompleted",
+      "file": "build_manifest.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "BuildFailed",
+      "file": "build_manifest.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "BuildEvent",
+      "file": "build_manifest.cue",
+      "line": 66,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:28:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:31:2",
+          "via": "#BuildArtifact"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "build_manifest.cue:34:2",
+          "via": "#BuildArtifact"
+        }
+      ]
+    }
+  ]
+}

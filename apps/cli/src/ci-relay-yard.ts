@@ -1,18 +1,45 @@
+// Where `hobo ci deploy` places the relay: its Yard, and the Camp the target
+// names (ADR-0179 phase 6; ADR-0157, the Yard is the binding authority).
+//
+// The relay's Bindle names no provider. Its Yard (`deploy/yard.ts` in the
+// relay's project directory) names the provider, the project and repository,
+// and a catalog of binding rows; each Camp is an environment, and lists the
+// capability profiles that environment requires. Resolution here is ADR-0151
+// selection, nothing more: for each required profile, the rows for it are the
+// candidates (a required profile with none fails closed), and the first in the
+// canonical order `@hobo/yards` already imposes is chosen. Rows never rank.
+//
+// From the chosen rows and the Camp, a placement takes:
+// - the non-secret settings the bindings project (`properties.settings` on a
+//   row, `resolverConfig.properties.settings` on the Camp);
+// - the names the deploy must be given (`properties.inputs`), whose values
+//   are the owner's (an identity id, a project id) and come from `--set`;
+// - what a provisioning step attaches (`properties.integration` and
+//   `properties.resource` on a row connected through the Vercel Marketplace).
+//
+// Parse, don't validate: a placement is built once from the imported Yard and
+// is the only thing the deploy reads afterwards. A setting the Yard projects
+// passes the same name and value screen a `--set` does.
+
 import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
 	refusedEnvKeyReason,
 	refusedEnvValueReason,
 } from "@hobo/cloud-vercel/vercel-env-policy";
-import { isYard, type Yard } from "@hobo/yards";
+import { isYard, type Yard } from "@hobo-labs/platform-sdk/orchestration";
 import {
 	isJsonArray,
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
 } from "./json.js";
+import { typeCheckTypeScriptModule } from "./typescript-module-import.js";
 
+// Where a relay project keeps its Yard: outside `src/`, so the build the
+// platform runs does not compile it.
 export const RELAY_YARD_SOURCE_CANDIDATES = [
 	"deploy/yard.js",
 	"deploy/yard.mjs",
@@ -24,43 +51,46 @@ export const VERCEL_MARKETPLACE_CONNECTIVITY = "vercel.marketplace/v1";
 
 export type RelayTarget = "preview" | "production";
 
+// What a provisioning step attaches for one chosen row.
 export interface MarketplaceAttachment {
 	readonly profile: string;
-
+	// The integration's slug, as `vercel integration add` takes it.
 	readonly integration: string;
-
+	// The resource's name: one per team, found by name before one is made.
 	readonly resource: string;
 }
 
+// One row of the Yard's catalog, as the plan shows it.
 export interface PlacedBinding {
 	readonly profile: string;
 	readonly productId: string;
 	readonly connectivityId: string;
-
+	// Chosen for the Camp: required by it, and first of its profile's rows.
 	readonly selected: boolean;
-
+	// The names of the settings it projects, sorted.
 	readonly settings: readonly string[];
-
+	// The names the deploy must be given for it, sorted.
 	readonly inputs: readonly string[];
-
+	// "marketplace:<integration>" for a row the Marketplace attaches, else "".
 	readonly provisioning: string;
 }
 
+// What `resolveRelayPlacement` parsed out of a Yard; built nowhere else.
 export interface RelayPlacement {
 	readonly yard: string;
-
+	// The Camp's canonical id, `<yard>/<camp>`.
 	readonly camp: string;
 	readonly providerId: string;
 	readonly regions: readonly string[];
-
+	// The Yard's placement properties, when it declares them.
 	readonly project?: string;
 	readonly repository?: string;
 	readonly rootDirectory?: string;
-
+	// The production domain (an https origin) verification probes.
 	readonly productionOrigin?: string;
-
+	// Settings the chosen bindings and the Camp project, by name.
 	readonly settings: ReadonlyMap<string, string>;
-
+	// Names the deploy must be given, sorted.
 	readonly inputs: readonly string[];
 	readonly bindings: readonly PlacedBinding[];
 	readonly attachments: readonly MarketplaceAttachment[];
@@ -79,6 +109,38 @@ function refuse(code: string, message: string): never {
 	throw new RelayPlacementRefusal(code, message);
 }
 
+async function importYardModule(absolute: string): Promise<object> {
+	const url = pathToFileURL(absolute).href;
+	if (!/\.m?ts$/u.test(absolute)) return import(url);
+	const directory = new URL(".", url).href;
+	const hooks = registerHooks({
+		resolve(specifier, context, next) {
+			if (
+				!context.parentURL?.startsWith(directory) ||
+				!specifier.startsWith(".") ||
+				!/\.m?js$/u.test(specifier)
+			)
+				return next(specifier, context);
+			try {
+				return next(specifier, context);
+			} catch (error) {
+				if (
+					!(error instanceof Error) ||
+					!("code" in error) ||
+					error.code !== "ERR_MODULE_NOT_FOUND"
+				)
+					throw error;
+				return next(specifier.replace(/\.(m?)js$/u, ".$1ts"), context);
+			}
+		},
+	});
+	try {
+		return await import(url);
+	} finally {
+		hooks.deregister();
+	}
+}
+
 export async function loadRelayJoinedYards(
 	projectDir: string,
 	relay: Yard,
@@ -87,7 +149,8 @@ export async function loadRelayJoinedYards(
 	for (const candidate of RELAY_YARD_SOURCE_CANDIDATES) {
 		const absolute = path.join(projectDir, candidate);
 		if (!existsSync(absolute)) continue;
-		const module: object = await import(pathToFileURL(absolute).href);
+		if (/\.m?ts$/u.test(absolute)) await typeCheckTypeScriptModule(absolute);
+		const module = await importYardModule(absolute);
 		const declared = Object.entries(module).find(
 			([name]) => name === junctionModuleExportName,
 		)?.[1];
@@ -99,7 +162,8 @@ export async function loadRelayJoinedYards(
 		)
 			return [];
 		const members: readonly JsonValue[] = declared.yards;
-
+		// A junction that does not include this very Yard does not authorize its
+		// members to supply capabilities to the relay.
 		if (!members.some((member) => isYard(member) && member === relay))
 			return [];
 		return members.flatMap((member) =>
@@ -115,13 +179,14 @@ export async function loadRelayYard(
 	for (const candidate of RELAY_YARD_SOURCE_CANDIDATES) {
 		const absolute = path.join(projectDir, candidate);
 		if (!existsSync(absolute)) continue;
+		if (/\.m?ts$/u.test(absolute)) await typeCheckTypeScriptModule(absolute);
 		let module: object;
 		try {
-			module = await import(pathToFileURL(absolute).href);
+			module = await importYardModule(absolute);
 		} catch {
 			return refuse(
 				"HOBO_CI_DEPLOY_YARD_UNREADABLE",
-				`${candidate} could not be imported. Run hobo ci deploy under a TypeScript-aware loader (node --import tsx) or build it first.`,
+				`${candidate} could not be imported. Use only TypeScript that Node's type stripping runs (no enums, namespaces or parameter properties), or build it first.`,
 			);
 		}
 		const exported = Object.entries(module).find(
@@ -137,10 +202,12 @@ export async function loadRelayYard(
 	return undefined;
 }
 
+// The property bag of a binding row or of a Camp's resolver config.
 type PropertyBag =
 	| Yard["bindings"][number]["properties"]
 	| Yard["camps"][number]["resolverConfig"]["properties"];
 
+// `properties.settings` of a row or a Camp: names to string values.
 function settingsOf(
 	where: string,
 	properties: PropertyBag,
@@ -176,6 +243,7 @@ function settingsOf(
 	return settings;
 }
 
+// `properties.inputs` of a row: names of settings the deploy is given.
 function inputsOf(where: string, properties: PropertyBag): readonly string[] {
 	const raw = properties.inputs;
 	if (raw === undefined) return [];
@@ -224,10 +292,17 @@ function placementProperty(yard: Yard, key: string): string | undefined {
 	return isJsonString(value) && value !== "" ? value : undefined;
 }
 
+// The relay's placement for `target`: the Yard's Camp whose envType is the
+// target, and the rows chosen for the profiles it requires.
 export function resolveRelayPlacement(
 	yard: Yard,
 	target: RelayTarget,
-
+	/**
+	 * Yards the relay's junction joins to its own. A Yard holds only what its
+	 * provider runs, so a service another vendor runs (the config service) is
+	 * a row of a joined Yard; a Camp requirement the relay's Yard has no row
+	 * for is satisfied from them.
+	 */
 	joined: readonly Yard[] = [],
 ): RelayPlacement {
 	const camps = yard.camps.filter((entry) => entry.envType === target);
@@ -245,6 +320,11 @@ export function resolveRelayPlacement(
 	if (camp === undefined)
 		return refuse("HOBO_CI_DEPLOY_NO_CAMP", `No Camp for ${target}.`);
 
+	// ADR-0151: the required profiles are the hard gate; the canonical row
+	// order (`parseYardBindings`) is the lexicographic one.
+	// One canonical order across the junction (ADR-0151: rows never rank; the
+	// order is lexicographic), so splitting a Yard changes nothing a deploy
+	// chooses or prints.
 	const key = (row: Yard["bindings"][number]) =>
 		`${row.profile}\u0000${row.productId ?? ""}\u0000${row.connectivityId ?? ""}`;
 	const rows = [yard, ...joined]

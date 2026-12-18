@@ -17,14 +17,15 @@ const schema = files.some((file) => /\.(proto|cue|wit)$/.test(file));
 const generator = files.some(
 	(file) =>
 		/(^|\/)buf(\.gen)?\.yaml$/.test(file) ||
-		/^packages\/providers\/ci\/vercel\/scripts\/generate-(assets|proxy-bundle|offers)\.mts$/.test(
+		/^packages\/internal\/providers\/ci\/vercel\/scripts\/generate-(assets|proxy-bundle|offers)\.mts$/.test(
 			file,
 		) ||
-		/^packages\/providers\/ci\/vercel\/offers\/[^/]+\.provider\.yaml$/.test(
+		/^packages\/internal\/providers\/ci\/vercel\/offers\/[^/]+\.provider\.yaml$/.test(
 			file,
 		) ||
 		/^tools\/schema-tools\/(src\/(?!_generated\/)|package\.json)/.test(file) ||
-		/^packages\/runtime\/wit\/(src\/(?!generated\/)|scripts\/|wit-lock\.json)/.test(
+		/^tools\/cue-ts\/[^/]+\.(go|mod|sum)$/.test(file) ||
+		/^packages\/internal\/runtime\/wit\/(src\/(?!generated\/)|scripts\/|wit-lock\.json)/.test(
 			file,
 		),
 );
@@ -33,21 +34,37 @@ if (schema || generator) process.exit(0);
 const relayAsset = "apps/relay/src/_generated-assets/relay-assets.ts";
 const relayInput = files.some(
 	(file) =>
-		file === "packages/providers/ci/gh-actions/templates/hobo-ci-host.yml" ||
-		file === "packages/providers/ci/gh-actions/src/bootstrap.ts",
+		file ===
+			"packages/internal/providers/ci/gh-actions/templates/hobo-ci-host.yml" ||
+		file === "packages/internal/providers/ci/gh-actions/src/bootstrap.ts",
 );
 if (relayInput && generated.every((file) => file === relayAsset))
 	process.exit(0);
 
+const relayOffers = "apps/relay/src/_generated-assets/relay-offers.ts";
+const relayOfferInput = files.some(
+	(file) =>
+		file === "apps/relay/scripts/generate-offers.mts" ||
+		/^apps\/relay\/offers\/[^/]+\.provider\.yaml$/.test(file),
+);
+if (relayOfferInput && generated.every((file) => file === relayOffers))
+	process.exit(0);
+
 const protobufOutputs = generated.every((file) =>
-	/^(?:packages\/providers\/[^/]+\/[^/]+|packages\/[^/]+\/[^/]+|apps\/[^/]+|tools\/[^/]+)\/src\/_generated\//.test(
+	/^(?:packages\/internal\/(?:providers\/)?[^/]+\/[^/]+|packages\/[^/]+|apps\/[^/]+|tools\/[^/]+)\/src\/_generated\//.test(
 		file,
 	),
 );
 if (protobufOutputs) {
 	const check = spawnSync(
 		process.execPath,
-		["--import", "tsx", "tools/schema-tools/src/cli.ts", "--check", "--json"],
+		[
+			"--import",
+			"./scripts/lib/ts-loader.mts",
+			"tools/schema-tools/src/cli.ts",
+			"--check",
+			"--json",
+		],
 		{ encoding: "utf8" },
 	);
 	let status = "";
@@ -82,7 +99,7 @@ for (const { output, script, name } of checkedGenerators) {
 	if (!generated.every((file) => file === output)) continue;
 	const check = spawnSync(
 		process.execPath,
-		["--import", "tsx", script, "--check"],
+		["--import", "../../scripts/lib/ts-loader.mts", script, "--check"],
 		{ cwd: "apps/relay", encoding: "utf8" },
 	);
 	if (check.status === 0) {

@@ -26,6 +26,23 @@ afterEach(() => {
 		rmSync(dir, { recursive: true, force: true });
 });
 
+function gitEnv(): NodeJS.ProcessEnv {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	for (const name of [
+		"GIT_DIR",
+		"GIT_WORK_TREE",
+		"GIT_INDEX_FILE",
+		"GIT_COMMON_DIR",
+		"GIT_OBJECT_DIRECTORY",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+		"GIT_NAMESPACE",
+		"GIT_PREFIX",
+		"GIT_QUARANTINE_PATH",
+	])
+		delete env[name];
+	return env;
+}
+
 function repo() {
 	const dir = mkdtempSync(join(tmpdir(), "hobo-release-scope-"));
 	repos.push(dir);
@@ -35,7 +52,7 @@ function repo() {
 			encoding: "utf8",
 			input,
 			env: {
-				...process.env,
+				...gitEnv(),
 				GIT_CONFIG_GLOBAL: "/dev/null",
 				GIT_CONFIG_NOSYSTEM: "1",
 			},
@@ -220,7 +237,6 @@ describe("as the release workflow runs it", () => {
 
 	const releaseLanes = [
 		"release-contract",
-		"release-realize",
 		"release-pages-browser-wit-smoke",
 	] as const;
 	function lane(id: string) {
@@ -236,6 +252,8 @@ describe("as the release workflow runs it", () => {
 		const filters = loadReleasePathFilters(root);
 		for (const path of [
 			"scripts/release/sdk-package-list.mts",
+			"scripts/release/distributions.mts",
+			"scripts/release/bundle-distribution.mts",
 			"scripts/release/sdk-artifact-manifest.mts",
 			"scripts/test/build-release-oci-image-bootstrap.test.ts",
 			"scripts/lib/release-oci-disk-guard.mts",
@@ -245,16 +263,10 @@ describe("as the release workflow runs it", () => {
 			"scripts/release/verify-cli-sdk-artifacts.mts",
 			"scripts/release/cli-sdk-acceptance-child.mts",
 			"scripts/release/financial-sdk-acceptance-child.mts",
+			"scripts/release/iac-sdk-acceptance-child.mts",
 			"scripts/release/fixtures/financial-sdk-scenario.json",
-			"scripts/release/bundle-cli-sdk.mts",
-			"scripts/release/bundle-cli-declarations.mts",
-			"scripts/release/run-cli-sdk-bundle.mts",
-			"scripts/release/bundle-sqlite-sdk.mts",
 			"scripts/ci/vendor-runtime-grounding.mts",
-			"scripts/test/bundle-cli-sdk.test.ts",
 			"scripts/test/verify-cli-sdk-artifacts.test.ts",
-			"scripts/test/bundle-cli-declarations.test.ts",
-			"scripts/test/run-cli-sdk-bundle.test.ts",
 			".github/workflows/release-hobo.yml",
 			"scripts/ci/lanes/release-contract.sh",
 			"scripts/ci/lanes/release-realize.json",
@@ -270,45 +282,42 @@ describe("as the release workflow runs it", () => {
 			const entry = lane(id);
 			expect(entry.paths, id).toEqual(filters);
 			expect(entry.events, id).toEqual(
-				expect.arrayContaining(["pull_request", "merge_group"]),
+				id === "release-contract"
+					? expect.arrayContaining(["pull_request", "merge_group"])
+					: ["workflow_dispatch"],
 			);
 		}
 	});
 
 	it("asks since the last release, from the green commit", () => {
 		expect(workflow).toMatch(
-			/check-release-relevant-push\.mts \\\n\s+--since-last-release \\\n\s+--to "\$\{head_sha\}" \\\n\s+--github-output "\$GITHUB_OUTPUT"/,
+			/check-release-relevant-push\.mts \\\n\s+--since-last-release \\\n\s+--to "\$GITHUB_SHA" \\\n\s+--github-output "\$GITHUB_OUTPUT"/,
 		);
 		expect(workflow).not.toMatch(/--from "\$\{head_sha\}\^"/);
 	});
 
-	it("queues main-train runs in one group and cancels stale pull_request or merge_group release runs", () => {
+	it("serializes scheduled promotions by ref", () => {
 		expect(workflow).toContain(`concurrency:
-  group: >-
-    \${{ github.event_name == 'merge_group' && format('{0}-merge-group-{1}', github.workflow, github.event.merge_group.head_ref) ||
-    (github.event_name == 'workflow_run' && format('hobo-release-train-{0}-{1}', github.event.workflow_run.event, github.event.workflow_run.conclusion)) ||
-    format('hobo-release-{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: \${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}`);
+  group: hobo-release-\${{ github.event_name }}-\${{ github.ref }}
+  cancel-in-progress: false`);
 	});
 
 	it("keeps publishing jobs out of a merge_group run the queue can cancel", () => {
 		const publishAllowances = {
 			"release-hobo-cli":
-				/needs\.release-main-train-gate\.outputs\.run == 'true'|needs\.release-pages-gate\.outputs\.deploy == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
+				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
 			"release-oci-build-tag":
 				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
 			"release-oci-build-cli":
 				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
-			"release-oci-build-mcp":
-				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
-			"release-images":
-				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
 			"release-publish":
 				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
-			"release-attest":
+			"release-publish-cli":
 				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)|github\.event_name == 'workflow_dispatch'/u,
 			"release-npm":
 				/needs\.release-main-train-gate\.outputs\.run == 'true'|startsWith\(github\.ref, 'refs\/tags\/sdk-v'\)|github\.event_name == 'workflow_dispatch'/u,
+			"release-qualify":
+				/needs\.release-main-train-gate\.outputs\.run == 'true'/u,
 			"release-tag": /needs\.release-main-train-gate\.outputs\.run == 'true'/u,
 			"release-github":
 				/startsWith\(github\.ref, 'refs\/tags\/(?:sdk|cli)-v'\)/u,
@@ -339,18 +348,55 @@ describe("as the release workflow runs it", () => {
 			"an independent tag release still requires this run's publish",
 		).toContain("needs.release-publish.result == 'success'");
 		expect(workflow).not.toMatch(/\n {2}(?:pull_request|merge_group):/u);
-		for (const id of releaseLanes) {
-			const entry = lane(id);
-			for (const event of entry.events)
-				expect(
-					["pull_request", "merge_group", "merge_group_reused"],
-					`${id}: a release lane runs only as a pull-request or merge-queue check`,
-				).toContain(event);
-		}
+		expect(lane("release-contract").events).toEqual([
+			"pull_request",
+			"merge_group",
+			"merge_group_reused",
+		]);
+		for (const id of ["release-pages-browser-wit-smoke", "release-oci-live"])
+			expect(lane(id).events, id).toEqual(["workflow_dispatch"]);
 		expect(
 			lane("release-realize").privileged,
 			"the offline realize proof holds no credential it could publish with",
 		).toBeNull();
+	});
+
+	it("qualifies the exact scheduled main revision before production can run", () => {
+		const fabric = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
+		expect(fabric).not.toMatch(/^ {2}schedule:/mu);
+		expect(workflow.match(/^ {4}- cron: .+$/gmu)).toEqual([
+			'    - cron: "17 3 * * *"',
+		]);
+		expect(workflow).not.toContain("workflow_run");
+		const gate = job("release-main-train-gate");
+		expect(gate).toContain("ref: ${{ github.sha }}");
+		expect(gate).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+		expect(gate).toContain("--since-last-release");
+		const qualify = job("release-qualify");
+		expect(qualify).toContain("ref: ${{ github.sha }}");
+		expect(qualify).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+		expect(qualify).toContain("betterleaks-main-scan.mts --range");
+		expect(qualify.indexOf("pnpm run test:unit")).toBeGreaterThan(0);
+		expect(jobIf("release-qualify")).toContain(
+			"github.event_name == 'schedule'",
+		);
+		for (const id of [
+			"release-publish",
+			"release-publish-cli",
+			"release-service-images",
+			"release-npm",
+		]) {
+			expect(
+				jobIf(id),
+				`${id} publishes only after the scheduled revision qualifies`,
+			).toContain(
+				"(needs.release-qualify.result == 'success' || github.event_name != 'schedule')",
+			);
+		}
+		expect(jobIf("release-hobo-cli")).toContain(
+			"needs.release-main-train-gate.result == 'success'",
+		);
+		expect(job("relay-route")).toContain("github.ref == 'refs/heads/main'");
 	});
 
 	it("fetches release tags for the release scope gate without redundant image-base fetches", () => {
@@ -370,37 +416,17 @@ describe("as the release workflow runs it", () => {
 		for (const id of [
 			"release-oci-build-tag",
 			"release-oci-build-cli",
-			"release-oci-build-mcp",
 			"release-publish",
+			"release-publish-cli",
 		] as const) {
 			expect(job(id)).not.toContain("scripts/ci/fetch-release-turbo-base.mts");
 		}
 	});
 
-	it("gates the publish train on a route that failed, but never the Pages publish", () => {
-		for (const id of [
-			"release-main-train-gate",
-			"release-contract",
-			"release-hobo-integration",
-		]) {
-			expect(
-				jobIf(id),
-				`${id}: a failed route still relays these gates to a runner, and the GHCR/npm publish train behind them must still run`,
-			).toContain(
-				"(needs.route.result == 'success' || needs.route.result == 'failure')",
-			);
-		}
-		const pages = jobIf("release-pages");
-		expect(pages).toContain("needs.route.result == 'success'");
-		expect(
-			pages,
-			"Pages writes a public surface, so a run whose route never decided must not publish it",
-		).not.toContain("needs.route.result == 'failure'");
-		const stable = jobIf("release-pages-stable");
-		expect(stable).toContain("needs.route.result == 'success'");
-		expect(stable).toContain("needs.release-pages.outputs.promoted == 'true'");
-		expect(stable).not.toContain("needs.route.result == 'failure'");
-		expect(stable).not.toMatch(/github\.event_name == 'pull_request'/u);
+	it("still evaluates main-train relevance when runner routing fails", () => {
+		expect(jobIf("release-main-train-gate")).toContain(
+			"(needs.route.result == 'success' || needs.route.result == 'failure')",
+		);
 	});
 
 	it("writes run= for the gate under plain node", () => {

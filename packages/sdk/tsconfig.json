@@ -1,0 +1,23 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"outDir": "dist",
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"index.ts",
+		"adapters/**/*.ts",
+		"ai/**/*.ts",
+		"connectors/**/*.ts",
+		"patterns/**/*.ts",
+		"primitives/**/*.ts",
+		"runtime/**/*.ts",
+		"testing/**/*.ts",
+		"topology/**/*.ts",
+		"trails/**/*.ts",
+		"wiring/**/*.ts"
+	]
+}

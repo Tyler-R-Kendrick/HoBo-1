@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Change windows"
-description: "Freezes, allow windows and overrides. Assembled from the Runbook section of packages/cd/core/src/windows/README.md."
+description: "Freezes, allow windows and overrides. Assembled from the Runbook section of packages/internal/cd/core/src/windows/README.md."
 tags: [hobo, cd, runbook, windows]
 ---
 
 # HoBo.CD runbook: Change windows
 
-Freezes, allow windows and overrides. This page is assembled from the **Runbook** section of `packages/cd/core/src/windows/README.md`,
+Freezes, allow windows and overrides. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/windows/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

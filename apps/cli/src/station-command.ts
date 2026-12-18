@@ -10,7 +10,7 @@ import {
 	stationStatus,
 	stationUp,
 } from "@hobo/management";
-import { createStationClient } from "@hobo/stations";
+import { createStationClient } from "@hobo-labs/platform-sdk";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import { loadHoboProfile, setDefaultStation } from "./hobo-profile.js";
 import { isJsonString, type JsonObject } from "./json.js";
@@ -23,19 +23,14 @@ export interface StationCommandDeps {
 
 function flagString(flags: JsonObject, ...names: string[]): string | undefined {
 	for (const n of names) {
-		const v = flags[n];
+		const v = Object.hasOwn(flags, n) ? flags[n] : undefined;
 		if (isJsonString(v) && v.length > 0) return v;
 	}
 	return undefined;
 }
 
 function resolveHome(deps: StationCommandDeps): string {
-	return (
-		deps.hoboHome ??
-		deps.env?.HOBO_HOME ??
-		process.env.HOBO_HOME ??
-		defaultHoboHome()
-	);
+	return deps.hoboHome ?? defaultHoboHome(deps.env ?? process.env);
 }
 
 function resolveStationId(

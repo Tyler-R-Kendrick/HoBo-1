@@ -29,7 +29,16 @@ import {
 	selectPulumiEstateAdapter,
 } from "../src/index.js";
 import { isJsonObject } from "../src/json.js";
-import { ownerKeys, PULUMI_STATE_KEY } from "../src/owner-keys.js";
+import { ownerKeys, PULUMI_STATE_KEY } from "../src/owner-key-vault.js";
+
+// `hobo drift` — REAL drift detection: the declared bindle manifest's desired
+// resources are compared against the state the IaC backend actually holds.
+// On the Pulumi lanes the estate comes from the shared adapter's state backend
+// (seeded by a prior `hobo up`); per-resource verdicts are missing / orphaned /
+// diverged (the latter via a refresh through the engine seam). On the live
+// Cloudflare lane the recorded DeploymentView is the held state and the REAL
+// refresh (GET the Worker script) decides divergence. Every run appends
+// `drift.Checked` (+ per-finding `drift.Detected`) facts to the durable log.
 
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
@@ -51,6 +60,8 @@ const CF_ENV = {
 	CLOUDFLARE_ACCOUNT_ID: "acct-1",
 };
 
+// A CloudflareFetch that answers a Worker-script GET with `scriptGetStatus`
+// (200 = present/in-sync, 404 = deleted/drifted) and everything else with 2xx.
 function cfFetch(scriptGetStatus: number): CloudflareFetch {
 	return async (url, init): Promise<CloudflareFetchResponse> => {
 		const isScriptGet =
@@ -185,6 +196,7 @@ describe("createDriftCommand", () => {
 			expect(drift.data.checked).toBe(2);
 			expect(drift.data.drifted).toEqual([]);
 
+			// The check is a durable fact on the deployment stream.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentIdFor(cwd)}`,
@@ -205,6 +217,7 @@ describe("createDriftCommand", () => {
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
+			// Declare one MORE resource than the estate holds.
 			await writeFile(
 				path.join(cwd, "hobo.bindle.json"),
 				`${JSON.stringify(
@@ -239,6 +252,7 @@ describe("createDriftCommand", () => {
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
+			// Remove `sessions` from the declaration; the estate still holds it.
 			await writeFile(
 				path.join(cwd, "hobo.bindle.json"),
 				`${JSON.stringify(
@@ -264,6 +278,7 @@ describe("createDriftCommand", () => {
 			expect(drift.data.orphaned).toEqual(["sessions"]);
 			expect(drift.data.missing).toEqual([]);
 
+			// The finding is recorded as a drift.Detected fact.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentIdFor(cwd)}`,
@@ -293,6 +308,8 @@ describe("createDriftCommand", () => {
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
+			// Tamper with the held state OUT OF BAND (the drift story): the stack
+			// still exists but its record no longer matches the realized spec.
 			const deploymentId = deploymentIdFor(cwd);
 			const stackKey = `${deploymentId}/service`;
 			// SAFETY: assertion required at this I/O or test boundary.

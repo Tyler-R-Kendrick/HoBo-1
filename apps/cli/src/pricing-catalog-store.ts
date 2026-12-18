@@ -1,10 +1,10 @@
 import { fromJson, type JsonValue, toJson } from "@bufbuild/protobuf";
-import type { EventEnvelope } from "@hobo/core";
+import type { EventEnvelope } from "@hobo-labs/core";
 import {
 	catalogHashOf,
 	type PricingCatalog,
 	PricingCatalogSchema,
-} from "@hobo/economics-pricing";
+} from "@hobo-labs/engine/pricing";
 import { isJsonObject, isJsonString } from "./json.js";
 
 export const CATALOG_REGISTERED = "pricing.CatalogRegistered";

@@ -100,31 +100,34 @@ describe("pinned Git deployment source", () => {
 		["GIT_COMMON_DIR", ".git"],
 		["GIT_OBJECT_DIRECTORY", ".git/objects"],
 		["GIT_ALTERNATE_OBJECT_DIRECTORIES", ".git/objects"],
-	])("ignores inherited %s when locating the pinned repository", (name, suffix) => {
-		const cwd = repository();
-		writeFileSync(join(cwd, "own"), "own source");
-		const ownSha = commit(cwd);
-		const other = repository();
-		writeFileSync(join(other, "foreign"), "foreign source");
-		const otherSha = commit(other);
-		const previous = process.env[name];
-		try {
-			process.env[name] = join(other, suffix);
-			expect(
-				readPinnedGitSource({
-					cwd,
-					sha: ownSha,
-					paths: ["own"],
-				}).files[0]?.content.toString(),
-			).toBe("own source");
-			expect(() =>
-				readPinnedGitSource({ cwd, sha: otherSha, paths: ["foreign"] }),
-			).toThrow();
-		} finally {
-			if (previous === undefined) delete process.env[name];
-			else process.env[name] = previous;
-		}
-	});
+	])(
+		"ignores inherited %s when locating the pinned repository",
+		(name, suffix) => {
+			const cwd = repository();
+			writeFileSync(join(cwd, "own"), "own source");
+			const ownSha = commit(cwd);
+			const other = repository();
+			writeFileSync(join(other, "foreign"), "foreign source");
+			const otherSha = commit(other);
+			const previous = process.env[name];
+			try {
+				process.env[name] = join(other, suffix);
+				expect(
+					readPinnedGitSource({
+						cwd,
+						sha: ownSha,
+						paths: ["own"],
+					}).files[0]?.content.toString(),
+				).toBe("own source");
+				expect(() =>
+					readPinnedGitSource({ cwd, sha: otherSha, paths: ["foreign"] }),
+				).toThrow();
+			} finally {
+				if (previous === undefined) delete process.env[name];
+				else process.env[name] = previous;
+			}
+		},
+	);
 
 	it("respects an explicit ceiling on repository discovery", () => {
 		const cwd = repository();

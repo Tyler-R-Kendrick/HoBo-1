@@ -121,10 +121,7 @@ describe("random names", () => {
 			})
 			.join("");
 	const POOL = [
-		...new Set([
-			...TABLE.fold.map(([point]) => point),
-			...TABLE.upcase.flatMap(([point, upper]) => [point, upper]),
-		]),
+		...new Set([...TABLE.fold.map(([point]) => point), ...TABLE.upcase.flat()]),
 	].map((point) => String.fromCodePoint(point));
 	const MARKS = [
 		0x300, 0x301, 0x307, 0x308, 0x30c, 0x313, 0x314, 0x31b, 0x323, 0x327, 0x328,

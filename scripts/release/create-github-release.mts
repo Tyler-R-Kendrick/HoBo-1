@@ -35,19 +35,24 @@ import {
 	lstatSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS,
+	PAGES_RELEASE_VERIFICATION_WINDOW_MS,
+} from "../../deploy/release/pages-timing.ts";
 import { camps } from "../../deploy/release/train.delivery.ts";
 import { ociRegistryFailure } from "../lib/release-oci-diagnostic.mts";
 
 // SAFETY: release-contract builds @hobo/cd before plain-node invocation; dist exports match the checked-in TypeScript module.
 const releaseFreightDetail = createRequire(import.meta.url)(
-	"../../packages/providers/cd/release/dist/release-freight-detail.js",
-) as typeof import("../../packages/providers/cd/release/src/release-freight-detail.ts");
+	"../../packages/internal/providers/cd/release/dist/release-freight-detail.js",
+) as typeof import("../../packages/internal/providers/cd/release/src/release-freight-detail.ts");
 
 const {
 	formatReleaseFreightBlockedReason,
@@ -63,9 +68,9 @@ const {
 const repoRoot = join(import.meta.dirname, "..", "..");
 const GITHUB_CREDENTIAL_DIST = join(
 	repoRoot,
-	"packages/providers/secrets/locators/dist/github-app.js",
+	"packages/internal/providers/secrets/locators/dist/github-app.js",
 );
-const CORE_DIST = join(repoRoot, "packages/core/kernel/dist/index.js");
+const CORE_DIST = join(repoRoot, "packages/internal/core/kernel/dist/index.js");
 
 export type ReleaseHttpTransport = (
 	request: Readonly<{
@@ -111,10 +116,19 @@ const HOBO_CD_RUNTIME_DIST = join(
 	"dist",
 	"cd-runtime.js",
 );
-const CD_DIST = join(repoRoot, "packages", "cd", "core", "dist", "index.js");
+const CD_DIST = join(
+	repoRoot,
+	"packages",
+	"internal",
+	"cd",
+	"core",
+	"dist",
+	"index.js",
+);
 const BINDLES_DIST = join(
 	repoRoot,
 	"packages",
+	"internal",
 	"core",
 	"bindles",
 	"dist",
@@ -408,7 +422,7 @@ export const RELEASE_RETRYABLE_BLOCK_CODES: ReadonlySet<string> = new Set([
 export function isRetryableReleaseBlock(
 	at: ReleaseDriveState | undefined,
 ): boolean {
-	if (!at || at.observed !== "RECONCILE_STATUS_BLOCKED") return false;
+	if (at?.observed !== "RECONCILE_STATUS_BLOCKED") return false;
 	if (TERMINAL.has(at.state)) return false;
 	const codes = codesOf(at.observedReasons);
 	return (
@@ -437,7 +451,6 @@ export type ReleaseCd = Readonly<{
 	close(): Promise<void>;
 }>;
 
-// The ArtifactKind numbers of hobo.cd.v1 (packages/cd/data-models/cd.proto).
 const ARTIFACT_KIND = {
 	ARTIFACT_KIND_FUNCTION_BUNDLE: 2,
 	ARTIFACT_KIND_STATIC_ASSETS: 3,
@@ -848,10 +861,10 @@ export async function recordReleaseFreight(
 /** How long and how often a promotion is driven before it reads as blocked. */
 export const RELEASE_DRIVE = Object.freeze({ passes: 150, intervalMs: 2_000 });
 
-export const PAGES_RELEASE_BUILD_MARGIN_MS = 540_000;
-export const PAGES_RELEASE_VERIFICATION_WINDOW_MS = 300_000;
-export const PAGES_RELEASE_VERIFICATION_PROGRESS_MS =
-	PAGES_RELEASE_BUILD_MARGIN_MS + PAGES_RELEASE_VERIFICATION_WINDOW_MS;
+export {
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS,
+	PAGES_RELEASE_VERIFICATION_WINDOW_MS,
+} from "../../deploy/release/pages-timing.ts";
 export const PAGES_RELEASE_PROMOTION_BUDGET_MS =
 	PAGES_RELEASE_VERIFICATION_PROGRESS_MS +
 	PAGES_RELEASE_VERIFICATION_WINDOW_MS +
@@ -1172,6 +1185,46 @@ export async function promoteReleaseStable(
 	return ok;
 }
 
+const STABLE_PROMOTION_WORKERS = 4;
+
+export async function promoteReleaseStableHomes(
+	homes: readonly string[],
+	env: Readonly<Record<string, string | undefined>> = process.env,
+	seams: ReleaseCdSeams = {},
+): Promise<boolean> {
+	const distinctHomes = [...new Set(homes.map((home) => realpathSync(home)))];
+	const sharedStorage = [
+		env.HOBO_CD_SQLITE_PATH,
+		env.HOBO_CD_POSTGRES_URL,
+		env.HOBO_CD_POSTGRES_FLEET,
+		env.HOBO_CD_ARTIFACT_ROOT,
+		env.HOBO_CD_S3_ENDPOINT,
+	].some((value) => value?.trim());
+	const pending = distinctHomes.values();
+	const workers = Math.min(
+		distinctHomes.length,
+		sharedStorage ? 1 : STABLE_PROMOTION_WORKERS,
+	);
+	const outcomes = await Promise.all(
+		Array.from({ length: workers }, async () => {
+			let ok = true;
+			for (const home of pending) {
+				try {
+					ok = (await promoteReleaseStable(home, env, seams)) && ok;
+				} catch (error) {
+					const detail = error instanceof Error ? error.message : String(error);
+					console.error(
+						`::error::stable promotion failed under ${home}: ${detail}`,
+					);
+					ok = false;
+				}
+			}
+			return ok;
+		}),
+	);
+	return outcomes.length > 0 && outcomes.every(Boolean);
+}
+
 // ── The Pages site tree (`hobo.static-site-tree/v1`) ───────────────────────
 
 /** One file of a published tree: its bytes go into the CD artifact store. */
@@ -1451,9 +1504,7 @@ async function main(): Promise<void> {
 			);
 			process.exit(2);
 		}
-		let ok = true;
-		for (const home of homes) ok = (await promoteReleaseStable(home)) && ok;
-		if (!ok) process.exit(1);
+		if (!(await promoteReleaseStableHomes(homes))) process.exit(1);
 		return;
 	}
 	const { tag, prerelease } = parseArgs(process.argv);

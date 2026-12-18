@@ -215,6 +215,13 @@ describe("the passed-record constraints", () => {
 		expect(issues.join()).toContain("signature.verified === true");
 	});
 
+	it("refuses a passed record that ran no checks", () => {
+		const issues = issuesOf(record({ checks: [] }));
+		expect(issues.join()).toContain(
+			"passed record requires at least one check",
+		);
+	});
+
 	it("refuses a passed record for a gate other than s0", () => {
 		const issues = issuesOf(record({ gate_id: "s3" }));
 		expect(issues.join()).toContain('gate_id must be "s0"');

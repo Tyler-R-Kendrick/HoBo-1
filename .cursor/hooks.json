@@ -27,6 +27,10 @@
       {
         "command": "sh \"$(git rev-parse --show-toplevel 2>/dev/null)/scripts/dev/ensure-hooks-path.sh\" >/dev/null 2>&1; exit 0",
         "timeout": 10
+      },
+      {
+        "command": "node --experimental-strip-types \"$(git rev-parse --show-toplevel)/scripts/agent/bindle-context.mts\" cursor",
+        "timeout": 10
       }
     ],
     "afterFileEdit": [
@@ -37,7 +41,7 @@
     ],
     "stop": [
       {
-        "command": "python3 scripts/agent/completion_hook.py cursor",
+        "command": "node --experimental-strip-types scripts/agent/completion-hook.mts cursor",
         "timeout": 10,
         "loop_limit": null
       },
@@ -48,7 +52,7 @@
     ],
     "beforeSubmitPrompt": [
       {
-        "command": "python3 scripts/agent/completion_hook.py prompt cursor",
+        "command": "node --experimental-strip-types scripts/agent/completion-hook.mts prompt cursor",
         "timeout": 10
       }
     ],

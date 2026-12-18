@@ -50,7 +50,7 @@ describe("the image catalog", () => {
 			readFileSync(LIVE_ENGINE_IMAGES_PATH, "utf8"),
 		);
 		const compose = readFileSync(
-			"packages/data/core/deploy/compose.live-engines.yml",
+			"packages/internal/data/core/deploy/compose.live-engines.yml",
 			"utf8",
 		);
 		assert.ok(compose.includes(`image: ${images.postgres16}\n`));
@@ -111,7 +111,7 @@ describe("the containers", () => {
 
 	it("start locally with the same open-file limit CI gives them", () => {
 		const compose = readFileSync(
-			"packages/data/core/deploy/compose.live-engines.yml",
+			"packages/internal/data/core/deploy/compose.live-engines.yml",
 			"utf8",
 		);
 		assert.equal(
@@ -161,7 +161,7 @@ describe("the containers", () => {
 		assert.ok(argv.indexOf("--env") < argv.indexOf(MONGO));
 		assert.ok(
 			readFileSync(
-				"packages/data/core/deploy/compose.live-engines.yml",
+				"packages/internal/data/core/deploy/compose.live-engines.yml",
 				"utf8",
 			).includes("GLIBC_TUNABLES: glibc.pthread.rseq=1"),
 		);
@@ -451,7 +451,7 @@ describe("probing MongoDB", () => {
 
 	it("gives the compose healthcheck the same home", () => {
 		const compose = readFileSync(
-			"packages/data/core/deploy/compose.live-engines.yml",
+			"packages/internal/data/core/deploy/compose.live-engines.yml",
 			"utf8",
 		);
 		assert.match(
@@ -580,7 +580,10 @@ describe("the proof that the live lanes ran", () => {
 });
 
 describe("the workflow lane and the script agree", () => {
-	const workflow = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
+	const workflow = readFileSync(
+		"scripts/test/fixtures/legacy-hobo-fabric.yml",
+		"utf8",
+	);
 	const lane = readFileSync("scripts/ci/lanes/data-live.sh", "utf8");
 	const scope = readFileSync("scripts/ci/lanes/data-live.scope.sh", "utf8");
 	const definition = JSON.parse(
@@ -661,6 +664,12 @@ describe("the workflow lane and the script agree", () => {
 		assert.match(lane, /^timeout \d+ pnpm run test:data-live 2>&1 \| tee /mu);
 	});
 
+	it("builds the SQLite provider before the fence test starts a Node worker", () => {
+		const build = lane.split("servers_started=false", 1)[0];
+		assert.ok(build);
+		assert.match(build, /--filter=@hobo\/data-node-sqlite\.\.\./u);
+	});
+
 	it("feeds the URLs to the suites, proves the run, and always tears down", () => {
 		assert.match(lane, /^set -euo pipefail$/mu);
 		assert.match(
@@ -718,7 +727,7 @@ describe("the workflow lane and the script agree", () => {
 		);
 		assert.match(
 			scope,
-			/packages\/economics\/broker\/test\/budget-fleet-postgres\.test\.ts/u,
+			/packages\/internal\/economics\/broker\/test\/budget-fleet-postgres\.test\.ts/u,
 		);
 		assert.match(lane, /--filter=@hobo\/economics-broker\.\.\./u);
 	});

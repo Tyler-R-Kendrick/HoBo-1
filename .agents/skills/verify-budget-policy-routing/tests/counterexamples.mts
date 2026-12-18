@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const root=process.env.BUDGET_ROUTER_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/economics/dispatcher');
+const root=process.env.BUDGET_ROUTER_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/economics/dispatcher');
 const {createDispatcherRegistry,createReservationLedger,decideDispatch}=await import(pathToFileURL(path.join(root,'src/dispatcher.ts')).href);
 function check(price:number,cap:number,spent:number) {
   const registry=createDispatcherRegistry([{providerId:'p',category:'runner',listUnitCost:price}]);

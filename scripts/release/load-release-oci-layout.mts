@@ -5,6 +5,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tryParseReleaseRef } from "../lib/release-version.mts";
 import { releaseImageCandidateRef } from "./build-release-oci-image.mts";
 import { verifyReleaseOciHandoff } from "./release-oci-handoff.mts";
 
@@ -73,20 +74,37 @@ function releaseIdentity() {
 			"HOBO_RELEASE_REVISION must be the 40-hex commit the layout was built from",
 		);
 	}
-	return { version: version.replace(/^v(?=\d)/u, ""), revision };
+	return { version: tryParseReleaseRef(version)?.semver ?? version, revision };
 }
 
 export function loadVerifiedReleaseOciCandidate(
 	imageId: string,
 	layoutDir: string,
 	seams: ReleaseOciLayoutLoadSeams = {},
+	options: { requireLayout?: boolean } = {},
 ): ReleaseOciLayoutLoad {
 	const ref = releaseImageCandidateRef(imageId);
 	const imageExists = seams.imageExists ?? dockerImageExists;
-	if (imageExists(ref)) return { ref, loaded: false };
+	if (!options.requireLayout && imageExists(ref)) return { ref, loaded: false };
 	const { version, revision } = releaseIdentity();
-	verifyReleaseOciHandoff(layoutDir, { imageId, revision, version });
+	const verified = verifyReleaseOciHandoff(layoutDir, {
+		imageId,
+		revision,
+		version,
+	});
 	const exec = seams.exec ?? defaultExec;
+	const inspectId = (candidate: string) =>
+		exec("docker", [
+			"image",
+			"inspect",
+			"--format",
+			"{{.Id}}",
+			candidate,
+		]).trim();
+	if (options.requireLayout && imageExists(ref)) {
+		if (verified.verifiedImageIds.has(inspectId(ref)))
+			return { ref, loaded: false };
+	}
 	const archive = join(
 		tmpdir(),
 		`hobo-oci-load-${randomBytes(8).toString("hex")}.tar`,
@@ -94,7 +112,16 @@ export function loadVerifiedReleaseOciCandidate(
 	try {
 		exec("tar", ["-cf", archive, "-C", layoutDir, "."]);
 		const source = loadedImageRef(exec("docker", ["load", "--input", archive]));
-		if (source !== ref) exec("docker", ["tag", source, ref]);
+		let sourceId = source;
+		if (options.requireLayout) {
+			sourceId = inspectId(source);
+			if (!verified.verifiedImageIds.has(sourceId))
+				throw new Error(
+					`loaded OCI image ${sourceId} does not match the verified layout`,
+				);
+		}
+
+		if (source !== ref) exec("docker", ["tag", sourceId, ref]);
 	} finally {
 		rmSync(archive, { force: true });
 	}
@@ -102,11 +129,25 @@ export function loadVerifiedReleaseOciCandidate(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	const [imageId, layoutDir] = process.argv.slice(2);
-	if (!imageId || !layoutDir) {
-		console.error("usage: load-release-oci-layout.mts <image-id> <layout-dir>");
+	const [imageId, layoutDir, ...flags] = process.argv.slice(2);
+	if (
+		!imageId ||
+		!layoutDir ||
+		flags.length > 1 ||
+		flags.some((flag) => flag !== "--require-layout")
+	) {
+		console.error(
+			"usage: load-release-oci-layout.mts <image-id> <layout-dir> [--require-layout]",
+		);
 		process.exit(2);
 	}
-	const loaded = loadVerifiedReleaseOciCandidate(imageId, layoutDir);
+	const loaded = loadVerifiedReleaseOciCandidate(
+		imageId,
+		layoutDir,
+		{},
+		{
+			requireLayout: flags.includes("--require-layout"),
+		},
+	);
 	console.log(loaded.loaded ? `loaded ${loaded.ref}` : `reusing ${loaded.ref}`);
 }

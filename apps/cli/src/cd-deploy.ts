@@ -1,4 +1,15 @@
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type, anti-slop/no-shape-in-symbol-names, anti-slop/no-runtime-typeof, anti-slop/require-safety-comment-for-type-assertion -- SAFETY: CLI flags and caught errors are untrusted input parsed here (text/list/num/oneOf); result data is an envelope payload serialized by cd-render, never read back. */
+/**
+ * `hobo deploy` CD subcommands (ADR-0182 C2).
+ *
+ * Every subcommand is a thin, typed call into the composed
+ * `ContinuousDelivery` facade (`@hobo/cd/compose`): this file parses flags,
+ * calls one module method, and renders the result. It makes no delivery
+ * decision and holds no fixture: the facade it receives is the real one, or
+ * the labelled `--simulate` one the caller composed.
+ *
+ * `deploy` stays the one canonical verb; these are its subcommands.
+ */
 
 import { create } from "@bufbuild/protobuf";
 import {
@@ -15,11 +26,13 @@ import {
 	FreightOrigin,
 	type FreightRecord,
 	type Outcome,
+	type PromotionId,
 	ReasonRecordSchema,
 	type ReconcilerId,
 	ReconcilerMode,
 	RolloutStrategy,
 	type SetId,
+	type SetRecord,
 	SignalSource,
 	TaintEffect,
 	TaintRecordSchema,
@@ -30,9 +43,10 @@ import {
 	generateReconcilerKeys,
 	reconcilerEnrollment,
 } from "@hobo/cd-core/agent";
+import { observedDrift } from "@hobo/cd-core/reconcile";
 import type { CommandResult } from "@hobo/commands";
-import { parseTenantId } from "@hobo/core";
 import { parseFleetId } from "@hobo/fleet-core";
+import { parseTenantId } from "@hobo-labs/core";
 import {
 	type DeliveryModule,
 	deliveryRecordCount,
@@ -47,19 +61,41 @@ import {
 	cdUsage,
 	parseCdFormat,
 } from "./cd-render.js";
-import { isJsonNumber, isJsonString, type JsonObject } from "./json.js";
+import type { runYardEnrollment } from "./cd-yard-enrollment.js";
+import { trailLabel } from "./cd-yard-trail.js";
+import {
+	isJsonNumber,
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	parseJsonValue,
+} from "./json.js";
 
 const CD_AGENT_VERSION = "1.0.0";
 
+/** What the subcommands run against. */
 export interface CdDeployHost {
 	readonly cd: ContinuousDelivery;
+	readonly enrollYard?: (
+		request: string,
+		review?: string,
+	) => ReturnType<typeof runYardEnrollment>;
+	readonly inspectYard?: (
+		camp: CampId,
+		releaseId: string,
+		memberKey: string,
+	) => Promise<JsonObject>;
+	readonly readYardTrail?: (
+		set: SetRecord,
+		resource?: string,
+	) => Promise<readonly JsonObject[]>;
 	readonly ctx: CdContext;
 	readonly cwd: string;
-
+	/** True when composed with --simulate; echoed in every result. */
 	readonly simulated: boolean;
-
+	/** One in-process conductor for these Camps (`deploy reconcile`). */
 	readonly conductor?: (campIds: readonly CampId[]) => CampReconciler;
-
+	/** Run this process as an agent-mode reconciler until aborted (`deploy agent run`). */
 	readonly runAgent?: (
 		input: Readonly<{ flags: JsonObject }>,
 	) => Promise<Outcome<Readonly<{ reconcilerId: string; stoppedAt: string }>>>;
@@ -75,13 +111,15 @@ type Run = (
 
 type Sub = Readonly<{ usage: string; summary: string; run: Run }>;
 
+// ── Flag parsing (parse, don't validate) ─────────────────────────────────
+
 function text(flags: JsonObject, name: string): string | undefined {
-	const v = flags[name];
+	const v = Object.hasOwn(flags, name) ? flags[name] : undefined;
 	return isJsonString(v) && v.trim() !== "" ? v.trim() : undefined;
 }
 
 function list(flags: JsonObject, name: string): readonly string[] {
-	const v = flags[name];
+	const v = Object.hasOwn(flags, name) ? flags[name] : undefined;
 	if (Array.isArray(v)) return v.filter(isJsonString).flatMap(splitList);
 	return isJsonString(v) ? splitList(v) : [];
 }
@@ -94,14 +132,14 @@ function splitList(v: string): string[] {
 }
 
 function num(flags: JsonObject, name: string): number | undefined {
-	const v = flags[name];
+	const v = Object.hasOwn(flags, name) ? flags[name] : undefined;
 	if (isJsonNumber(v)) return v;
 	if (isJsonString(v) && /^\d+$/.test(v.trim())) return Number(v.trim());
 	return undefined;
 }
 
 function bool(flags: JsonObject, name: string): boolean {
-	const v = flags[name];
+	const v = Object.hasOwn(flags, name) ? flags[name] : undefined;
 	return v === true || v === "true";
 }
 
@@ -163,6 +201,7 @@ const MODES = {
 	PUBLISHER: ReconcilerMode.PUBLISHER,
 } as const;
 
+/** Deterministic idempotency key (I12): the same request twice is one request. */
 function idempotencyKey(
 	flags: JsonObject,
 	...parts: readonly (string | undefined)[]
@@ -173,6 +212,8 @@ function idempotencyKey(
 		parts.map((p) => p ?? "").join("|")
 	);
 }
+
+// ── Result helpers ─────────────────────────────────────────────────────────
 
 function outcome<T>(
 	host: CdDeployHost,
@@ -337,12 +378,74 @@ function defineFrom<K extends keyof DeliveryModule>(
 	};
 }
 
+// ── Subcommands ────────────────────────────────────────────────────────────
+
+const operatorPromotion: Run = async (host, args, flags, format) => {
+	const action = args[0];
+	const usage = CD_DEPLOY_SUBCOMMANDS.promote?.usage ?? "";
+	const origin = action === "origin";
+	const forbidden = ["camp", "source-camp", "strategy", "propose"];
+	if (!origin)
+		forbidden.push("pipeline", "node", "idempotency-key", "idempotencyKey");
+	for (const name of forbidden)
+		if (flags[name] !== undefined && flags[name] !== false)
+			throw new Usage(
+				`--${name} is incompatible with promote ${action}`,
+				usage,
+			);
+	const expected = action === "reject" ? 3 : 2;
+	if (args.length !== expected || args.some((arg) => !arg.trim()))
+		throw new Usage(
+			"Expected a source, or a promotion id and a reason for rejection",
+			usage,
+		);
+	if (origin) {
+		const pipeline = need(text(flags, "pipeline"), "--pipeline", usage);
+		const node = need(text(flags, "node"), "--node", usage);
+		const source = need(args[1], "<source>", usage);
+		const selected = await host.cd.pipelines.promoteByOrigin(
+			{
+				pipeline,
+				node,
+				origin: source,
+				idempotencyKey:
+					text(flags, "idempotency-key") ?? text(flags, "idempotencyKey") ?? "",
+			},
+			host.ctx,
+		);
+		return outcome(host, "promote", format, selected, ({ freightId }) => ({
+			code: "HOBO_CD_ORIGIN_REQUESTED",
+			summary: `Requested ${freightId} from ${source} for ${pipeline}/${node}`,
+			data: { pipeline, node, origin: source, freightId },
+		}));
+	}
+	const id = need(args[1], "<promotion-id>", usage) as PromotionId;
+	if (action !== "approve" && !host.cd.promotions.reject)
+		throw new Usage("The delivery service does not support rejection", usage);
+	const result =
+		action !== "approve" && host.cd.promotions.reject
+			? await host.cd.promotions.reject(
+					id,
+					need(args[2], "<reason>", usage).trim(),
+					host.ctx,
+				)
+			: await host.cd.promotions.approve(id, host.ctx);
+	return outcome(host, "promote", format, result, (promotion) => ({
+		code:
+			action === "reject"
+				? "HOBO_CD_PROMOTION_REJECTED"
+				: "HOBO_CD_PROMOTION_APPROVED",
+		summary: `Decision recorded for promotion ${promotion.promotionId}`,
+		data: { promotion },
+	}));
+};
+
 export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 	Object.freeze({
 		"freight record": {
 			usage: "hobo deploy freight record --file <freight-manifest.json>",
 			summary:
-				"Record Freight from a hobo.freight-manifest/v1 manifest (principal-authenticated push)",
+				"Record Freight from a hobo.freight-manifest/v1 or hobo.application/v1 file",
 			run: async (host, _args, flags, format) => {
 				const usage = CD_DEPLOY_SUBCOMMANDS["freight record"]?.usage ?? "";
 				const file = need(text(flags, "file"), "--file", usage);
@@ -354,10 +457,17 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 					typeof create<typeof FreightManifestRecordSchema>
 				>;
 				try {
-					manifest = fromJson(
-						FreightManifestRecordSchema,
-						JSON.parse(await readFile(resolve(host.cwd, file), "utf8")),
-					);
+					const path = resolve(host.cwd, file);
+					const input = parseJsonValue(await readFile(path, "utf8"));
+					if (
+						isJsonObject(input) &&
+						input.schemaVersion === "hobo.application/v1"
+					) {
+						const { packageApplication } = await import("./cd-application.js");
+						manifest = await packageApplication(input, path, host.cd, host.ctx);
+					} else {
+						manifest = fromJson(FreightManifestRecordSchema, input);
+					}
 				} catch (error) {
 					return moduleRefusal("freight record", format, {
 						code: "freight-manifest-invalid",
@@ -568,7 +678,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 								: r,
 						)
 					: await loadDeliveryFile(file, opts);
-
+				// A JSON exports object may carry more than pipelines; re-read it whole.
 				const module =
 					isJson && loaded.ok && loaded.value.pipelines.length === 0
 						? await loadDeliveryFile(file, opts)
@@ -640,20 +750,50 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 						name,
 						"hobo deploy pipeline list",
 					);
+				const holds = (await host.cd.pipelines.autoPromotionHolds()).filter(
+					(hold) => hold.pipeline === name,
+				);
 				const nodes = [];
 				for (const node of pipeline.nodes) {
 					const available = await host.cd.pipelines.available({
 						pipeline: name,
 						node: node.name,
 					});
+					const qualified = node.placement
+						? await host.cd.fanout.qualified({
+								pipeline: name,
+								node: node.name,
+							})
+						: undefined;
+					const campIds = qualified?.decision
+						? [
+								...new Set(
+									qualified.decision.groups.flatMap((group) => group.campIds),
+								),
+							].sort()
+						: (qualified?.qualifiedCampIds ?? node.campIds);
+					const camps = await Promise.all(
+						campIds.map(async (campId) => {
+							const set = await host.cd.desired.current(asCamp(campId));
+							return { campId, freightId: set?.freightId, setId: set?.setId };
+						}),
+					);
 					nodes.push({
 						name: node.name,
 						fromSources: node.fromSources,
 						fromNodes: node.fromNodes,
 						originSlots: node.originSlots ?? [],
+						holds: holds.filter((hold) => hold.node === node.name),
 						availability: node.availability,
 						autoPromotion: node.autoPromotion,
 						available,
+						camps,
+						placement: node.placement || undefined,
+						decisionId: qualified?.decision?.decisionId,
+						qualified: qualified && {
+							campIds: qualified.qualifiedCampIds,
+							freightId: qualified.stableFreightId,
+						},
 					});
 				}
 				return done(
@@ -808,11 +948,20 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 		},
 		promote: {
 			usage:
-				"hobo deploy promote <freight-id|alias> --camp <a,b> [--pipeline <p> --node <n>] [--source-camp <camp>] [--strategy canary|blue-green|all-at-once|experiment] [--propose] [--idempotency-key <k>]",
+				"hobo deploy promote <freight-id|alias> --camp <a,b> [--pipeline <p> --node <n>] [--source-camp <camp>] [--strategy canary|blue-green|all-at-once|experiment] [--propose] [--idempotency-key <k>]\nhobo deploy promote origin <source> --pipeline <p> --node <n> [--idempotency-key <k>]\nhobo deploy promote approve <promotion-id>\nhobo deploy promote reject <promotion-id> <reason>",
 			summary:
 				"Promote Freight (Rail Freight included) into Camps through the gate",
 			run: async (host, args, flags, format) => {
 				const usage = CD_DEPLOY_SUBCOMMANDS.promote?.usage ?? "";
+				if (args.length > 1) {
+					if (
+						args[0] === "origin" ||
+						args[0] === "approve" ||
+						args[0] === "reject"
+					)
+						return operatorPromotion(host, args, flags, format);
+					throw new Usage("Unexpected promotion arguments", usage);
+				}
 				const ref = need(args[0], "<freight-id|alias>", usage);
 				const targets = list(flags, "camp").map(asCamp);
 				if (targets.length === 0) throw new Usage("missing --camp", usage);
@@ -905,6 +1054,21 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 				const campId = asCamp(need(text(flags, "camp"), "--camp", usage));
 				const limit = num(flags, "limit") ?? 50;
 				const sets = await host.cd.desired.history(campId, limit);
+				const trails = [];
+				if (host.readYardTrail)
+					for (const set of sets) {
+						const resolved = await host.cd.desired.resolved(set);
+						for (const resource of resolved.plan.resources) {
+							if (!resource.realizationParameters?.yardBinding) continue;
+							const events = await host.readYardTrail(set, resource.name);
+							if (events.length)
+								trails.push({
+									setId: set.setId,
+									resource: trailLabel(resource.name),
+									events,
+								});
+						}
+					}
 				const promotions = await host.cd.promotions.list({ campId, limit });
 				return done(
 					host,
@@ -915,6 +1079,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 					{
 						campId,
 						sets,
+						trails,
 						promotions,
 						observed: await host.cd.desired.status(campId),
 					},
@@ -1111,7 +1276,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 		},
 		"agent enroll": {
 			usage:
-				"hobo deploy agent enroll (enrolls as hobo fleet enroll does; refuses --token and --jwk-file)",
+				"hobo deploy agent enroll --token-file <path|-> --authority <origin> --tenant <tenant> --fleet <fleet> --key-dir <dir> [--jwk-file <path>]",
 			summary:
 				"Generate this agent's keys and enroll it; PENDING until both grants (I24); alias of `hobo fleet enroll --token-file`",
 			run: async (host, _args, flags, format) => {
@@ -1394,10 +1559,43 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 				);
 			},
 		},
+		"camp enroll": {
+			usage: "hobo deploy camp enroll <release-id|restore> [<review-digest>]",
+			summary: "Review, install or restore a local Yard enrollment",
+			run: async (host, args, _flags, format) => {
+				const [request, review] = args;
+				if (
+					!request ||
+					args.length > 2 ||
+					!host.enrollYard ||
+					host.simulated ||
+					host.ctx.principal.kind !== "user" ||
+					host.ctx.principal.delegatedBy
+				)
+					throw new Usage(
+						"Yard enrollment requires the local host owner and a release ID or restore.",
+						CD_DEPLOY_SUBCOMMANDS["camp enroll"]?.usage ?? "",
+					);
+				const result = await host.enrollYard(request, review);
+				if (!result.ok)
+					return moduleRefusal("camp enroll", format, {
+						code: "cd-yard-enrollment-refused",
+						message: "Cannot enroll this Yard.",
+						remediation: result.remediation,
+					});
+				return done(
+					host,
+					"camp enroll",
+					format,
+					"HOBO_CD_YARD_ENROLLMENT",
+					`Yard enrollment ${result.data.state}`,
+					result.data,
+				);
+			},
+		},
 		"camp show": {
-			usage: "hobo deploy camp show <camp>",
-			summary:
-				"Show a Camp's conditions, claims, taints, binding and compliance",
+			usage: "hobo deploy camp show <camp> [<release-id> <member>]",
+			summary: "Show Camp status or derive a local Yard assignment for review",
 			run: async (host, args, _flags, format) => {
 				const campId = asCamp(
 					need(
@@ -1406,6 +1604,43 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 						CD_DEPLOY_SUBCOMMANDS["camp show"]?.usage ?? "",
 					),
 				);
+				if (args.length > 1) {
+					const [, releaseId, memberKey] = args;
+					if (
+						!host.inspectYard ||
+						host.simulated ||
+						host.ctx.principal.kind !== "user" ||
+						args.length !== 3 ||
+						!releaseId ||
+						!memberKey
+					)
+						throw new Usage(
+							"Yard inspection requires the local host owner, a release ID and a member.",
+							CD_DEPLOY_SUBCOMMANDS["camp show"]?.usage ?? "",
+						);
+					try {
+						const assignment = await host.inspectYard(
+							campId,
+							releaseId,
+							memberKey,
+						);
+						return done(
+							host,
+							"camp show",
+							format,
+							"HOBO_CD_YARD_ASSIGNMENT",
+							"Yard assignment for owner review",
+							{ assignment },
+						);
+					} catch {
+						return moduleRefusal("camp show", format, {
+							code: "cd-yard-assignment-unavailable",
+							message: "Cannot derive a reviewed Yard assignment.",
+							remediation:
+								"Check the retained release and member, Station, managed Camp, private topology and exact application grant.",
+						});
+					}
+				}
 				const status = await host.cd.inventory.status(campId);
 				if (!status)
 					return notFound(
@@ -1415,6 +1650,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 						campId,
 						"hobo deploy camp list",
 					);
+				const observed = await host.cd.desired.status(campId);
 				return done(
 					host,
 					"camp show",
@@ -1425,7 +1661,8 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 						status,
 						binding: await host.cd.campPolicy.binding(campId),
 						desired: await host.cd.desired.current(campId),
-						observed: await host.cd.desired.status(campId),
+						observed,
+						drift: observedDrift(observed),
 					},
 				);
 			},
@@ -1814,6 +2051,7 @@ export const CD_DEPLOY_SUBCOMMANDS: Readonly<Record<string, Sub>> =
 		},
 	});
 
+/** The authorized action each mutating subcommand performs (D15), for docs and audits. */
 export const CD_DEPLOY_ACTIONS: Readonly<Record<string, CdAction>> =
 	Object.freeze({
 		"freight record": "freight.record",
@@ -1835,6 +2073,7 @@ export const CD_DEPLOY_ACTIONS: Readonly<Record<string, CdAction>> =
 		"camp taint": "camp.taint",
 		"camp untaint": "camp.untaint",
 		"camp manage": "camp.manage",
+		"camp enroll": "camp.manage",
 		"placement define": "placement.define",
 		"scores report": "placement.scores",
 		"fanout halt": "fanout.halt",
@@ -1844,10 +2083,12 @@ export const CD_DEPLOY_ACTIONS: Readonly<Record<string, CdAction>> =
 		rebalance: "rebalance",
 	});
 
+/** Every CD subcommand's usage line, in table order (`hobo deploy --help`). */
 export function cdDeployUsage(): readonly string[] {
 	return Object.values(CD_DEPLOY_SUBCOMMANDS).map((s) => s.usage);
 }
 
+/** Resolve `args` to a subcommand: two-word groups first, then one word. */
 export function matchCdSubcommand(
 	args: readonly string[],
 ): Readonly<{ name: string; rest: readonly string[] }> | undefined {
@@ -1860,15 +2101,7 @@ export function matchCdSubcommand(
 	return undefined;
 }
 
-export function isCdSubcommand(args: readonly string[]): boolean {
-	if (matchCdSubcommand(args)) return true;
-	const group = args[0];
-	return (
-		group !== undefined &&
-		Object.keys(CD_DEPLOY_SUBCOMMANDS).some((k) => k.startsWith(`${group} `))
-	);
-}
-
+/** Dispatch one `hobo deploy` CD subcommand against a composed host. */
 export async function runCdDeploySubcommand(
 	host: CdDeployHost,
 	args: readonly string[],

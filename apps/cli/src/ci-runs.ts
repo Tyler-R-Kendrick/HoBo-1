@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import type { CredentialResolver } from "@hobo/cd-core";
 import type { CommandResult } from "@hobo/commands";
@@ -262,10 +263,7 @@ export async function runCiRuns(input: {
 	const exec = input.execFile ?? runCiProcess;
 	const env = input.env ?? process.env;
 	const now = input.now ?? Date.now;
-	const sleep =
-		input.sleep ??
-		(async (ms: number) =>
-			new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = input.sleep ?? ((ms: number) => delay(ms));
 	let outputTruncated = false;
 	let remainingLogBytes = LOG_BYTES;
 	const git = async (argv: readonly string[]) => {

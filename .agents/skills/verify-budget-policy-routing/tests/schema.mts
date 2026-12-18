@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 const cue=process.env.HOBO_CUE_BIN ?? 'cue';
-const root=path.resolve('packages/economics/dispatcher/data-models');
+const root=path.resolve('packages/internal/economics/dispatcher/data-models');
 const schema=path.join(root,'dispatch.cue');
 const validate=(fixture:string,definition='#CreditLedgerViewRecord')=>spawnSync(cue,['vet','-c',schema,path.join(root,'fixtures',fixture),'-d',definition],{encoding:'utf8'});
 const valid=validate('valid/credit-ledger-max-sequence.json');
@@ -17,7 +17,7 @@ for (const [fixture,field] of [
   ['reservation-overconsumption.json','free_headroom'],
   ['reservation-overrate.json','rate_units'],
   ['reservation-overslots.json','concurrency_slots'],
-]) {
+] as const) {
   const result=validate(`invalid/${fixture}`,'#ReservationRecord');
   if (result.error || result.status === 0 || !result.stderr.includes(field) || !result.stderr.includes('out of bound'))
     throw new Error(`invalid ${field} was not rejected by the CUE bound: ${result.stderr}`);

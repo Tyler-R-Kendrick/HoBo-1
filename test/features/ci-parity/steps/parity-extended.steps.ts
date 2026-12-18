@@ -1,4 +1,3 @@
-import {testMachineAdvert} from "../../../../packages/providers/ci/gh-actions/src/runner-order-testing.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -10,26 +9,43 @@ import { create } from "@bufbuild/protobuf";
 import { After, Before, Given, Then, When } from "@cucumber/cucumber";
 import * as Effect from "effect/Effect";
 import { z } from "zod";
-import { JobFactSchema, LeaseSchema, NO_ROUTE_FACTS, type RelayJobAnswer, registryMachineCandidates, removeMachine, RunnerRouteEventSchema, RunnerRouteRequestSchema, type SpendReader } from "../../../../packages/ci/core/src/index.js";
-import { answerRelayJob, HOSTED_RUNNER_PROVIDERS } from "../../../../packages/providers/ci/gh-actions/src/runner-order-catalog.js";
+import { createCiCommand } from "../../../../apps/cli/src/ci-command.js";
+import { runCiInit } from "../../../../apps/cli/src/ci-init.js";
+import { CI_MACHINE_COMMAND } from "../../../../apps/cli/src/ci-machine.js";
+import { CI_PROVIDER_HEALTH_COMMAND } from "../../../../apps/cli/src/ci-provider-health.js";
+import { runCiRoute } from "../../../../apps/cli/src/ci-route.js";
+import { createCiRunnersCommand } from "../../../../apps/cli/src/ci-runners.js";
+import {
+	JobFactSchema,
+	LeaseSchema,
+	NO_ROUTE_FACTS,
+	type RelayJobAnswer,
+	RunnerRouteEventSchema,
+	RunnerRouteRequestSchema,
+	registryMachineCandidates,
+	removeMachine,
+	type SpendReader,
+} from "../../../../packages/internal/ci/core/src/index.js";
 import {
 	ciSignals,
 	type InsightRun,
-} from "../../../../packages/ci/core/src/insights/index.js";
-import { generateMachineIdentity } from "../../../../packages/ci/core/src/runner-order/machine-identity.js";
-import { SqliteMachineRegistry } from "../../../../packages/ci/core/src/runner-order/machine-registry-sqlite.js";
-import { SqliteProviderHealthStore } from "../../../../packages/ci/core/src/runner-order/provider-health-sqlite.js";
-import { feedProviderHealth } from "../../../../packages/providers/ci/gh-actions/src/runner-order-catalog.js";
-import { monthStartMs } from "../../../../packages/ci/core/src/runner-order/spend.js";
-import { LedgerSpendReader } from "../../../../packages/providers/ci/gh-actions/src/runner-order-catalog.js";
-import { InMemoryInsightStore, InMemoryMachineRegistry, InMemoryRouteFactsSource, InMemoryRouteJournal, } from "../../../../packages/ci/core/src/runner-order/testing.js";
-import { InMemoryRunnerOrderSource, testRelayJobMessage } from "../../../../packages/providers/ci/gh-actions/src/runner-order-testing.js";
-import { HOSTED_LIST_PRICES } from "../../../../packages/providers/ci/gh-actions/src/runner-financial-catalog.js";
+} from "../../../../packages/internal/ci/core/src/insights/index.js";
+import { generateMachineIdentity } from "../../../../packages/internal/ci/core/src/runner-order/machine-identity.js";
+import { SqliteMachineRegistry } from "../../../../packages/internal/ci/core/src/runner-order/machine-registry-sqlite.js";
+import { SqliteProviderHealthStore } from "../../../../packages/internal/ci/core/src/runner-order/provider-health-sqlite.js";
+import { monthStartMs } from "../../../../packages/internal/ci/core/src/runner-order/spend.js";
+import {
+	InMemoryInsightStore,
+	InMemoryMachineRegistry,
+	InMemoryRouteFactsSource,
+	InMemoryRouteJournal,
+} from "../../../../packages/internal/ci/core/src/runner-order/testing.js";
+import { createHoboCli } from "../../../../packages/internal/core/commands/src/index.js";
 import {
 	autoRetryRun,
 	InMemoryRetryLedger,
-} from "../../../../packages/providers/ci/gh-actions/src/auto-retry.js";
-import { GithubMinutesReader } from "../../../../packages/providers/ci/gh-actions/src/billing-usage.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/auto-retry.js";
+import { GithubMinutesReader } from "../../../../packages/internal/providers/ci/gh-actions/src/billing-usage.js";
 import {
 	EpochMs,
 	GhAccountId,
@@ -44,62 +60,67 @@ import {
 	NonEmptyReason,
 	NonNegativeCount,
 	PositiveRunId,
-} from "../../../../packages/providers/ci/gh-actions/src/domain/index.js";
-import { createGhRelayInMemoryLayer } from "../../../../packages/providers/ci/gh-actions/src/host/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/domain/index.js";
+import { createGhRelayInMemoryLayer } from "../../../../packages/internal/providers/ci/gh-actions/src/host/index.js";
 import {
 	type InsightAttemptStore,
 	InsightIngest,
-} from "../../../../packages/providers/ci/gh-actions/src/insight-ingest.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/insight-ingest.js";
 import {
 	type MachineProfile,
 	machineRunsOnLabel,
 	registryAdvertSink,
 	signedMachineAdvert,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/advert.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/advert.js";
 import {
 	containerExecutor,
 	containerJobEnvironment,
 	hostJobEnvironment,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/executor.js";
-import { githubQueueJobSource } from "../../../../packages/providers/ci/gh-actions/src/machine-worker/jobs.js";
-import { FakeContainerDriver } from "../../../../packages/providers/ci/gh-actions/src/machine-worker/testing.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/executor.js";
+import { githubQueueJobSource } from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/jobs.js";
+import { FakeContainerDriver } from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/testing.js";
 import {
 	createMachineWorker,
 	type MachineWorker,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/worker.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/worker.js";
 import {
 	READ_API_PREFIX,
 	READ_API_ROUTES,
 	readApiOpenApi,
-} from "../../../../packages/providers/ci/gh-actions/src/read-api.js";
-import { RELAY_MCP_INSIGHT_SCOPE } from "../../../../packages/providers/ci/gh-actions/src/relay-mcp-insights.js";
-import type { RunnerAdoptionGithub } from "../../../../packages/providers/ci/gh-actions/src/runner-adoption.js";
-import { parseJitConfig } from "../../../../packages/providers/ci/gh-actions/src/runner-protocol/jit-config.js";
-import { restoreWorkflowPlan } from "../../../../packages/providers/ci/gh-actions/src/workflow-init.js";
-import { GithubSimulator } from "../../../../packages/providers/ci/gh-actions/test/support/github-simulator/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/read-api.js";
+import { RELAY_MCP_INSIGHT_SCOPE } from "../../../../packages/internal/providers/ci/gh-actions/src/relay-mcp-insights.js";
+import type { RunnerAdoptionGithub } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-adoption.js";
+import { HOSTED_LIST_PRICES } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-financial-catalog.js";
+import {
+	answerRelayJob,
+	feedProviderHealth,
+	HOSTED_RUNNER_PROVIDERS,
+	LedgerSpendReader,
+} from "../../../../packages/internal/providers/ci/gh-actions/src/runner-order-catalog.js";
+import {
+	InMemoryRunnerOrderSource,
+	testMachineAdvert,
+	testRelayJobMessage,
+} from "../../../../packages/internal/providers/ci/gh-actions/src/runner-order-testing.js";
+import { parseJitConfig } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-protocol/jit-config.js";
+import { restoreWorkflowPlan } from "../../../../packages/internal/providers/ci/gh-actions/src/workflow-init.js";
+import { GithubSimulator } from "../../../../packages/internal/providers/ci/gh-actions/test/support/github-simulator/index.js";
 import {
 	type SimulatedRunnerRun,
 	simulatedRunnerProgram,
 	simulatorMachineGithub,
-} from "../../../../packages/providers/ci/gh-actions/test/support/machine-connect-simulator.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/machine-connect-simulator.js";
 import {
 	readApiFixture,
 	readPath,
-} from "../../../../packages/providers/ci/gh-actions/test/support/read-api-fixture.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/read-api-fixture.js";
 import {
 	callTool,
 	insightWorld,
 	type JsonObject,
 	READER,
 	rpc,
-} from "../../../../packages/providers/ci/gh-actions/test/support/relay-mcp-insights-world.js";
-import { createHoboCli } from "../../../../packages/core/commands/src/index.js";
-import { createCiCommand } from "../../../../apps/cli/src/ci-command.js";
-import { runCiInit } from "../../../../apps/cli/src/ci-init.js";
-import { CI_MACHINE_COMMAND } from "../../../../apps/cli/src/ci-machine.js";
-import { CI_PROVIDER_HEALTH_COMMAND } from "../../../../apps/cli/src/ci-provider-health.js";
-import { runCiRoute } from "../../../../apps/cli/src/ci-route.js";
-import { createCiRunnersCommand } from "../../../../apps/cli/src/ci-runners.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/relay-mcp-insights-world.js";
 import {
 	collectCodes,
 	readSources,
@@ -109,7 +130,11 @@ import { FakeParityDriver, PARITY_ACCOUNT } from "./driver.js";
 const REPO = "octo/app";
 const MINUTE = 60_000;
 const T0 = 1_763_400_000_000;
-const OWNER = { accountId: PARITY_ACCOUNT, ownerId: "42", ownerLogin: "octocat" };
+const OWNER = {
+	accountId: PARITY_ACCOUNT,
+	ownerId: "42",
+	ownerLogin: "octocat",
+};
 
 const tick = (): Promise<void> =>
 	new Promise<void>((resolveTick) => setImmediate(resolveTick));
@@ -248,7 +273,9 @@ function openApiViolations(
 			for (const [name, item] of Object.entries(objectValue)) {
 				const property = jsonField(properties, name);
 				if (property !== undefined) {
-					found.push(...openApiViolations(root, item, property, `${at}.${name}`));
+					found.push(
+						...openApiViolations(root, item, property, `${at}.${name}`),
+					);
 				} else if (extra === false) {
 					found.push(`${at}.${name}: not allowed`);
 				} else if (asJsonRecord(extra) !== undefined) {
@@ -536,7 +563,8 @@ Given(
 		ext.minutesFail = false;
 		ext.minutesReader = new GithubMinutesReader({
 			fetch: async () => {
-				if (ext.minutesFail) return new Response("unavailable", { status: 503 });
+				if (ext.minutesFail)
+					return new Response("unavailable", { status: 503 });
 				return Response.json({
 					usageItems: [
 						{
@@ -746,7 +774,10 @@ When("the spend reaches the depot spend limit", async () => {
 		},
 		finishedJobs: undefined,
 	});
-	const spentMap = await reader.spentUsd(PARITY_ACCOUNT, monthStartMs(ext.nowMs));
+	const spentMap = await reader.spentUsd(
+		PARITY_ACCOUNT,
+		monthStartMs(ext.nowMs),
+	);
 	const order = new InMemoryRunnerOrderSource(
 		new Map([
 			[
@@ -791,7 +822,9 @@ Then("the depot step is passed over with {string}", async (reason: string) => {
 		sinceMs: 0,
 		limit: 20,
 	});
-	const decision = events.find((event) => event.decision !== undefined)?.decision;
+	const decision = events.find(
+		(event) => event.decision !== undefined,
+	)?.decision;
 	assert.ok(decision, "journal holds a route decision");
 	assert.ok(
 		decision.skipped.some(
@@ -1176,14 +1209,11 @@ When("the failed jobs are re-run", async () => {
 	ext.rerunAnswers.push(rerun);
 });
 
-Then(
-	"HoBo CI claims the job again and routes it with the facts of now",
-	() => {
-		assert.equal(ext.rerunAnswers.length, 2);
-		assert.equal(outputOf(ext.rerunAnswers[0], "step"), "depot");
-		assert.equal(outputOf(ext.rerunAnswers[1], "step"), "github");
-	},
-);
+Then("HoBo CI claims the job again and routes it with the facts of now", () => {
+	assert.equal(ext.rerunAnswers.length, 2);
+	assert.equal(outputOf(ext.rerunAnswers[0], "step"), "depot");
+	assert.equal(outputOf(ext.rerunAnswers[1], "step"), "github");
+});
 
 Given(
 	"a workflow whose matrix job of three legs has runs-on set to a HoBo label",
@@ -1217,7 +1247,8 @@ When("HoBo CI claims each leg", async () => {
 	const results = await Effect.runPromise(
 		Effect.gen(function* () {
 			const client = yield* GhRelayApi.clientInProcess;
-			yield* client.ConfigureGhRunnerOrder(account, {
+			yield* client.ConfigureGhRunnerOrder({
+				aggregateId: account,
 				repository: repo,
 				order: {
 					steps: [
@@ -1232,7 +1263,8 @@ When("HoBo CI claims each leg", async () => {
 			const routed: string[] = [];
 			for (const leg of legs) {
 				const jobId = GhRelayJobId.make(`matrix-${leg}`);
-				yield* client.QueueGhRelayJob(jobId, {
+				yield* client.QueueGhRelayJob({
+					aggregateId: jobId,
 					context: {
 						accountId: account,
 						repository: repo,
@@ -2016,17 +2048,14 @@ Then("the job's environment holds none of the CLI's tokens", () => {
 	assert.equal(ext.jobEnvLeaked, false);
 });
 
-Then(
-	"every hosted provider in the runner order has a financial model",
-	() => {
-		for (const provider of HOSTED_RUNNER_PROVIDERS) {
-			assert.ok(
-				HOSTED_LIST_PRICES.has(provider),
-				`missing financial model for ${provider}`,
-			);
-		}
-	},
-);
+Then("every hosted provider in the runner order has a financial model", () => {
+	for (const provider of HOSTED_RUNNER_PROVIDERS) {
+		assert.ok(
+			HOSTED_LIST_PRICES.has(provider),
+			`missing financial model for ${provider}`,
+		);
+	}
+});
 
 Then("each price names its source page and the day it was read", () => {
 	assert.ok(HOSTED_LIST_PRICES.size > 0);
@@ -2275,7 +2304,7 @@ Then(
 			"utf8",
 		);
 		assert.match(after, /runs-on:\s*hobo\s+# was ubuntu-24\.04/u);
-		const jobHeaders = after.match(/^  [a-z0-9_-]+:/gmu) ?? [];
+		const jobHeaders = after.match(/^ {2}[a-z0-9_-]+:/gmu) ?? [];
 		assert.deepEqual(jobHeaders, ["  test:"]);
 	},
 );
@@ -2344,9 +2373,7 @@ Then("one setup guide an agent can follow from a single prompt", () => {
 });
 
 function concreteReadPath(routePath: string): string {
-	const filled = routePath
-		.replace("{id}", "102")
-		.replace("{attempt}", "1");
+	const filled = routePath.replace("{id}", "102").replace("{attempt}", "1");
 	const query = routePath === "/runner-order" ? "?repository=octo/app" : "";
 	return `${READ_API_PREFIX}${filled}${query}`;
 }
@@ -2374,6 +2401,7 @@ Then("every response matches the OpenAPI description", () => {
 		resolve(
 			process.cwd(),
 			"packages",
+			"internal",
 			"providers",
 			"ci",
 			"gh-actions",
@@ -2512,7 +2540,11 @@ Then("every new MCP tool answers it", async () => {
 	];
 	for (const [name, args] of calls) {
 		const res = await callTool(world.services, name, args, caller);
-		assert.equal(res.isError, false, `${name} failed with read scope: ${res.text}`);
+		assert.equal(
+			res.isError,
+			false,
+			`${name} failed with read scope: ${res.text}`,
+		);
 	}
 	const afterDecisions = (
 		await world.journal.decisions({

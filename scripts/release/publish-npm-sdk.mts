@@ -20,6 +20,7 @@ export const SIGSTORE_BUNDLE_MEDIA_TYPE =
 const NPM_SIGNER_DIST = join(
 	root,
 	"packages",
+	"internal",
 	"providers",
 	"cd",
 	"npm-signer",
@@ -47,6 +48,7 @@ export function npmWorkflowCredentials(
 					join(
 						root,
 						"packages",
+						"internal",
 						"providers",
 						"secrets",
 						"infisical",

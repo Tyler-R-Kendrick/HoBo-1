@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 const scratch=mkdtempSync(path.join(os.tmpdir(),'hobo-yard-policy-cue-'));
 try {
-  copyFileSync(path.resolve('packages/economics/broker/data-models/budget.cue'),path.join(scratch,'budget.cue'));
-  copyFileSync(path.resolve('packages/economics/broker/data-models/budget_fence_settlement_guard.cue'),path.join(scratch,'budget_fence_settlement_guard.cue'));
+  copyFileSync(path.resolve('packages/internal/economics/broker/data-models/budget.cue'),path.join(scratch,'budget.cue'));
+  copyFileSync(path.resolve('packages/internal/economics/broker/data-models/budget_fence_settlement_guard.cue'),path.join(scratch,'budget_fence_settlement_guard.cue'));
   const body=(field: string) => `package data_models\ninput: #HostingPolicyProof & {requestDigest: "r", quoteId: "q", identity: {tenantId: "t", budgetId: "b", periodId: "p", policyRevision: "r"}, policyHash: "policy", effect: "allow", evidenceRef: "evidence", obligationsSatisfied: true ${field}}\n`;
   for(const [name,field,valid] of [['valid',`, quoteDigest: "${'a'.repeat(64)}"`,true],['missing','',false],['malformed',', quoteDigest: "not-a-digest"',false]] as const){
     writeFileSync(path.join(scratch,'fixture.cue'),body(field));

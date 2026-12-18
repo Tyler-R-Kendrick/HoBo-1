@@ -1,0 +1,31 @@
+(set-logic QF_LIA)
+(declare-const previous Int)
+(declare-const unit Int)
+(declare-const state Int)
+(declare-const violation Bool)
+; ranges
+(define-fun decoder ((s Int)(x Int)) Int
+ (ite (= s 2) 2
+  (ite (= s 1) (ite (and (>= x 56320) (< x 57344)) 0 2)
+   (ite (or (< x 55296) (>= x 57344)) 0 (ite (< x 56320) 1 2)))))
+(define-fun agrees ((s Int)(bad Bool)(last Int)) Bool
+ (and (= bad (= s 2)) (=> (not bad) (= (= s 1) (high last)))))
+(define-fun nextViolation () Bool
+ (or violation (and (high previous) (not (following unit)))
+     (and (not (preceding previous)) (low unit))))
+(define-fun next () Int (decoder state unit))
+(define-fun rejects () Bool (or nextViolation (high unit)))
+(push)
+(assert (not (and (agrees 0 false (- 1)) (not (high (- 1))) (not (preceding (- 1))))))
+(check-sat)
+(pop)
+(assert (and (<= (- 1) previous) (< previous 65536) (<= 0 unit) (< unit 65536)
+ (<= 0 state) (<= state 2) (agrees state violation previous)))
+(check-sat)
+(push)
+(assert (not (and (agrees next nextViolation unit) (= rejects (distinct next 0)))))
+(check-sat)
+(pop)
+(push)(assert (and (= state 1) (not rejects)))(check-sat)(pop)
+(push)(assert (and (= state 0) (= next 1) rejects))(check-sat)(pop)
+(push)(assert (and (= state 0) (low unit) rejects))(check-sat)(pop)

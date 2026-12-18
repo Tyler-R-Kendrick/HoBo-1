@@ -1,0 +1,22 @@
+{
+	"consumer": {
+		"name": "@hobo/provider-planning"
+	},
+	"provider": {
+		"name": "@hobo/control-plane"
+	},
+	"interactions": [
+		{
+			"description": "retains the declared name and key-value port in provider plans",
+			"request": {
+				"deploymentId": "kv-test"
+			},
+			"response": {
+				"body": {
+					"name": "cache",
+					"port": "kv"
+				}
+			}
+		}
+	]
+}

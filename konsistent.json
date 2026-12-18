@@ -4,11 +4,11 @@
   "conventions": [
     {
       "name": "production-package-scaffolding",
-      "description": "Every production package lives at packages/<family>/<member> (third-party integrations at packages/providers/<kind>/<name>) and follows the HoBo package layout: a package.json + tsconfig.json alongside src/ (implementation), test/ (tests), contracts/ (PACT boundary contracts), and data-models/ (protobuf + CUE constrained types). See AGENTS.md.",
+      "description": "Every internal production package lives at packages/internal/<family>/<member> (third-party integrations at packages/internal/providers/<kind>/<name>) and follows the HoBo package layout: a package.json + tsconfig.json alongside src/ (implementation), test/ (tests), contracts/ (PACT boundary contracts), and data-models/ (protobuf + CUE constrained types). See AGENTS.md.",
       "paths": [
-        "packages/{family}/{name}",
-        "!packages/providers/{kind}",
-        "packages/providers/{kind}/{name}"
+        "packages/internal/{family}/{name}",
+        "!packages/internal/providers/{kind}",
+        "packages/internal/providers/{kind}/{name}"
       ],
       "must": {
         "haveType": "directory",
@@ -23,8 +23,17 @@
       }
     },
     {
+      "name": "public-library-scaffolding",
+      "description": "Public library entry points live at the same paths as their package exports.",
+      "paths": ["packages/core", "packages/engine", "packages/platform-sdk", "packages/sdk"],
+      "must": {
+        "haveType": "directory",
+        "haveFiles": ["package.json", "tsconfig.json", "index.ts", "test", "contracts", "data-models"]
+      }
+    },
+    {
       "name": "app-and-tool-package-scaffolding",
-      "description": "Deployable apps under apps/<name> and internal tooling packages under tools/<name> follow the same HoBo package layout as packages/<family>/<member>; tools/ folders that are not workspace packages are excluded.",
+      "description": "Deployable apps under apps/<name> and internal tooling packages with source under tools/<name> follow the same HoBo package layout as packages/internal/<family>/<member>.",
       "paths": [
         "apps/{name}",
         "tools/{name}",
@@ -32,8 +41,11 @@
         "!apps/site",
         "!tools/agent-plugins",
         "!tools/ast-grep",
+        "!tools/cue-ts",
+        "!tools/effect-tsgo",
         "!tools/oxlint",
-        "!tools/pins"
+				"!tools/pins",
+				"!tools/vercel-cli"
       ],
       "must": {
         "haveType": "directory",
@@ -49,11 +61,11 @@
     },
     {
       "name": "cd-source-folder-readme",
-      "description": "Every @hobo/cd-core source folder carries a README.md with a Runbook section (ADR-0182). docs/runbooks/cd/ is assembled from those sections. adapters/ is a flat folder of single-file adapters owned per file and documented in packages/cd/core/README.md.",
+      "description": "Every @hobo/cd-core source folder carries a README.md with a Runbook section (ADR-0182). docs/runbooks/cd/ is assembled from those sections. adapters/ is a flat folder of single-file adapters owned per file and documented in packages/internal/cd/core/README.md.",
       "paths": [
-        "packages/cd/core/src/{name}",
-        "!packages/cd/core/src/_generated",
-        "!packages/cd/core/src/adapters"
+        "packages/internal/cd/core/src/{name}",
+        "!packages/internal/cd/core/src/_generated",
+        "!packages/internal/cd/core/src/adapters"
       ],
       "must": {
         "haveType": "directory",

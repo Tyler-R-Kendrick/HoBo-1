@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { constantTimeEqual } from "@hobo/core/constant-time";
 import { describe, expect, it, vi } from "vitest";
 import { createSandboxProxyQuotaHandler } from "../src/sandbox-proxy-quota.js";
 
@@ -11,7 +12,7 @@ function setup() {
 		// The store is handed the raw bearer token: the relay cache store
 		// checks a derived token's MAC, and a digest-keyed store hashes it.
 		authenticateSandboxProxy: vi.fn(async (presented: string) =>
-			presented === token
+			constantTimeEqual(presented, token)
 				? { accountId: "tenant", leaseId, proxySessionId: "sbx_proxy" }
 				: undefined,
 		),

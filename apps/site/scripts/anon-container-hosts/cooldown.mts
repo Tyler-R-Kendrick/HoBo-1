@@ -39,7 +39,11 @@ export async function readHostCooldown(
 	try {
 		const raw = await readFile(hostCooldownPath(host), "utf8");
 		const parsed = parseJsonTree(raw);
-		if (!isJsonObject(parsed) || !isJsonNumber(parsed.until) || parsed.until <= Date.now()) {
+		if (
+			!isJsonObject(parsed) ||
+			!isJsonNumber(parsed.until) ||
+			parsed.until <= Date.now()
+		) {
 			return null;
 		}
 		return {

@@ -1,0 +1,1 @@
+{"findings":[{"path":"a.ts","line":10,"category":"correctness","severity":"high","confidence":101,"evidence":"return false","observed":"all refused","expected":"allow matching","impact":"always fails","fix":"return the predicate"}]}

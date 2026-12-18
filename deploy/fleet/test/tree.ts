@@ -1,4 +1,3 @@
-
 // domain-view: a parsed configuration file; the formats have no schema of their own here.
 export type Tree =
 	| Readonly<{ kind: "scalar"; text: string }>

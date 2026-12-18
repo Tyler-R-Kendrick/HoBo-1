@@ -80,7 +80,7 @@ To avoid Vercel CI compute charges, keep hosted Vercel CI disabled in that
 repository's Vercel settings. Tagging tasks does not itself enable it. If CI is
 already enabled, turn it off there; a local run does not disable it. Configure
 branch protection to require the actual HoBo/GitHub check when using the existing
-[Actions relay](../../packages/providers/ci/gh-actions/README.md) for automated checks. A local success
+[Actions relay](../../packages/internal/providers/ci/gh-actions/README.md) for automated checks. A local success
 does not satisfy a required Vercel CI status.
 
 [Vercel CI pricing](https://vercel.com/docs/ci/pricing) bills bootstrapping as
@@ -235,6 +235,9 @@ reports the deployment READY.
 
 The relay is realized with `--build prebuilt`: HoBo
 is the only builder, and the Vercel project is never connected to Git.
+The deployment command resolves the pinned CLI from `tools/vercel-cli` in a full
+workspace install. `HOBO_VERCEL_CLI` can select an executable explicitly. Outside
+the workspace, the command can use `vercel` on `PATH`.
 
 - **Preview stages.** The preview node builds this checkout once, at the
   Freight's commit and nowhere else, with production's settings (`vercel
@@ -607,6 +610,7 @@ pnpm deploy:alchemy:production
   `hobo ci deploy` does. Without that session the deploy stops with
   `HOBO_RELAY_OWNER_STORE_UNOPENED`, `HOBO_RELAY_DEPLOY_CREDENTIAL_MISSING` or
   `HOBO_RELAY_BINDING_MISSING`.
+- **Project lookup.** Only a 404 permits creation. Failed requests and mismatched project identities stop the deployment before any create request.
 - **Stages.** `production` (or `prod`) deploys to production; every other stage
   deploys a preview.
 - **Source and build.** The deployment uploads the commit's pinned workspace
@@ -650,7 +654,7 @@ parses it into `RelayRuntimeConfig` with its schema
 and tests. `entry.ts` loads it (phase 4b, [below](#the-stateless-relay)). Owner
 setup, the variables the deployment declares and the folder's entries are in
 [Config service](CONFIG-SERVICE.md); the client is
-[`@hobo/secrets-infisical`](../../packages/providers/secrets/infisical/README.md).
+[`@hobo/secrets-infisical`](../../packages/internal/providers/secrets/infisical/README.md).
 
 ## The stateless relay
 
@@ -665,9 +669,9 @@ means promoting an earlier deployment.
 
 1. **Config and secrets**: `RelayRuntimeConfig` from the config service the
    deployment carries (the store binding bundled into a prebuilt production
-   build; `HOBO_CI_CONFIG_SERVICE=infisical` requires it, and `env`, the
-   default without one, reads the same keys from the environment for local
-   runs and tests; no coordinate is ever read from the environment),
+   build). Production requires this binding even when the selector is unset.
+   Only local and preview runs can use the environment. HoBo reads no store
+   coordinates from the environment. Configuration is
    loaded once per instance and refreshed at most once a minute; a failed
    refresh keeps the last good copy and is logged as
    `hobo_ci_config_refresh_failed`. The config document (`HOBO_CI_CONFIG_JSON`)
@@ -782,7 +786,7 @@ but refused by their parser). Entries the relay does not use are never named.
 | Name | Where | What |
 |---|---|---|
 | `deploy/secret-store.binding.json` | bundled into the prebuilt production build from the owner's store session, removed once staged; never committed | the store's coordinates ([Config service](CONFIG-SERVICE.md)) |
-| `HOBO_CI_CONFIG_SERVICE` | optional | `env` to ignore the bundled binding; `infisical` to require it |
+| `HOBO_CI_CONFIG_SERVICE` | optional | Production always requires the Infisical binding. Only local and preview runs accept `env`. |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`; `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`; `BLOB_STORE_ID` | injected by each cache's Marketplace integration or store connection | cache-fleet members (or `VALKEY_URL` / `REDIS_URL` for Aiven or a self-hosted Valkey) |
 | `VALKEY_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BLOB_STORE_ID` | the config service, optional | members the environment does not bind (an Aiven Valkey URL is stored here) |
 | `HOBO_CI_CACHE_OFFERS_JSON` | the config service or project env, optional | the declared offers, budget caps and switch marks ([below](#the-cache-fleet)) |
@@ -806,7 +810,7 @@ command for the usage counter in each relay-clock minute the relay did work
 is stopped (3 commands), and the warm-up repair tick, which now runs the
 scanners, moves one usage-counter flush out of the measured phases. The store's own
 per-step cost on a workflow-bridge path is in
-[`@hobo/ci-gh-actions`](../../packages/providers/ci/gh-actions/README.md#command-cost) (62 before
+[`@hobo/ci-gh-actions`](../../packages/internal/providers/ci/gh-actions/README.md#command-cost) (62 before
 phase 4b, 43 after).
 
 **Tests.** `test/stateless-relay.test.ts` composes the relay over the in-memory
@@ -844,7 +848,7 @@ timing or prove provider delivery guarantees.
 bound cache behind one `EphemeralStatePort`.
 
 - **A local-mode fleet.** The caches are the members of a `ONE_ACTIVE` fleet
-  built in the process with `createLocalFleet` ([`@hobo/fleet-core`](../../packages/fleet/core/README.md)
+  built in the process with `createLocalFleet` ([`@hobo/fleet-core`](../../packages/internal/fleet/core/README.md)
   `/membership`): one `BACKEND` member per bound cache, in configured order,
   each declared under the owner's `AUTO_OWNER` approval and so `ACTIVE` at
   once, with unique names (the cache ids). Its policy carries
@@ -886,7 +890,7 @@ bound cache behind one `EphemeralStatePort`.
   `VERCEL_BLOB_EPHEMERAL_COST`) by the mix of port calls this instance
   routed; and `routeFleetByBudget` decides: free, then prepaid, then the
   cheapest pay-as-you-go (`routeFleetByBudget` of
-  [`@hobo/economics-backend-routing`](../../packages/economics/backend-routing/README.md) is the loop's
+  [`@hobo/economics-backend-routing`](../../packages/internal/economics/backend-routing/README.md) is the loop's
   `chooseAction`); leave the active member at **90%** projected of an
   allowance it would stop at, take another only below **80%**, so a member
   left for its allowance is not taken back until the next month; a move for
@@ -904,13 +908,37 @@ bound cache behind one `EphemeralStatePort`.
   commands a month then blocked; Valkey (Aiven free or self-hosted) no
   command cap; Turso 500 million rows read and 10 million written then
   blocked; Blob pay-as-you-go at $0.40 a million simple and $5 a million
-  advanced operations (Pro rates via `@hobo/data-vercel-blob`, not
-  verified for this store) with a cap of zero; `REDIS_URL` no model, so it is
+  advanced operations in the published `iad1` rates, with store billing
+  unverified and no default price cap; `REDIS_URL` has no model, so it is
   only ever a failover target. `HOBO_CI_CACHE_OFFERS_JSON` (`RelayCacheOffers`,
   [`data-models/cache_offers.proto`](data-models/cache_offers.proto),
   constrained by `data-models/cache-offers/cache_offers.cue`) replaces an
   offer per member and sets the caps and marks; an invalid document fails
   start-up naming the key.
+
+Vercel rates checked December 8, 2026 for the offers' declared region, `iad1`:
+
+- Blob charges $0.023 per GB of storage and $0.05 per GB of Blob data transfer
+  alongside the operation rates. Cache-miss reads and metadata calls are
+  simple operations. Uploads and lists are advanced operations. Deletes are
+  free. The cache router only estimates operations. Storage, transfer, and
+  separately billed CDN resources are outside that estimate.
+- Queues charges $0.60 per million API operation units. Sends, receives,
+  deletes, visibility changes, and push notifications count. Message sizes
+  round up in 4 KiB chunks. The relay supplies idempotency keys on its queued
+  sends, which Vercel bills at twice the units for those sends. Push deliveries
+  with max concurrency also use twice the units. Function compute is billed
+  separately. The reference rate card is available in the catalog. The
+  lifecycle offer still treats deployment usage as unverified.
+- Hobby includes 10,000 simple Blob operations, 2,000 advanced operations,
+  1 GB of Blob storage, 10 GB of Blob transfer, and one million Queue API
+  operations. Pro's $20 monthly credit is shared across managed infrastructure.
+  The relay offers do not allocate that credit to either product.
+
+[Vercel iad1 prices](https://vercel.com/docs/pricing/regional-pricing/iad1) ·
+[Blob usage](https://vercel.com/docs/vercel-blob/usage-and-pricing) ·
+[Queues usage](https://vercel.com/docs/queues/pricing) ·
+[Pro monthly credit](https://vercel.com/docs/plans/pro-plan#monthly-credit)
 
 What it costs: with two or more members, each busy instance reads the
 register once a minute on every member (about 43,000 reads a month per
@@ -926,7 +954,7 @@ in-flight holds, and each cache member is metered at its own client.
 
 ADR-0179 phase 5. What the removed PostgreSQL composition kept in its own
 tables lives in the cache fleet's active member, each record with a TTL; the key
-table is in [`@hobo/ci-gh-actions`](../../packages/providers/ci/gh-actions/README.md#keys-values-and-ttls).
+table is in [`@hobo/ci-gh-actions`](../../packages/internal/providers/ci/gh-actions/README.md#keys-values-and-ttls).
 
 - **Repair scanners.** `createWebhookRepair` and `createQueuedJobRepair`, as
   before, over `CacheWebhookRepairClaims` and `CacheQueuedJobRepairClaims`:
@@ -1001,19 +1029,19 @@ the relay.
 
 The relay's HTTP surface is not this package's: `createRelayHandler` (Fetch),
 `createNodeRelayHandler` (Node adapter) and the failure log live in
-[`@hobo/ci-gh-actions`](../../packages/providers/ci/gh-actions/README.md#one-http-layer) and are the
+[`@hobo/ci-gh-actions`](../../packages/internal/providers/ci/gh-actions/README.md#one-http-layer) and are the
 same code `hobo ci serve` and the container image run. This package is the
 Vercel host around it: the function entrypoint, which paths stream
 (`src/relay-streams.ts`), the queue consumers, the schedule, the cache store
 wiring and the Sandbox runner.
 
 It runs the same relay core as the Node service ([one relay, thin
-hosts](../../packages/providers/ci/gh-actions/README.md#one-relay-thin-hosts)); what is specific to
+hosts](../../packages/internal/providers/ci/gh-actions/README.md#one-relay-thin-hosts)); what is specific to
 this host is the relay cache store, the queue topics and 15-minute schedule
 that drive intake, lease steps and repair, the Sandbox runner backend, OAuth
 onboarding, and the webhook and queued-job repair.
 
-The relay's [MCP server](../../packages/providers/ci/gh-actions/README.md#mcp-server) is mounted at
+The relay's [MCP server](../../packages/internal/providers/ci/gh-actions/README.md#mcp-server) is mounted at
 `/mcp` with `sessions: "none"`: a function instance does not outlive its
 request, so each request stands alone and is answered with JSON, `/mcp` is not
 a streaming path, and resource subscriptions are not advertised. Tools and
@@ -1064,7 +1092,7 @@ confirmation is a release check.
 An MCP client (Claude Code, Cursor, Codex, VS Code) configured with only
 `https://<relay-origin>/mcp` signs the owner in through GitHub once and stays
 signed in: the relay is its own OAuth authorization server
-([`createRelayMcpOauth`](../../packages/providers/ci/gh-actions/README.md#oauth-sign-in), mounted by
+([`createRelayMcpOauth`](../../packages/internal/providers/ci/gh-actions/README.md#oauth-sign-in), mounted by
 `src/stateless-composition.ts`). A request to `/mcp` without a credential is
 answered 401 with `WWW-Authenticate: Bearer
 resource_metadata="<origin>/.well-known/oauth-protected-resource"`; the client
@@ -1092,14 +1120,24 @@ does, and an App created earlier needs it added in its GitHub settings.
 to an accepted `/mcp` request and a refresh. In setup mode these routes answer
 404 like the rest of `/.well-known/*`.
 
+### Bitwarden workload access
+
+The [Bitwarden reader](CONFIG-SERVICE.md#bitwarden-through-an-owner-operated-reader)
+lets a deployment read its configuration through Vercel workload identity.
+It requires an online, authorized owner host. The relay cannot change the
+vault through this read-only connection.
+The host uses the Vercel SDK to validate the signature, team issuer,
+project and environment. HoBo also checks the approved deployment ID
+and rejects reuse of a workload token.
+
 ### Setup mode
 
 While the relay cannot start (its config-service folder is incomplete, or the
 store refuses or does not answer), `/mcp` is served by the relay's
-[setup-mode MCP server](../../packages/providers/ci/gh-actions/README.md#setup-mode) instead of 503,
+[setup-mode MCP server](../../packages/internal/providers/ci/gh-actions/README.md#setup-mode) instead of 503,
 so an MCP client such as a claude.ai custom connector can connect without
-credentials, read `relay_setup_status` and let the owner fill the folder with
-`relay_setup_provide`. `/.well-known/*` answers 404 (no OAuth: the connector
+credentials and read `relay_setup_status`. Only a host with a configured writer
+can offer the owner a private form through `relay_setup_provide`. `/.well-known/*` answers 404 (no OAuth: the connector
 connects without authorization), and `/readyz`, webhooks, the account API and
 every other route still answer 503, so CI traffic is refused exactly as before.
 Setup mode needs the production host name Vercel sets
@@ -1119,7 +1157,9 @@ Once the relay starts, `/mcp` is the account-authenticated server again.
   token. Possession of that one-use secret is the owner's authentication: the
   relay stores no credential and verifies nothing itself. Without an Infisical
   config source (the `env` source of local runs and previews), nothing is
-  writable and the status says so.
+  writable. If `writable` is false in production, verify the owner store
+  binding and qualify a prebuilt deployment through HoBo CD. Never request
+  values or store coordinates in chat.
 - **What leaves the relay**: names and outcome codes only. The form's values go
   from the owner's client to the relay and on to the store; they are never in a
   tool result, an error or a log line (`test/relay-setup.test.ts`,
@@ -1221,7 +1261,7 @@ the payload. The GitHub App is created with `hobo ci` and its credentials
 `HOBO_CI_GITHUB_APP_CLIENT_ID`, `HOBO_CI_GITHUB_APP_CLIENT_SECRET` and
 `HOBO_CI_SESSION_KEY`, which together enable browser installation. See
 [Config service](CONFIG-SERVICE.md) and
-[GitHub onboarding](../../packages/providers/ci/gh-actions/ONBOARDING.md).
+[GitHub onboarding](../../packages/internal/providers/ci/gh-actions/ONBOARDING.md).
 
 The reviewed sibling `ci-gh-actions` workflow and bootstrap files are embedded
 into the build by `scripts/generate-assets.mts`; a contract test verifies their
@@ -1342,7 +1382,7 @@ verdict probe went with the verdict routes
 ([Fleet verdict operations](#fleet-verdict-operations)).
 
 With `HOBO_CI_EVENTS_URL` set, each failure below is also delivered as a CloudEvent (see the
-[runner queue runbook](../../packages/ci/core/RUNNER-QUEUE.md)).
+[runner queue runbook](../../packages/internal/ci/core/RUNNER-QUEUE.md)).
 
 ### Failure log
 
@@ -1374,7 +1414,9 @@ This relay no longer serves fleet verdicts. `GET`/`PUT /v1/fleet/verdicts/{owner
 `GET /v1/fleet/reporters/{owner}/{repo}` answer 404, nothing is kept on the cache for them, and the
 reporter enrollment, kill switch and daily allowance are gone
 (ADR-0181, which supersedes ADR-0180's hosted
-transport). Routing reads each runner's own `Observation` as a member of fleet `hobo`, through
+transport). The relay ignores the retired config-store keys
+`HOBO_CI_FLEET_REPORTERS_JSON`, `HOBO_CI_FLEET_VERDICT_SERVING` and
+`HOBO_CI_FLEET_VERDICT_DAILY_BLOCK_MINUTES` on startup. Routing reads each runner's own `Observation` as a member of fleet `hobo`, through
 `@hobo/fleet-core/client` (see [No fleet verdicts](#the-stateless-relay) above), and the box relay hands
 each run its route as a routing slip at `refs/hobo/routing-slip`, which the route job reads with its
 own `GITHUB_TOKEN`; nothing on this relay is asked. Operating the fleet itself is covered by the

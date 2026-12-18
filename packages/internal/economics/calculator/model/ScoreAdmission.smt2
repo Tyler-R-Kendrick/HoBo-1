@@ -1,0 +1,7 @@
+(declare-const scored Bool)
+(declare-const bound Int)
+(define-fun accepts ((s Score)) Bool @admission)
+(define-fun eligibleScore ((s Score)) Bool (and (admitted s) (<= (breach s) bound)))
+(define-fun feasible () Bool (and scored (accepts a)))
+(assert (and (<= 0 objective 5) (<= 0 bound 10000)
+ (=> scored (and (>= (units a) 0) (<= 0 (breach a) 10000)))))

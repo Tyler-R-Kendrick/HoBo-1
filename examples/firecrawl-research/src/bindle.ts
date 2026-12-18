@@ -1,5 +1,5 @@
-import { bindle } from "@hobo/bindles";
 import { firecrawl as firecrawlConnector } from "@hobo/agents-firecrawl";
+import { bindle } from "@hobo/bindles";
 import { Firecrawl } from "firecrawl";
 
 export type FirecrawlSearchHit = {

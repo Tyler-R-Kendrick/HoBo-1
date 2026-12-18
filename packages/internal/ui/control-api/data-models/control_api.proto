@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package hobo.control_api;
+
+// Control API wire envelopes. Domain payloads come from hobo.management.v1.
+
+message ControlApiError {
+  string code = 1;
+  string message = 2;
+  repeated string remediation = 3;
+}
+
+message ControlApiResponse {
+  bool ok = 1;
+  string code = 2;
+  string message = 3;
+  string json_data = 4; // JSON-encoded management data
+}
+
+message YardStreamEvent {
+  string event = 1; // "yard" | "heartbeat"
+  uint64 seq = 2;
+  string json_snapshot = 3;
+}
+
+// One refusal reason (same fields as hobo.cd.v1.ReasonRecord).
+message CdReason {
+  string code = 1;
+  string message = 2;
+  string remediation = 3;
+  string subject = 4;
+}
+
+message CdReadEnvelope {
+  bool ok = 1;
+  // JSON-encoded view (pipeline graph, Freight timeline, …) when ok.
+  string json_value = 2;
+  repeated CdReason reasons = 3;
+}
+
+// One SSE frame of GET /v1/cd/stream: `id: <position>`, `event: <type>`,
+// `data: <this message as JSON>`.
+message CdStreamFrame {
+  // Decimal EventPosition (64-bit safe); also the SSE id and Last-Event-ID.
+  string position = 1;
+  string stream_id = 2;
+  string type = 3;
+  string ts = 4;
+  // JSON-encoded event body as appended by @hobo/cd.
+  string json_data = 5;
+}
+
+// The current Freight of one Camp in a pipeline node.
+message CdCampCurrent {
+  string camp_id = 1;
+  string freight_id = 2;
+  string set_id = 3;
+}
+
+message CdPipelineNodeView {
+  string name = 1;
+  repeated string from_sources = 2;
+  repeated string from_nodes = 3;
+  string placement = 4;
+  string decision_id = 5;
+  repeated string qualified_camp_ids = 6;
+  string qualified_freight_id = 7;
+  repeated CdCampCurrent camps = 8;
+  // JSON-encoded hobo.cd.v1.FreightAvailabilityRecord list.
+  string json_available = 9;
+}
+
+message CdTimelineEntry {
+  string at = 1;
+  string kind = 2; // recorded | promotion | qualified | approved | yanked | retired
+  string camp_id = 3;
+  string json_detail = 4;
+}

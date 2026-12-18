@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,8 +29,29 @@ describe("scripts/dev/ensure-ts-autocode-links.mts", () => {
 		);
 		assert.match(
 			source,
-			/packages\/runtime\/core\/node_modules\/ts-autocode-grounding/,
+			/packages\/internal\/runtime\/core\/node_modules\/ts-autocode-grounding/,
 		);
+	});
+
+	it("fails a repair with missing links before it can fetch or install again", () => {
+		const checkout = mkdtempSync(join(tmpdir(), "hobo sibling repair "));
+		try {
+			const entry = join(checkout, "scripts/dev/ensure-ts-autocode-links.mts");
+			mkdirSync(dirname(entry), { recursive: true });
+			copyFileSync(linker, entry);
+			const result = spawnSync(process.execPath, [entry], {
+				cwd: checkout,
+				encoding: "utf8",
+				env: { ...process.env, PATH: "", HOBO_TS_AUTOCODE_LINK_REPAIR: "1" },
+			});
+			assert.equal(result.status, 1);
+			assert.match(
+				result.stderr,
+				/ts-autocode sibling packages are not linked/u,
+			);
+		} finally {
+			rmSync(checkout, { recursive: true, force: true });
+		}
 	});
 
 	it("passes when sibling link markers are present", () => {

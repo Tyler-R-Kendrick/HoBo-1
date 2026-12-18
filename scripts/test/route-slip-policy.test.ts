@@ -55,7 +55,7 @@ const slipFixture = (name: string): JsonValue =>
 	JSON.parse(
 		readFileSync(
 			new URL(
-				`../../packages/providers/ci/gh-actions/data-models/fixtures/valid/${name}`,
+				`../../packages/internal/providers/ci/gh-actions/data-models/fixtures/valid/${name}`,
 				import.meta.url,
 			),
 			"utf8",
@@ -232,7 +232,7 @@ describe("the routing slip", () => {
 				record.classes.pr = {
 					runner: labels.github,
 					tier: "github",
-					reason: "no-capacity",
+					reason: "local-pin-on-fork",
 				};
 			}),
 			slip((record) => {
@@ -357,8 +357,8 @@ describe("the workflow routing entry point", () => {
 		}
 	});
 
-	it("keeps a stale slip with a generic GitHub-hosted runner on GitHub-hosted", async () => {
-		const stale = JSON.stringify({
+	it("reports a stale legacy refusal as expired and stays on GitHub-hosted", async () => {
+		const legacy = JSON.stringify({
 			version: 1,
 			repository: "hobo-labs/hobo",
 			issuedAt: "2026-11-15T00:00:00.000Z",
@@ -381,7 +381,7 @@ describe("the workflow routing entry point", () => {
 				{
 					routingConfig: COMMITTED,
 					now: () => Date.parse("2026-12-05T17:00:00.000Z"),
-					fetch: slipApi(stale),
+					fetch: slipApi(legacy),
 				},
 			);
 			assert.deepEqual(
@@ -390,7 +390,7 @@ describe("the workflow routing entry point", () => {
 					"github",
 					"ubuntu-24.04",
 					"slip",
-					{ kind: "fallback", why: "slip malformed" },
+					{ kind: "fallback", why: "slip expired" },
 				],
 			);
 		}

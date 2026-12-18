@@ -62,10 +62,10 @@ if (existsSync("node_modules")) {
 	ok("node_modules present");
 	try {
 		const require = createRequire(import.meta.url);
-		require.resolve("tsx");
-		ok("tsx resolvable");
+		require.resolve("oxc-transform");
+		ok("oxc-transform resolvable");
 	} catch {
-		fail("tsx not resolvable; run: pnpm install");
+		fail("oxc-transform not resolvable; run: pnpm install");
 	}
 } else {
 	fail("node_modules missing");
@@ -73,7 +73,7 @@ if (existsSync("node_modules")) {
 		"next  bash scripts/dev/bootstrap.sh --project-only && pnpm run install:check",
 	);
 	console.error(
-		"hint  Install once so agent:check and other tsx scripts can run.",
+		"hint  Install once so agent:check and other TypeScript scripts can run.",
 	);
 }
 

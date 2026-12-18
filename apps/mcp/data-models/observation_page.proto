@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package hobo.mcp;
+
+message ObservationRow {
+  double seq = 1;
+  double observed_at_ms = 2;
+  string evidence = 3;
+  string state = 4;
+  optional double amount = 5;
+  optional double baseline = 6;
+  optional string unit = 7;
+  optional string severity = 8;
+  optional string trace_ref = 9;
+  optional string span_ref = 10;
+  optional string parent_ref = 11;
+  optional string service_ref = 12;
+  optional string revision_ref = 13;
+  optional string baseline_ref = 14;
+  optional string metric = 15;
+  optional string agent_phase = 16;
+}
+
+message ObservationQuery {
+  repeated string args = 1;
+}
+
+message ObservationBatch {
+  repeated ObservationRow rows = 1;
+  bool more = 2;
+}
+
+message ObservationPage {
+  string schema_version = 1;
+  string source = 2;
+  repeated ObservationRow rows = 3;
+  bool complete = 4;
+  optional string cursor = 5;
+}

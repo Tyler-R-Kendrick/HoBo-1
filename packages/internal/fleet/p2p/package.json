@@ -1,0 +1,39 @@
+{
+	"name": "@hobo/fleet-p2p",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo Fleet peer-to-peer transport: authenticated device-to-device streams dialled by key over QUIC with relay fallback (iroh). The only package with the native binding.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@number0/iroh": "1.2.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/ --exclude '**/*.integration.test.ts' --passWithNoTests",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/ --exclude '**/*.integration.test.ts' --passWithNoTests",
+		"test:integration": "vitest run --config ../../../../vitest.config.ts test/p2p.integration.test.ts"
+	}
+}

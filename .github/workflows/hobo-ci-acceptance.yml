@@ -26,8 +26,16 @@ concurrency:
   group: hobo-ci-acceptance-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  relay-smoke:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      os: linux
+
   smoke:
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-smoke]
+    if: ${{ !cancelled() && needs.relay-smoke.result == 'success' }}
+    runs-on: ${{ needs.relay-smoke.outputs.runner }}
     timeout-minutes: 10
     steps:
       - name: Verify HoBo JIT runner
@@ -106,7 +114,7 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - run: corepack enable pnpm
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
           cache: pnpm

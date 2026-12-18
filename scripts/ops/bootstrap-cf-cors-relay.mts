@@ -2,14 +2,11 @@
 /**
  * Bootstrap Cloudflare CORS relay via Temporary Accounts (zero permanent secrets).
  *
- * Usage:
- *   pnpm exec tsx scripts/bootstrap-cf-cors-relay.mts
- *
  * Prints relayUrl + claimUrl. Set Examples data-station-broker / PUBLIC_HOBO_STATION_BROKER_URL
  * to relayUrl. Open claimUrl in a browser to keep the relay past ~60m.
  * Do NOT set CLOUDFLARE_API_TOKEN — Temporary Accounts reject authenticated clients.
  */
-import { bootstrapCorsRelayViaTemporaryAccounts } from "../../packages/providers/cloud/cloudflare/src/bootstrap-cors-relay.ts";
+import { bootstrapCorsRelayViaTemporaryAccounts } from "../../packages/internal/providers/cloud/cloudflare/src/bootstrap-cors-relay.ts";
 
 for (const key of [
 	"CLOUDFLARE_API_TOKEN",

@@ -1,6 +1,22 @@
 # HoBo
 
-> HoBo is an AI-native meta-cloud (pre-release): pack a Bindle once, place it in a Camp that passes your policies, and continuous migration keeps looking for a cheaper valid home. Agents are first-class principals with scoped credentials and an MCP surface with CLI parity.
+> HoBo is a pre-release platform for running apps and evaluating placement. Check support and get approval before a live deployment or move. A lower price or automatic migration is never guaranteed.
+
+## Choose where to run an app
+
+- Browser trial — open [Examples](https://hobo-labs.github.io/HoBo/examples/) with JavaScript and WebAssembly. In the deployment console keep Local only, deploy stations, then deploy Hello World. Check the greeting in Preview. No cloud account or bill. Closing the tab stops execution, though browser settings may persist. If WebAssembly is unavailable, use the source tutorial.
+- Execution evidence shows how an example runs and whether it is available. A deployment plan describes a proposal. An active deployment requires the selected host to apply it. Live verification requires a current successful run tied to a revision and target.
+- Local development — follow [Getting started](https://hobo-labs.github.io/HoBo/guide/getting-started/) with the source prerequisites below. The workstation runs both services. Verify howdy, Bo with `?name=Bo`. Use `--port 4100` on conflict. Closing the tab leaves the process running. Ctrl+C stops it and keeps source files. No provider bill.
+- Own server — after source setup on a machine you administer, run `pnpm --filter @hobo/example-self-host-yard test`. The operator pays for the machine. Keep the session open for the controller’s restart and local history tests. The provider is simulated. Temporary data is cleaned up on exit and no public service remains.
+- Managed hosting — HoBo is not accepting hosted tenants. Check [provider support](https://hobo-labs.github.io/HoBo/guide/status/#what-runs-today), account permissions and budget. Stay local if any are missing. Default `up` simulates infrastructure. For an approved live path the controller requests provider changes. Verify the provider URL. The account owner can be billed after disconnect. Remove the deployment and check retained resources to stop charges.
+
+## Run HoBo from source
+
+- Do not run `npx hobo`. The public npm package belongs to another project.
+- Clone https://github.com/Hobo-Labs/HoBo.git with submodules. From the root, use Node.js 24 and pnpm 10.33.4. Run `pnpm install --frozen-lockfile` to install dependencies and Git hooks.
+- Run `pnpm hobo --help` to check the `@hobo/cli` workspace CLI. Use `pnpm hobo <verb>` for the commands below.
+- For a local probe, run `pnpm hobo dev --once --cwd examples/hello-bindle`. Expect `-> 200`. No cloud credentials are needed.
+- In a connected GitHub Actions workflow the default HoBo fleet label is `runs-on: hobo`. Check the repository’s runner configuration before changing it.
 
 Key facts:
 
@@ -9,170 +25,188 @@ Key facts:
 - Public surfaces: `hobo` CLI, MCP tools, Bindle/Camp authoring, ports (EventStore, Queue, Messaging), Gatekeeper, policy, identity, progressive delivery.
 - Status honesty lives on the trail map. This site is the public product contract — not an internal inventory.
 
-The full docs dump is at https://tyler-r-kendrick.github.io/HoBo/llms-full.txt.
+The full docs dump is at https://hobo-labs.github.io/HoBo/llms-full.txt.
 
+
+## Inspect an app or offer as an agent
+
+Read the public [app directory JSON](https://hobo-labs.github.io/HoBo/apps/index.json) for reviewed revisions and browser evidence. Nod is a reference entry until its destination has verified deployment evidence. From a valid Bindle project, use the CLI or the matching MCP verb to inspect a recipe before asking for an offer.
+
+```sh
+pnpm hobo recipes show recipe.cloudflare.claimable-webhook-inbox/v1 --json
+pnpm hobo offer recipe.cloudflare.claimable-webhook-inbox/v1 --json
+```
+
+The matching MCP calls use the same project directory and command arguments.
+
+```ndjson
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"recipes","arguments":{"args":["show","recipe.cloudflare.claimable-webhook-inbox/v1"]}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"offer","arguments":{"args":["recipe.cloudflare.claimable-webhook-inbox/v1"]}}}
+```
+
+Read the result's code and data. `HOBO_RECIPES_SHOWN` means the template is inspectable. `HOBO_OFFER_YARDS_REQUIRED` means the project has no configured Yards for an offer. If an offer compiles, show the exact digest, destination, costs, expiry and required consent before asking the owner to review it. Treat refusal reasons as data. Browsing an app or reviewing an offer creates no deployment. See the [MCP tool surface](https://hobo-labs.github.io/HoBo/agents/mcp/).
 
 ## Guide
 
-- [What is HoBo?](https://tyler-r-kendrick.github.io/HoBo/guide/)
-- [Getting started](https://tyler-r-kendrick.github.io/HoBo/guide/getting-started/)
-- [Core concepts](https://tyler-r-kendrick.github.io/HoBo/guide/concepts/)
-- [The hobo CLI](https://tyler-r-kendrick.github.io/HoBo/guide/cli/)
-- [Search](https://tyler-r-kendrick.github.io/HoBo/search/)
-- [The trail map](https://tyler-r-kendrick.github.io/HoBo/guide/status/)
+- [Where to run your app](https://hobo-labs.github.io/HoBo/guide/)
+- [Getting started](https://hobo-labs.github.io/HoBo/guide/getting-started/)
+- [Core concepts](https://hobo-labs.github.io/HoBo/guide/concepts/)
+- [The hobo CLI](https://hobo-labs.github.io/HoBo/guide/cli/)
+- [Search](https://hobo-labs.github.io/HoBo/search/)
+- [The trail map](https://hobo-labs.github.io/HoBo/guide/status/)
 
 ## Architecture
 
-- [Architecture overview](https://tyler-r-kendrick.github.io/HoBo/architecture/)
-- [Data plane](https://tyler-r-kendrick.github.io/HoBo/architecture/data-plane/)
-- [Control plane](https://tyler-r-kendrick.github.io/HoBo/architecture/control-plane/)
-- [WASM & WIT surface](https://tyler-r-kendrick.github.io/HoBo/architecture/wasm/)
-- [Air-gapped & sovereign](https://tyler-r-kendrick.github.io/HoBo/architecture/air-gapped/)
+- [Architecture overview](https://hobo-labs.github.io/HoBo/architecture/)
+- [Data plane](https://hobo-labs.github.io/HoBo/architecture/data-plane/)
+- [Control plane](https://hobo-labs.github.io/HoBo/architecture/control-plane/)
+- [WASM & WIT surface](https://hobo-labs.github.io/HoBo/architecture/wasm/)
+- [Air-gapped & sovereign](https://hobo-labs.github.io/HoBo/architecture/air-gapped/)
 
 ## Security
 
-- [Security overview](https://tyler-r-kendrick.github.io/HoBo/security/)
-- [Identity & auth](https://tyler-r-kendrick.github.io/HoBo/security/identity/)
-- [Multi-tenant & policy](https://tyler-r-kendrick.github.io/HoBo/security/multi-tenant/)
-- [Connectivity & networking](https://tyler-r-kendrick.github.io/HoBo/security/connectivity/)
-- [Agent credentials](https://tyler-r-kendrick.github.io/HoBo/security/credentials/)
+- [Security overview](https://hobo-labs.github.io/HoBo/security/)
+- [Identity & auth](https://hobo-labs.github.io/HoBo/security/identity/)
+- [Multi-tenant & policy](https://hobo-labs.github.io/HoBo/security/multi-tenant/)
+- [Connectivity & networking](https://hobo-labs.github.io/HoBo/security/connectivity/)
+- [Agent credentials](https://hobo-labs.github.io/HoBo/security/credentials/)
 
 ## CI/CD
 
-- [CI/CD overview](https://tyler-r-kendrick.github.io/HoBo/cicd/)
-- [Continuous migration](https://tyler-r-kendrick.github.io/HoBo/cicd/migration/)
-- [Progressive delivery](https://tyler-r-kendrick.github.io/HoBo/cicd/progressive-delivery/)
-- [Generation pipeline](https://tyler-r-kendrick.github.io/HoBo/cicd/generation/)
+- [CI/CD overview](https://hobo-labs.github.io/HoBo/cicd/)
+- [Continuous migration](https://hobo-labs.github.io/HoBo/cicd/migration/)
+- [Progressive delivery](https://hobo-labs.github.io/HoBo/cicd/progressive-delivery/)
+- [Generation pipeline](https://hobo-labs.github.io/HoBo/cicd/generation/)
 
 ## HoBo CI
 
-- [HoBo CI overview](https://tyler-r-kendrick.github.io/HoBo/ci/)
-- [Providers](https://tyler-r-kendrick.github.io/HoBo/ci/providers/)
-- [Fleet balancing](https://tyler-r-kendrick.github.io/HoBo/ci/fleet-balancing/)
-- [Route table](https://tyler-r-kendrick.github.io/HoBo/ci/route-table/)
-- [Runner order](https://tyler-r-kendrick.github.io/HoBo/ci/runner-order/)
-- [Host health](https://tyler-r-kendrick.github.io/HoBo/ci/host-health/)
+- [HoBo CI overview](https://hobo-labs.github.io/HoBo/ci/)
+- [Providers](https://hobo-labs.github.io/HoBo/ci/providers/)
+- [Fleet balancing](https://hobo-labs.github.io/HoBo/ci/fleet-balancing/)
+- [Route table](https://hobo-labs.github.io/HoBo/ci/route-table/)
+- [Runner order](https://hobo-labs.github.io/HoBo/ci/runner-order/)
+- [Host health](https://hobo-labs.github.io/HoBo/ci/host-health/)
 
 ## HoBo CD
 
 HoBo CD (`@hobo/cd-core`) is the delivery sibling of HoBo CI. It moves immutable Freight (one content-addressed Bindle version) through a pipeline graph of Camps by pull: Freight sources poll registries and Git hosts, any CI can push by OIDC trusted publishing or in-toto/SLSA, every promotion is a Delta through the Gatekeeper and change windows, fenced per-Camp reconcilers (conductor, outbound-only agent, GitOps publisher) converge every platform, verification is deterministic and fails on no data, and rollback is a Delta. Fleets use deterministic Placement, fan-out under a failure budget and governed failover; Rails are delivered INFORM then ENFORCE and observed as posture. CLI: `hobo deploy`, `hobo serve cd`, `hobo incident`. Source docs:
 
-- [Package README](https://github.com/tyler-r-kendrick/HoBo/blob/main/packages/cd/README.md)
-- [Runbooks](https://github.com/tyler-r-kendrick/HoBo/blob/main/docs/runbooks/cd/index.md)
-- [Resolver component authoring](https://github.com/tyler-r-kendrick/HoBo/blob/main/docs/reference/resolver-component-authoring.md)
+- [Package README](https://github.com/Hobo-Labs/HoBo/blob/main/packages/internal/cd/core/README.md)
+- [Runbooks](https://github.com/Hobo-Labs/HoBo/blob/main/docs/runbooks/cd/index.md)
+- [Resolver component authoring](https://github.com/Hobo-Labs/HoBo/blob/main/docs/reference/resolver-component-authoring.md)
 
 ## Primitives
 
-- [Meet the primitives](https://tyler-r-kendrick.github.io/HoBo/primitives/)
-- [Bindles](https://tyler-r-kendrick.github.io/HoBo/primitives/bindles/)
-- [App Kits](https://tyler-r-kendrick.github.io/HoBo/primitives/app-kits/)
-- [Camps](https://tyler-r-kendrick.github.io/HoBo/primitives/camps/)
-- [Yards](https://tyler-r-kendrick.github.io/HoBo/primitives/yards/)
-- [Junctions](https://tyler-r-kendrick.github.io/HoBo/primitives/junctions/)
-- [Stations & Conductor](https://tyler-r-kendrick.github.io/HoBo/primitives/stations/)
-- [Trails](https://tyler-r-kendrick.github.io/HoBo/primitives/trails/)
-- [Resource catalog](https://tyler-r-kendrick.github.io/HoBo/primitives/resources/)
+- [Meet the primitives](https://hobo-labs.github.io/HoBo/primitives/)
+- [Bindles](https://hobo-labs.github.io/HoBo/primitives/bindles/)
+- [App Kits](https://hobo-labs.github.io/HoBo/primitives/app-kits/)
+- [Camps](https://hobo-labs.github.io/HoBo/primitives/camps/)
+- [Yards](https://hobo-labs.github.io/HoBo/primitives/yards/)
+- [Junctions](https://hobo-labs.github.io/HoBo/primitives/junctions/)
+- [Stations & Conductor](https://hobo-labs.github.io/HoBo/primitives/stations/)
+- [Trails](https://hobo-labs.github.io/HoBo/primitives/trails/)
+- [Resource catalog](https://hobo-labs.github.io/HoBo/primitives/resources/)
 
 ## Operations
 
-- [Built-in operators](https://tyler-r-kendrick.github.io/HoBo/operations/)
-- [Shared model](https://tyler-r-kendrick.github.io/HoBo/operations/shared-model/)
-- [SRE](https://tyler-r-kendrick.github.io/HoBo/operations/sre/)
-- [Endpoint Monitor](https://tyler-r-kendrick.github.io/HoBo/operations/endpoint-monitor/)
-- [GitOps](https://tyler-r-kendrick.github.io/HoBo/operations/gitops/)
-- [Platform Engineer](https://tyler-r-kendrick.github.io/HoBo/operations/platform-engineer/)
-- [SWE](https://tyler-r-kendrick.github.io/HoBo/operations/swe/)
-- [UX Designer](https://tyler-r-kendrick.github.io/HoBo/operations/ux-designer/)
-- [FinOps](https://tyler-r-kendrick.github.io/HoBo/operations/finops/)
-- [Handoffs & A2H](https://tyler-r-kendrick.github.io/HoBo/operations/handoffs/)
-- [Runbooks](https://tyler-r-kendrick.github.io/HoBo/operations/runbooks/)
-- [Engines & ports](https://tyler-r-kendrick.github.io/HoBo/operations/engines/)
+- [Built-in operators](https://hobo-labs.github.io/HoBo/operations/)
+- [Shared model](https://hobo-labs.github.io/HoBo/operations/shared-model/)
+- [SRE](https://hobo-labs.github.io/HoBo/operations/sre/)
+- [Endpoint Monitor](https://hobo-labs.github.io/HoBo/operations/endpoint-monitor/)
+- [GitOps](https://hobo-labs.github.io/HoBo/operations/gitops/)
+- [Platform Engineer](https://hobo-labs.github.io/HoBo/operations/platform-engineer/)
+- [SWE](https://hobo-labs.github.io/HoBo/operations/swe/)
+- [UX Designer](https://hobo-labs.github.io/HoBo/operations/ux-designer/)
+- [FinOps](https://hobo-labs.github.io/HoBo/operations/finops/)
+- [Handoffs & A2H](https://hobo-labs.github.io/HoBo/operations/handoffs/)
+- [Runbooks](https://hobo-labs.github.io/HoBo/operations/runbooks/)
+- [Engines & ports](https://hobo-labs.github.io/HoBo/operations/engines/)
 
 ## The Crew
 
-- [Custom ACP agents](https://tyler-r-kendrick.github.io/HoBo/crew/)
-- [HoBo for Agents](https://tyler-r-kendrick.github.io/HoBo/agents/)
-- [The MCP surface](https://tyler-r-kendrick.github.io/HoBo/agents/mcp/)
+- [Custom ACP agents](https://hobo-labs.github.io/HoBo/crew/)
+- [HoBo for Agents](https://hobo-labs.github.io/HoBo/agents/)
+- [The MCP surface](https://hobo-labs.github.io/HoBo/agents/mcp/)
 
 ## Observability
 
-- [Observability overview](https://tyler-r-kendrick.github.io/HoBo/observability/)
-- [Agent audit & replay](https://tyler-r-kendrick.github.io/HoBo/observability/agent-audit/)
-- [Session Replay](https://tyler-r-kendrick.github.io/HoBo/reference/session-replay/)
-- [Metering](https://tyler-r-kendrick.github.io/HoBo/reference/metering/)
+- [Observability overview](https://hobo-labs.github.io/HoBo/observability/)
+- [Agent audit & replay](https://hobo-labs.github.io/HoBo/observability/agent-audit/)
+- [Session Replay](https://hobo-labs.github.io/HoBo/reference/session-replay/)
+- [Metering](https://hobo-labs.github.io/HoBo/reference/metering/)
 
 ## Troubleshooting
 
-- [Troubleshooting overview](https://tyler-r-kendrick.github.io/HoBo/troubleshooting/)
-- [Common failures](https://tyler-r-kendrick.github.io/HoBo/troubleshooting/common-failures/)
-- [Local debugging](https://tyler-r-kendrick.github.io/HoBo/troubleshooting/local/)
-- [Remote development](https://tyler-r-kendrick.github.io/HoBo/troubleshooting/bridge/)
-- [Remote debugging](https://tyler-r-kendrick.github.io/HoBo/troubleshooting/remote/)
+- [Troubleshooting overview](https://hobo-labs.github.io/HoBo/troubleshooting/)
+- [Common failures](https://hobo-labs.github.io/HoBo/troubleshooting/common-failures/)
+- [Local debugging](https://hobo-labs.github.io/HoBo/troubleshooting/local/)
+- [Remote development](https://hobo-labs.github.io/HoBo/troubleshooting/bridge/)
+- [Remote debugging](https://hobo-labs.github.io/HoBo/troubleshooting/remote/)
 
 ## Customizations
 
-- [Customizations overview](https://tyler-r-kendrick.github.io/HoBo/customizations/)
-- [Custom providers](https://tyler-r-kendrick.github.io/HoBo/customizations/providers/)
-- [IaC engines](https://tyler-r-kendrick.github.io/HoBo/customizations/iac/)
-- [Messaging integrations](https://tyler-r-kendrick.github.io/HoBo/customizations/messaging/)
-- [Connectors](https://tyler-r-kendrick.github.io/HoBo/customizations/connectors/)
+- [Customizations overview](https://hobo-labs.github.io/HoBo/customizations/)
+- [Custom providers](https://hobo-labs.github.io/HoBo/customizations/providers/)
+- [IaC engines](https://hobo-labs.github.io/HoBo/customizations/iac/)
+- [Messaging integrations](https://hobo-labs.github.io/HoBo/customizations/messaging/)
+- [Connectors](https://hobo-labs.github.io/HoBo/customizations/connectors/)
 
 ## Testing
 
-- [Testing overview](https://tyler-r-kendrick.github.io/HoBo/testing/)
-- [Unit tests & boundaries](https://tyler-r-kendrick.github.io/HoBo/testing/unit/)
-- [Aggregates & CQRS](https://tyler-r-kendrick.github.io/HoBo/testing/aggregates/)
-- [Contracts & PACT](https://tyler-r-kendrick.github.io/HoBo/testing/contracts/)
-- [Effect-aware isolation](https://tyler-r-kendrick.github.io/HoBo/testing/effects/)
-- [Dual fixtures](https://tyler-r-kendrick.github.io/HoBo/testing/dual-fixtures/)
-- [Durable EventStore](https://tyler-r-kendrick.github.io/HoBo/testing/durability/)
-- [Migration fixtures](https://tyler-r-kendrick.github.io/HoBo/testing/migration/)
-- [Queue, timer, outbox](https://tyler-r-kendrick.github.io/HoBo/testing/queue-outbox/)
-- [Deployment rehearsal](https://tyler-r-kendrick.github.io/HoBo/testing/deployment/)
-- [Bridge modes](https://tyler-r-kendrick.github.io/HoBo/testing/bridge-modes/)
-- [Chaos & availability](https://tyler-r-kendrick.github.io/HoBo/testing/chaos/)
-- [Property & model tests](https://tyler-r-kendrick.github.io/HoBo/testing/property/)
-- [Behavior & Cucumber](https://tyler-r-kendrick.github.io/HoBo/testing/behavior/)
-- [Benchmarks](https://tyler-r-kendrick.github.io/HoBo/testing/benchmarks/)
-- [Conformance & golden](https://tyler-r-kendrick.github.io/HoBo/testing/conformance/)
-- [What not to do](https://tyler-r-kendrick.github.io/HoBo/testing/anti-patterns/)
+- [Testing overview](https://hobo-labs.github.io/HoBo/testing/)
+- [Unit tests & boundaries](https://hobo-labs.github.io/HoBo/testing/unit/)
+- [Aggregates & CQRS](https://hobo-labs.github.io/HoBo/testing/aggregates/)
+- [Contracts & PACT](https://hobo-labs.github.io/HoBo/testing/contracts/)
+- [Effect-aware isolation](https://hobo-labs.github.io/HoBo/testing/effects/)
+- [Dual fixtures](https://hobo-labs.github.io/HoBo/testing/dual-fixtures/)
+- [Durable EventStore](https://hobo-labs.github.io/HoBo/testing/durability/)
+- [Migration fixtures](https://hobo-labs.github.io/HoBo/testing/migration/)
+- [Queue, timer, outbox](https://hobo-labs.github.io/HoBo/testing/queue-outbox/)
+- [Deployment rehearsal](https://hobo-labs.github.io/HoBo/testing/deployment/)
+- [Bridge modes](https://hobo-labs.github.io/HoBo/testing/bridge-modes/)
+- [Chaos & availability](https://hobo-labs.github.io/HoBo/testing/chaos/)
+- [Property & model tests](https://hobo-labs.github.io/HoBo/testing/property/)
+- [Behavior & Cucumber](https://hobo-labs.github.io/HoBo/testing/behavior/)
+- [Benchmarks](https://hobo-labs.github.io/HoBo/testing/benchmarks/)
+- [Conformance & golden](https://hobo-labs.github.io/HoBo/testing/conformance/)
+- [What not to do](https://hobo-labs.github.io/HoBo/testing/anti-patterns/)
 
 ## Reference
 
-- [Reference overview](https://tyler-r-kendrick.github.io/HoBo/reference/)
-- [Capability map](https://tyler-r-kendrick.github.io/HoBo/reference/packages/)
-- [Component hosts](https://tyler-r-kendrick.github.io/HoBo/reference/component-hosts/)
-- [EventStore & journal](https://tyler-r-kendrick.github.io/HoBo/reference/eventstore/)
-- [Schema & migrations](https://tyler-r-kendrick.github.io/HoBo/reference/schema/)
-- [Queue port](https://tyler-r-kendrick.github.io/HoBo/reference/queue/)
-- [Messaging, Kafka & Dapr](https://tyler-r-kendrick.github.io/HoBo/reference/messaging/)
-- [Streamer port](https://tyler-r-kendrick.github.io/HoBo/reference/streamer/)
-- [ActorHost & fencing](https://tyler-r-kendrick.github.io/HoBo/reference/actor-host/)
-- [Clock port](https://tyler-r-kendrick.github.io/HoBo/reference/clock/)
-- [Runtime ports](https://tyler-r-kendrick.github.io/HoBo/reference/runtime-ports/)
-- [Contracts & Gatekeeper](https://tyler-r-kendrick.github.io/HoBo/reference/contracts/)
-- [Effects & resiliency](https://tyler-r-kendrick.github.io/HoBo/reference/effects/)
-- [Policy plane](https://tyler-r-kendrick.github.io/HoBo/reference/policy/)
-- [Matching & ResourceActors](https://tyler-r-kendrick.github.io/HoBo/reference/matching/)
-- [Harness & progressive](https://tyler-r-kendrick.github.io/HoBo/reference/harness/)
-- [Event families](https://tyler-r-kendrick.github.io/HoBo/reference/events/)
-- [Errors & codes](https://tyler-r-kendrick.github.io/HoBo/reference/errors/)
-- [CLI surface](https://tyler-r-kendrick.github.io/HoBo/reference/cli/)
-- [WIT & storage](https://tyler-r-kendrick.github.io/HoBo/reference/wit-storage/)
-- [Identity ports](https://tyler-r-kendrick.github.io/HoBo/reference/identity/)
-- [Naming & endpoints](https://tyler-r-kendrick.github.io/HoBo/reference/naming/)
-- [Connectivity](https://tyler-r-kendrick.github.io/HoBo/reference/connectivity/)
-- [Config & secrets](https://tyler-r-kendrick.github.io/HoBo/reference/config-secrets/)
-- [Metering](https://tyler-r-kendrick.github.io/HoBo/reference/metering/)
-- [Session Replay](https://tyler-r-kendrick.github.io/HoBo/reference/session-replay/)
-- [Glossary](https://tyler-r-kendrick.github.io/HoBo/reference/glossary/)
+- [Reference overview](https://hobo-labs.github.io/HoBo/reference/)
+- [Capability map](https://hobo-labs.github.io/HoBo/reference/packages/)
+- [Component hosts](https://hobo-labs.github.io/HoBo/reference/component-hosts/)
+- [EventStore & journal](https://hobo-labs.github.io/HoBo/reference/eventstore/)
+- [Schema & migrations](https://hobo-labs.github.io/HoBo/reference/schema/)
+- [Queue port](https://hobo-labs.github.io/HoBo/reference/queue/)
+- [Messaging, Kafka & Dapr](https://hobo-labs.github.io/HoBo/reference/messaging/)
+- [Streamer port](https://hobo-labs.github.io/HoBo/reference/streamer/)
+- [ActorHost & fencing](https://hobo-labs.github.io/HoBo/reference/actor-host/)
+- [Clock port](https://hobo-labs.github.io/HoBo/reference/clock/)
+- [Runtime ports](https://hobo-labs.github.io/HoBo/reference/runtime-ports/)
+- [Contracts & Gatekeeper](https://hobo-labs.github.io/HoBo/reference/contracts/)
+- [Effects & resiliency](https://hobo-labs.github.io/HoBo/reference/effects/)
+- [Policy plane](https://hobo-labs.github.io/HoBo/reference/policy/)
+- [Matching & ResourceActors](https://hobo-labs.github.io/HoBo/reference/matching/)
+- [Harness & progressive](https://hobo-labs.github.io/HoBo/reference/harness/)
+- [Event families](https://hobo-labs.github.io/HoBo/reference/events/)
+- [Errors & codes](https://hobo-labs.github.io/HoBo/reference/errors/)
+- [CLI surface](https://hobo-labs.github.io/HoBo/reference/cli/)
+- [WIT & storage](https://hobo-labs.github.io/HoBo/reference/wit-storage/)
+- [Identity ports](https://hobo-labs.github.io/HoBo/reference/identity/)
+- [Naming & endpoints](https://hobo-labs.github.io/HoBo/reference/naming/)
+- [Connectivity](https://hobo-labs.github.io/HoBo/reference/connectivity/)
+- [Config & secrets](https://hobo-labs.github.io/HoBo/reference/config-secrets/)
+- [Metering](https://hobo-labs.github.io/HoBo/reference/metering/)
+- [Session Replay](https://hobo-labs.github.io/HoBo/reference/session-replay/)
+- [Glossary](https://hobo-labs.github.io/HoBo/reference/glossary/)
 
 ## Roles
 
-- [Who writes what](https://tyler-r-kendrick.github.io/HoBo/roles/)
-- [HoBo for Developers](https://tyler-r-kendrick.github.io/HoBo/roles/developers/)
-- [HoBo for Platform Engineers](https://tyler-r-kendrick.github.io/HoBo/roles/platform-engineers/)
-- [HoBo for DevSecOps](https://tyler-r-kendrick.github.io/HoBo/roles/devsecops/)
-- [HoBo for SREs](https://tyler-r-kendrick.github.io/HoBo/roles/sre/)
-- [HoBo for FinOps](https://tyler-r-kendrick.github.io/HoBo/roles/finops/)
-- [HoBo for Agents](https://tyler-r-kendrick.github.io/HoBo/agents/)
+- [Who writes what](https://hobo-labs.github.io/HoBo/roles/)
+- [HoBo for Developers](https://hobo-labs.github.io/HoBo/roles/developers/)
+- [HoBo for Platform Engineers](https://hobo-labs.github.io/HoBo/roles/platform-engineers/)
+- [HoBo for DevSecOps](https://hobo-labs.github.io/HoBo/roles/devsecops/)
+- [HoBo for SREs](https://hobo-labs.github.io/HoBo/roles/sre/)
+- [HoBo for FinOps](https://hobo-labs.github.io/HoBo/roles/finops/)
+- [HoBo for Agents](https://hobo-labs.github.io/HoBo/agents/)

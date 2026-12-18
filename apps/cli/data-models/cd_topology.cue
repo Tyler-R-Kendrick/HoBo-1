@@ -12,13 +12,13 @@ package hobo
 
 #CdTopologyCamp: {
 	// `<yard>/<camp>`: a Yard-scoped id, never a bare Camp name.
-	campId:     string & =~"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)+$"
-	yardId:     #CdTopologyName
-	stationId?: string
-	provider:   string & !=""
-	regions?: [...string & !=""]
-	envType: #CampEnvironmentType
-	labels?: {[string]: string}
+	campId:      string & =~"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)+$"
+	yardId:      #CdTopologyName
+	stationId?:  string
+	provider:    string & !=""
+	regions?:    [...string & !=""]
+	envType:     #CampEnvironmentType
+	labels?:     {[string]: string}
 	management?: #CampManagement
 	// Optional stable CD identity when the physical Camp moves between Yards.
 	logicalId?: string & !=""
@@ -36,7 +36,7 @@ package hobo
 	contract:   "hobo.topology-objects/v1"
 	name:       #CdTopologyName
 	providerId: string & !=""
-	regions?: [...string & !=""]
-	labels?: {[string]: string}
-	camps?: [...#CdTopologyYardCamp]
+	regions?:   [...string & !=""]
+	labels?:    {[string]: string}
+	camps?:     [...#CdTopologyYardCamp]
 }

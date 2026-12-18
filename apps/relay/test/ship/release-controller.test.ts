@@ -132,6 +132,38 @@ function fixture() {
 }
 
 describe("verified release", () => {
+	it("refuses to promote if checking the predecessor exhausts the window", async () => {
+		const f = fixture();
+		f.provider.canRollback = async () => {
+			f.advanceTime(50);
+			return true;
+		};
+		expect(await f.run()).toEqual({
+			ok: false,
+			code: "candidate-invalid",
+			rolledBack: false,
+		});
+		expect(f.events).toEqual(["journal:reserved"]);
+		expect(f.current()).toBe("old");
+	});
+
+	it("restores the predecessor when the last healthy probe finishes at the deadline", async () => {
+		const f = fixture();
+		let observations = 0;
+		f.provider.probe = async () => {
+			if (++observations === 3) f.advanceTime(30);
+			return true;
+		};
+		expect(await f.run()).toEqual({
+			ok: false,
+			code: "verification-failed",
+			rolledBack: true,
+		});
+		expect(f.current()).toBe("old");
+		expect(f.checkpoint()?.state).toBe("rolled-back");
+		expect(f.events).not.toContain("journal:verified");
+	});
+
 	it("reserves the previous deployment before promoting and qualifying healthy production", async () => {
 		const f = fixture();
 		expect(await f.run()).toEqual({ ok: true, previousDeploymentId: "old" });

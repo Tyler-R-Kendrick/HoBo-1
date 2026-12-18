@@ -1,7 +1,6 @@
 /**
  * CLI shell for the last-resort host runner.
  *
- *   node --import tsx src/bin/host-runner.ts [--repo owner/name] [--once]
  *     [--max 10] [--dir <install dir>] [--labels hobo-last-resort]
  *     [--allow-public]
  *
@@ -19,7 +18,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { hostname, homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
@@ -27,11 +26,13 @@ import {
 	evaluateRegistrationGuard,
 	pickRunnerAsset,
 	queuedRunsPath,
-	registrationTokenPath,
-	repositoryPath,
 	type RepositoryVisibility,
 	type RunnerAsset,
+	type RunnerConfigEnvironment,
+	registrationTokenPath,
+	repositoryPath,
 	runnerConfigArgs,
+	runnerConfigEnvironment,
 	runnerDownloadsPath,
 	shouldServeAnotherJob,
 } from "../host-runner.js";
@@ -148,6 +149,7 @@ function run(
 	command: string,
 	commandArgs: readonly string[],
 	cwd: string,
+	extraEnvironment?: RunnerConfigEnvironment,
 ): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(command, [...commandArgs], {
@@ -158,6 +160,7 @@ function run(
 				// Agent sandboxes and CI containers often run as root; the
 				// runner refuses root without this opt-in.
 				RUNNER_ALLOW_RUNASROOT: "1",
+				...extraEnvironment,
 			},
 		});
 		child.on("error", reject);
@@ -281,10 +284,7 @@ async function main(): Promise<void> {
 			return;
 		}
 
-		const registration = await api(
-			registrationTokenPath(owner, repo),
-			"POST",
-		);
+		const registration = await api(registrationTokenPath(owner, repo), "POST");
 		if (!isJsonObject(registration) || !isJsonString(registration.token)) {
 			throw new Error("registration-token response had no token");
 		}
@@ -296,11 +296,11 @@ async function main(): Promise<void> {
 			"./config.sh",
 			runnerConfigArgs({
 				repoUrl: `https://github.com/${owner}/${repo}`,
-				token: registration.token,
 				name,
 				labels: args.labels,
 			}),
 			args.dir,
+			runnerConfigEnvironment(registration.token),
 		);
 		// Ephemeral: serves exactly one job, then deregisters and exits.
 		await run("./run.sh", [], args.dir);

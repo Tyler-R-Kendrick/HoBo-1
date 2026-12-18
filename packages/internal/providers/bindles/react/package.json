@@ -1,0 +1,36 @@
+{
+	"name": "@hobo/bindles-react",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Adapt React server rendering to a Bindle HTTP entrypoint.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist",
+		"README.md"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"@types/react": "19.2.2",
+		"@types/react-dom": "19.2.2",
+		"react": "19.2.3",
+		"react-dom": "19.2.3"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/"
+	},
+	"private": true,
+	"peerDependencies": {
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0"
+	}
+}

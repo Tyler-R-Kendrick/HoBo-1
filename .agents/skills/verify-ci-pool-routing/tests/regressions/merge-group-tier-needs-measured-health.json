@@ -1,0 +1,11 @@
+{
+  "fix": "merge-queue reliability tier (2026-12-17)",
+  "bug": "a merge group's recovery runner could land on a quiet pool admitted only by an idle registered runner or a day-old ledger pickup, so a runner fault evicted the queue entry and every group behind it",
+  "edits": [
+    {
+      "file": "pool-routing.mts",
+      "find": "return minimum === undefined || HEALTH_RANK[measured] >= HEALTH_RANK[minimum];",
+      "replace": "return minimum === undefined || HEALTH_RANK[measured] >= 0;"
+    }
+  ]
+}

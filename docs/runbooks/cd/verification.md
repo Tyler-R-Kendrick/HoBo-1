@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Verification"
-description: "Verification verdicts and health sources. Assembled from the Runbook section of packages/cd/core/src/verification/README.md."
+description: "Verification verdicts and health sources. Assembled from the Runbook section of packages/internal/cd/core/src/verification/README.md."
 tags: [hobo, cd, runbook, verification]
 ---
 
 # HoBo.CD runbook: Verification
 
-Verification verdicts and health sources. This page is assembled from the **Runbook** section of `packages/cd/core/src/verification/README.md`,
+Verification verdicts and health sources. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/verification/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

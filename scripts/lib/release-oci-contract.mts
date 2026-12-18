@@ -148,12 +148,12 @@ export function evaluateImageConfig(
 		});
 	}
 	for (const label of expected.labels) {
-		const [key, ...rest] = label.split("=");
+		const [key = "", ...rest] = label.split("=");
 		const value = rest.join("=");
 		checks.push({
 			name: `label:${key}`,
-			ok: actual.Labels?.[key!] === value,
-			detail: `Labels[${key}]=${actual.Labels?.[key!] ?? "(missing)"} expected ${value}`,
+			ok: actual.Labels?.[key] === value,
+			detail: `Labels[${key}]=${actual.Labels?.[key] ?? "(missing)"} expected ${value}`,
 		});
 	}
 	if (expected.exposedPorts.length > 0 && actual.Healthcheck?.Test?.length) {

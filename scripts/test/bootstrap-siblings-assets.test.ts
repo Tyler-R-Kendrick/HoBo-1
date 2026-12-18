@@ -332,9 +332,7 @@ describe("bootstrap-siblings --bump (assets)", () => {
 		assert.equal(run.status, 1);
 		assert.match(
 			run.stderr,
-			new RegExp(
-				`SHA256SUMS of v2\\.0\\.0 lists none of mirror-linux-x64, mirror-linux-arm64`,
-			),
+			/SHA256SUMS of v2\.0\.0 lists none of mirror-linux-x64, mirror-linux-arm64/,
 		);
 	});
 });

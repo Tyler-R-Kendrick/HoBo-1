@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BindleRequirements } from "@hobo/bindles";
@@ -9,8 +9,8 @@ import {
 } from "@hobo/iac-alchemy";
 import {
 	isProviderYard,
-	type ProviderYard,
 	type PrimitiveImplementation,
+	type ProviderYard,
 	type YardPrimitiveMappings,
 } from "@hobo/stations/yard";
 import { AlchemyContext, localState, Stack } from "alchemy";
@@ -135,6 +135,28 @@ export async function withCheckoutDeployments<
 	const stage = `demo-${randomUUID().slice(0, 8)}`;
 	const directory = await mkdtemp(join(tmpdir(), "hobo-checkout-"));
 	const failedCleanup = new Set<string>();
+	const pending = new Map<Yard, "apply-pending" | "teardown-pending">();
+	const ledgerPath = join(directory, "checkout-teardown.json");
+	const createdAt = new Date().toISOString();
+	const persist = async () => {
+		const temporary = `${ledgerPath}.tmp`;
+		await writeFile(
+			temporary,
+			JSON.stringify({
+				schema: "hobo.checkout-teardown/v1",
+				execution: "local-emulator",
+				stage,
+				createdAt,
+				billedMicros: null,
+				targets: [...pending].map(([yard, state]) => ({
+					yard: yard.name,
+					state,
+				})),
+			}),
+			{ mode: 0o600, flush: true },
+		);
+		await rename(temporary, ledgerPath);
+	};
 	try {
 		return await Effect.runPromise(
 			Effect.scoped(
@@ -142,6 +164,8 @@ export async function withCheckoutDeployments<
 					const deployments: CheckoutDeployment<Yard>[] = [];
 					for (const yard of yards) {
 						const stack = checkoutStack(yard);
+						pending.set(yard, "apply-pending");
+						yield* Effect.promise(persist);
 						yield* Effect.addFinalizer(() =>
 							Effect.gen(function* () {
 								const removal = yield* Alchemist.plan({
@@ -151,6 +175,8 @@ export async function withCheckoutDeployments<
 									dev: true,
 								});
 								yield* Alchemist.apply(removal);
+								pending.delete(yard);
+								yield* Effect.promise(persist);
 							}).pipe(
 								Effect.scoped,
 								Effect.tapCause(() =>
@@ -168,6 +194,8 @@ export async function withCheckoutDeployments<
 							dev: true,
 						});
 						const result = yield* Alchemist.apply(plan);
+						pending.set(yard, "teardown-pending");
+						yield* Effect.promise(persist);
 						const endpoint = new URL(result.endpoint);
 						const request = transports?.get(yard)?.(endpoint);
 						deployments.push({

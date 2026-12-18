@@ -159,6 +159,15 @@ describe("CD rendering", () => {
 		expect(wire).not.toHaveProperty("skip");
 	});
 
+	it("keeps prototype member names from parsed input as data", () => {
+		const wire = cdWire(
+			JSON.parse('{"__proto__":{"polluted":true},"constructor":"c"}'),
+		);
+		expect(JSON.stringify(wire)).toBe(
+			'{"__proto__":{"polluted":true},"constructor":"c"}',
+		);
+	});
+
 	it("a refusal without remediation still names a next step", () => {
 		const out = cdRefused({
 			reasons: refusal("x", "").reasons,
@@ -201,7 +210,7 @@ describe("delivery as code", () => {
 		if (!missing.ok) expect(missing.code).toBe("delivery-module-unreadable");
 	});
 
-	it("loads a real hobo.delivery.ts module through tsx", async () => {
+	it("loads a real hobo.delivery.ts module through the TypeScript loader", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "cd-delivery-ts-"));
 		await writeFile(join(dir, "package.json"), '{ "type": "module" }\n');
 		await writeFile(

@@ -1,0 +1,43 @@
+{
+	"name": "@hobo/ui-widgets",
+	"version": "0.0.1",
+	"license": "MIT",
+	"private": true,
+	"description": "Dashboard widget records for the HoBo Claude app: each widget reads one HoBo MCP observation tool, constrained by CUE.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"hobo": {
+		"cueJsonSchema": true
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@openuidev/react-lang": "1.3.1",
+		"react": "19.2.3",
+		"zod": "4.3.6"
+	},
+	"devDependencies": {
+		"@testing-library/react": "16.3.3",
+		"@types/node": "^22.15.29",
+		"@types/react": "19.2.2",
+		"jsdom": "26.1.0",
+		"react-dom": "19.2.3",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run test/",
+		"test:unit": "vitest run test/"
+	}
+}

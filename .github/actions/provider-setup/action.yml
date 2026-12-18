@@ -1,0 +1,37 @@
+name: HoBo provider setup
+description: Prepare provider checks unless only root verification inputs matched the lane.
+outputs:
+  skip:
+    description: The push has no provider inputs.
+    value: ${{ steps.scope.outcome == 'success' && steps.scope.outputs.skip || 'false' }}
+runs:
+  using: composite
+  steps:
+    - name: Check provider inputs
+      id: scope
+      continue-on-error: true
+      if: github.event_name == 'push'
+      shell: bash
+      env:
+        PUSH_BASE: ${{ github.event.before }}
+      run: node --experimental-strip-types --no-warnings scripts/ci/provider-push.mts
+    - uses: $/.github/actions/ci-runner-preflight
+      if: steps.scope.outcome != 'success' || steps.scope.outputs.skip != 'true'
+    - name: Fetch pinned ts-autocode
+      if: steps.scope.outcome != 'success' || steps.scope.outputs.skip != 'true'
+      shell: bash
+      run: pnpm run pins:fetch ts-autocode
+    - uses: $/.github/actions/deps-layer
+      if: steps.scope.outcome != 'success' || steps.scope.outputs.skip != 'true'
+      with:
+        cold-self-hosted-cache: "true"
+      env:
+        HOBO_CI_PROVIDER: ${{ github.job }}
+    - name: Restore verified Turbo build results
+      if: steps.scope.outcome != 'success' || steps.scope.outputs.skip != 'true'
+      uses: $/.github/actions/turbo-cache
+      with:
+        main-build: "true"
+        main-build-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+        preferred-job: pricing-pricing
+        remote-mode: remote:ro

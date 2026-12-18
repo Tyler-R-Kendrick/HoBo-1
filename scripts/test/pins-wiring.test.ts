@@ -47,7 +47,7 @@ describe("pins wiring", () => {
 	});
 
 	it("PR lane bucket jobs check the pins after checkout and before installing or running lanes", () => {
-		const fabric = read(".github/workflows/hobo-ci.yml");
+		const fabric = read("scripts/test/fixtures/legacy-hobo-fabric.yml");
 		for (const name of ["lanes", "lanes-privileged"])
 			assert.match(
 				jobText(fabric, name),

@@ -1,11 +1,46 @@
+import { sourceAdapterFactories } from "@hobo/cd-source-adapters";
+// HoBo delivering its own CI relay through `@hobo/cd` (ADR-0179 phase
+// 6).
+//
+// `hobo ci deploy` is a thin front over this module: the relay build is
+// recorded as Freight, promoted through the relay's pipeline (preview, then
+// production, which takes only Freight preview qualified) and the CD gate,
+
+//
+// What the Freight holds: the relay Bindle (`hobo-ci-relay`), the canonical
+// declaration stored under its own hash, and a source pin (repository, ref,
+// commit) stored in the CD artifact store, so two commits are two Freight and
+// production deploys exactly the commit preview qualified. Provenance: the CI
+// run that recorded it (`GITHUB_RUN_ID`, `GITHUB_WORKFLOW_REF`) when present;
+
+//
+// The records it applies are delivery-as-code beside the relay's Yard
+// (`packages/ci-vercel/deploy/delivery.ts`); `hobo deploy pipeline apply
+// --file` applies the same file.
+//
+// Matching: no provider package resolves the relay's queues, schedule, cache
+// or config service yet (yard.ts says so). The planner registry here is the
+// relay Yard's own declared catalog: a provider `yard:<name>` advertising the
+
+// deployment (`vercel.json` declares the queues and the schedule; the
+// Marketplace attaches the cache). A Yard on any other provider is refused
+// before this module runs.
+//
+// Journal: the shared CD journal `hobo deploy` and `hobo serve cd` use
+// (`<HOBO_HOME>/cd/journal.sqlite`, or the store HOBO_CD_SQLITE_PATH /
+// HOBO_CD_POSTGRES_URL name). @hobo/cd stores its rollout ledger under the
+// `rollout.*` family a durable journal accepts and folds the reconcile
+// transport's `{ schema, observation }` status envelope itself, so the relay's
+// promotions are ordinary CD records any CD tool reads.
+//
+// Composition: this is `composeContinuousDelivery` with the same factories,
+// adapters, store and artifact selection as `openCdRuntime`, with two host
+// inputs that runtime does not take today: the planning declaration digest
+// (`canonicalManifestHash`, the digest the Freight names) and the relay's
+// Yard-declared registry.
+
 import { randomUUID } from "node:crypto";
-import { create, toJson } from "@bufbuild/protobuf";
-import {
-	canonicalManifestHash,
-	type HoboManifest,
-	parseManifest,
-	serializeManifest,
-} from "@hobo/bindles";
+import { create } from "@bufbuild/protobuf";
 import {
 	ArtifactKind,
 	type CampId,
@@ -18,7 +53,6 @@ import {
 	HookPoint,
 	HookRecordSchema,
 	type PromotionRecord,
-	PromotionRecordSchema,
 	PromotionState,
 	type Realizer,
 	type ReasonRecord,
@@ -54,7 +88,6 @@ import { artifactRegistryVerifiers } from "@hobo/cd-package-registries/artifacts
 import { registrySources } from "@hobo/cd-package-registries/sources";
 import { releaseDiagnostics } from "@hobo/cd-release";
 import { readS3ArtifactSelection } from "@hobo/cd-s3";
-import { sourceAdapterFactories } from "@hobo/cd-source-adapters";
 import { VERCEL_GIT_BLOCKED_STATES } from "@hobo/cloud-vercel";
 import {
 	createRegistryFromProviders,
@@ -64,8 +97,14 @@ import {
 	capability,
 	createBoundedFetchTransport,
 	type HttpTransport,
-} from "@hobo/core";
-import type { Yard } from "@hobo/yards";
+} from "@hobo-labs/core";
+import type { Yard } from "@hobo-labs/platform-sdk/orchestration";
+import {
+	canonicalManifestHash,
+	type HoboManifest,
+	parseManifest,
+	serializeManifest,
+} from "@hobo-labs/sdk";
 import { type DeliveryModule, loadDeliveryFile } from "./cd-delivery-module.js";
 import { cdPrincipal, envCredentials } from "./cd-runtime.js";
 import { type CdStoreOpener, openCdStore } from "./cd-store.js";
@@ -92,6 +131,7 @@ export const RELAY_SOURCE_MEDIA_TYPE =
 const DECLARATION_MEDIA_TYPE = "application/vnd.hobo.bindle+json";
 const FREIGHT_MANIFEST_SCHEMA = "hobo.freight-manifest/v1";
 
+// reason codes (which travel in `reasons`).
 export const RELAY_DELIVERY_REFUSAL = Object.freeze({
 	unavailable: "HOBO_CI_DEPLOY_DELIVERY_UNAVAILABLE",
 	recordsInvalid: "HOBO_CI_DEPLOY_DELIVERY_INVALID",
@@ -104,32 +144,43 @@ export const RELAY_DELIVERY_REFUSAL = Object.freeze({
 
 export type RelayTargetName = "preview" | "production";
 
+/**
+ * The commit a relay Freight pins. A pin without `sha` names a ref only; it is
+ * accepted for preview, never for production (`hobo ci deploy` refuses).
+ */
 export type RelaySourcePin = Readonly<{
 	repository: string;
 	ref: string;
 	sha?: string;
 	rootDirectory?: string;
-
+	/**
+	 * The deployment Vercel's Git integration created for `sha`, when the
+	 * relay was adopted (`hobo ci deploy --adopt`) rather than deployed: the
+	 * realizer observes it and never creates one.
+	 */
 	adopted?: RelayAdoptedDeployment;
 }>;
 
+/** A Git-integration deployment a relay Freight records (`--adopt`). */
 export type RelayAdoptedDeployment = Readonly<{
 	deploymentId: string;
 	url: string;
-
+	/** Its state when it was adopted; the realizer reads the current one. */
 	readyState: string;
 	inspectorUrl?: string;
 }>;
 
+/** A failed realization: the command result the front returns verbatim. */
 export type RelayRealizationFailure = Readonly<{
 	ok: false;
-
+	/** The command status (`usage`, `rejected`); absent for a failure. */
 	status?: "usage" | "rejected";
 	code: string;
 	message: string;
 	data?: Readonly<Record<string, string | number | boolean>>;
 }>;
 
+/** The Vercel side of the realizer, supplied by `ci-relay-deploy.ts`. */
 export interface RelayRealization {
 	deploy(
 		source: RelaySourcePin,
@@ -138,35 +189,47 @@ export interface RelayRealization {
 		| Readonly<{ ok: true; outputs: Readonly<Record<string, string>> }>
 		| RelayRealizationFailure
 	>;
-
+	/** The deployment's Vercel ready state (READY, ERROR, CANCELED, BUILDING ...). */
 	readyState(deploymentId: string): Promise<string>;
 }
 
 export type RelayDeliveryInput = Readonly<{
+	bitwardenProjection?: boolean;
+	/** The relay's project directory (holds `deploy/delivery.ts`). */
 	cwd: string;
 	env: Readonly<Record<string, string | undefined>>;
-
+	/**
+	 * HOBO_HOME. The relay's journal and artifact store are the shared CD
+	 * ones under `<home>/cd`, unless the environment names another store.
+	 */
 	home: string;
 	yard: Yard;
 	declaration: HoboManifest;
 	target: RelayTargetName;
 	source: RelaySourcePin;
 	realization: RelayRealization;
-
+	/** Transport the verification probes use; bounded fetch when absent. */
 	http?: HttpTransport;
-
+	/**
+	 * The verify suites a node's verification may declare. Absent, a declared
+	 * suite fails closed (CD's unconfigured runner).
+	 */
 	suites?: VerifyPort;
 	openStore?: CdStoreOpener;
-
+	/** Delivery records; read from `deploy/delivery.ts` when absent. */
 	records?: DeliveryModule;
 	now?: () => number;
 	sleep?: (ms: number) => Promise<void>;
 	limitMs?: number;
-
+	/** How often to drive it. */
 	intervalMs?: number;
-
+	/** How long one conductor pass waits for a desired-state change (real time). */
 	feedWaitMs?: number;
-
+	/**
+	 * Default true: drive the promotion to its end (READY, verification,
+	 * qualification). False: return once the conductor has created the
+	 * deployment; the promotion stays in flight in the journal.
+	 */
 	wait?: boolean;
 	finalizePromotion?: (
 		delivery: Readonly<{
@@ -200,7 +263,7 @@ export type RelayDeliveryOutcome =
 			code: string;
 			message: string;
 			report?: RelayDeliveryReport;
-
+			/** A realization failure, returned by the front as it always was. */
 			realization?: RelayRealizationFailure;
 			handover?: Readonly<Record<string, string>>;
 	  }>;
@@ -281,7 +344,7 @@ export function relayYardRegistryProvider(
 		if (has(capability.data.postgres) || has(capability.data.relational))
 			offered.push({ port: "database", features: [] });
 	}
-
+	// A runtime projection can read secrets; it does not imply write access.
 	if (
 		yard.bindings.some(
 			(row) => row.profile === capability.secretRef.runtimeProjection,
@@ -331,6 +394,7 @@ export function relayYardRegistryProvider(
 	};
 }
 
+/** The Camp a target names in the relay's Yard, Yard-scoped. */
 export function relayCampId(yard: Yard, target: RelayTargetName): CampId {
 	const camp = yard.camps.find(
 		(candidate) =>
@@ -369,6 +433,7 @@ function reason(code: string, message: string, remediation: string) {
 	return create(ReasonRecordSchema, { code, message, remediation });
 }
 
+/** The source pin a Freight's `relay/source` artifact holds. */
 async function pinOf(
 	freight: FreightRecord | undefined,
 	read: (digest: `sha256:${string}`) => Promise<Uint8Array | undefined>,
@@ -387,7 +452,7 @@ async function pinOf(
 		return undefined;
 	}
 	const text = (key: string) => {
-		const value = fields[key];
+		const value = Object.hasOwn(fields, key) ? fields[key] : undefined;
 		return isJsonString(value) && value !== "" ? value : undefined;
 	};
 	const repository = text("repository");
@@ -405,6 +470,7 @@ async function pinOf(
 	};
 }
 
+/** The adopted deployment a source pin records, when it records one whole. */
 function adoptedOf(
 	value: JsonObject[string] | undefined,
 ): RelayAdoptedDeployment | undefined {
@@ -440,7 +506,7 @@ export function relayRealizer(
 		freight: (id: FreightId) => Promise<FreightRecord | undefined>;
 		read: (digest: `sha256:${string}`) => Promise<Uint8Array | undefined>;
 		now: () => number;
-
+		/** False: report CONVERGING once deployed, without reading readiness. */
 		observeReadiness?: boolean;
 	}>,
 ): Realizer &
@@ -592,6 +658,7 @@ export function relayRealizer(
 	};
 }
 
+/** Record the relay build as Freight (idempotent: one commit, one Freight). */
 async function recordFreight(
 	cd: ReturnType<typeof composeContinuousDelivery>,
 	input: RelayDeliveryInput,
@@ -668,6 +735,11 @@ async function applyRecords(
 	return [];
 }
 
+/**
+ * Deliver the relay to one Camp: record Freight, promote it through the
+ * pipeline node the target names, and drive the promotion (gate, Set,
+ * conductor realization, verification, qualification) to its end.
+ */
 export async function deliverRelay(
 	input: RelayDeliveryInput,
 ): Promise<RelayDeliveryOutcome> {
@@ -725,7 +797,11 @@ async function deliverWith(
 	);
 	const railCatalog = createJournalRailCatalog({ store });
 	const policyPack = createCdBaselinePack();
-	const joined = await loadRelayJoinedYards(input.cwd, input.yard);
+	const joined = await loadRelayJoinedYards(
+		input.cwd,
+		input.yard,
+		input.bitwardenProjection ? "bitwardenRelayJunction" : undefined,
+	);
 	const registry = createRegistryFromProviders([
 		relayYardRegistryProvider(input.yard),
 		...joined.map((yard) => relayYardRegistryProvider(yard, true)),
@@ -909,7 +985,9 @@ async function deliverWith(
 		topology,
 		railCatalog,
 		readRailEvents: createJournalRailEventReader({ store }),
-
+		// Telemetry is exported only where OTEL_EXPORTER_OTLP_ENDPOINT names a
+		// collector (CD.md: "none" by default); otherwise every metric would
+		// retry a collector that is not there, with backoff, on every pass.
 		...(config.telemetryEndpoint
 			? { telemetryEndpoint: config.telemetryEndpoint }
 			: { telemetry: DISCARDING_TELEMETRY }),
@@ -999,6 +1077,8 @@ async function deliverWith(
 		`Freight ${freight.alias} (${freight.freightId}) records ${input.source.repository}@${input.source.sha ?? input.source.ref}`,
 	);
 
+	// Production takes only Freight preview qualified (the pipeline's
+	// from_nodes); refuse before anything reaches Vercel.
 	if (node === "production") {
 		const available = await cd.pipelines.available({ pipeline, node });
 		const ours = available.find(
@@ -1065,7 +1145,7 @@ async function deliverWith(
 		input.limitMs === undefined ? DEFAULT_LIMIT_MS : Math.max(0, input.limitMs);
 	const intervalMs = input.intervalMs ?? DEFAULT_INTERVAL_MS;
 	const until = now() + limitMs;
-
+	// A clock that does not move still ends: at most one pass per interval of the limit.
 	let passes = Math.ceil(limitMs / Math.max(1, intervalMs)) + 1;
 	let promotion: PromotionRecord | undefined = requested.value;
 	let last: ReconcileObservationRecord | undefined;
@@ -1246,8 +1326,4 @@ async function deliverWith(
 			};
 		await sleep(intervalMs);
 	}
-}
-
-export function promotionJson(promotion: PromotionRecord) {
-	return toJson(PromotionRecordSchema, promotion);
 }

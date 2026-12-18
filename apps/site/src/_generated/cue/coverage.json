@@ -1,0 +1,60 @@
+{
+  "supported": 9,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "BrowserCheck",
+      "file": "app_directory.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "FirstRun",
+      "file": "app_directory.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "AppListing",
+      "file": "app_directory.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "AppDirectory",
+      "file": "app_directory.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "BrowserStationRequest",
+      "file": "browser_station.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "BrowserStationResponse",
+      "file": "browser_station.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "JourneySafety",
+      "file": "journey.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "PilotAttempt",
+      "file": "journey.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "JourneyReview",
+      "file": "journey.cue",
+      "line": 18,
+      "supported": true
+    }
+  ]
+}

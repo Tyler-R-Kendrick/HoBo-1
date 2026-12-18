@@ -6,14 +6,14 @@ import { RELEASE_CHECK_IDS } from "./record-constraints.js";
 import type { StageGateCheck, StageGateDefinition } from "./types.js";
 
 const NODE = process.execPath;
-const TSX_IMPORT = "--import";
-const TSX = "tsx";
+const IMPORT = "--import";
+const TYPESCRIPT_LOADER = "./scripts/lib/ts-loader.mts";
 
-function nodeTsxScript(
+function nodeTypeScript(
 	scriptPath: string,
 	...args: readonly string[]
 ): readonly string[] {
-	return [NODE, TSX_IMPORT, TSX, scriptPath, ...args];
+	return [NODE, IMPORT, TYPESCRIPT_LOADER, scriptPath, ...args];
 }
 
 export function defineStageGateS0(): StageGateDefinition {
@@ -52,24 +52,24 @@ export function defineStageGateS0(): StageGateDefinition {
 		{
 			checkId: "hello-bindle-determinism",
 			kind: "build",
-			command: nodeTsxScript(
+			command: nodeTypeScript(
 				`${scriptsRoot}/check-hello-bindle-determinism.mts`,
 			),
 		},
 		{
 			checkId: "hello-bindle-health",
 			kind: "build",
-			command: nodeTsxScript(`${scriptsRoot}/check-hello-bindle-health.mts`),
+			command: nodeTypeScript(`${scriptsRoot}/check-hello-bindle-health.mts`),
 		},
 		{
 			checkId: "sign-provenance-verify",
 			kind: "sign",
-			command: nodeTsxScript(`${scriptsRoot}/check-sign-verify.mts`),
+			command: nodeTypeScript(`${scriptsRoot}/check-sign-verify.mts`),
 		},
 		{
 			checkId: "tampered-artifact-refused",
 			kind: "verify",
-			command: nodeTsxScript(`${scriptsRoot}/check-tamper-refuse.mts`),
+			command: nodeTypeScript(`${scriptsRoot}/check-tamper-refuse.mts`),
 		},
 	];
 
@@ -95,14 +95,14 @@ export function defineReleaseGate(): StageGateDefinition {
 			{
 				checkId: plansFresh,
 				kind: "acceptance",
-				command: nodeTsxScript(script, "plans-fresh"),
+				command: nodeTypeScript(script, "plans-fresh"),
 				notRunExitCodes,
 				timeoutMs,
 			},
 			{
 				checkId: replay,
 				kind: "acceptance",
-				command: nodeTsxScript(script, "replay"),
+				command: nodeTypeScript(script, "replay"),
 				requires: [plansFresh],
 				notRunExitCodes,
 				timeoutMs,
@@ -110,7 +110,7 @@ export function defineReleaseGate(): StageGateDefinition {
 			{
 				checkId: evidenceIntact,
 				kind: "acceptance",
-				command: nodeTsxScript(script, "evidence-intact"),
+				command: nodeTypeScript(script, "evidence-intact"),
 				requires: [replay],
 				notRunExitCodes,
 				timeoutMs,

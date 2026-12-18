@@ -1,0 +1,1 @@
+{"schemaVersion":"hobo.observations/v1","source":"agent-activity","rows":[{"seq":1,"observedAtMs":1000,"evidence":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"unknown","agentPhase":"superseded"}],"complete":true}

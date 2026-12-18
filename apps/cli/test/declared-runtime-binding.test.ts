@@ -36,34 +36,31 @@ const localYard = embeddedExecutionYard("local", "local");
 
 describe("declared runtime requirements", () => {
 	it("infers actual resource runtimes without inventing a host for handlers", () => {
-		fc.assert(
-			fc.property(
-				fc.boolean(),
-				fc.boolean(),
-				fc.boolean(),
-				fc.boolean(),
-				(http, container, wasm, explicitLocal) => {
-					const build = (b: BindleBuilder) => {
-						const resources: Record<string, BindleResource> = {};
-						if (http) resources.api = b.api();
-						if (container) resources.db = b.container({ image: "redis:7" });
-						if (wasm)
-							resources.plugin = b.wasmComponent({ source: "./plugin.wasm" });
-						return resources;
-					};
-					const definition = explicitLocal
-						? bindle("inference-property", { runtimes: ["local"] }, build)
-						: bindle("inference-property", build);
-					const expected = [
-						...(explicitLocal ? ["local"] : []),
-						...(container ? ["oci"] : []),
-						...(wasm ? ["wasm"] : []),
-					].sort();
-					expect(definition.requirements.runtimes).toEqual(expected);
-				},
-			),
-			{ seed: 614531, numRuns: 100 },
-		);
+		for (const http of [false, true]) {
+			for (const container of [false, true]) {
+				for (const wasm of [false, true]) {
+					for (const explicitLocal of [false, true]) {
+						const build = (b: BindleBuilder) => {
+							const resources: Record<string, BindleResource> = {};
+							if (http) resources.api = b.api();
+							if (container) resources.db = b.container({ image: "redis:7" });
+							if (wasm)
+								resources.plugin = b.wasmComponent({ source: "./plugin.wasm" });
+							return resources;
+						};
+						const definition = explicitLocal
+							? bindle("inference-property", { runtimes: ["local"] }, build)
+							: bindle("inference-property", build);
+						const expected = [
+							...(explicitLocal ? ["local"] : []),
+							...(container ? ["oci"] : []),
+							...(wasm ? ["wasm"] : []),
+						].sort();
+						expect(definition.requirements.runtimes).toEqual(expected);
+					}
+				}
+			}
+		}
 	});
 	it("checks installation of a declared OCI runtime before readiness", async () => {
 		const hoboHome = await mkdtemp(join(tmpdir(), "hobo-declared-missing-"));
@@ -85,23 +82,24 @@ describe("declared runtime requirements", () => {
 			"required-runtime-unavailable",
 		);
 	});
-	it.each([
-		"oci",
-		"wasm",
-	])("refuses declared %s under the local-process policy", async (runtime) => {
-		const hoboHome = await homeWithHosts();
-		const definition = bindle("declared", { runtimes: [runtime] }, (b) => ({
-			api: b.api(),
-		}));
-		const result = await resolveBindlePlacement({
-			definition,
-			hoboHome,
-			yard: localYard,
-			runtimeHost: ready,
-		});
-		expect(result.outcome).toBe("rejected");
-		expect(result.requiredRuntimes).toContain(runtime);
-	}, 300_000);
+	it.each(["oci", "wasm"])(
+		"refuses declared %s under the local-process policy",
+		async (runtime) => {
+			const hoboHome = await homeWithHosts();
+			const definition = bindle("declared", { runtimes: [runtime] }, (b) => ({
+				api: b.api(),
+			}));
+			const result = await resolveBindlePlacement({
+				definition,
+				hoboHome,
+				yard: localYard,
+				runtimeHost: ready,
+			});
+			expect(result.outcome).toBe("rejected");
+			expect(result.requiredRuntimes).toContain(runtime);
+		},
+		300_000,
+	);
 	it("allows only locally satisfiable declared runtimes in generated inputs", async () => {
 		const hoboHome = await homeWithHosts();
 		await fc.assert(

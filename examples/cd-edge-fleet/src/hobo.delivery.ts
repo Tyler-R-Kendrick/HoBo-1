@@ -57,7 +57,10 @@ export const source = create(FreightSourceRecordSchema, {
 
 export const stores = create(CampSetRecordSchema, {
 	name: "retail-stores",
-	selector: create(SelectorRecordSchema, { labels: { fleet: "retail" }, envTypes: ["prod"] }),
+	selector: create(SelectorRecordSchema, {
+		labels: { fleet: "retail" },
+		envTypes: ["prod"],
+	}),
 });
 
 export const placement = create(PlacementRecordSchema, {
@@ -66,10 +69,27 @@ export const placement = create(PlacementRecordSchema, {
 	campSets: ["retail-stores"],
 	predicate: create(SelectorRecordSchema, { envTypes: ["prod"] }),
 	count: 0,
-	spread: [create(SpreadConstraintRecordSchema, { topologyKey: "region", minGroups: 4 })],
-	groups: [create(PlacementGroupRecordSchema, { name: "pilot", selector: create(SelectorRecordSchema, { labels: { tier: "pilot" } }), maxSize: 8 })],
+	spread: [
+		create(SpreadConstraintRecordSchema, {
+			topologyKey: "region",
+			minGroups: 4,
+		}),
+	],
+	groups: [
+		create(PlacementGroupRecordSchema, {
+			name: "pilot",
+			selector: create(SelectorRecordSchema, { labels: { tier: "pilot" } }),
+			maxSize: 8,
+		}),
+	],
 	defaultGroupSizePercent: CD_DEFAULTS.fanoutGroupSizePercent,
-	tolerations: [create(TolerationRecordSchema, { key: "hobo.cd/maintenance", effect: TaintEffect.NO_RUN, tolerationMs: BigInt(CD_DEFAULTS.noRunTolerationMs) })],
+	tolerations: [
+		create(TolerationRecordSchema, {
+			key: "hobo.cd/maintenance",
+			effect: TaintEffect.NO_RUN,
+			tolerationMs: BigInt(CD_DEFAULTS.noRunTolerationMs),
+		}),
+	],
 });
 
 export const fanout = create(FanoutRecordSchema, {
@@ -122,11 +142,21 @@ export const pipeline = create(PipelineRecordSchema, {
 			autoPromotion: AutoPromotion.MATCH_NODE,
 			strategy: RolloutStrategy.ALL_AT_ONCE,
 			fanout,
-			quorum: create(QuorumRecordSchema, { minQualifiedPercent: CD_DEFAULTS.fanoutQuorumPercent }),
+			quorum: create(QuorumRecordSchema, {
+				minQualifiedPercent: CD_DEFAULTS.fanoutQuorumPercent,
+			}),
 			departure: DepartureAction.ORPHAN_DATA,
-			failover: create(FailoverPolicyRecordSchema, { purge: PurgeMode.GRACEFUL, graceMs: BigInt(CD_DEFAULTS.failoverGraceMs) }),
+			failover: create(FailoverPolicyRecordSchema, {
+				purge: PurgeMode.GRACEFUL,
+				graceMs: BigInt(CD_DEFAULTS.failoverGraceMs),
+			}),
 		}),
 	],
 });
 
-export const delivery = { sources: [source], publishers: [], windows: [], pipelines: [pipeline] };
+export const delivery = {
+	sources: [source],
+	publishers: [],
+	windows: [],
+	pipelines: [pipeline],
+};

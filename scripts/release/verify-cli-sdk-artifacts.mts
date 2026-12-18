@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import type { Dirent } from "node:fs";
 import {
 	cp,
+	lstat,
 	mkdir,
 	mkdtemp,
 	readdir,
@@ -21,9 +23,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { z } from "zod";
-
+import { distributionNames } from "./distributions.mts";
 import { loadNpmScopeMap } from "./npm-publish-scope.mts";
-import { SDK_PACKAGES } from "./sdk-package-list.mts";
 
 const exec = promisify(execFile);
 const packageSchema = z.looseObject({
@@ -63,7 +64,7 @@ type CompleteProvenance = z.infer<typeof completeProvenanceSchema>;
 
 export function assertCompleteSdkManifest(artifacts: Artifacts): void {
 	const actual = artifacts.packages.map((entry) => entry.workspace);
-	if (JSON.stringify(actual) !== JSON.stringify(SDK_PACKAGES))
+	if (JSON.stringify(actual) !== JSON.stringify(distributionNames))
 		throw new Error(
 			"SDK artifact manifest does not contain the complete ordered SDK allowlist",
 		);
@@ -175,8 +176,18 @@ export async function verifyCliProvenance(
 			...Object.values(provenance.declarationPackages),
 		].map((entry) => entry.license),
 	);
+	const mainLicense = createHash("sha256")
+		.update(await readFile(join(workspace, "LICENSE")))
+		.digest("hex");
 	for (const license of licenses)
-		await checkHashes(pkg, { LICENSE: license }, "packed license");
+		await checkHashes(
+			pkg,
+			{
+				[license === mainLicense ? "LICENSE" : `licenses/${license}.txt`]:
+					license,
+			},
+			"packed license",
+		);
 	for (const [paths, packages] of [
 		[provenance.sourceHashes, provenance.packages],
 		[provenance.declarationSources, provenance.declarationPackages],
@@ -213,6 +224,8 @@ type Package = z.infer<typeof packageSchema>;
 type RegistryPackage = { manifest: Package; root?: string; archive?: Buffer };
 type RegistryIndex = Map<string, Map<string, RegistryPackage>>;
 
+const SDK_CONSUMER_INSTALL_TIMEOUT_MS = 600_000;
+
 function addPackage(index: RegistryIndex, entry: RegistryPackage): void {
 	const versions =
 		index.get(entry.manifest.name) ?? new Map<string, RegistryPackage>();
@@ -223,7 +236,7 @@ function addPackage(index: RegistryIndex, entry: RegistryPackage): void {
 
 async function manifestFromArchive(file: string): Promise<Package> {
 	const result = await exec("tar", ["-xOzf", file, "package/package.json"], {
-		maxBuffer: 4 * 1024 * 1024,
+		maxBuffer: 32 * 1024 * 1024,
 	});
 	return packageSchema.parse(JSON.parse(result.stdout));
 }
@@ -236,7 +249,7 @@ async function indexInstalledPackages(
 	for (const entry of await readdir(store, { withFileTypes: true })) {
 		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
 		const modules = join(store, entry.name, "node_modules");
-		let children;
+		let children: Dirent[];
 		try {
 			children = await readdir(modules, { withFileTypes: true });
 		} catch {
@@ -251,7 +264,7 @@ async function indexInstalledPackages(
 						.map((item) => join(scope, item.name))
 				: [scope];
 			for (const root of roots) {
-				let manifest;
+				let manifest: Package;
 				try {
 					manifest = packageSchema.parse(
 						JSON.parse(await readFile(join(root, "package.json"), "utf8")),
@@ -283,13 +296,7 @@ export function checkDependencyProtocols(manifest: Package): void {
 		}
 }
 
-export async function packOfflineDependency(
-	root: string,
-	packDir: string,
-	cacheDir: string,
-): Promise<Buffer> {
-	const dir = await mkdtemp(join(packDir, "pkg-"));
-	const source = join(dir, "source");
+async function stageOfflineDependency(root: string, source: string) {
 	await cp(root, source, {
 		recursive: true,
 		filter: (file) => {
@@ -303,52 +310,103 @@ export async function packOfflineDependency(
 			);
 		},
 	});
+	if (!(await lstat(join(source, "package.json"))).isFile())
+		throw new Error("Expected a regular package manifest");
 	const manifest = packageSchema.parse(
 		JSON.parse(await readFile(join(source, "package.json"), "utf8")),
 	);
 	delete manifest.scripts;
+	delete manifest.devEngines;
 	await writeFile(join(source, "package.json"), JSON.stringify(manifest));
-	const userConfig = join(dir, "user.npmrc");
-	const globalConfig = join(dir, "global.npmrc");
-	await writeFile(userConfig, "");
-	await writeFile(globalConfig, "");
-	const result = await exec(
-		"npm",
-		[
-			"pack",
-			"--json",
-			"--ignore-scripts",
-			"--userconfig",
-			userConfig,
-			"--globalconfig",
-			globalConfig,
-			"--offline",
-			"--cache",
-			cacheDir,
-			"--pack-destination",
-			dir,
-		],
-		{
-			cwd: source,
-			env: isolatedProcessEnv(),
-			maxBuffer: 4 * 1024 * 1024,
-		},
-	);
-	const packedResult = z
-		.array(z.object({ filename: z.string() }))
-		.length(1)
-		.parse(JSON.parse(result.stdout));
-	const filename = packedResult[0]?.filename;
-	if (!filename || filename !== filename.split("/").at(-1))
-		throw new Error("Invalid package archive name");
-	return readFile(join(dir, filename));
+	return manifest;
 }
 
-async function registry(
+async function packOfflineBatch(
+	roots: string[],
+	packDir: string,
+	cacheDir: string,
+): Promise<Buffer[]> {
+	const dir = await mkdtemp(join(packDir, "pkg-"));
+	try {
+		const sources: string[] = [];
+		const expected: string[] = [];
+		for (const root of roots) {
+			const source = `./source-${sources.length}`;
+			const manifest = await stageOfflineDependency(root, join(dir, source));
+			expected.push(`${manifest.name}@${manifest.version}`);
+			sources.push(source);
+		}
+		const userConfig = join(dir, "user.npmrc");
+		const globalConfig = join(dir, "global.npmrc");
+		await writeFile(userConfig, "");
+		await writeFile(globalConfig, "");
+		const result = await exec(
+			"npm",
+			[
+				"pack",
+				"--json",
+				"--ignore-scripts",
+				"--userconfig",
+				userConfig,
+				"--globalconfig",
+				globalConfig,
+				"--offline",
+				"--cache",
+				cacheDir,
+				"--pack-destination",
+				dir,
+				...sources,
+			],
+			{
+				cwd: dir,
+				env: isolatedProcessEnv(),
+				maxBuffer: roots.length * 4 * 1024 * 1024,
+			},
+		);
+		const entries = z
+			.array(z.object({ id: z.string(), filename: z.string() }))
+			.length(roots.length)
+			.parse(JSON.parse(result.stdout));
+		const files = new Map(entries.map(({ id, filename }) => [id, filename]));
+		if (new Set(files.values()).size !== roots.length)
+			throw new Error("Duplicate package archive");
+		const archives: Buffer[] = [];
+		for (const id of expected) {
+			const filename = files.get(id);
+			if (!filename || !/^[a-zA-Z0-9._+-]+[.]tgz$/u.test(filename))
+				throw new Error("Invalid package archive name");
+			archives.push(await readFile(join(dir, filename)));
+		}
+		return archives;
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+
+export async function packOfflineDependency(
+	root: string,
+	packDir: string,
+	cacheDir: string,
+): Promise<Buffer> {
+	const [archive] = await packOfflineBatch([root], packDir, cacheDir);
+	if (!archive) throw new Error("Missing package archive");
+	return archive;
+}
+
+function requiredDependencies(manifest: Package) {
+	return Object.keys(manifest.dependencies ?? {}).filter(
+		(name) => !Object.hasOwn(manifest.optionalDependencies ?? {}, name),
+	);
+}
+
+export async function registry(
 	index: RegistryIndex,
 	packDir: string,
 	cacheDir: string,
+	pack?: typeof packOfflineDependency,
+	required: readonly string[] = [],
 ): Promise<{ url: string; close: () => Promise<void> }> {
+	const pending = new Set<Promise<void>>();
 	const archives = new Map<string, Promise<Buffer>>();
 	let slots = 3;
 	const waiters: (() => void)[] = [];
@@ -363,6 +421,28 @@ async function registry(
 			else slots += 1;
 		}
 	};
+	let batch: { roots: string[]; result: Promise<Buffer[]> } | undefined;
+	const enqueue = async (root: string) => {
+		if (pack) return withSlot(() => pack(root, packDir, cacheDir));
+		if (!batch || batch.roots.length >= 8) {
+			const roots: string[] = [];
+			const result = Promise.resolve().then(() => {
+				if (batch?.roots === roots) batch = undefined;
+				return withSlot(() => packOfflineBatch(roots, packDir, cacheDir));
+			});
+			batch = { roots, result };
+		}
+		const current = batch;
+		const position = current.roots.push(root) - 1;
+		try {
+			const item = (await current.result)[position];
+			if (!item) throw new Error("Missing package archive");
+			return item;
+		} catch (error) {
+			if (current.roots.length === 1) throw error;
+			return withSlot(() => packOfflineDependency(root, packDir, cacheDir));
+		}
+	};
 	const packed = async (entry: RegistryPackage): Promise<Buffer> => {
 		if (entry.archive !== undefined) return entry.archive;
 		const root = entry.root;
@@ -370,11 +450,24 @@ async function registry(
 		const key = `${entry.manifest.name}@${entry.manifest.version}`;
 		let work = archives.get(key);
 		if (!work) {
-			work = withSlot(() => packOfflineDependency(root, packDir, cacheDir));
+			work = enqueue(root);
 			archives.set(key, work);
 		}
 		return work;
 	};
+	const names = new Set(required);
+	const preparing: Promise<Buffer>[] = [];
+	for (const name of names) {
+		const versions = index.get(name);
+		if (versions?.size !== 1) continue;
+		for (const item of versions.values()) {
+			if (!item.root) continue;
+			for (const dependency of requiredDependencies(item.manifest))
+				names.add(dependency);
+			preparing.push(packed(item));
+		}
+	}
+	const prepared = Promise.allSettled(preparing);
 	const serve = async (
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -423,10 +516,18 @@ async function registry(
 		);
 	};
 	const server = createServer((request, response) => {
-		void serve(request, response).catch(() => {
-			response.writeHead(500);
-			response.end();
+		const work = serve(request, response).catch(() => {
+			if (response.headersSent) response.destroy();
+			else {
+				response.writeHead(500);
+				response.end();
+			}
 		});
+		pending.add(work);
+		void work.then(
+			() => pending.delete(work),
+			() => pending.delete(work),
+		);
 	});
 	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 	const address = z
@@ -434,10 +535,17 @@ async function registry(
 		.parse(server.address());
 	return {
 		url: `http://127.0.0.1:${address.port}/`,
-		close: () =>
-			new Promise<void>((done, fail) =>
-				server.close((error) => (error ? fail(error) : done())),
-			),
+		close: async () => {
+			try {
+				await new Promise<void>((done, fail) =>
+					server.close((error) => (error ? fail(error) : done())),
+				);
+			} finally {
+				await prepared;
+				await Promise.allSettled(pending);
+				await Promise.allSettled(archives.values());
+			}
+		},
 	};
 }
 
@@ -472,25 +580,35 @@ async function verifyArchiveBytes(
 	for (const name of names.stdout.split("\n").filter(Boolean))
 		if (!name.startsWith("package/") || name.split("/").includes(".."))
 			throw new Error("CLI archive contains an unsafe path");
-	const unpacked = join(temp, "archive");
-	await mkdir(unpacked);
+	const unpacked = await mkdtemp(join(temp, "archive-"));
+
 	await exec("tar", ["-xzf", archive, "-C", unpacked]);
 	const pkg = join(unpacked, "package");
 	const provenance = provenanceSchema.parse(
 		JSON.parse(await readFile(join(pkg, "BUNDLE-PROVENANCE.json"), "utf8")),
 	);
 	const expected: string[] = [];
-	for (const assetRoot of ["patterns", "atoms", "vocabulary"]) {
-		const source = join(workspace, "packages/core/patterns", assetRoot);
-		for (const name of await filesUnder(source))
-			expected.push(join(assetRoot, name));
-	}
+	if (
+		JSON.parse(await readFile(join(pkg, "package.json"), "utf8")).name ===
+		"@hobo-labs/sdk"
+	)
+		for (const assetRoot of ["patterns", "atoms", "vocabulary"]) {
+			const source = join(
+				workspace,
+				"packages/internal/core/patterns",
+				assetRoot,
+			);
+			for (const name of await filesUnder(source))
+				expected.push(join(assetRoot, name));
+		}
 	const actual = Object.keys(provenance.assets).sort();
 	if (JSON.stringify(expected.sort()) !== JSON.stringify(actual))
 		throw new Error("CLI archive asset list differs from the source");
 	for (const asset of actual) {
-		const source = join(workspace, "packages/core/patterns", asset);
-		const archived = await readFile(join(pkg, asset));
+		const source = join(workspace, "packages/internal/core/patterns", asset);
+		const archived = await readFile(
+			join(pkg, "dist/packages/internal/core/patterns", asset),
+		);
 		if (
 			!(await readFile(source)).equals(archived) ||
 			createHash("sha256").update(archived).digest("hex") !==
@@ -515,9 +633,8 @@ export async function verifyCliSdkArtifacts(
 	const temp = await mkdtemp(join(tmpdir(), "hobo-cli-sdk-verify-"));
 	const index: RegistryIndex = new Map();
 	try {
-		let cliArchive: string | undefined;
-		let brokerArchive: string | undefined;
-		let pricingArchive: string | undefined;
+		const archives: string[] = [];
+		const required: string[] = [];
 		let protobufRange: string | undefined;
 		for (const pkg of artifacts.packages) {
 			if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.tgz$/u.test(pkg.file))
@@ -535,18 +652,13 @@ export async function verifyCliSdkArtifacts(
 					`Duplicate SDK artifact: ${manifest.name}@${manifest.version}`,
 				);
 			addPackage(index, { manifest, archive: await readFile(file) });
-			if (pkg.workspace === "@hobo/commands") cliArchive = file;
-			if (pkg.workspace === "@hobo/economics-pricing") pricingArchive = file;
-			if (pkg.workspace === "@hobo/economics-broker") {
-				brokerArchive = file;
+			await verifyArchiveBytes(file, workspace, temp);
+			archives.push(file);
+			required.push(...requiredDependencies(manifest));
+			if (pkg.workspace === "@hobo/policy")
 				protobufRange = manifest.dependencies?.["@bufbuild/protobuf"];
-			}
 		}
-		if (!cliArchive) throw new Error("Staged SDK has no CLI archive");
-		await verifyArchiveBytes(cliArchive, workspace, temp);
 		assertCompleteSdkManifest(artifacts);
-		if (!brokerArchive) throw new Error("Staged SDK has no broker archive");
-		if (!pricingArchive) throw new Error("Staged SDK has no pricing archive");
 		if (!protobufRange)
 			throw new Error("Staged broker has no protobuf runtime dependency");
 		await indexInstalledPackages(workspace, index);
@@ -565,12 +677,25 @@ export async function verifyCliSdkArtifacts(
 			join(consumer, "package.json"),
 			JSON.stringify({
 				name: "cli-sdk-consumer",
+				overrides: { "effect@~4.1.7": "4.2.1" },
 				version: "1.0.0",
 				private: true,
 				type: "module",
 			}),
 		);
-		const server = await registry(index, packs, cache);
+		const peers = [
+			"react@19.2.3",
+			"react-dom@19.2.3",
+			"@types/react@19.2.2",
+			"eventsource@4.1.1",
+			"@cloudflare/workers-types@5.20261117.1",
+			"drizzle-orm@1.0.0-rc.5",
+			"vitest@5.1.2",
+			`@bufbuild/protobuf@${protobufRange}`,
+		];
+		for (const spec of peers)
+			required.push(spec.slice(0, spec.lastIndexOf("@")));
+		const server = await registry(index, packs, cache, undefined, required);
 		try {
 			const npm = [
 				"--registry",
@@ -581,7 +706,10 @@ export async function verifyCliSdkArtifacts(
 				userConfig,
 				"--globalconfig",
 				globalConfig,
-				"--fetch-retries=0",
+				"--fetch-timeout=600000",
+				"--fetch-retries=2",
+				"--fetch-retry-mintimeout=100",
+				"--fetch-retry-maxtimeout=1000",
 			];
 			await exec(
 				"npm",
@@ -591,19 +719,17 @@ export async function verifyCliSdkArtifacts(
 					"--no-audit",
 					"--no-fund",
 					...npm,
-					cliArchive,
-					brokerArchive,
-					pricingArchive,
-					`@bufbuild/protobuf@${protobufRange}`,
+					...archives,
+					...peers,
 				],
 				{
 					cwd: consumer,
 					env,
 					maxBuffer: 16 * 1024 * 1024,
-					timeout: 300_000,
+					timeout: SDK_CONSUMER_INSTALL_TIMEOUT_MS,
 				},
 			);
-			await exec("npm", ["ls", "--all", ...npm], {
+			await exec("npm", ["ls", "--all", "--json", ...npm], {
 				cwd: consumer,
 				env,
 				maxBuffer: 16 * 1024 * 1024,
@@ -654,12 +780,28 @@ export async function verifyCliSdkArtifacts(
 				],
 				{ cwd: consumer, env, maxBuffer: 16 * 1024 * 1024, timeout: 120_000 },
 			);
+			await cp(
+				join(
+					dirname(fileURLToPath(import.meta.url)),
+					"iac-sdk-acceptance-child.mts",
+				),
+				join(consumer, "iac-acceptance.mts"),
+			);
+			await exec(
+				process.execPath,
+				[
+					"--experimental-strip-types",
+					"--no-warnings",
+					join(consumer, "iac-acceptance.mts"),
+				],
+				{ cwd: consumer, env, maxBuffer: 16 * 1024 * 1024, timeout: 120_000 },
+			);
 			await writeFile(
 				join(consumer, "identity.ts"),
 				[
-					'import type { DevRuntime, DevBindlePlan } from "@hobo-labs/commands";',
-					'import { parseArgv as rootParse, CANONICAL_VERBS as rootVerbs } from "@hobo-labs/commands";',
-					'import { parseArgv as subParse, CANONICAL_VERBS as subVerbs } from "@hobo-labs/commands/argv";',
+					'import type { DevRuntime, DevBindlePlan } from "@hobo-labs/cli/commands";',
+					'import { parseArgv as rootParse, CANONICAL_VERBS as rootVerbs } from "@hobo-labs/cli/commands";',
+					'import { parseArgv as subParse, CANONICAL_VERBS as subVerbs } from "@hobo-labs/cli/commands/argv";',
 					"const rootToSub: typeof subParse = rootParse; const subToRoot: typeof rootParse = subParse;",
 					"const rootVerbsToSub: typeof subVerbs = rootVerbs; const subVerbsToRoot: typeof rootVerbs = subVerbs;",
 					"void [rootToSub, subToRoot, rootVerbsToSub, subVerbsToRoot];",
@@ -680,6 +822,7 @@ export async function verifyCliSdkArtifacts(
 						target: "ES2022",
 						module: "NodeNext",
 						moduleResolution: "NodeNext",
+						types: [],
 						skipLibCheck: false,
 					},
 					include: ["identity.ts"],
@@ -698,6 +841,23 @@ export async function verifyCliSdkArtifacts(
 					maxBuffer: 16 * 1024 * 1024,
 					timeout: 120_000,
 				},
+			);
+			await writeFile(
+				join(consumer, "iac-tsconfig.json"),
+				JSON.stringify({
+					extends: "./tsconfig.json",
+					compilerOptions: { skipLibCheck: true },
+					include: ["iac-acceptance.mts"],
+				}),
+			);
+			await exec(
+				process.execPath,
+				[
+					join(consumer, "node_modules/typescript/bin/tsc"),
+					"-p",
+					"iac-tsconfig.json",
+				],
+				{ cwd: consumer, env, maxBuffer: 16 * 1024 * 1024, timeout: 120_000 },
 			);
 		} finally {
 			await server.close();

@@ -1,0 +1,12 @@
+(declare-const value Real)
+(declare-const price Real)
+(declare-const basis Real)
+(declare-const deduction Real)
+(declare-const low Real)
+(declare-const high Real)
+(define-fun roundedRatio ((x Real)(y Real)) Real (display (/ x y)))
+(define-fun executable ((gross Real)(divide Bool)(basis Real)(deduction Real)
+ (hasFloor Bool)(low Real)(hasCap Bool)(high Real)) Real @adjust)
+(define-fun permitted ((divide Bool)(hasFloor Bool)(hasCap Bool)) Bool
+ (and (not (<= (ite divide basis 1.0) 0))
+      (not (and hasFloor hasCap (> low high)))))

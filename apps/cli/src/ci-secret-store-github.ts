@@ -1,3 +1,9 @@
+// The GitHub OIDC subject the relay's deploy identity trusts, resolved from
+// GitHub for `hobo ci secret-store provision|connect` (never formatted from
+// the repository's name: GitHub issues the immutable
+// `repo:<owner>@<ownerId>/<repo>@<repoId>` subject to repositories that use
+// it, and a trust bound to the legacy one is refused with HTTP 403).
+
 import type { CredentialResolver } from "@hobo/cd-core";
 import {
 	type GithubOidcSubject,
@@ -12,6 +18,7 @@ import {
 } from "./ci-secret-store.js";
 import { isJsonString } from "./json.js";
 
+/** `--repo`, else the relay Yard's repository, else undefined. */
 export async function relayRepository(
 	cwd: string,
 	values: CiSecretStoreInput["values"],
@@ -22,6 +29,7 @@ export async function relayRepository(
 	return isJsonString(yardRepo) && yardRepo !== "" ? yardRepo : undefined;
 }
 
+// public-contract: the refusal when the owner store session cannot mint HoBo's GitHub App token for the repository.
 export const SECRET_STORE_GITHUB_APP_REQUIRED =
 	"HOBO_CI_SECRET_STORE_GITHUB_APP_REQUIRED";
 

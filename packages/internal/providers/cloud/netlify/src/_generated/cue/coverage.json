@@ -1,0 +1,219 @@
+{
+  "supported": 21,
+  "total": 27,
+  "definitions": [
+    {
+      "name": "NetlifyAnonymousHealthObservationRecord",
+      "file": "anonymous_health.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "anonymous_health.cue:7:2"
+        }
+      ]
+    },
+    {
+      "name": "CoverageProductId",
+      "file": "hosting_coverage.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "TrafficOfferingId",
+      "file": "hosting_coverage.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "UnresolvedHostingProduct",
+      "file": "hosting_coverage.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "AbsentTrafficOffering",
+      "file": "hosting_coverage.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "HostingCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 24,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57",
+          "via": "#TrafficCoverage"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92",
+          "via": "#TrafficCoverage"
+        }
+      ]
+    },
+    {
+      "name": "TrafficCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 32,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92"
+        }
+      ]
+    },
+    {
+      "name": "SiteId",
+      "file": "provider_netlify.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "SecretRefLocator",
+      "file": "provider_netlify.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "RedactedCustodyRef",
+      "file": "provider_netlify.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "EpochMillis",
+      "file": "provider_netlify.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "IsoDate",
+      "file": "provider_netlify.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "NetlifyApiHost",
+      "file": "provider_netlify.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "NetlifyClaimHost",
+      "file": "provider_netlify.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "AnonymousClaimWindowMs",
+      "file": "provider_netlify.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "NetlifyCliPackageSpec",
+      "file": "provider_netlify.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "ExpirySource",
+      "file": "provider_netlify.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "AnonymousClaimObservedStatus",
+      "file": "provider_netlify.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "NetlifySourceRef",
+      "file": "provider_netlify.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "NetlifyCliInvocationRecord",
+      "file": "provider_netlify.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "AnonymousDeployFactsRecord",
+      "file": "provider_netlify.cue",
+      "line": 73,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_netlify.cue:87:2"
+        }
+      ]
+    },
+    {
+      "name": "AnonymousSiteRecord",
+      "file": "provider_netlify.cue",
+      "line": 91,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_netlify.cue:87:2",
+          "via": "#AnonymousDeployFactsRecord"
+        }
+      ]
+    },
+    {
+      "name": "NetlifySiteOwnershipSignalRecord",
+      "file": "provider_netlify.cue",
+      "line": 107,
+      "supported": true
+    },
+    {
+      "name": "SiteOwnershipVerificationRecord",
+      "file": "provider_netlify.cue",
+      "line": 116,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_netlify.cue:127:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "provider_netlify.cue:129:2"
+        }
+      ]
+    },
+    {
+      "name": "AnonymousClaimItemRecord",
+      "file": "provider_netlify.cue",
+      "line": 132,
+      "supported": true
+    },
+    {
+      "name": "AnonymousClaimPlanRecord",
+      "file": "provider_netlify.cue",
+      "line": 151,
+      "supported": true
+    },
+    {
+      "name": "AnonymousSiteReceiptRecord",
+      "file": "provider_netlify.cue",
+      "line": 168,
+      "supported": true
+    }
+  ]
+}

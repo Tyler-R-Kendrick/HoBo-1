@@ -1,3 +1,20 @@
+// `hobo ci secret-store plan|provision|connect|verify` — choose the hosted relay's
+// config/secret store when the deployment runs, provision it, and hand it to
+// the owner by claim (ADR-0179 amendment "Secret store chosen at deploy,
+// provisioned by claim"; `@hobo/secret-store-claim`).
+//
+// Evidence, per offer, gathered here:
+// - auth-md: each `--auth-md <origin>` is probed for auth.md metadata that
+//   advertises anonymous registration;
+// - cloudflare-temporary: an interactive terminal, where the owner can accept
+//   Cloudflare's Terms of Service and Privacy Policy;
+// - infisical-self-hosted: `--fleet-host <origin>`, a fresh Infisical the
+//   Yard placed on a compute fleet host;
+// - infisical-cloud-attach: INFISICAL_TOKEN in the environment, from the
+//   owner's own `infisical login`.
+//
+// HONEST SCOPE: exercised against local stand-ins only.
+
 import { create } from "@bufbuild/protobuf";
 import type { CredentialResolver } from "@hobo/cd-core";
 import type { ClaimBundle, ClaimItem } from "@hobo/claims";
@@ -51,6 +68,7 @@ import {
 	type OwnerStoreEntries,
 } from "./owner-store-session.js";
 
+// The options of `hobo ci secret-store`, as `parseCiArgs` names them.
 export const CI_SECRET_STORE_OPTIONS = [
 	"project-id",
 	"deploy-project-id",
@@ -72,6 +90,7 @@ export const CI_SECRET_STORE_OPTIONS = [
 	"home",
 ] as const;
 
+// The ones no other `hobo ci` command takes.
 export const SECRET_STORE_ONLY_OPTIONS = [
 	"deploy-project-id",
 	"relay-identity-id",
@@ -101,6 +120,7 @@ export class SecretStoreBindingRefusal extends Error {
 	}
 }
 
+// public-contract: the refusal when the owner's store session that holds the coordinates is not established.
 export const SECRET_STORE_SESSION_REQUIRED =
 	"HOBO_CI_SECRET_STORE_SESSION_REQUIRED";
 
@@ -108,6 +128,9 @@ const SESSION_REQUIRED_MESSAGE =
 	"The relay's store coordinates live only in the owner's secret store, never in the repository or the environment. Connect it with HoBo MCP's choose_secret_store (cwd: this project), then run again.";
 
 export interface SecretStoreBindingStore {
+	readonly readBitwardenRelay?: OwnerStoreEntries["readBitwardenRelay"];
+	readonly pinBitwardenDeployment?: OwnerStoreEntries["pinBitwardenDeployment"];
+	readonly inspectRelay?: OwnerStoreEntries["inspectRelay"];
 	read(): Promise<string | undefined>;
 	write(text: string): Promise<void>;
 }
@@ -136,6 +159,9 @@ export function ownerSecretStoreBindingStore(
 	entries: OwnerStoreEntries,
 ): SecretStoreBindingStore {
 	return Object.freeze({
+		readBitwardenRelay: entries.readBitwardenRelay,
+		pinBitwardenDeployment: entries.pinBitwardenDeployment,
+		inspectRelay: entries.inspectRelay,
 		read: () => withinSession(() => entries.read(SECRET_STORE_BINDING_ENTRY)),
 		write: (text: string) =>
 			withinSession(() => entries.write(SECRET_STORE_BINDING_ENTRY, text)),
@@ -225,6 +251,8 @@ function refused(code: string, message: string): CommandResult {
 	};
 }
 
+// A fetch-backed transport for the Cloudflare provider package: bounded
+// body, a deadline, no redirects. The provider package checks the host.
 export function fetchTemporaryAccountTransport(
 	send: typeof fetch,
 ): TemporaryAccountTransportPort {
@@ -279,7 +307,8 @@ export interface CiSecretStoreInput {
 	readonly interactive: boolean;
 	readonly prompt: (question: string) => Promise<string>;
 	readonly now?: () => number;
-
+	readonly sleep?: (ms: number) => Promise<void>;
+	/** Tests: accept a loopback stand-in's http origin as a fleet host. */
 	readonly allowLoopback?: boolean;
 	readonly bindingStore?: SecretStoreBindingStore;
 	readonly credentials?: CredentialResolver;
@@ -329,7 +358,10 @@ async function gatherEvidence(input: CiSecretStoreInput) {
 						false,
 						"no fresh Infisical on a compute fleet host (--fleet-host <origin>)",
 					),
-
+			// The default (ADR-0179 amendment "Secretless first"): the owner signs
+			// up in Infisical's web app and creates the OIDC Auth identities there;
+			// nothing HoBo runs needs a token for it. Naming a fleet host is the
+			// owner choosing self-hosted Infisical instead.
 			text(input.values, "fleet-host") === undefined
 				? evidence("infisical-cloud-attach", true)
 				: evidence(
@@ -438,7 +470,7 @@ export async function runCiSecretStore(
 		claimWindowMinutes: offer.claimWindowMinutes,
 		runtimeBinding: offer.runtimeBinding,
 		provider: offer.provider,
-
+		// Secretless first: "stored-token" stores never hold the relay's runtime secrets.
 		runtimeAuth: offer.runtimeAuth,
 		cost: offer.cost,
 		availability: offer.availability,
@@ -475,6 +507,7 @@ export async function runCiSecretStore(
 			},
 		};
 
+	// provision
 	const deploymentRef = deploymentIdFor(input.cwd);
 	const home = text(input.values, "home") ?? defaultHoboHome({ ...input.env });
 	const store = createFileOneTimeActionStore({ home });
@@ -499,7 +532,8 @@ export async function runCiSecretStore(
 					"hobo ci secret-store provision needs --team <team_id>, --vercel-team-slug <slug> and --vercel-project-id <prj_id> (the relay's identity trusts that project's OIDC tokens only), and a repository (--repo or the Yard's).",
 				);
 			const yardProject = yard?.properties.project;
-
+			// The deploy trust uses the subject GitHub issues for the
+			// repository; resolved only where a layout is provisioned.
 			const layoutOf = async () =>
 				relayStoreLayout({
 					vercelTeamSlug: teamSlug,
@@ -540,6 +574,8 @@ export async function runCiSecretStore(
 				!isJsonString(input.env.INFISICAL_TOKEN) ||
 				input.env.INFISICAL_TOKEN === ""
 			) {
+				// No token: the default path. The owner creates the project and the
+				// two OIDC Auth identities in the dashboard; connect records the ids.
 				return {
 					ok: true,
 					status: "planned",
@@ -675,6 +711,11 @@ export async function runCiSecretStore(
 	}
 }
 
+/**
+ * `hobo claim finalize secret-store`: the provider verification for items
+ * this package made. Self-hosted Infisical is verified through Infisical;
+ * the other offers' verification is designed, and refused here.
+ */
 export function secretStoreOwnershipVerifier(deps: {
 	readonly env: Readonly<Record<string, string | undefined>>;
 	readonly fetch?: typeof fetch;

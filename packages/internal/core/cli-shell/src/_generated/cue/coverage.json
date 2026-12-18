@@ -1,0 +1,24 @@
+{
+  "supported": 3,
+  "total": 3,
+  "definitions": [
+    {
+      "name": "CommandOutcome",
+      "file": "command_outcome.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "OptionKind",
+      "file": "secret_source.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "SecretSource",
+      "file": "secret_source.cue",
+      "line": 5,
+      "supported": true
+    }
+  ]
+}

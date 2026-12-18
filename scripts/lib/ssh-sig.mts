@@ -117,7 +117,9 @@ export function parseOpenSshEd25519PrivateKey(pem: string): Ed25519Key {
 		throw new Error("ssh key: expected exactly one key");
 	const outerBlob = Buffer.from(reader.string());
 	const secret = new Reader(reader.string(), "ssh key private section");
-	if (secret.uint32() !== secret.uint32()) {
+	const checkWord = secret.uint32();
+	const checkWordRepeat = secret.uint32();
+	if (checkWord !== checkWordRepeat) {
 		throw new Error("ssh key: check words differ (corrupt or encrypted)");
 	}
 	const type = secret.text();

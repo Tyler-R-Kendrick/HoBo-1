@@ -1,6 +1,6 @@
 # Visualize: Direction Comps & Asset Production
 
-Load this from [new-work.md](new-work.md) whenever any image generation is available, a harness-native tool or the API fallback context.mjs reports. Follow `AGENTS.md` and the existing source. New-work has already resolved the visual direction; do not create design documents or sidecars.
+Load this from [new-work.md](new-work.md) whenever any image generation is available, a harness-native tool or the API fallback context.mjs reports. Follow `AGENTS.md` and the existing source. New-work has already resolved the visual direction. Keep design documents in an authorized external tool and sidecars out of the repository.
 
 The purpose of a probe is to test composition, narrative, hierarchy, density, focal moment, signature use, and image requirements. It is not a second identity workshop. Preserve the relevant palette, typography, material language, components, imagery, and motion in the existing source.
 

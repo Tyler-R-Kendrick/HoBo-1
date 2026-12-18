@@ -10,7 +10,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { Session } from "@vercel/sandbox";
 import { describe, expect, it, vi } from "vitest";
@@ -272,7 +272,7 @@ describe("isolated runner bootstrap", () => {
 				'#!/bin/sh\n[ "$1" = -n ] && [ "$2" = env ] && [ "$3" = DEBIAN_FRONTEND=noninteractive ] && [ "$4" = dpkg ] && [ "$5" = -i ] && [ "$6" = hobo-ci-icu.deb ] && [ -f "$6" ]\n',
 			);
 			chmodSync(sudo, 0o755);
-			execFileSync("bash", ["-c", script], {
+			execFileSync("bash", ["--norc", "-c", script], {
 				env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
 				stdio: "pipe",
 			});
@@ -301,7 +301,7 @@ describe("isolated runner bootstrap", () => {
 			writeFileSync(
 				scriptPath,
 				`#!/bin/sh
-[ "$1" = --jitconfig ] && [ "$2" = "unit test JIT fixture" ] && [ -z "\${HOST_CREDENTIAL+x}" ] && [ "$USER" = "$(id -un)" ] && [ -d "$HOME" ] && [ -w "$HOME" ] || exit 42
+[ "$1" = --jitconfig ] && [ "$2" = "unit test JIT fixture" ] && [ -z "\${HOST_CREDENTIAL+x}" ] && [ "$USER" = "${userInfo().username}" ] && [ -d "$HOME" ] && [ -w "$HOME" ] || exit 42
 [ "$NODE_USE_SYSTEM_CA" = 1 ] && [ "$NODE_EXTRA_CA_CERTS" = "${caBundle}" ] && [ "$AWS_CA_BUNDLE" = "$NODE_EXTRA_CA_CERTS" ] && [ "$CARGO_HTTP_CAINFO" = "$NODE_EXTRA_CA_CERTS" ] && [ "$CURL_CA_BUNDLE" = "$NODE_EXTRA_CA_CERTS" ] && [ "$GIT_SSL_CAINFO" = "$NODE_EXTRA_CA_CERTS" ] && [ "$GRPC_DEFAULT_SSL_ROOTS_FILE_PATH" = "$NODE_EXTRA_CA_CERTS" ] && [ "$NPM_CONFIG_CAFILE" = "$NODE_EXTRA_CA_CERTS" ] && [ "$PIP_CERT" = "$NODE_EXTRA_CA_CERTS" ] && [ "$REQUESTS_CA_BUNDLE" = "$NODE_EXTRA_CA_CERTS" ] && [ "$SSL_CERT_FILE" = "$NODE_EXTRA_CA_CERTS" ] && [ -z "\${NODE_TLS_REJECT_UNAUTHORIZED+x}" ] || exit 43
 printf 'run\\n' >> ../runs
 printf 'home\\n' > "$HOME/probe"

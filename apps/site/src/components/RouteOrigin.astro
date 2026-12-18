@@ -1,0 +1,57 @@
+---
+import type { ComponentProps } from "astro/types";
+import Icon from "./ExampleIcon.astro";
+import Logo from "./Logo.astro";
+
+interface Props {
+	icon: ComponentProps<typeof Icon>["name"];
+	name: string;
+	source: string;
+	pair?: boolean;
+	trace?: boolean;
+	four?: boolean;
+}
+const { icon, name, source, pair = false, trace = false, four = false } = Astro.props;
+---
+
+<button
+	type="button"
+	class="route-start"
+	data-node="source"
+	aria-label={"Switch app · " + name}
+	aria-haspopup="dialog"
+>
+	<span class="route-document"><Icon name={icon} size={38} /></span>
+	<i class="node-tool"><Icon name="switch" size={14} /></i>
+	<strong>{source}<span>Switch app</span></strong>
+</button>
+<div class="route-track" aria-hidden="true">
+	<span></span>
+</div>
+<button
+	type="button"
+	class="route-hub"
+	data-node="route"
+	aria-haspopup="dialog"
+	aria-controls="routing-rules"
+	aria-label="HoBo routing rules and budget"
+>
+	<Logo size={76} />
+	<i class="node-tool"><Icon name="settings" size={14} /></i>
+	<span>HoBo<b class="edit-rules">Edit rules</b></span>
+</button>
+<svg class="route-lines" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+	<path data-path={trace ? "0" : undefined} d="M0 50H28Q42 50 42 36V14Q42 0 56 0H100"></path>
+	{
+		four && (
+			<>
+				<path data-path="1" d="M0 50H28Q42 50 42 42V40Q42 33.33 54 33.33H100" />
+				<path data-path="2" d="M0 50H28Q42 50 42 58V60Q42 66.67 54 66.67H100" />
+			</>
+		)
+	}
+	{!pair && !four && <path data-path={trace ? "1" : undefined} d="M0 50H100" />}
+	<path
+		data-path={trace ? (four ? "3" : pair ? "1" : "2") : undefined}
+		d="M0 50H28Q42 50 42 64V86Q42 100 56 100H100"></path>
+</svg>

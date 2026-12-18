@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package hobo.providerconformance;
+
+message TransportRefusal {
+  string code = 1;
+  uint32 forwarded = 2;
+}

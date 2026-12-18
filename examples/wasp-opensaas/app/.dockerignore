@@ -1,5 +1,0 @@
-node_modules
-.wasp
-*.md
-.env.client
-.env.server

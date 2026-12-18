@@ -1,0 +1,11 @@
+{
+	"id": "waitlist",
+	"visibility": "directory",
+	"title": "Waitlist",
+	"blurb": "Keep a line in arrival order and call the next person.",
+	"tags": ["waitlist", "queue"],
+	"needs": ["http", "queue"],
+	"ui": "queue",
+	"entry": "app.ts",
+	"sourcePath": "examples/try-site/apps/waitlist/app.ts"
+}

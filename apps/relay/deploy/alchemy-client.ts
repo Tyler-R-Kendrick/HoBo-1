@@ -11,6 +11,7 @@ import {
 	readBoundedJsonResponse,
 	readRelaySource,
 	resolveVercelProject,
+	VercelProjectMissing,
 } from "../src/ship/index.js";
 import type { RelayOwnerCredentials } from "./owner-credentials.js";
 import { RELAY_PLACEMENT } from "./yard.js";
@@ -60,7 +61,8 @@ export function createRelayVercelClient(
 		const { token, teamId } = await options.credentials();
 		try {
 			return await resolveVercelProject({ token, teamId, name, fetch: http });
-		} catch {
+		} catch (error) {
+			if (!(error instanceof VercelProjectMissing)) throw error;
 			const response = await http(
 				`https://api.vercel.com/v9/projects?teamId=${encodeURIComponent(teamId)}`,
 				{

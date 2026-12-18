@@ -330,7 +330,8 @@ export class TarScan {
 					: `${this.#archive} holds ${shownName(seen)} and ${shownName(name)}, one file ${which === 0 ? "under Unicode's caseless match (a Linux casefold directory)" : "under NTFS's uppercase"}; refusing to choose one`,
 			);
 		});
-		keys.forEach((key, which) => this.#names[which]?.set(key, name));
+		for (const [which, key] of keys.entries())
+			this.#names[which]?.set(key, name);
 		keys.forEach((key, which) => {
 			const member = this.#memberKeys[which] ?? "";
 			if (key.startsWith(`${member}/`)) {

@@ -1,0 +1,114 @@
+package hobo:websocket@0.1.0;
+
+/// stability: experimental
+interface sockets {
+  record connection {
+    scope: string,
+    id: string,
+    generation: u64,
+  }
+
+  variant frame {
+    text(string),
+    binary(list<u8>),
+  }
+
+  record socket-limits {
+    connections: u32,
+    topics-per-connection: u32,
+    frame-bytes: u32,
+    in-flight: u32,
+    send-timeout-ms: u64,
+  }
+
+  enum rejection-code {
+    invalid-argument,
+    forbidden,
+    unsupported,
+    closed,
+    capacity-exceeded,
+    unavailable,
+  }
+
+  variant limits-outcome {
+    available(socket-limits),
+    unavailable,
+  }
+
+  variant connect-outcome {
+    connected(connection),
+    rejected(rejection-code),
+    unknown,
+  }
+
+  variant send-outcome {
+    accepted,
+    rejected(rejection-code),
+    unknown,
+  }
+
+  variant membership-outcome {
+    committed,
+    rejected(rejection-code),
+  }
+
+  record recipient-outcome {
+    connection: connection,
+    outcome: send-outcome,
+  }
+
+  variant broadcast-outcome {
+    completed(list<recipient-outcome>),
+    rejected(rejection-code),
+    unknown,
+  }
+
+  variant close-outcome {
+    accepted,
+    rejected(rejection-code),
+    unknown,
+  }
+
+  limits: async func() -> limits-outcome;
+  connect: async func(endpoint: string) -> connect-outcome;
+  send: async func(peer: connection, message: frame) -> send-outcome;
+  subscribe: async func(peer: connection, topic: string) -> membership-outcome;
+  unsubscribe: async func(peer: connection, topic: string) -> membership-outcome;
+  broadcast: async func(topic: string, message: frame) -> broadcast-outcome;
+  close: async func(peer: connection, code: u16, reason: string) -> close-outcome;
+}
+
+/// stability: experimental
+interface handler {
+  use sockets.{connection, frame, rejection-code};
+
+  record open-metadata {
+    path: string,
+    protocol: option<string>,
+  }
+
+  record close-metadata {
+    code: u16,
+    reason: string,
+    clean: bool,
+  }
+
+  variant callback-outcome {
+    handled,
+    rejected(rejection-code),
+    unknown,
+  }
+
+  on-open: async func(peer: connection, metadata: open-metadata) -> callback-outcome;
+  on-message: async func(peer: connection, message: frame) -> callback-outcome;
+  on-close: async func(peer: connection, metadata: close-metadata) -> callback-outcome;
+}
+
+world websocket-guest {
+  import sockets;
+  export handler;
+}
+
+world websocket-provider {
+  export sockets;
+}

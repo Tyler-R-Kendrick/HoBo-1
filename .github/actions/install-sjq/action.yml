@@ -1,0 +1,17 @@
+name: Install pinned sjq
+description: Installs simdjson-jq (sjq) with SHA256-verified release tarballs from action-pins.env
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        dest="${RUNNER_TEMP:-/tmp}/sjq-bin"
+        mkdir -p "$dest"
+        pins="${GITHUB_WORKSPACE}/.github/action-pins.env"
+        if [[ ! -f "$pins" ]]; then
+          pins="${{ github.action_path }}/pins.env"
+        fi
+        PINS_FILE="$pins" INSTALL_DEST="$dest" \
+          bash "${{ github.action_path }}/install-pinned-sjq.sh"
+        echo "$dest" >> "$GITHUB_PATH"

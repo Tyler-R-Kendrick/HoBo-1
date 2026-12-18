@@ -1,10 +1,15 @@
 name: CI health
 
+# GitHub-hosted on purpose: it reads the fleet's record, so it must not wait
+# on the fleet. It checks out only the monitor, which loads no package.
 on:
   push:
     branches: [main]
   schedule:
     - cron: "17 */2 * * *"
+  workflow_run:
+    workflows: ["HoBo CI Fabric"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       dry-run:
@@ -19,32 +24,24 @@ permissions:
   issues: write
 
 concurrency:
-  group: ${{ github.event_name == 'push' && 'ci-health-probe' || 'ci-health' }}
+  group: >-
+    ${{ github.event_name == 'push' && 'ci-health-probe' ||
+        github.event_name == 'workflow_run' && format('ci-health-run-{0}', github.run_id) ||
+        'ci-health' }}
   cancel-in-progress: false
 
 env:
+  # Who new issues are assigned to (P5); an organization is not assignable,
+  # and the issue is then opened unassigned.
   CI_HEALTH_ASSIGNEE: ${{ github.repository_owner }}
   CI_HEALTH_PAID_MINUTES_PER_WINDOW: "150"
   CI_HEALTH_STALL_MINUTES: "30"
 
 jobs:
-  relay-ci-health:
-    if: github.event_name != 'push'
-    permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      blacksmith: blacksmith-2vcpu-ubuntu-2404
-      depot: depot-ubuntu-24.04
-      starsling: starsling-ubuntu-24.04-2
-      latchkey: latchkey-small
-      groundbox: groundbox-2vcpu
-      github: ubuntu-latest
-
   ci-health:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: CI health
-    needs: [relay-ci-health]
-    if: ${{ !cancelled() && needs.relay-ci-health.result == 'success' }}
-    runs-on: ${{ needs.relay-ci-health.outputs.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,7 +56,7 @@ jobs:
             scripts/ci/relay-inputs.mts
             scripts/lib/pnpm-lockfile.mts
             pnpm-lock.yaml
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
       - name: List the relay's source directories
@@ -69,6 +66,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CI_HEALTH_DRY_RUN: ${{ inputs.dry-run }}
         run: node scripts/ci/ci-health.mts
+      # Breach or not, so the next run starts where this window ended. A dry
+      # run uploads under its own name and leaves the scheduled window alone.
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -78,28 +77,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  relay-routing-slip-probe:
-    permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      blacksmith: blacksmith-2vcpu-ubuntu-2404
-      depot: depot-ubuntu-24.04
-      starsling: starsling-ubuntu-24.04-2
-      latchkey: latchkey-small
-      groundbox: groundbox-2vcpu
-      github: ubuntu-latest
-
-  routing-slip-probe:
-    name: Routing slip transport
-    needs: [relay-routing-slip-probe]
-    if: ${{ !cancelled() && needs.relay-routing-slip-probe.result == 'success' }}
-    runs-on: ${{ needs.relay-routing-slip-probe.outputs.runner }}
-    timeout-minutes: 5
+  merge-flow:
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group')
+    name: Merge flow
     concurrency:
-      group: routing-slip-probe
+      group: ci-health-merge-flow
       cancel-in-progress: false
-    permissions:
-      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -107,12 +94,29 @@ jobs:
           fetch-depth: 1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            scripts/ci/routing-slip-probe.mts
-            scripts/ci/runner-routing.mts
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+            scripts/ci/merge-flow-metrics.mts
+            scripts/ci/ci-health.mts
+            scripts/ci/data-models/merge_flow.cue
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
-      - name: Write, read back and delete refs/hobo/routing-slip-probe
+      - name: Install cue
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/cue.tar.gz" https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_amd64.tar.gz
+          echo "6f763cc20c42174344fbead70737714d63a50c3fa7ec71179e67974c4f9c5f81  $RUNNER_TEMP/cue.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cue.tar.gz" -C "$RUNNER_TEMP" cue
+          echo "HOBO_CUE_BIN=$RUNNER_TEMP/cue" >> "$GITHUB_ENV"
+      - name: Measure merge flow and raise breaches
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/routing-slip-probe.mts --write
+          MERGE_FLOW_DRY_RUN: ${{ inputs.dry-run }}
+        run: node scripts/ci/merge-flow-metrics.mts
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.dry-run && 'merge-flow-dry-run' || 'merge-flow-report' }}
+          path: merge-flow-report.json
+          if-no-files-found: ignore
+          retention-days: 30

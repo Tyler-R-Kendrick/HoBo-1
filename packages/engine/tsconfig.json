@@ -1,0 +1,18 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"outDir": "dist",
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"index.ts",
+		"calculator/**/*.ts",
+		"contracts/**/*.ts",
+		"matching/**/*.ts",
+		"policy/**/*.ts",
+		"pricing/**/*.ts"
+	]
+}

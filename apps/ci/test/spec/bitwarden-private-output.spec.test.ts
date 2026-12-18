@@ -53,40 +53,40 @@ const basicOwner = {
 };
 
 describe("Bitwarden owner hand-off privacy", () => {
-	it.each([
-		false,
-		true,
-	])("keeps approval details and organization coordinates private (vault=%s)", async (vaultwarden) => {
-		const fixture = setup(vaultwarden);
-		const prompts: { url: string; message: string }[] = [];
-		const result = await ensureBitwardenSignIn({
-			...fixture.options,
-			handOff: true,
-			silent: false,
-			owner: {
-				...basicOwner,
-				canConfirm: () => true,
-				confirm: async (prompt) => {
-					prompts.push(prompt);
-					return true;
+	it.each([false, true])(
+		"keeps approval details and organization coordinates private (vault=%s)",
+		async (vaultwarden) => {
+			const fixture = setup(vaultwarden);
+			const prompts: { url: string; message: string }[] = [];
+			const result = await ensureBitwardenSignIn({
+				...fixture.options,
+				handOff: true,
+				silent: false,
+				owner: {
+					...basicOwner,
+					canConfirm: () => true,
+					confirm: async (prompt) => {
+						prompts.push(prompt);
+						return true;
+					},
 				},
-			},
-		});
-		expect(result).toBeUndefined();
-		expect(prompts).toHaveLength(1);
-		expect(prompts[0]?.message).toContain("fingerprint");
-		const output = JSON.stringify({ result, lines: fixture.lines });
-		for (const value of [
-			ORG_ID,
-			OWNER_EMAIL,
-			VAULTWARDEN_ORIGIN,
-			prompts[0]?.url,
-			prompts[0]?.message,
-		])
-			if (value) expect(output).not.toContain(value);
-		expect(output).not.toContain("Acme");
-		expect(output).not.toContain(API_KEY.clientSecret);
-	});
+			});
+			expect(result).toBeUndefined();
+			expect(prompts).toHaveLength(1);
+			expect(prompts[0]?.message).toContain("fingerprint");
+			const output = JSON.stringify({ result, lines: fixture.lines });
+			for (const value of [
+				ORG_ID,
+				OWNER_EMAIL,
+				VAULTWARDEN_ORIGIN,
+				prompts[0]?.url,
+				prompts[0]?.message,
+			])
+				if (value) expect(output).not.toContain(value);
+			expect(output).not.toContain("Acme");
+			expect(output).not.toContain(API_KEY.clientSecret);
+		},
+	);
 
 	it("refuses a remote hand-off before provider requests when no private approval is available", async () => {
 		const fixture = setup();
@@ -262,38 +262,38 @@ describe("Bitwarden owner hand-off privacy", () => {
 		expect(provider.requests).toHaveLength(0);
 	});
 
-	it.each([
-		"has no choice form",
-		"gets no answer to the choice",
-	])("keeps organization details out of a silent private run's refusal when the owner channel %s", async (channel) => {
-		const fixture = setup();
-		const provider = fakeBitwarden({ organizations: 2 });
-		const result = await ensureBitwardenSignIn({
-			...fixture.options,
-			fetch: provider.fetch,
-			handOff: false,
-			silent: true,
-			owner: {
-				...basicOwner,
-				canConfirm: () => true,
-				confirm: async () => true,
-				...(channel === "gets no answer to the choice"
-					? { choose: async () => undefined }
-					: undefined),
-			},
-		});
-		expect(result).toMatchObject({
-			code: "HOBO_CD_BITWARDEN_ORGANIZATION",
-			remediation: [
-				"Run setup again and choose the organization in the private owner form.",
-			],
-		});
-		const output = JSON.stringify({ result, lines: fixture.lines });
-		for (const value of [ORG_ID, OTHER_ORG_ID, "Acme", "Side project"])
-			expect(output).not.toContain(value);
-		expect(provider.requests).toHaveLength(0);
-		expect(fixture.lines).toEqual([]);
-	});
+	it.each(["has no choice form", "gets no answer to the choice"])(
+		"keeps organization details out of a silent private run's refusal when the owner channel %s",
+		async (channel) => {
+			const fixture = setup();
+			const provider = fakeBitwarden({ organizations: 2 });
+			const result = await ensureBitwardenSignIn({
+				...fixture.options,
+				fetch: provider.fetch,
+				handOff: false,
+				silent: true,
+				owner: {
+					...basicOwner,
+					canConfirm: () => true,
+					confirm: async () => true,
+					...(channel === "gets no answer to the choice"
+						? { choose: async () => undefined }
+						: undefined),
+				},
+			});
+			expect(result).toMatchObject({
+				code: "HOBO_CD_BITWARDEN_ORGANIZATION",
+				remediation: [
+					"Run setup again and choose the organization in the private owner form.",
+				],
+			});
+			const output = JSON.stringify({ result, lines: fixture.lines });
+			for (const value of [ORG_ID, OTHER_ORG_ID, "Acme", "Side project"])
+				expect(output).not.toContain(value);
+			expect(provider.requests).toHaveLength(0);
+			expect(fixture.lines).toEqual([]);
+		},
+	);
 
 	it("keeps a self-hosted address out of a silent private run's rejected credential remediation", async () => {
 		const fixture = setup(true);

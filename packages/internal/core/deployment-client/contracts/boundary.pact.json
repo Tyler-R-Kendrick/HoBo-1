@@ -1,0 +1,28 @@
+{
+	"consumer": {
+		"name": "@hobo/commands"
+	},
+	"provider": {
+		"name": "@hobo/deployment-client"
+	},
+	"interactions": [
+		{
+			"description": "preserves the tenant and scopes the fixture principal",
+			"request": {
+				"tenant": "sandbox",
+				"subject": "operator",
+				"issuedAt": "2026-01-01T00:00:00Z"
+			},
+			"response": {
+				"body": {
+					"tenant": "sandbox",
+					"principal": {
+						"kind": "user",
+						"id": "user:operator"
+					},
+					"issuedAt": "2026-01-01T00:00:00Z"
+				}
+			}
+		}
+	]
+}

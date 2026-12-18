@@ -115,6 +115,29 @@ describe("infisicalOAuthToken", () => {
 		}
 	});
 
+	it("refuses a redirect without a port or that is no URL, before opening a browser", async () => {
+		for (const redirectUri of [
+			"http://127.0.0.1/infisical/callback",
+			"127.0.0.1:8080/infisical/callback",
+		]) {
+			let contacted = false;
+			await expect(
+				infisicalOAuthToken({
+					siteUrl: SITE,
+					clientId: "client-1",
+					clientSecret: "secret-1",
+					redirectUri,
+					openBrowser: () => {
+						contacted = true;
+					},
+					emit: () => undefined,
+					fetch: fakeInfisical().http,
+				}),
+			).rejects.toMatchObject({ code: "HOBO_INFISICAL_OAUTH_FAILED" });
+			expect(contacted).toBe(false);
+		}
+	});
+
 	it("refuses a declined sign-in, and ignores a callback with another state", async () => {
 		const owner = browser((authorize) => {
 			void fetch(

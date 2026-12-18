@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { Before, Given, Then, When } from "@cucumber/cucumber";
 import type { DataTable } from "@cucumber/cucumber";
-import { monthStartMs } from "../../../../packages/ci/core/src/runner-order/spend.js";
-import { type HostedRunnerProvider } from "../../../../packages/ci/core/src/runner-order/providers.js";
-import { isHostedRunnerProvider } from "../../../../packages/providers/ci/gh-actions/src/runner-order-catalog.js";
-import { InMemorySpendReader } from "../../../../packages/ci/core/src/runner-order/testing.js";
+import { Before, Given, Then, When } from "@cucumber/cucumber";
+import type { HostedRunnerProvider } from "../../../../packages/internal/ci/core/src/runner-order/providers.js";
+import { monthStartMs } from "../../../../packages/internal/ci/core/src/runner-order/spend.js";
+import { InMemorySpendReader } from "../../../../packages/internal/ci/core/src/runner-order/testing.js";
 import {
 	DepotUsageReader,
 	NamespaceUsageReader,
@@ -19,12 +18,13 @@ import {
 	SyncedSpendReader,
 	type UsageSyncProvider,
 	WarpbuildUsageReader,
-} from "../../../../packages/providers/ci/gh-actions/src/provider-usage/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/provider-usage/index.js";
+import { isHostedRunnerProvider } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-order-catalog.js";
 import {
 	USAGE_PACT_ORIGINS,
 	type UsagePactFake,
 	usagePactFake,
-} from "../../../../packages/providers/ci/gh-actions/test/support/provider-usage-pact.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/provider-usage-pact.js";
 
 const NOW = Date.UTC(2026, 10, 17, 12);
 const ACCOUNT = "acct-1";
@@ -45,7 +45,10 @@ function readersOver(
 ): ReadonlyMap<UsageSyncProvider, ProviderUsageReader> {
 	const http = { fetch: fake.fetch, timeoutMs: PROVIDER_USAGE_TIMEOUT_MS };
 	return new Map<UsageSyncProvider, ProviderUsageReader>([
-		["depot", new DepotUsageReader({ ...http, baseUrl: USAGE_PACT_ORIGINS.depot })],
+		[
+			"depot",
+			new DepotUsageReader({ ...http, baseUrl: USAGE_PACT_ORIGINS.depot }),
+		],
 		[
 			"namespace",
 			new NamespaceUsageReader({
@@ -182,5 +185,8 @@ Then("no token value is kept by the sync", () => {
 	for (const token of usage.stored.values())
 		assert.ok(!kept.includes(String(token)), "a token was kept");
 	for (const header of usage.fake.authorizations)
-		assert.match(header, /^Bearer (depot|namespace|warpbuild)-(usage|revoked)-token$/u);
+		assert.match(
+			header,
+			/^Bearer (depot|namespace|warpbuild)-(usage|revoked)-token$/u,
+		);
 });

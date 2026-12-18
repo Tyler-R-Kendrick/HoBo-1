@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hobo.alchemycontracts;
+
+message SourceFenceEvidence {
+  string source_digest = 1;
+  string environment_digest = 2;
+  string proof_ref = 3;
+}

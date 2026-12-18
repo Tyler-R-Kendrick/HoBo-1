@@ -89,7 +89,7 @@ describe("designer council pure protocol", () => {
 	it("requires visual review without treating technical contracts as visual design", () => {
 		const exemption = { code: "no-visual-design-change" as const, justification: "The test contracts and package documentation have no visual interface change." };
 		assert.deepEqual(
-			evaluateDesignRelevance({ changedPaths: ["packages/testing/core/README.md", "packages/testing/core/data-models/test_harness.cue", "packages/testing/core/data-models/test_harness.proto", "packages/testing/core/contracts/pacts/app-test-harness.pact.json", "packages/control-yard/data-models/control_yard.proto", "packages/control-yard/contracts/pacts/control-yard-ui.pact.json", "packages/control-yard/package.json", "packages/control-yard/docs/asset-index-learnings.md", "site/README.md", ".optimizexp/features/agent-check-staged/feature.json"], exemption }),
+			evaluateDesignRelevance({ changedPaths: ["packages/internal/testing/core/README.md", "packages/internal/testing/core/data-models/test_harness.cue", "packages/internal/testing/core/data-models/test_harness.proto", "packages/internal/testing/core/contracts/pacts/app-test-harness.pact.json", "packages/control-yard/data-models/control_yard.proto", "packages/control-yard/contracts/pacts/control-yard-ui.pact.json", "packages/control-yard/package.json", "packages/control-yard/docs/asset-index-learnings.md", "site/README.md", ".optimizexp/features/agent-check-staged/feature.json"], exemption }),
 			{ required: false, reasons: [], exemptionAccepted: true },
 		);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["site/src/page.tsx"], exemption }).required, true);
@@ -99,21 +99,21 @@ describe("designer council pure protocol", () => {
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/control-yard/assets/bo/bo-idle.png"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/control-yard/src/scenes/yard-scene.ts"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/control-yard/public/yard-game.js"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/core/mcp/src/secret-capture/html.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["apps/mcp/src/secret-capture/html.ts"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["apps/cli/src/mcp-store-choice.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/providers/cloud/vercel/src/temporary-station.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/providers/cloud/lakebed/src/temporary-station.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/observability/status-page/src/site.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/observability/status-page/src/tokens.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/ui/connect/src/view.ts"], exemption }).required, true);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/ui/connect/src/steps.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/providers/cloud/vercel/src/temporary-station.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/providers/cloud/lakebed/src/temporary-station.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/observability/status-page/src/site.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/observability/status-page/src/tokens.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/ui/connect/src/view.ts"], exemption }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/ui/connect/src/steps.ts"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/shared/assets/type.woff2"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], acceptanceTags: ["ux"], exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], explicitlyRequested: true, exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], priorCouncilCycle: true, exemption }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], exemption: { code: "no-visual-design-change", justification: "short" } }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], exemption: { code: "internal-no-public-behavior", justification: "Private cache rename; exported behavior and errors unchanged." } }).required, false);
-		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/testing/core/data-models/test_harness.proto"], exemption: { code: "internal-no-public-behavior", justification: "Private cache rename; exported behavior and errors unchanged." } }).required, true);
+		assert.equal(evaluateDesignRelevance({ changedPaths: ["packages/internal/testing/core/data-models/test_harness.proto"], exemption: { code: "internal-no-public-behavior", justification: "Private cache rename; exported behavior and errors unchanged." } }).required, true);
 		assert.equal(evaluateDesignRelevance({ changedPaths: ["src/internal/cache.ts"], acceptanceTags: ["dx"], exemption: { code: "internal-no-public-behavior", justification: "Private cache rename; exported behavior and errors unchanged." } }).required, true);
 	});
 

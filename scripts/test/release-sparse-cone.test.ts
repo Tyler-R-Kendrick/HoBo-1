@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { releaseOciInputSparseCones } from "../release/release-oci-affected.mts";
 import { depsContextPaths } from "../lib/deps-key.mts";
 import {
 	assertConeCoversPaths,
@@ -19,6 +18,7 @@ import {
 	splitSparseCheckoutPaths,
 	tsAutocodeReleaseSparseCones,
 } from "../lib/release-sparse-cone.mts";
+import { releaseOciInputSparseCones } from "../release/release-oci-affected.mts";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -33,7 +33,7 @@ function parseWorkflowEnvMultiline(
 	}
 	return match[1]
 		.split("\n")
-		.map((line) => line.replace(/^    /, "").trimEnd())
+		.map((line) => line.replace(/^ {4}/, "").trimEnd())
 		.filter((line) => line.length > 0);
 }
 
@@ -97,7 +97,7 @@ function parseReleaseJobBlock(workflowText: string, jobId: string): string {
 	}
 	const start = match.index;
 	const rest = workflowText.slice(start + 1);
-	const nextJob = rest.search(/^  [a-z][a-z0-9-]+:/m);
+	const nextJob = rest.search(/^ {2}[a-z][a-z0-9-]+:/m);
 	return nextJob === -1
 		? workflowText.slice(start)
 		: workflowText.slice(start, start + 1 + nextJob);
@@ -110,6 +110,32 @@ const MATERIALIZE_RELEASE_VERSION =
 	"node --no-warnings scripts/release/materialize-release-version.mts";
 
 describe("release sparse cone requirements", () => {
+	it("materializes the hosted toolchain and memory preflight before building MCP", () => {
+		const workflow = readFileSync(
+			join(root, ".github/workflows/release-hobo.yml"),
+			"utf8",
+		);
+		const block = parseReleaseJobBlock(workflow, "release-oci-build-cli");
+		expect(block).toContain("build-release-oci-image.mts hobo-mcp");
+		expect(block).toContain("sparse-paths: ${{ env.RELEASE_SPARSE_PATHS }}");
+		const cone = parseWorkflowEnvMultiline(workflow, "RELEASE_SPARSE_PATHS");
+		const hosted = readFileSync(
+			join(root, ".github/actions/ci-runner-preflight/hosted-toolchain.sh"),
+			"utf8",
+		);
+		const pin = /^mise_version_file=(\S+)$/mu.exec(hosted)?.[1];
+		if (!pin)
+			throw new Error("hosted toolchain must name its mise version file");
+		assertConeCoversPaths("MCP hosted toolchain", cone, [
+			pin,
+			"scripts/lib/mise-path.sh",
+			"scripts/ci/memory-env.mts",
+			"packages/internal/providers/ci/gh-actions/src/isolated-worker/job-memory-config.ts",
+			".mise/locks",
+		]);
+		expect(existsSync(join(root, pin))).toBe(true);
+	});
+
 	it("derives root vitest setup paths from vitest.config.ts", () => {
 		const files = rootVitestSetupFiles(root);
 		expect(files).toContain("test/setup/hobo-test-homes.ts");
@@ -147,10 +173,17 @@ describe("release sparse cone requirements", () => {
 
 	it("hobo release contract cone covers OCI input pathspec directories", () => {
 		const required = releaseOciInputSparseCones();
-		expect(required).toEqual(
-			expect.arrayContaining(["apps", "examples", "media"]),
-		);
+		expect(required).toEqual(expect.arrayContaining(["apps", "examples"]));
 		expect(required).not.toContain("package.json");
+		for (const cones of [
+			hoboReleaseSparseCones(root),
+			hoboReleasePagesSparseCones(),
+			tsAutocodeReleaseSparseCones(),
+		]) {
+			expect(coneCoversPath(cones, "tools/pins/siblings.json")).toBe(true);
+			expect(cones).not.toContain("tools/pins");
+			expect(cones).not.toContain("media");
+		}
 		assertConeCoversPaths(
 			"hobo-release-oci-inputs",
 			hoboReleaseSparseCones(root),
@@ -189,7 +222,7 @@ describe("release sparse cone requirements", () => {
 		assertConeCoversPaths(
 			"ts-autocode-release-contract",
 			tsAutocodeReleaseSparseCones(),
-			requiredPathsForTsAutocodeReleaseContract(),
+			requiredPathsForTsAutocodeReleaseContract(root),
 		);
 	});
 });
@@ -226,10 +259,10 @@ describe("release-hobo publish jobs install order", () => {
 			"scripts/lib/ci-runner-contract.mts",
 			"mise.toml",
 			"mise.lock",
-			"packages/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt",
-			"packages/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile",
-			"packages/providers/ci/gh-actions/deploy/ci-runner/base/install-playwright-headless-shell.sh",
-			"packages/providers/ci/gh-actions/deploy/ci-runner/build.sh",
+			"packages/internal/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt",
+			"packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile",
+			"scripts/lib/ci-runner-contract.mts",
+			"packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh",
 		]) {
 			expect(coneCoversPath(paths, required), required).toBe(true);
 		}
@@ -245,11 +278,8 @@ describe("release-hobo publish jobs install order", () => {
 		});
 	}
 
-	it("release-hobo-integration fetches the ts-autocode pin before install", () => {
-		const block = parseReleaseJobBlock(
-			hoboWorkflow,
-			"release-hobo-integration",
-		);
+	it("release-hobo-cli fetches the ts-autocode pin before install", () => {
+		const block = parseReleaseJobBlock(hoboWorkflow, "release-hobo-cli");
 		const fetchIdx = block.indexOf("pnpm run pins:fetch ts-autocode");
 		const installIdx = block.indexOf(DEPS_LAYER_ACTION);
 		expect(fetchIdx).toBeGreaterThan(0);
@@ -328,93 +358,90 @@ describe("release-hobo affected image job", () => {
 		"utf8",
 	);
 
-	it("nbgv gate uses runner preflight instead of jdx/mise-action", () => {
-		const jobMarker = "release-main-train-gate:";
-		const jobStart = hoboWorkflow.indexOf(jobMarker);
-		expect(jobStart).toBeGreaterThan(0);
-		const nextJob = hoboWorkflow.indexOf("\n  release-contract:", jobStart + 1);
-		const block = hoboWorkflow.slice(
-			jobStart,
-			nextJob === -1 ? undefined : nextJob,
-		);
+	it("nbgv gate decides release scope before preparing dotnet", () => {
+		const block = parseReleaseJobBlock(hoboWorkflow, "release-main-train-gate");
 		expect(block).toContain("$/.github/actions/ci-runner-preflight");
 		expect(block).toContain("scripts/release/ensure-nbgv-toolchain.mts");
 		expect(block).toMatch(/Prepare nbgv dotnet[\s\S]*timeout-minutes: 5/u);
+		expect(block.indexOf("id: scope")).toBeLessThan(
+			block.indexOf("Prepare nbgv dotnet"),
+		);
+		expect(block).toMatch(
+			/Prepare nbgv dotnet[\s\S]*steps\.scope\.outputs\.run == 'true'[\s\S]*ensure-nbgv-toolchain\.mts/u,
+		);
 		expect(block).not.toMatch(/jdx\/mise-action@/u);
 	});
 
-	it("nbgv gate fetches ts-autocode before install in Resolve fixed alpha train version", () => {
-		const stepMarker = "name: Resolve fixed alpha train version";
-		const stepStart = hoboWorkflow.indexOf(stepMarker);
-		expect(stepStart).toBeGreaterThan(0);
-		const nextStep = hoboWorkflow.indexOf("\n      - name:", stepStart + 1);
-		const stepBody = hoboWorkflow.slice(
-			stepStart,
-			nextStep === -1 ? undefined : nextStep,
+	it("scheduled qualification installs the release dependencies before its tests", () => {
+		const block = parseReleaseJobBlock(hoboWorkflow, "release-qualify");
+		expect(block.indexOf("pnpm run pins:fetch ts-autocode")).toBeLessThan(
+			block.indexOf(DEPS_LAYER_ACTION),
 		);
-		const fetchIdx = stepBody.indexOf("pnpm run pins:fetch ts-autocode");
-		const installIdx = stepBody.indexOf(
-			"pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
+		expect(block.indexOf(DEPS_LAYER_ACTION)).toBeLessThan(
+			block.indexOf("pnpm run test:unit"),
 		);
-		expect(fetchIdx).toBeGreaterThan(0);
-		expect(installIdx).toBeGreaterThan(fetchIdx);
+		const gate = parseReleaseJobBlock(hoboWorkflow, "release-main-train-gate");
+		expect(gate).not.toContain(DEPS_LAYER_ACTION);
+		expect(gate).not.toContain("pnpm run test:unit");
 	});
 
 	it("reuses the Fabric deps layer instead of always installing", () => {
-		expect(hoboWorkflow).toMatch(
-			/- uses: \$\/\.github\/actions\/deps-layer\n(?: {8}if: [^\n]+\n)? {8}with:\n {10}mode: release\n/u,
+		for (const job of ["release-qualify", "release-hobo-cli"]) {
+			const block = parseReleaseJobBlock(hoboWorkflow, job);
+			expect(block).toMatch(
+				/- uses: \$\/\.github\/actions\/deps-layer\n(?: {8}if: [^\n]+\n(?: {10}[^\n]+\n)*)? {8}with:\n {10}mode: release\n/u,
+			);
+			expect(block).not.toContain(ROOT_PNPM_INSTALL);
+			expect(block.includes('release-workspace: "@hobo/cli"')).toBe(
+				job === "release-hobo-cli",
+			);
+		}
+		const action = readFileSync(
+			join(root, ".github/actions/deps-layer/action.yml"),
+			"utf8",
 		);
-		expect(hoboWorkflow).toContain("Link deps layer or install");
-		expect(hoboWorkflow).toContain("deps-layer.mts check --require");
-		expect(hoboWorkflow).not.toContain('if [ -n "${HOBO_CI_DEPS_LAYER:-}" ]');
-		expect(hoboWorkflow).not.toMatch(
-			/- run: pnpm install --frozen-lockfile --config\.confirmModulesPurge=false/u,
-		);
-		expect(hoboWorkflow).toContain(
-			"reusing the runner's deps layer; skip pnpm install",
-		);
-		expect(hoboWorkflow).toContain(
-			"pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
+		expect(action).toContain(
+			'pnpm --filter . --filter "${RELEASE_WORKSPACE}..." install --frozen-lockfile',
 		);
 	});
 
-	it("builds independent images serially on PR contract and serializes cli and mcp", () => {
-		expect(hoboWorkflow).toContain(
+	it("builds independent images serially in live rehearsal and serializes cli and mcp", () => {
+		const lane = readFileSync(
+			join(root, "scripts/ci/lanes/release-oci-live.sh"),
+			"utf8",
+		);
+		expect(lane).toContain(
 			'if [ "$id" = "hobo-mcp" ] || [ "$id" = "hobo-cli" ]; then continue; fi',
 		);
-		expect(hoboWorkflow).toContain("build_one");
-		expect(hoboWorkflow).not.toContain('build_one "$id" &');
-		expect(hoboWorkflow).toContain('HOBO_TURBO_CONCURRENCY: "1"');
-		expect(hoboWorkflow).toContain(
-			'if [[ " $IMAGE_IDS " == *" hobo-cli "* ]]; then',
-		);
-		expect(hoboWorkflow).toContain(
-			'if [[ " $IMAGE_IDS " == *" hobo-mcp "* ]]; then',
-		);
+		expect(lane).toContain("build_one");
+		expect(lane).not.toContain('build_one "$id" &');
+		expect(lane).toContain("HOBO_TURBO_CONCURRENCY=1");
+		expect(lane).toContain('if [[ " $IMAGE_IDS " == *" hobo-cli "* ]]; then');
+		expect(lane).toContain('if [[ " $IMAGE_IDS " == *" hobo-mcp "* ]]; then');
 	});
 });
 
 describe("release workflow shell lint diff base", () => {
-	const hoboWorkflow = readFileSync(
-		join(root, ".github/workflows/release-hobo.yml"),
+	const lane = readFileSync(
+		join(root, "scripts/ci/lanes/release-contract.sh"),
 		"utf8",
 	);
 
-	for (const [label, workflow] of [["release-hobo", hoboWorkflow]] as const) {
-		it(`${label} lint:shell:changed uses HEAD^1 (sparse checkout has no origin/main)`, () => {
-			expect(workflow).toContain(
-				"pnpm run lint:shell:changed -- --base=HEAD^1",
-			);
-			expect(workflow).not.toMatch(
-				/lint:shell:changed[^\n]*--base=origin\/main/,
-			);
-		});
-	}
+	it("release contract lint uses HEAD^1 for the tested merge revision", () => {
+		expect(lane).toContain(
+			'pnpm run lint:shell:changed -- --base="${PR_STACK_BASE:-HEAD^1}"',
+		);
+		expect(lane).not.toMatch(/lint:shell:changed[^\n]*--base=origin\/main/);
+	});
 });
 
 describe("release workflow sparse-checkout sync", () => {
 	const hoboWorkflow = readFileSync(
 		join(root, ".github/workflows/release-hobo.yml"),
+		"utf8",
+	);
+	const pagesWorkflow = readFileSync(
+		join(root, ".github/workflows/cd-site.yml"),
 		"utf8",
 	);
 	const tsWorkflow = readFileSync(
@@ -432,18 +459,15 @@ describe("release workflow sparse-checkout sync", () => {
 		);
 	});
 
-	it("release-hobo pages job sparse-paths matches canonical cone", () => {
+	it("cd-site candidate sparse-paths matches canonical cone", () => {
 		const inWorkflow = parseWorkflowEnvMultiline(
-			hoboWorkflow,
+			pagesWorkflow,
 			"RELEASE_PAGES_SPARSE_PATHS",
 		);
 		expect(sortedPaths(inWorkflow)).toEqual(
 			sortedPaths(hoboReleasePagesSparseCones()),
 		);
-		const inJob = parseJobHoboCheckoutSparsePaths(
-			hoboWorkflow,
-			"release-pages",
-		);
+		const inJob = parseJobHoboCheckoutSparsePaths(pagesWorkflow, "candidate");
 		expect(sortedPaths(inJob)).toEqual(sortedPaths(inWorkflow));
 	});
 
@@ -507,17 +531,13 @@ describe("release workflow sparse-checkout sync", () => {
 		expect(
 			coneCoversPath(split.directoryCones, "examples/browser-runtime/wit"),
 		).toBe(true);
-		const hoboWorkflow = readFileSync(
-			join(root, ".github/workflows/release-hobo.yml"),
-			"utf8",
-		);
 		const materializeEnv = parseWorkflowEnvMultiline(
-			hoboWorkflow,
+			pagesWorkflow,
 			"RELEASE_PAGES_MATERIALIZE_PATHS",
 		);
 		expect(materializeEnv).toEqual([...materialize]);
-		const releasePages = hoboWorkflow.slice(
-			hoboWorkflow.indexOf("\n  release-pages:"),
+		const releasePages = pagesWorkflow.slice(
+			pagesWorkflow.indexOf("\n  candidate:"),
 		);
 		expect(releasePages).toMatch(
 			/materialize-paths: \$\{\{ env\.RELEASE_PAGES_MATERIALIZE_PATHS \}\}/,

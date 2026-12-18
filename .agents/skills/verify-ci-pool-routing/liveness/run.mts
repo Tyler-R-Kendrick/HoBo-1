@@ -1,18 +1,16 @@
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runModelCheck } from '../../../../scripts/lib/model-check.mts';
 
 const here = fileURLToPath(new URL('./', import.meta.url));
 const models = fileURLToPath(new URL('../models/', import.meta.url));
-const jar = process.env.TLA2TOOLS;
-if (!jar) throw new Error('TLA2TOOLS must name the TLC 1.7.4 jar');
 const timeoutMs = Number(process.env.FORMAL_MODEL_TIMEOUT_SEC ?? 3000) * 1000;
 const MUTANTS = process.env.LIVENESS_SKIP_MUTANTS === '1' ? [] : ['drop-box', 'unproven-zero'];
 
 function tlc(cwd: string, config: string) {
-  const run = spawnSync('java', ['-XX:+UseParallelGC', '-cp', jar as string, 'tlc2.TLC', '-workers', '1', '-fp', '0', '-lncheck', 'final', '-config', config, 'PoolRoutingLiveness.tla'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs });
+  const run = runModelCheck(['-workers', '1', '-fp', '0', '-lncheck', 'final', '-config', config, 'PoolRoutingLiveness.tla'], { cwd, timeoutMs });
   return `${run.stdout}\n${run.stderr}\nexit ${run.status ?? 'none'} signal ${run.signal ?? 'none'} ${run.error?.message ?? ''}`;
 }
 
@@ -31,7 +29,7 @@ try {
   for (const mutation of MUTANTS) {
     writeFileSync(path.join(scratch, 'Mutant.cfg'), `CONSTANTS\n    Agent37 = "agent37"\n    Boat = "boat"\n    Box = "box"\n    Trunk = "hobo-trunk"\n    Size = 3\n    Cap = 1\n    Mutation = "${mutation}"\nSPECIFICATION Spec\nPROPERTIES\n    Placed\n    EligibleServed\n`);
     const log = tlc(scratch, 'Mutant.cfg');
-    if (/Temporal properties were violated/u.test(log)) console.log(`PASS liveness mutation ${mutation}: TLC found a behaviour in which an eligible pool is never served`);
+    if (/Temporal propert(?:ies were|y \S+ was) violated/u.test(log)) console.log(`PASS liveness mutation ${mutation}: TLC found a behaviour in which an eligible pool is never served`);
     else {
       failed = true;
       console.log(`FAIL liveness mutation ${mutation}: expected a temporal counterexample`);

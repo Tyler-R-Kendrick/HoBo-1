@@ -31,6 +31,7 @@ import {
 	UNREAD_RUNS_REASON,
 } from "../ci/pr-fabric-reuse.mts";
 import { type JsonValue, readRunnerRouting } from "../ci/runner-routing.mts";
+import { withFields } from "./support/json-overlay.ts";
 
 type CompareAnswer = Readonly<{
 	merge_base_commit?: Readonly<{ sha?: string }>;
@@ -127,9 +128,9 @@ describe("the merge-queue entry branch name", () => {
 		for (const other of [
 			"",
 			"refs/heads/main",
-			"refs/heads/gh-readonly-queue/develop/pr-12-" + base,
+			`refs/heads/gh-readonly-queue/develop/pr-12-${base}`,
 			`refs/heads/gh-readonly-queue/main/pr-12-${"b".repeat(7)}`,
-			"refs/heads/gh-readonly-queue/main/pr-twelve-" + base,
+			`refs/heads/gh-readonly-queue/main/pr-twelve-${base}`,
 			`refs/heads/gh-readonly-queue/main/pr--${base}`,
 			`refs/heads/gh-readonly-queue/main/pr-12-${"B".repeat(40)}x`,
 		])
@@ -140,10 +141,11 @@ describe("the merge-queue entry branch name", () => {
 describe("the committed reuse policy", () => {
 	const policyText = (mergeGroup: JsonValue | undefined) => {
 		const committed = JSON.parse(readFileSync(".hobo/ci.json", "utf8"));
-		return JSON.stringify({
-			...committed,
-			runnerRouting: { ...committed.runnerRouting, mergeGroup },
-		});
+		return JSON.stringify(
+			withFields(committed, {
+				runnerRouting: { ...committed.runnerRouting, mergeGroup },
+			}),
+		);
 	};
 
 	it("is off for an unreadable policy or a policy without the required block", () => {
@@ -157,15 +159,25 @@ describe("the committed reuse policy", () => {
 		assert.equal(reusePrFabricSetting("{}"), false);
 		assert.equal(reusePrFabricSetting(policyText(undefined)), false);
 		assert.equal(
-			reusePrFabricSetting(policyText({ reusePrFabric: "true" })),
+			reusePrFabricSetting(
+				policyText({ reusePrFabric: "true", minPoolHealth: "healthy" }),
+			),
 			false,
 		);
 		assert.equal(
-			reusePrFabricSetting(policyText({ reusePrFabric: true, extra: 1 })),
+			reusePrFabricSetting(
+				policyText({ reusePrFabric: true, minPoolHealth: "healthy", extra: 1 }),
+			),
 			false,
 		);
 		assert.equal(
 			reusePrFabricSetting(policyText({ reusePrFabric: true })),
+			false,
+		);
+		assert.equal(
+			reusePrFabricSetting(
+				policyText({ reusePrFabric: true, minPoolHealth: "healthy" }),
+			),
 			true,
 		);
 	});
@@ -214,9 +226,9 @@ describe("the reuse decision", () => {
 			);
 		for (const other of [
 			"refs/heads/main",
-			"refs/heads/gh-readonly-queue/develop/pr-12-" + base,
+			`refs/heads/gh-readonly-queue/develop/pr-12-${base}`,
 			`refs/heads/gh-readonly-queue/main/pr-12-${"b".repeat(7)}`,
-			"refs/heads/gh-readonly-queue/main/pr-twelve-" + base,
+			`refs/heads/gh-readonly-queue/main/pr-twelve-${base}`,
 		])
 			assert.equal(
 				await refuse({
@@ -753,9 +765,9 @@ function okJsonWithUrls(
 }
 
 const testedBase = "c".repeat(40);
-const LIB = "packages/core/fixture-lib";
-const APP = "packages/ui/fixture-app";
-const OTHER = "packages/data/fixture-other";
+const LIB = "packages/internal/core/fixture-lib";
+const APP = "packages/internal/ui/fixture-app";
+const OTHER = "packages/internal/data/fixture-other";
 
 const fixtureGraph = (): WorkspaceGraph => {
 	const dependencies = new Map<string, readonly string[]>([
@@ -1060,6 +1072,104 @@ describe("the merge-group diff reads", () => {
 });
 
 describe("the route job entry point", () => {
+	it("published PR evidence only yields a lane checkpoint when the API returns one valid record", async (test) => {
+		const tested = "a".repeat(40);
+		const checkpoint = `pr-fabric-lanes-v1-${tested}-${"1".repeat(64)}-101`;
+		const testedName = prFabricTestedArtifactName(tested, tree);
+		const directory = mkdtempSync(join(tmpdir(), "hobo-pr-fabric-evidence-"));
+		try {
+			for (const scenario of [
+				"valid",
+				"missing",
+				"expired",
+				"duplicate",
+				"failed",
+				"cancelled",
+				"different-tree",
+				"unavailable",
+				"invalid-json",
+			]) {
+				const output = join(directory, scenario);
+				const run = greenRun({
+					conclusion:
+						scenario === "failed"
+							? "failure"
+							: scenario === "cancelled"
+								? "cancelled"
+								: "success",
+				});
+				const artifacts = [{ name: testedName, expired: false }];
+				if (scenario !== "missing")
+					artifacts.push({ name: checkpoint, expired: scenario === "expired" });
+				if (scenario === "duplicate")
+					artifacts.push({ name: checkpoint, expired: false });
+				const fetch = test.mock.method(
+					globalThis,
+					"fetch",
+					async (url: string) => {
+						const path = new URL(url).pathname;
+						const prefix = `/repos/${repo}`;
+						switch (path) {
+							case `${prefix}/pulls/12`:
+								return Response.json({
+									number: 12,
+									head: { sha: prHead, repo: { full_name: repo } },
+									base: { ref: "main" },
+								});
+							case `${prefix}/actions/workflows/hobo-ci.yml/runs`:
+								return Response.json({ workflow_runs: [run] });
+							case `${prefix}/actions/runs/55/artifacts`:
+								if (scenario === "unavailable")
+									return new Response(null, { status: 503 });
+								if (scenario === "invalid-json")
+									return new Response("{", { status: 200 });
+								return Response.json({ artifacts });
+							case `${prefix}/commits/${tested}`:
+								return Response.json({
+									commit: {
+										tree: { sha: scenario === "different-tree" ? base : tree },
+									},
+									parents: [{ sha: base }, { sha: prHead }],
+								});
+							case `${prefix}/compare/${base}...${base}`:
+								return Response.json({ merge_base_commit: { sha: base } });
+							default:
+								return new Response(null, { status: 404 });
+						}
+					},
+				);
+				try {
+					await main(
+						{
+							GITHUB_EVENT_NAME: "merge_group",
+							GITHUB_REF: ref,
+							GITHUB_REPOSITORY: repo,
+							BASE_SHA: base,
+							GITHUB_TOKEN: "local-fixture",
+							GITHUB_OUTPUT: output,
+						},
+						true,
+					);
+					const published = readFileSync(output, "utf8");
+					assert.equal(
+						published.includes(`proven-lanes=${checkpoint}\n`),
+						scenario === "valid",
+						scenario,
+					);
+					assert.equal(
+						published.includes(`proven-base=${tested}\n`),
+						["valid", "missing", "expired", "duplicate"].includes(scenario),
+						scenario,
+					);
+				} finally {
+					fetch.mock.restore();
+				}
+			}
+		} finally {
+			rmSync(directory, { recursive: true, force: true });
+		}
+	});
+
 	it("never fails the job and writes its outputs", async () => {
 		const directory = mkdtempSync(join(tmpdir(), "hobo-pr-fabric-main-"));
 		try {

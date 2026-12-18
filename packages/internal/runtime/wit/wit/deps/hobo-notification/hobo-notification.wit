@@ -1,0 +1,36 @@
+package hobo:notification@0.1.0;
+
+interface notification {
+  record request {
+    attempt-id: string,
+    body: string,
+    subject: option<string>,
+  }
+
+  record accepted {
+    attempt-id: string,
+    receipt: string,
+  }
+
+  enum rejection {
+    invalid-argument,
+    unauthorized,
+    capacity,
+  }
+
+  variant outcome {
+    accepted(accepted),
+    rejected(rejection),
+    unknown(string),
+  }
+
+  send: async func(input: request) -> outcome;
+}
+
+world notification-guest {
+  import notification;
+}
+
+world notification-provider {
+  export notification;
+}

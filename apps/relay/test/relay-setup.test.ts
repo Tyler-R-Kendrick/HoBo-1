@@ -84,21 +84,22 @@ async function rpc(
 	};
 }
 
-function setupHost(): RelaySetupHost {
+function setupHost(write?: () => Promise<void>): RelaySetupHost {
 	const mcp = createRelaySetupMcp({
 		publicOrigin: ORIGIN,
 		gaps: () => relaySetupGaps(incomplete),
 		entries: RELAY_SETUP_ENTRIES,
 		accept: acceptRelaySetupValue,
-		write: undefined,
+		write,
 	});
 	closers.push(() => mcp.close());
 	return { origin: ORIGIN, handle: mcp.handle };
 }
 
 describe("the relay's setup mode on the Vercel entry", () => {
-	it("serves initialize, tools/list and the status while the folder is incomplete", async () => {
-		const host = setupHost();
+	it("offers a form for an incomplete folder with a configured writer", async () => {
+		const write = vi.fn(async () => undefined);
+		const host = setupHost(write);
 		const base = await serve(
 			createHttpEntry(incomplete, { setup: () => host }),
 		);
@@ -126,8 +127,9 @@ describe("the relay's setup mode on the Vercel entry", () => {
 			missing: MISSING,
 			invalid: [],
 			providable: MISSING,
-			writable: false,
+			writable: true,
 		});
+		expect(write).not.toHaveBeenCalled();
 	});
 
 	it("keeps /readyz and CI routes fail-closed and answers OAuth discovery with 404", async () => {

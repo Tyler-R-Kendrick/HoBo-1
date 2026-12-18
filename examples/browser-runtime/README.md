@@ -8,7 +8,7 @@ runtime, KV and queue state is component-local memory; no host capability import
 or remote-provider binding is claimed.
 
 ```bash
-node --import tsx apps/site/scripts/build-browser-wit-runtime.mts
+node --import ./scripts/lib/ts-loader.mts apps/site/scripts/build-browser-wit-runtime.mts
 ```
 
 The build uses the pinned `componentize-js` and jco installations already owned

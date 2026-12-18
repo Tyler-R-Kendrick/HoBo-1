@@ -8,7 +8,7 @@ import {
 	parseHostingerVmPowerAction,
 } from "@hobo/cloud-hostinger";
 import type { CommandResult } from "@hobo/commands";
-import type { HttpTransport } from "@hobo/core";
+import type { HttpTransport } from "@hobo-labs/core";
 
 import {
 	type CiFleetHost,
@@ -21,6 +21,7 @@ import type {
 	AgentVaultRouter,
 } from "./agent-vault-broker.js";
 
+// public-contract: the owner-store reference hobo ci fleet reads the Hostinger API token from; owners store it under this name.
 export const CI_FLEET_TOKEN_REF = "owner://HOSTINGER_API_TOKEN";
 const CREDENTIAL_SCOPE = "hobo-ci-fleet";
 const FLEET_PROVIDER = "hostinger";

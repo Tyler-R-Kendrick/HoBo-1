@@ -1,0 +1,22 @@
+{
+	"success": true,
+	"errors": [],
+	"messages": [],
+	"result": [
+		{
+			"id": "rec-1",
+			"name": "app.example.test",
+			"type": "TXT",
+			"content": "proof",
+			"ttl": 60,
+			"proxied": false
+		}
+	],
+	"result_info": {
+		"page": 1,
+		"per_page": 100,
+		"count": 1,
+		"total_count": 1,
+		"total_pages": 1
+	}
+}

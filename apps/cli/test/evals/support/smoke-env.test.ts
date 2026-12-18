@@ -33,6 +33,7 @@ it("passes the synthetic proxy to the child without runner endpoints", () => {
 			`process.stdout.write(JSON.stringify({
   proxy: process.env.HTTPS_PROXY,
   ca: process.env.NODE_EXTRA_CA_CERTS,
+  hoboHome: process.env.HOBO_HOME,
   state: process.env.XDG_STATE_HOME,
   useProxy: process.env.NODE_USE_ENV_PROXY,
   cache: process.env.TURBO_CACHE,
@@ -49,6 +50,7 @@ it("passes the synthetic proxy to the child without runner endpoints", () => {
 	expect(JSON.parse(child.stdout)).toEqual({
 		proxy: "http://127.0.0.1:4321",
 		ca: "/tmp/hobo-smoke-ca.pem",
+		hoboHome: "/tmp/hobo-smoke-config/hobo",
 		state: "/tmp/hobo-smoke-config/state",
 		useProxy: "1",
 		cache: "local:rw",

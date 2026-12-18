@@ -1,0 +1,9 @@
+{
+	"title": "Release control",
+	"widgets": [
+		{ "id": "releases", "kind": "table", "title": "Deployments", "source": "monitoring-releases" }
+	],
+	"actions": [
+		{ "id": "Deploy Now", "tool": "Up", "title": "", "summary": "", "input": { "nested": { "a": 1 } } }
+	]
+}

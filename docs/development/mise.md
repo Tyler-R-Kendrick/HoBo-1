@@ -7,7 +7,11 @@ tags: [hobo, dev-env, mise]
 
 # mise dev environment (HoBo)
 
-HoBo provisions **project** tool versions from the repo-root [`mise.toml`](../../mise.toml) and [`mise.lock`](../../mise.lock). Personal shell, editor, and agent preferences live in the separate **[Hobo-Labs/dotfiles](https://github.com/Hobo-Labs/dotfiles)** repository. Cloud agents and devcontainers call [`scripts/dev/bootstrap.sh`](../../scripts/dev/bootstrap.sh), which installs mise, applies dotfiles, and runs `mise install`.
+HoBo provisions **project** tool versions from the repo-root [`mise.toml`](../../mise.toml) and [`mise.lock`](../../mise.lock). Personal shell, editor, and agent preferences live in the separate **[Hobo-Labs/dotfiles](https://github.com/Hobo-Labs/dotfiles)** repository. Cloud agents and devcontainers call [`scripts/dev/bootstrap.sh`](../../scripts/dev/bootstrap.sh), which installs mise, applies dotfiles, and runs `mise install --locked` with the user's global mise config set aside (`MISE_GLOBAL_CONFIG_FILE=/dev/null/mise.toml`). `--locked` keeps `mise.lock` as committed: without it, a local mise older or newer than the pinned one rewrites the lockfile on every setup. Setting the global config aside keeps personal tools from the dotfiles, which are not in `mise.lock`, out of the locked install.
+
+The tool doctor checks all tracked CUE files with the pinned formatter. After a
+CUE upgrade, run `git ls-files -z '*.cue' | xargs -0 cue fmt` using the pinned
+version before running `pnpm run tools:doctor`.
 
 ## Why mise
 
@@ -17,12 +21,12 @@ mise replaces ad hoc **Corepack-only** Node/pnpm setup, **cue-lang/setup-cue**, 
 
 | Section | HoBo usage |
 | --- | --- |
-| `[tools]` | `node@24`, `pnpm@10.33.4` (matches `package.json#packageManager`), `cue@0.14.0` (schema lane), `shellcheck@0.10.0` (shell lint via `mise exec`), `turbo@2.11.10` (matches root devDependency), `betterleaks@1.10.1` (secret scan: pre-commit staged changes and the CI history scan; the gitleaks successor, same flags and config format), `syft@1.56.0` (release OCI CycloneDX SBOM generation for artifact attestations), `python@3.12` (state-machine verification's pinned Z3 interpreter), `nats-server@2.15.3` (the fleet NATS integration tests' JetStream server; the runner image probes it in both build paths). **`dotnet@10.0.100`** for Nerdbank.GitVersioning lives in `deploy/release/mise.toml` only (not the CI runner image). |
+| `[tools]` | `node@24`, `pnpm@10.33.4` (matches `package.json#packageManager`), `cue@0.18.0` (schema lane), `go@1.26.11` (CUE validator generation), `shellcheck@0.10.0` (shell lint via `mise exec`), `turbo@2.11.10` (matches root devDependency), `betterleaks@1.10.1` (secret scan: pre-commit staged changes and the CI history scan; the gitleaks successor, same flags and config format), `syft@1.56.0` (release OCI CycloneDX SBOM generation for artifact attestations), `z3@4.15.4` (state-machine proofs; the `github:Z3Prover/z3` backend unpacks the `z3_solver` wheel with `format = "zip"` because the release zip needs glibc 2.38; `mise.lock` keeps its per-platform `[[tools.z3]]` entries in the order `mise install` writes them, sorted by `asset_pattern`, so an install leaves the tree clean for `agent-plugin:build`), `nats-server@2.15.3` (the fleet NATS integration tests' JetStream server; the runner image probes it in both build paths). **`dotnet@10.0.100`** for Nerdbank.GitVersioning lives in `deploy/release/mise.toml` only (not the CI runner image). Python is not pinned: no test, proof or mutation runner needs it, so the runner image skips its 34.7 MB download and 107.6 MB install. |
 | `[env]` | Optional project env vars (keep secrets out; use `mise env` + `.env` locally). |
 | `[tasks]` | Thin wrappers around existing `pnpm` / Turbo scripts so `mise run build` matches `pnpm run build`. |
 | `[settings]` | `experimental = true` only when needed; prefer stable flags. |
 
-Commit **both** `mise.toml` and `mise.lock`. CI and agents run `mise install` (not `mise install --lock` alone without the lockfile).
+Commit **both** `mise.toml` and `mise.lock`. CI, agent setup and the pre-commit `lint:shell:changed` check run `mise install --locked`, which never rewrites `mise.lock`; only `mise lock` regenerates it.
 
 ## Lockfile (`mise.lock`)
 
@@ -59,7 +63,7 @@ mise refuses to run untrusted config:
 
 HoBo CI sets trust via mise-action (`install: true` trusts the checkout). The fleet image bakes `/etc/mise/config.toml` from whichever commit last built it, so `build.sh`, the `dev-env-smoke` mise job and every job that runs `ci-runner-preflight` (which exports it to the rest of the job) set `MISE_IGNORED_CONFIG_PATHS=/etc/mise/config.toml`, so the checkout's pins rule; otherwise a PR that swaps a tool fails `mise install --locked` with `<tool> is not in the lockfile`. Devcontainers run `mise trust -a` or trust the workspace file in `scripts/dev/bootstrap.sh`.
 
-Nerdbank.GitVersioning's `dotnet` pin stays in [`deploy/release/mise.toml`](../../deploy/release/mise.toml). [`scripts/lib/nbgv-toolchain.mts`](../../scripts/lib/nbgv-toolchain.mts) installs that tool with `mise -C deploy/release install --locked dotnet` and sets `MISE_IGNORED_CONFIG_PATHS` to the absolute path of the repo-root `mise.toml`, appending any value already set (including preflight's `/etc/mise/config.toml`). `mise -C deploy/release` otherwise walks up to the root config, and `mise install` then pulls `betterleaks`, `python`, and `syft`. The versioning helper runs the installed `nerdbank-gitversioning` CLI with the parent job's Node executable by absolute path inside `mise exec`, so it continues to work when mise removes its Node directory from `PATH`.
+Nerdbank.GitVersioning's `dotnet` pin stays in [`deploy/release/mise.toml`](../../deploy/release/mise.toml). [`scripts/lib/nbgv-toolchain.mts`](../../scripts/lib/nbgv-toolchain.mts) installs that tool with `mise -C deploy/release install --locked dotnet` and sets `MISE_IGNORED_CONFIG_PATHS` to the absolute path of the repo-root `mise.toml`, appending any value already set (including preflight's `/etc/mise/config.toml`). `mise -C deploy/release` otherwise walks up to the root config, and `mise install` then pulls `betterleaks`, `syft`, and `z3`. The versioning helper runs the installed `nerdbank-gitversioning` CLI with the parent job's Node executable by absolute path inside `mise exec`, so it continues to work when mise removes its Node directory from `PATH`.
 
 ## `mise activate` vs shims
 
@@ -89,7 +93,7 @@ Use the SHA-pinned action (update the pin when bumping):
     experimental: false
 ```
 
-Then run `pnpm run install:check` and Turbo tasks. **Remove** redundant `actions/setup-node`, `actions/setup-python`, `corepack enable`, and `cue-lang/setup-cue` when those tools are in `mise.toml`. State-machine verification resolves its pinned `python3` with `mise which python`; `ci-runner-preflight` fails closed if the lock or version drifts.
+Then run `pnpm run install:check` and Turbo tasks. **Remove** redundant `actions/setup-node`, `actions/setup-python`, `corepack enable`, and `cue-lang/setup-cue` when those tools are in `mise.toml`. State-machine verification names `z3` in its lane `tools`, so preflight installs it with `mise install --locked` (cached in the runner image and mise installs) and the lane resolves it with `mise which z3`; `ci-runner-preflight` installs no Python.
 
 ## Devcontainer
 
@@ -112,7 +116,7 @@ The bootstrap and retry tests use local installer fixtures and a temporary home.
 They start each `bash` with `--noprofile --norc` and an explicit environment.
 Node gives a child a socket for standard input, so bash otherwise reads the
 system `bash.bashrc` and adds the host's `PATH` entries.
-The [development bootstrap verification skill](../../.agents/skills/verify-dev-bootstrap/SKILL.md)
+The [development bootstrap verification skill](../../.agents/skills/verify-dev-bootstrap/VERIFY.md)
 models executable selection and bounded installer retries. A failed installer
 can leave a file at its destination; inspect or remove it before retrying.
 
@@ -123,11 +127,15 @@ need write access to the invoking user's npm cache.
 
 Self-hosted **`runs-on: hobo`** jobs use a container built from this repo’s **`mise.toml` / `mise.lock`**, not workflow tool installers:
 
-- **Base image only in Docker** — [`packages/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile`](../../packages/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile): digest-pinned Debian, [`system-packages.txt`](../../packages/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt), Docker CLI, UID **1000**, pinned GitHub Actions runner bundle.
-- **Tool layers** — `[oci]` in [`mise.toml`](../../mise.toml); build with **`MISE_EXPERIMENTAL=1`** and pinned mise ([`mise-version.txt`](../../packages/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt)) on **native Linux** (arm64 or x64, no cross-build).
-- **Operator command** — `bash packages/providers/ci/gh-actions/deploy/ci-runner/build.sh` (see [`packages/ci/core/RUNNER-QUEUE.md`](../../packages/ci/core/RUNNER-QUEUE.md)).
+- **Base image only in Docker** — [`packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile`](../../packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile): digest-pinned Debian, [`system-packages.txt`](../../packages/internal/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt), Docker CLI, UID **1000**, pinned GitHub Actions runner bundle.
+- **Tool layers** — `[oci]` in [`mise.toml`](../../mise.toml); build with **`MISE_EXPERIMENTAL=1`** and pinned mise ([`mise-version.txt`](../../packages/internal/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt)) on **native Linux** (arm64 or x64, no cross-build).
+- **Operator command** — `bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh` (see [`packages/internal/ci/core/RUNNER-QUEUE.md`](../../packages/internal/ci/core/RUNNER-QUEUE.md)).
 
-Preflight: `node --no-warnings scripts/ci/runner-preflight.mts` (Node 24 native TS; no `pnpm install` / tsx required before CI steps). Runner contract probes invoke every tool with `mise exec -- <tool> …` from the repo root rather than executing mise shims directly; `build.sh` also verifies `mise exec -- shellcheck --version` before the OCI build. Release sparse checkouts include `.mise/locks` so backend sidecars such as turbo's aube lock remain available. After `mise.lock` changes, rebuild `hobo-ci-worker:local` on the box so the OCI layer ships new tools. Fallback monolithic Dockerfile: [`deploy/ci-runner/README.md`](../../packages/providers/ci/gh-actions/deploy/ci-runner/README.md).
+Preflight: `node --no-warnings scripts/ci/runner-preflight.mts` (Node 24 native TS; no `pnpm install` / tsx required before CI steps). Runner contract probes invoke every tool with `mise exec -- <tool> …` from the repo root rather than executing mise shims directly; `cue`, `go`, `betterleaks` and `syft` answer `version` instead of `--version`. `build.sh` also verifies `mise exec -- shellcheck --version` before the OCI build. Release sparse checkouts include `.mise/locks` so backend sidecars such as turbo's aube lock remain available. After `mise.lock` changes, rebuild `hobo-ci-worker:local` on the box so the OCI layer ships new tools. Fallback monolithic Dockerfile: [`packages/internal/providers/ci/gh-actions/deploy/ci-runner/README.md`](../../packages/internal/providers/ci/gh-actions/deploy/ci-runner/README.md).
+
+## Cursor Cloud bot babysit bootstrap
+
+When `/cursor/stores/bot/t3-babysit` is a directory, [`.cursor/install.sh`](../../.cursor/install.sh) requires `bootstrap.sh` to be executable and runs it with `--install-only` after `pnpm run install:check`. That restores Grok/Muse/OpenCode auth, T3 babysit scripts, and (when present) `~/.cursor/sdk/auth.json` for the **grok-build** provider without starting the babysit daemon. During image install, when that directory is not mounted, the script skips babysit bootstrap and seeds the T3 0.1.15 runtime from the prefetched `~/vendor-cache` tarball. See [agent tooling](agent-tooling.md#cursor-cloud-t3-code-bootstrap).
 
 ## Tasks vs package.json scripts
 

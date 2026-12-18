@@ -1,0 +1,42 @@
+{
+	"name": "@hobo/policy",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./guardrails": {
+			"types": "./dist/agent-guardrails.d.ts",
+			"default": "./dist/agent-guardrails.js"
+		},
+		"./posture": {
+			"types": "./dist/posture/index.d.ts",
+			"default": "./dist/posture/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	}
+}

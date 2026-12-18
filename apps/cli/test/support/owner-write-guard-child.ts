@@ -1,3 +1,4 @@
+import "../../../../test/setup/install-sqlite-provider.ts";
 import { existsSync, readdirSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";

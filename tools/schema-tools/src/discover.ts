@@ -11,7 +11,7 @@ async function listCueSchemas(dataModelsDir: string): Promise<string[]> {
 		.sort((left, right) => left.localeCompare(right));
 }
 
-const DISCOVERY_ROOTS_BESIDE_PACKAGES = ["apps", "tools"];
+const DISCOVERY_ROOTS_BESIDE_PACKAGES = ["apps", "examples", "tools"];
 
 function workspaceGlobSegments(repoRoot: string): string[][] {
 	const manifest = join(repoRoot, "pnpm-workspace.yaml");
@@ -95,11 +95,16 @@ export function discoverDataModelPackages(
 		}
 	}
 
+	const filterDir = options.filter ? resolve(options.filter) : undefined;
 	const discovered: DataModelPackage[] = [];
 	for (const { name, packageDir } of candidates) {
 		const dataModelsDir = join(packageDir, "data-models");
 		if (!existsSync(join(dataModelsDir, "buf.yaml"))) continue;
-		if (options.filter && !packageDir.startsWith(resolve(options.filter)))
+		if (
+			filterDir !== undefined &&
+			packageDir !== filterDir &&
+			!packageDir.startsWith(`${filterDir}${sep}`)
+		)
 			continue;
 
 		discovered.push(

@@ -1,0 +1,113 @@
+---
+import "../../styles/trail/appearance.css";
+import BoIdle from "../../components/BoIdle.astro";
+import Base from "../../layouts/Base.astro";
+import { appDirectory } from "../../lib/examples/directory-source";
+import { href } from "../../lib/url";
+
+const {directory} = await appDirectory();
+const {apps} = directory;
+const jobs = new Set(apps.map(app => app.job));
+---
+
+<Base localFont title="Choose an app · HoBo" description="Find a useful app by what it does. See where your information stays and which apps you can try without an account.">
+	<section class="container directory" data-directory={JSON.stringify(directory)}>
+		<header>
+			<BoIdle size="clamp(4rem, 9vw, 8rem)" />
+			<div>
+				<h1>What do you want <em>to do?</em></h1>
+				<p>Try an app here or check what you’ll need to run it yourself.</p>
+			</div>
+		</header>
+		<div class="catalog">
+			<form aria-label="Filter apps" hidden>
+				<label>Search apps<input type="search" name="q" placeholder="Tasks, assistant…" maxlength="100" autocomplete="off" /></label>
+				<details>
+					<summary>More filters</summary>
+					<label>Goal<select name="job"><option value="">Any goal</option>{[...jobs].map(job=><option>{job}</option>)}</select></label>
+					<label>Data<select name="storage"><option value="">Any storage</option><option value="tab">Only in this tab</option><option value="saved">Saved on a server</option></select></label>
+					<label>Setup<select name="steps"><option value="">Any steps</option><option value="short">1–2 steps</option><option value="long">3+ steps</option></select></label>
+					<label>Support<select name="evidence"><option value="">All apps</option><option value="current">Recently tested</option><option value="pending">Any unverified state</option><option value="failed">Recent check failed</option><option value="stale">Needs a new check</option><option value="never-run">No HoBo test yet</option></select></label>
+				</details>
+				<label class="trial"><input type="checkbox" name="trial" value="yes" /> Try without an account</label>
+				<div class="actions"><button class="btn btn-primary" type="submit">Search</button><button class="link" type="reset">Reset</button></div>
+			</form>
+			<section aria-labelledby="results">
+				<h2 id="results" aria-live="polite" aria-atomic="true">{apps.length} apps</h2>
+				<noscript>Enable JavaScript to use filters and run browser trials.</noscript>
+				<div data-empty hidden>
+					<p>No apps match these filters.</p>
+					<button class="link" type="button">Show all apps</button>
+				</div>
+				{apps.map(app=>
+					<article data-app={app.id}>
+						<div class="summary">
+							<h3><a href={href(`/apps/${app.id}/`)}>{app.title}</a></h3>
+							<span>{app.steps.length} {app.steps.length===1?"step":"steps"}</span>
+						</div>
+						<p class="outcome">{app.outcome}</p>
+						<p>{app.prerequisite}</p>
+						<p>{app.custody}</p>
+						<div class="evidence">
+							<strong>{app.mode==="browser"?"Browser":"Self-hosted"}</strong>
+							<span data-result>{app.check?`${app.check.started&&app.check.firstUse&&app.check.cleared?"Last passed":"Last failed"} ${app.check.checked}`:app.mode==="self-host"?"Reference only":"No HoBo test yet"}</span>
+						</div>
+					</article>
+				)}
+				<footer>
+					<a href={href("/guide/setup-evidence/")}>What setup takes</a>
+					<a href={href("/apps/buttons/")}>Add a README button</a>
+					<a href={href("/examples/")}>Open the deployment console</a>
+					<a href={href("/apps/index.json")}>Get the directory as JSON</a>
+				</footer>
+			</section>
+		</div>
+	</section>
+</Base>
+
+<script>
+	import { connectDirectory } from "../../lib/examples/directory-controls";
+
+	connectDirectory();
+</script>
+
+<style>
+	.directory{padding-block:clamp(1.5rem,4vw,4rem) 5rem}
+	header,.summary,.evidence,.actions,footer,.trial{display:flex;align-items:center;gap:1rem}
+	header{margin-bottom:clamp(1.75rem,4vw,3.5rem)}
+	h1,h2,h3,p{margin:0}
+	header :global(.bo-idle){flex:none}
+	h1,h3{font-family:var(--font-display);font-weight:400}
+	h1{font-size:clamp(2.2rem,5vw,4.6rem);line-height:1.1;text-wrap:balance}
+	h1 em{font-style:normal;color:var(--spark)}
+	p{color:var(--text-mute)}
+	header p{margin-top:.6rem;font-size:clamp(1rem,1.6vw,1.2rem)}
+	.catalog{display:grid;grid-template-columns:minmax(14rem,1fr) minmax(0,2.5fr);gap:clamp(2rem,5vw,5rem)}
+	form:not([hidden]){display:grid;align-content:start;gap:1rem}
+	label{font-size:.94rem;font-weight:650}
+	details label{display:block;margin-top:.65rem}
+	summary{cursor:pointer;font-weight:650;padding-block:.6rem}
+	select,input[type="search"]{display:block;margin-top:.35rem;background:var(--bg);color:var(--text);width:100%;min-width:0;border:2px solid var(--ink);border-radius:.45rem;font:400 1rem var(--font-sans);min-height:2.8rem;padding:.5rem}
+	input[type="checkbox"]{accent-color:var(--ink);width:1.25rem;height:1.25rem;margin:0}
+	.trial{gap:.5rem}
+	.link{background:none;border:0;text-decoration:underline;font-weight:650;padding:0;min-height:2.8rem;cursor:pointer;color:var(--text)}
+	h2{font-size:1.35rem;border-bottom:3px solid var(--ink);padding-bottom:.6rem}
+	article{border-bottom:1px solid var(--border-strong);padding:1.45rem 0 1.65rem}
+	h3{font-size:clamp(1.65rem,3vw,2.1rem)}
+	h3 a{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.16em}
+	.summary{justify-content:space-between}
+	.summary span{white-space:nowrap}
+	.outcome{font-size:1.12rem;color:var(--ink);margin:.5rem 0;font-weight:600}
+	.evidence,.summary span{color:var(--text-mute)}
+	.evidence{font-size:.9rem;gap:.65rem;flex-wrap:wrap;margin-top:.7rem}
+	.evidence strong{color:var(--ink)}
+	[data-current="true"]{color:var(--go)}
+	footer{flex-wrap:wrap;justify-content:space-between;margin-top:1.75rem;font-size:.94rem}
+	[data-empty]{padding-top:2rem}
+	@media(max-width:760px){
+		.catalog{grid-template-columns:minmax(0,1fr);gap:1.2rem}
+		form:not([hidden]){gap:.55rem}
+		select{padding-inline:.2rem}
+		header{gap:.5rem}
+	}
+</style>

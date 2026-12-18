@@ -1,0 +1,37 @@
+{
+  "supported": 1,
+  "total": 3,
+  "definitions": [
+    {
+      "name": "CiDagger",
+      "file": "ci_dagger.cue",
+      "line": 5,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "ci_dagger.cue:11:2",
+          "via": "#CheckConfig"
+        }
+      ]
+    },
+    {
+      "name": "CheckConfig",
+      "file": "ci_dagger.cue",
+      "line": 7,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "ci_dagger.cue:11:2"
+        }
+      ]
+    },
+    {
+      "name": "Readiness",
+      "file": "ci_dagger.cue",
+      "line": 28,
+      "supported": true
+    }
+  ]
+}

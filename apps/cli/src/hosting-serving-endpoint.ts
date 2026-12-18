@@ -1,5 +1,8 @@
-import type { ResourceLifecycleObservation, RoutingPlan } from "@hobo/core";
-import { encodesPathSeparator } from "@hobo/core";
+import type {
+	ResourceLifecycleObservation,
+	RoutingPlan,
+} from "@hobo-labs/core";
+import { encodesPathSeparator } from "@hobo-labs/core";
 
 function endpoint(value: string, allowInsecureLoopback: boolean) {
 	const url = new URL(value);
@@ -21,7 +24,8 @@ function endpoint(value: string, allowInsecureLoopback: boolean) {
 		);
 	return url;
 }
-
+/** Match native readback to the exact active Station backends, then require an
+ * independently configured health probe under each routed native endpoint. */
 export function assertHostingServingEndpoints(input: {
 	readonly observations: readonly ResourceLifecycleObservation[];
 	readonly routing: RoutingPlan;

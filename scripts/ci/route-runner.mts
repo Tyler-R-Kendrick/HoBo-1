@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { authorizeObservedPools } from "../../packages/ci/core/src/pool-authorization.ts";
+import { authorizeObservedPools } from "../../packages/internal/ci/core/src/pool-authorization.ts";
 import {
 	choosePool,
 	classifyPoolHealth,
@@ -12,6 +12,7 @@ import {
 	drawFor,
 	FAILED_AT_START_LIMIT,
 	HEALTHY_POOL_PICKUP_RATIO,
+	meetsHealthTier,
 	type PoolObservation,
 	poolStanding,
 	UNPROVEN_POOL_TRAFFIC_SHARE,
@@ -24,7 +25,13 @@ export {
 };
 
 import {
+	asNumber,
+	asObject,
+	asText,
+	type JsonObject,
+	type JsonValue,
 	judgeRoutingSlip,
+	type MergeGroupPoolHealth,
 	type ParsedRoutingSlip,
 	parseJson,
 	type RoutingSlipClassName,
@@ -95,7 +102,6 @@ export const ROUTED_WORKFLOW_PATHS: ReadonlySet<string> = new Set([
 	".github/workflows/relay-deploy.yml",
 	".github/workflows/release-hobo.yml",
 	".github/workflows/pricing-ci.yml",
-	".github/workflows/release-pricing.yml",
 ]);
 /** Probe runs read per decision: the newest may still be waiting, the ones before it say how the last went. */
 export const MAX_PROBE_LOOKUPS = 3;
@@ -498,37 +504,8 @@ export function routeRunner(input: {
 }
 
 /** A parsed JSON document: what GitHub answers with. */
-export type JsonValue =
-	| null
-	| boolean
-	| number
-	| string
-	| readonly JsonValue[]
-	| JsonObject;
-interface JsonObject {
-	readonly [key: string]: JsonValue;
-}
+export type { JsonValue };
 
-const tagOf = Object.prototype.toString;
-
-function asObject(value: JsonValue | undefined): JsonObject | undefined {
-	// SAFETY: the tag check proves a plain object, which JSON.parse only produces as a JsonObject.
-	return tagOf.call(value) === "[object Object]"
-		? (value as JsonObject)
-		: undefined;
-}
-function asText(value: JsonValue | undefined): string | undefined {
-	// SAFETY: the tag check proves a string primitive.
-	return tagOf.call(value) === "[object String]"
-		? (value as string)
-		: undefined;
-}
-function asNumber(value: JsonValue | undefined): number | undefined {
-	// SAFETY: the tag check proves a number primitive.
-	return tagOf.call(value) === "[object Number]"
-		? (value as number)
-		: undefined;
-}
 function asList(value: JsonValue | undefined): readonly JsonValue[] {
 	return Array.isArray(value) ? value : [];
 }
@@ -1172,17 +1149,27 @@ export type ExternalCandidate = Readonly<{
 	publicRepositories: boolean;
 	concurrency?: number | undefined;
 	includedMinutesPerMonth?: number | undefined;
+	sharedLabels?: readonly string[] | undefined;
 }>;
 
 const EXTERNAL_LABEL = /^[a-z0-9][a-z0-9.-]{0,63}$/u;
+
+function parseConfig(config: string | undefined): JsonObject | undefined {
+	return asObject(parseJson(config ?? ""));
+}
 
 export function externalPoolProvider(
 	config: string | undefined,
 	pool: RunnerRoutingPool,
 ): "arc" | "agent37" | undefined {
-	const environments = asObject(
-		asObject(parseJson(config ?? ""))?.environments,
-	);
+	return poolProvider(parseConfig(config), pool);
+}
+
+function poolProvider(
+	parsed: JsonObject | undefined,
+	pool: RunnerRoutingPool,
+): "arc" | "agent37" | undefined {
+	const environments = asObject(parsed?.environments);
 	const kinds = new Set<"arc" | "agent37">();
 	for (const environment of Object.values(environments ?? {})) {
 		for (const entry of asList(
@@ -1210,6 +1197,13 @@ export function externalCandidates(
 	config: string | undefined,
 	pools: readonly RunnerRoutingPool[],
 ): ExternalCandidate[] {
+	return candidatesFrom(parseConfig(config), pools);
+}
+
+function candidatesFrom(
+	parsed: JsonObject | undefined,
+	pools: readonly RunnerRoutingPool[],
+): ExternalCandidate[] {
 	const candidates: ExternalCandidate[] = [];
 	const add = (
 		id: string,
@@ -1217,7 +1211,7 @@ export function externalCandidates(
 		label: string,
 		elastic: Pick<
 			ExternalCandidate,
-			"concurrency" | "includedMinutesPerMonth"
+			"concurrency" | "includedMinutesPerMonth" | "sharedLabels"
 		> = {},
 	) => {
 		const spend = externalProviderSpend(provider);
@@ -1230,7 +1224,7 @@ export function externalCandidates(
 		candidates.push({ id, provider, label, ...spend, ...elastic });
 	};
 	for (const [index, pool] of pools.entries()) {
-		const provider = externalPoolProvider(config, pool);
+		const provider = poolProvider(parsed, pool);
 		if (
 			provider &&
 			Number.isSafeInteger(pool.maxRunners) &&
@@ -1241,13 +1235,24 @@ export function externalCandidates(
 				concurrency: pool.maxRunners,
 			});
 	}
-	const integrations = asList(asObject(parseJson(config ?? ""))?.integrations);
+	const integrations = asList(parsed?.integrations);
 	for (const entry of integrations) {
 		const integration = asObject(entry);
 		const id = asText(integration?.id);
 		const provider = asText(integration?.provider);
 		if (!integration || !id || !provider || integration.enabled === false)
 			continue;
+		const integrationLabels = [
+			...new Set(
+				asList(integration.runsOn)
+					.flatMap((value) => asText(value) ?? [])
+					.filter(
+						(label) =>
+							EXTERNAL_LABEL.test(label) &&
+							!candidates.some((candidate) => candidate.label === label),
+					),
+			),
+		];
 		const elastic = {
 			concurrency:
 				wholeNumber(integration.maxConcurrency, 1) ??
@@ -1256,10 +1261,11 @@ export function externalCandidates(
 				integration.includedMinutesPerMonth,
 				0,
 			),
+			...(integrationLabels.length > 1
+				? { sharedLabels: integrationLabels }
+				: undefined),
 		};
-		for (const label of asList(integration.runsOn).flatMap(
-			(value) => asText(value) ?? [],
-		))
+		for (const label of integrationLabels)
 			add(`integration:${id}`, provider, label, elastic);
 	}
 	return candidates;
@@ -1461,19 +1467,23 @@ export function ledgerObservation(
 		nowMs - ledger.observedAtMs > LEDGER_MAX_AGE_MS
 	)
 		throw new Error("the provider ledger is too old to spend");
-	const entry = ledger.labels[candidate.label];
-	if (entry === undefined)
-		throw new Error(`the provider ledger does not count ${candidate.label}`);
+	const labels = candidate.sharedLabels ?? [candidate.label];
+	const used = labels.reduce((sum, label) => {
+		const entry = ledger.labels[label];
+		if (entry === undefined)
+			throw new Error(`the provider ledger does not count ${label}`);
+		return sum + entry.minutes;
+	}, 0);
 	const reserve =
 		(candidate.concurrency ?? DEFAULT_INTEGRATION_CONCURRENCY) *
 		ledgerReservePerSlot(nowMs - ledger.observedAtMs);
 	return {
 		minutesRemaining: Math.max(
 			0,
-			candidate.includedMinutesPerMonth - entry.minutes - reserve,
+			candidate.includedMinutesPerMonth - used - reserve,
 		),
 		observedAtMs: ledger.observedAtMs,
-		lastPickupAtMs: entry.lastPickupAtMs,
+		lastPickupAtMs: ledger.labels[candidate.label]?.lastPickupAtMs,
 	};
 }
 
@@ -1583,6 +1593,7 @@ export type SelfHostedPoolsInput = Readonly<{
 	admitOnDemand?: boolean | undefined;
 	batch?: BatchDemand | undefined;
 	sampleUnpickedIntegrations?: boolean | undefined;
+	minHealth?: MergeGroupPoolHealth | undefined;
 }>;
 
 export async function selfHostedLadder(
@@ -1624,7 +1635,9 @@ export async function observeSelfHostedPools(
 		...(input.fleetLabel ? [input.fleetLabel] : []),
 		...(input.localLabel ? [input.localLabel] : []),
 		...(input.peerPools ?? []).map((pool) => pool.label),
-		...input.candidates.map((candidate) => candidate.label),
+		...input.candidates.flatMap(
+			(candidate) => candidate.sharedLabels ?? [candidate.label],
+		),
 	];
 	const view =
 		labels.length === 0
@@ -1648,13 +1661,20 @@ export async function observeSelfHostedPools(
 			labelLoad(jobs ?? [], label, nowMs, RECENT_PICKUP_SECONDS),
 			ladderLimits,
 		);
-	const freeOnDemandSlots = (slots: number, label: string) => {
+	const freeOnDemandSlots = (slots: number, candidate: ExternalCandidate) => {
+		const { label } = candidate;
 		if (jobs === undefined) return 0;
 		const load = {
 			...labelLoad(jobs, label, nowMs),
 			slowestRecentPickupSeconds: 0,
 		};
-		const held = load.queued + runningJobs(jobs, label);
+		const held = (candidate.sharedLabels ?? [label]).reduce(
+			(sum, sibling) =>
+				sum +
+				labelLoad(jobs, sibling, nowMs).queued +
+				runningJobs(jobs, sibling),
+			0,
+		);
 		return refusingJobs(load, { ...input.limits, maxQueued: slots })
 			? 0
 			: Math.max(0, slots - held);
@@ -1670,7 +1690,7 @@ export async function observeSelfHostedPools(
 				idleRunners: onPage > 0 ? onPage : Number(taking),
 				onDemand: false,
 			};
-		const free = freeOnDemandSlots(slots, candidate.label);
+		const free = freeOnDemandSlots(slots, candidate);
 		if (onPage > 0)
 			return { idleRunners: Math.min(onPage, free), onDemand: false };
 		if (taking && candidate.id.startsWith("integration:"))
@@ -1698,8 +1718,21 @@ export async function observeSelfHostedPools(
 		freeSlots: number,
 		reason: string,
 		standing: ReturnType<typeof observed>,
+		measured: PoolHealthState,
 		claimsCounted = false,
 	) => {
+		if (!meetsHealthTier(measured, input.minHealth)) {
+			observations.push({
+				id,
+				label,
+				tier,
+				freeSlots: 0,
+				reason: `${label} is ${measured}, below the ${input.minHealth} merge-group tier`,
+				...standing,
+				priceClass: tier === "fleet" || tier === "local" ? "free" : "prepaid",
+			});
+			return;
+		}
 		let available = freeSlots;
 		let explanation = reason;
 		if (batchJobs !== undefined && freeSlots > 0) {
@@ -1759,6 +1792,7 @@ export async function observeSelfHostedPools(
 			free,
 			`${fleet} has ${free} idle runner(s)`,
 			observed(fleet, health),
+			health.state,
 		);
 	}
 	if (input.localLabel) {
@@ -1783,6 +1817,7 @@ export async function observeSelfHostedPools(
 			free,
 			`${local} has ${free} idle runner(s)`,
 			observed(local, health),
+			health.state,
 		);
 	}
 	for (const peer of input.peerPools ?? []) {
@@ -1823,6 +1858,7 @@ export async function observeSelfHostedPools(
 			free,
 			`${peer.label} has ${free} idle runner(s)`,
 			observed(peer.label, health),
+			health.state,
 		);
 	}
 	const refuse = (candidate: ExternalCandidate, why: string) =>
@@ -1856,6 +1892,18 @@ export async function observeSelfHostedPools(
 			SLOW_PICKUP_MEMORY_SECONDS,
 			jobs !== undefined,
 		);
+		if (!meetsHealthTier(health.state, input.minHealth)) {
+			consider(
+				candidate.id,
+				candidate.label,
+				candidate.tier,
+				0,
+				"",
+				observed(candidate.label, health),
+				health.state,
+			);
+			continue;
+		}
 		const prepaidInput = {
 			observe: input.observePrepaid,
 			now: input.now,
@@ -1866,8 +1914,7 @@ export async function observeSelfHostedPools(
 				? await prepaidVerdict(candidate, prepaidInput)
 				: undefined;
 		const ledgerVouches =
-			early !== undefined &&
-			early.eligible &&
+			early?.eligible &&
 			early.lastPickupAtMs !== undefined &&
 			early.lastPickupAtMs <= nowMs &&
 			nowMs - early.lastPickupAtMs <= ON_DEMAND_PICKUP_MAX_AGE_MS;
@@ -1916,6 +1963,7 @@ export async function observeSelfHostedPools(
 				0,
 				`${candidate.label} is ${health.state}`,
 				standing,
+				health.state,
 			);
 			continue;
 		}
@@ -1959,6 +2007,7 @@ export async function observeSelfHostedPools(
 				? `${candidate.label} has ${idleRunners} open slot(s) and ${credit}, with no recent pickup; sampled at 25%`
 				: `${candidate.label} has ${idleRunners} idle runner(s) and ${credit}`,
 			standing,
+			health.state,
 			candidate.concurrency !== undefined,
 		);
 	}
@@ -2277,6 +2326,7 @@ export type RouteSettings = Readonly<{
 	boxRunner: string;
 	externalPools: readonly RunnerRoutingPool[];
 	trunkLend: boolean;
+	mergeGroupMinPoolHealth: MergeGroupPoolHealth;
 }>;
 
 export function routeSettings(
@@ -2294,6 +2344,7 @@ export function routeSettings(
 		boxRunner: policy.boxRunner ? policy.labels.box : "",
 		externalPools: policy.externalPools,
 		trunkLend: policy.box.trunkLend === 1,
+		mergeGroupMinPoolHealth: policy.mergeGroup.minPoolHealth,
 	};
 }
 
@@ -2436,7 +2487,11 @@ export function parseRouteArgs(argv: readonly string[]): RouteArgs {
 		const arg = argv[index] ?? "";
 		const match = /^--(route|include-own-run|attested)(?:=(.*))?$/u.exec(arg);
 		if (!match?.[1]) throw new Error(`unknown argument ${arg}`);
-		const value = match[2] ?? argv[(index += 1)];
+		let value = match[2];
+		if (value === undefined) {
+			index += 1;
+			value = argv[index];
+		}
 		if (value === undefined) throw new Error(`${arg} needs a value`);
 		values.set(match[1], value);
 	}
@@ -2713,12 +2768,9 @@ export async function main(
 	}> = {},
 ): Promise<RouteDecision> {
 	const args = parseRouteArgs(argv);
-	const publicCaller = () =>
-		isPublicCaller(
-			env,
-			io.fetch,
-			"eventPayload" in io ? io.eventPayload : readEventPayload(env),
-		);
+	const eventPayload =
+		"eventPayload" in io ? io.eventPayload : readEventPayload(env);
+	const publicCaller = () => isPublicCaller(env, io.fetch, eventPayload);
 	const config = "routingConfig" in io ? io.routingConfig : readRoutingPolicy();
 	const settings = routeSettings(readRunnerRouting(config));
 	const { labels, limits } = settings;
@@ -2731,18 +2783,15 @@ export async function main(
 		event === "merge_group" &&
 		workflowFile(env) === "release-hobo.yml" &&
 		mode === "auto";
-	const candidates = externalCandidates(config, settings.externalPools);
+	const parsedConfig = parseConfig(config);
+	const candidates = candidatesFrom(parsedConfig, settings.externalPools);
 	const mergeGroupTrusted =
 		event === "merge_group" &&
 		(workflowFile(env) === "hobo-ci.yml" ||
 			workflowFile(env) === "release-hobo.yml");
 	const mergeGroupHoboCi = mergeGroupTrusted && mode === "auto";
 	const mergeGroupFabric = mergeGroupHoboCi && !args.includeOwnRun;
-	const mergeGroupPayload = mergeGroupTrusted
-		? "eventPayload" in io
-			? io.eventPayload
-			: readEventPayload(env)
-		: undefined;
+	const mergeGroupPayload = mergeGroupTrusted ? eventPayload : undefined;
 	if (
 		mergeGroupTrusted &&
 		asObject(asObject(mergeGroupPayload)?.pull_request) &&
@@ -2751,8 +2800,6 @@ export async function main(
 		throw new Error(
 			"merge-group fork or unknown pull-request provenance cannot use trusted routing",
 		);
-	const eventPayload =
-		"eventPayload" in io ? io.eventPayload : readEventPayload(env);
 	if (mode === "local" && routeClass(event, eventPayload) === "fork")
 		throw new Error("a local runner pin cannot admit a fork pull request");
 	const publish = (decision: RouteDecision, environment: NodeJS.ProcessEnv) =>
@@ -2831,8 +2878,6 @@ export async function main(
 				},
 				env,
 			);
-		const eventPayload =
-			"eventPayload" in io ? io.eventPayload : readEventPayload(env);
 		const pullRequest = asObject(asObject(eventPayload)?.pull_request);
 		const baseRepository = asText(
 			asObject(asObject(pullRequest?.base)?.repo)?.full_name,
@@ -2866,7 +2911,7 @@ export async function main(
 		const fundedAgent37: PoolObservation<RouteTier>[] = [];
 		for (const pool of agent37Trusted
 			? settings.externalPools.filter(
-					(entry) => externalPoolProvider(config, entry) === "agent37",
+					(entry) => poolProvider(parsedConfig, entry) === "agent37",
 				)
 			: []) {
 			if (!io.observeAgent37Pool) {
@@ -3187,6 +3232,7 @@ export async function main(
 				authorizePrepaid,
 				runId: env.GITHUB_RUN_ID,
 				admitOnDemand: !hostedIdle,
+				minHealth: settings.mergeGroupMinPoolHealth,
 				batch:
 					demand === undefined
 						? undefined

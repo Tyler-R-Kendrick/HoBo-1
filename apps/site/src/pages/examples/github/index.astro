@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="referrer" content="no-referrer" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Connecting GitHub · HoBo</title>
+		<style>
+			body {
+				font: 1.1rem/1.5 system-ui;
+				max-width: 28rem;
+				padding: 2rem;
+				margin: 12vh auto;
+			}
+			h1 {
+				font-size: 1.6rem;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Connect GitHub to HoBo</h1>
+		<p role="status">Returning to the tab where you started…</p>
+		<script>
+			import {guideElement} from "../../../lib/examples/guide-element";
+
+ const status = guideElement(document,"p");
+			const query = new URLSearchParams(location.search);
+			history.replaceState(null, "", location.pathname);
+			const state = query.get("state");
+			function failed() {
+				status.textContent = "This connection expired. Return to the original HoBo tab and try again.";
+			}
+			if (state && /^[0-9a-f]{64}$/.test(state)) {
+				const channel = new BroadcastChannel("hobo-install-" + state);
+				const timer = setTimeout(() => {
+					channel.close();
+					failed();
+				}, 30000);
+				channel.onmessage = ({ data }) => {
+					clearTimeout(timer);
+					channel.close();
+					if (data.done) {
+						status.textContent = "You can close this tab and return to HoBo.";
+						window.close();
+						return;
+					}
+					const url = new URL(data.next, location.origin);
+					if (
+						url.origin === "https://github.com" &&
+						/^\/apps\/[\w-]+\/installations\/new$/.test(url.pathname) &&
+						!url.username &&
+						!url.password
+					)
+						location.replace(url.href);
+					else failed();
+				};
+				channel.postMessage({
+					state,
+					code: query.get("code"),
+					installation_id: query.get("installation_id"),
+				});
+			} else failed();
+		</script>
+	</body>
+</html>

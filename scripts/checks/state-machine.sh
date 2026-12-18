@@ -13,31 +13,29 @@ skill_dir="$(cd "${1:?pass a verification skill directory}" && pwd)"
 repo_dir="$(git -C "$skill_dir" rev-parse --show-toplevel)"
 scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/hobo-state-check.XXXXXX")"
 trap 'rm -rf -- "$scratch_dir"' EXIT
-java_tmpdir="${scratch_dir//\'/\'\"\'\"\'}"
-export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djava.io.tmpdir='$java_tmpdir'"
-
-jar="${TLA2TOOLS:-$scratch_dir/tla2tools.jar}"
-if [[ -z "${TLA2TOOLS:-}" ]]; then
-	if ! curl -fsSL --retry 2 --max-time 60 \
-		'https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar' \
-		-o "$jar"; then
-		echo 'Unable to download TLC 1.7.4; set TLA2TOOLS to its jar.' >&2
+if [[ "${HOBO_MODEL_CHECKER:-default}" != default ]]; then
+	jar="${TLA2TOOLS:-$scratch_dir/tla2tools.jar}"
+	if [[ -z "${TLA2TOOLS:-}" ]]; then
+		if ! curl -fsSL --retry 2 --max-time 60 \
+			'https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar' \
+			-o "$jar"; then
+			echo 'Unable to download TLC 1.7.4; set TLA2TOOLS to its jar.' >&2
+			exit 2
+		fi
+	fi
+	if [[ ! -f "$jar" ]]; then
+		echo "TLC jar not found: $jar" >&2
 		exit 2
 	fi
+	jar="$(cd "$(dirname "$jar")" && pwd)/$(basename "$jar")"
+	if ! printf '%s  %s\n' \
+		'936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' \
+		"$jar" | sha256sum -c --status; then
+		echo 'TLC jar checksum does not match version 1.7.4.' >&2
+		exit 2
+	fi
+	export TLA2TOOLS="$jar"
 fi
-if [[ ! -f "$jar" ]]; then
-	echo "TLC jar not found: $jar" >&2
-	exit 2
-fi
-jar="$(cd "$(dirname "$jar")" && pwd)/$(basename "$jar")"
-if ! printf '%s  %s\n' \
-	'936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88' \
-	"$jar" | sha256sum -c --status; then
-	echo 'TLC jar checksum does not match version 1.7.4.' >&2
-	exit 2
-fi
-
-export TLA2TOOLS="$jar"
 
 shopt -s nullglob
 tests=("$skill_dir"/tests/*.mts)
@@ -49,21 +47,17 @@ fi
 
 result=0
 for test_file in "${tests[@]}"; do
-	if [[ "${HOBO_SM_SKIP_VITEST_DUPLICATES:-0}" == "1" ]] && grep -q 'vitest/vitest\.mjs' "$test_file"; then
-		printf '\nSkipping vitest duplicate: %s\n' "$(basename "$test_file")"
-		continue
-	fi
 	printf '\nExecutable check: %s\n' "$(basename "$test_file")"
-	(cd "$repo_dir" && node --disable-warning=ExperimentalWarning --import tsx "$test_file") || result=1
+	(cd "$repo_dir" && node --disable-warning=ExperimentalWarning --import "$repo_dir/scripts/lib/ts-loader.mts" "$test_file") || result=1
 done
 check_model() {
 	local model="$1" model_dir="$scratch_dir/models/$1"
-	mkdir -p "$model_dir/tmp"
+	mkdir -p "$model_dir"
 	cp "$skill_dir/models/$model.tla" "$skill_dir/models/$model.cfg" "$model_dir/"
 	if (
 		cd "$model_dir" &&
 			timeout --kill-after=30s --signal=TERM "$FORMAL_MODEL_TIMEOUT_SEC" \
-				java -XX:+UseParallelGC -Djava.io.tmpdir="$model_dir/tmp" -cp "$jar" tlc2.TLC \
+				node "$repo_dir/scripts/lib/model-check.mts" \
 				-workers 1 -fp 0 -lncheck final -metadir "$model_dir/states" \
 				-config "$model.cfg" "$model.tla"
 	) >"$model_dir/log" 2>&1; then

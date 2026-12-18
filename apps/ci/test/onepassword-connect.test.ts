@@ -21,7 +21,10 @@ const binding = onePasswordBinding({
 });
 
 function connect(token = "connect-token") {
-	const items = new Map<string, { id: string; title: string; value: string }>();
+	const items = new Map<
+		string,
+		{ id: string; title: string; value: string; createdAt: string }
+	>();
 	const seen: string[] = [];
 	const writes: { method: string; body: unknown }[] = [];
 	const http = async (input: string | URL | Request, init?: RequestInit) => {
@@ -54,10 +57,12 @@ function connect(token = "connect-token") {
 				type: "CONCEALED",
 				purpose: "PASSWORD",
 			});
+			const created = seen.filter((call) => call.startsWith("POST")).length;
 			const item = {
-				id: `i${items.size + 1}`,
+				id: `i${created}`,
 				title: body.title,
 				value: body.fields[0].value,
+				createdAt: new Date(Date.UTC(2026, 11, 1, 0, 0, created)).toISOString(),
 			};
 			items.set(item.id, item);
 			return Response.json(view(item));
@@ -68,10 +73,15 @@ function connect(token = "connect-token") {
 					id: i.id,
 					title: i.title,
 					vault: { id: VAULT },
+					createdAt: i.createdAt,
 				})),
 			);
 		const item = items.get(url.pathname.slice(base.length + 1));
 		if (item === undefined) return new Response(null, { status: 404 });
+		if (init?.method === "DELETE") {
+			items.delete(item.id);
+			return new Response(null, { status: 204 });
+		}
 		if (init?.method === "PUT") {
 			const body = JSON.parse(String(init.body));
 			writes.push({ method: "PUT", body });
@@ -84,10 +94,34 @@ function connect(token = "connect-token") {
 		}
 		return Response.json(view(item));
 	};
-	return { http, seen, writes };
+	return { http, seen, writes, items };
 }
 
 describe("1Password Connect", () => {
+	it("lets one of two racing create-only calls win and deletes the other item", async () => {
+		const server = connect();
+		const machine = () =>
+			createOnePasswordSecretsPort({
+				client: createOnePasswordConnectClient({
+					host: CONNECT_HOST,
+					token: "connect-token",
+					fetch: server.http,
+				}),
+				binding,
+			});
+		const results = await Promise.all([
+			machine().createOnly?.("HOBO_CD_CLAIM_1", "one"),
+			machine().createOnly?.("HOBO_CD_CLAIM_1", "two"),
+		]);
+		expect(results.filter((result) => result?.created)).toHaveLength(1);
+		expect(server.items.size).toBe(1);
+		expect(
+			server.seen.filter((call) => call.startsWith("DELETE")),
+		).toHaveLength(1);
+		const winner = results[0]?.created ? "one" : "two";
+		expect((await machine().access("HOBO_CD_CLAIM_1")).material).toBe(winner);
+	});
+
 	it("writes, reads and replaces a secret with only a bearer token", async () => {
 		const server = connect();
 		const port = createOnePasswordSecretsPort({

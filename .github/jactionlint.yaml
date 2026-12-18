@@ -1,0 +1,16 @@
+self-hosted-runner:
+  labels:
+    - hobo
+    - hobo-trunk
+    - hobo-arc
+    - hobo-agent37
+    - hobo-local-host
+    - blacksmith-2vcpu-ubuntu-2404
+    - depot-ubuntu-24.04
+    - ubuntu-26.04
+profile: correctness
+paths:
+  .github/workflows/hobo-ci.yml:
+    ignore:
+      - '^property "part" is not defined in object type \{\}$'
+      - '^property "validate" is not defined in object type \{relay-validate'

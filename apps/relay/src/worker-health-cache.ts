@@ -1,6 +1,6 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { RELAY_TTL, relayCacheKeys } from "@hobo/ci-gh-actions/relay-cache";
-import type { EphemeralStatePort } from "@hobo/core";
+import type { EphemeralStatePort } from "@hobo-labs/core";
 import {
 	type RelayWorkerHealth,
 	RelayWorkerHealthSchema,

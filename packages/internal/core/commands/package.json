@@ -1,0 +1,64 @@
+{
+	"name": "@hobo/commands",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo CLI shell with canonical verbs (up, down, dev, new, plan, doctor, codegen, build, inspect, logs, verify, sandbox, test, and more) and offline project scaffolds.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./inspect-source": {
+			"types": "./dist/shell/inspect-source.d.ts",
+			"default": "./dist/shell/inspect-source.js"
+		},
+		"./shell": {
+			"types": "./dist/shell/standalone.d.ts",
+			"default": "./dist/shell/standalone.js"
+		},
+		"./argv": {
+			"types": "./dist/argv.d.ts",
+			"default": "./dist/argv.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/app-build": "workspace:*",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/cd-core": "workspace:*",
+		"@hobo/codegen": "workspace:*",
+		"@hobo/control-plane": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"ts-autocode-grounding": "workspace:*",
+		"@hobo/cli-shell": "workspace:*",
+		"@hobo/app-loader": "workspace:*",
+		"@hobo/app-scaffold": "workspace:*",
+		"@hobo/deployment-client": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/runtime-local": "workspace:*",
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2",
+		"@hobo/economics-broker": "workspace:*",
+		"@hobo/data-cqrs": "workspace:*",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/runtime-componentize": "workspace:*",
+		"typescript": "^6.0.3"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run"
+	}
+}

@@ -1,0 +1,24 @@
+{
+  "supported": 3,
+  "total": 3,
+  "definitions": [
+    {
+      "name": "CdStoreBinding",
+      "file": "cd_vercel.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "CdNotReady",
+      "file": "cd_vercel.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "CdHealth",
+      "file": "cd_vercel.cue",
+      "line": 20,
+      "supported": true
+    }
+  ]
+}

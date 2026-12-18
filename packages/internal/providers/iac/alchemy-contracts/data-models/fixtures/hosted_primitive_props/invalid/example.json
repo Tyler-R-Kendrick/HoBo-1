@@ -1,0 +1,12 @@
+{
+	"bindleName": "shop",
+	"kind": "experiment",
+	"name": "trial",
+	"stableId": "experiment:trial",
+	"revision": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	"operations": [
+		"assign",
+		"assign"
+	],
+	"declarationDigest": "sha256:1882b68a70d935fea9500a36c5b432dcf2b8010d93a20ea1007c73d2634f3a67"
+}

@@ -1,6 +1,9 @@
-import { scanDeclaredTrainables } from "../../../../../packages/runtime/core/src/training/scan.ts";
+import { scanDeclaredTrainables } from "../../../../../packages/internal/runtime/core/src/training/scan.ts";
 
-import type { ExampleRuntimeDescriptor, RuntimeAction } from "./catalog-contract.js";
+import type {
+	ExampleRuntimeDescriptor,
+	RuntimeAction,
+} from "./catalog-contract.js";
 
 export function synthesizeTryRuntimeFromDeclared(
 	source: string,
@@ -19,7 +22,8 @@ export function synthesizeTryRuntimeFromDeclared(
 	];
 
 	for (const operation of operations) {
-		const methodName = operation.methodRef.split(".").pop() ?? operation.methodRef;
+		const methodName =
+			operation.methodRef.split(".").pop() ?? operation.methodRef;
 		const action = actionForMethod(methodName);
 		const path = `/api/${kebab(methodName)}`;
 		routes.push({ method: "POST", path, action });

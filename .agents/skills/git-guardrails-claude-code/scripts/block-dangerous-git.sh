@@ -1,7 +1,10 @@
 #!/bin/bash
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command')
+if ! COMMAND=$(printf '%s' "$INPUT" | sjq -er --no-od '.tool_input.command | select(type == "string" and length > 0)'); then
+  echo "BLOCKED: unable to inspect the command for dangerous Git operations." >&2
+  exit 2
+fi
 
 DANGEROUS_PATTERNS=(
   "git push"

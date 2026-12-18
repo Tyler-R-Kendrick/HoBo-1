@@ -1,3 +1,18 @@
+/**
+ * The CLI's trust roots: who is allowed to vouch for provider evidence.
+ *
+ * `@hobo/trust` implements no cryptography on purpose — it states the port and
+ * treats anything other than `valid` as a reason not to select a provider.
+ * This module is the Station-local implementation of that port: Ed25519 public
+ * keys published under `HOBO_HOME/trust-roots/`, and `node:crypto` doing the
+ * verifying.
+ *
+ * Fail-closed is the whole design. An operator with no roots configured gets
+ * `unknown` for every artifact and therefore selects nothing, which is the
+ * correct outcome: "I never said whose attestations I accept" and "nobody
+ * attested this" should not lead to different deployments.
+ */
+
 import { createPublicKey, verify as verifySignature } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,15 +22,25 @@ import type {
 } from "@hobo/manifest-trust";
 import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
 
+/** Directory under `HOBO_HOME` holding published trust roots. */
+// public-contract: operators publish accepted roots under this stable path.
 export const TRUST_ROOTS_DIRECTORY = "trust-roots";
 
+/** Signature encoding this verifier understands. */
+// public-contract: evidence signatures advertise this supported encoding.
 export const SIGNATURE_PREFIX = "ed25519:";
 
 export type TrustRootRecord = {
+	/** Stable id, reported in the verdict so a verdict says *who* vouched. */
 	readonly id: string;
-
+	/** SPKI public key, PEM encoded. */
 	readonly publicKeyPem: string;
-
+	/**
+	 * Providers this root may vouch for. Absent means every provider.
+	 *
+	 * Scoping matters once more than one party publishes evidence: a root that
+	 * only ran the Netlify suites should not be able to vouch for Neon.
+	 */
 	readonly providerIds?: readonly string[];
 };
 
@@ -75,6 +100,7 @@ function parseTrustRoot(
 	};
 }
 
+/** Read every published trust root, sorted so the verifier id is stable. */
 export async function loadTrustRoots(
 	home: string,
 ): Promise<readonly TrustRootRecord[]> {
@@ -110,6 +136,13 @@ export async function loadTrustRoots(
 	return roots;
 }
 
+/**
+ * Build the verifier from a set of roots.
+ *
+ * A malformed key or an unparseable signature answers `invalid` rather than
+ * throwing: a broken artifact must cost that one provider its ranking, not
+ * abort the whole resolution.
+ */
 export function createTrustRootVerifier(
 	roots: readonly TrustRootRecord[],
 ): EvidenceVerifier {
@@ -139,7 +172,8 @@ export function createTrustRootVerifier(
 			for (const root of applicable) {
 				try {
 					const key = createPublicKey(root.publicKeyPem);
-
+					// The caller recomputed the digest; the signature is over those
+					// canonical bytes and nothing else.
 					if (
 						verifySignature(
 							null,
@@ -160,6 +194,7 @@ export function createTrustRootVerifier(
 	};
 }
 
+/** Convenience: read the Station's roots and build the verifier. */
 export async function stationEvidenceVerifier(
 	home: string,
 ): Promise<EvidenceVerifier> {

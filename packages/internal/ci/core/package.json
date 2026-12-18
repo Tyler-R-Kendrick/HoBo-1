@@ -1,0 +1,134 @@
+{
+	"name": "@hobo/ci-core",
+	"version": "0.0.1",
+	"description": "HoBo CI account-scoped allocation routing and durable lease contracts",
+	"license": "MIT",
+	"type": "module",
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./execution": {
+			"types": "./dist/execution.d.ts",
+			"default": "./dist/execution.js"
+		},
+		"./testing": {
+			"types": "./dist/testing.d.ts",
+			"default": "./dist/testing.js"
+		},
+		"./app": {
+			"types": "./dist/app.d.ts",
+			"default": "./dist/app.js"
+		},
+		"./store": {
+			"types": "./dist/store.d.ts",
+			"default": "./dist/store.js"
+		},
+		"./reviewed-build": {
+			"types": "./dist/reviewed-build.d.ts",
+			"default": "./dist/reviewed-build.js"
+		},
+		"./scheduler": {
+			"types": "./dist/scheduler.d.ts",
+			"default": "./dist/scheduler.js"
+		},
+		"./sqlite": {
+			"types": "./dist/sqlite-store.d.ts",
+			"default": "./dist/sqlite-store.js"
+		},
+		"./insights": {
+			"types": "./dist/insights/index.d.ts",
+			"default": "./dist/insights/index.js"
+		},
+		"./runner-order/machine-registry-sqlite": {
+			"types": "./dist/runner-order/machine-registry-sqlite.d.ts",
+			"default": "./dist/runner-order/machine-registry-sqlite.js"
+		},
+		"./insights/history-sqlite": {
+			"types": "./dist/insights/history-sqlite.d.ts",
+			"default": "./dist/insights/history-sqlite.js"
+		},
+		"./insights/usage": {
+			"types": "./dist/insights/usage.d.ts",
+			"default": "./dist/insights/usage.js"
+		},
+		"./runner-routing/tiers": {
+			"types": "./dist/runner-routing/tiers.d.ts",
+			"default": "./dist/runner-routing/tiers.js"
+		},
+		"./runner-order": {
+			"types": "./dist/runner-order/index.d.ts",
+			"default": "./dist/runner-order/index.js"
+		},
+		"./insights/breakdown": {
+			"types": "./dist/insights/breakdown.d.ts",
+			"default": "./dist/insights/breakdown.js"
+		},
+		"./runner-order/testing": {
+			"types": "./dist/runner-order/testing.d.ts",
+			"default": "./dist/runner-order/testing.js"
+		},
+		"./runner-order/journal-sqlite": {
+			"types": "./dist/runner-order/journal-sqlite.d.ts",
+			"default": "./dist/runner-order/journal-sqlite.js"
+		},
+		"./runner-order/provider-health-sqlite": {
+			"types": "./dist/runner-order/provider-health-sqlite.d.ts",
+			"default": "./dist/runner-order/provider-health-sqlite.js"
+		},
+		"./workspace-backend": {
+			"types": "./dist/workspace-backend.d.ts",
+			"default": "./dist/workspace-backend.js"
+		},
+		"./cluster": {
+			"types": "./dist/cluster/index.d.ts",
+			"default": "./dist/cluster/index.js"
+		},
+		"./fleet": {
+			"types": "./dist/fleet/index.d.ts",
+			"default": "./dist/fleet/index.js"
+		},
+		"./mesh": {
+			"types": "./dist/mesh/index.d.ts",
+			"default": "./dist/mesh/index.js"
+		},
+		"./decimal-allocation": {
+			"types": "./dist/decimal-allocation.d.ts",
+			"default": "./dist/decimal-allocation.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.check.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run",
+		"test:oracles": "node --experimental-strip-types ../../../../scripts/ci/check-oracles.mts --partition-sources --package . --source src/pool-authorization.ts,src/routing.ts,src/route-decision.ts,src/provider-account.ts,src/store.ts,src/usage-time.ts,src/isolated-retirement.ts,src/runner-routing/balance.ts,src/runner-routing/offers.ts,src/runner-routing/pricing.ts,src/policy.ts --pool forks --contexts 2 --config vitest.oracle.config.ts"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/economics-broker": "workspace:*",
+		"@hobo/economics-dispatcher": "workspace:*",
+		"@hobo/economics-pricing": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*",
+		"effect": "4.2.1",
+		"zod": "^4.1.13"
+	},
+	"devDependencies": {
+		"@types/pg": "8.23.1",
+		"fast-check": "^4.9.0",
+		"pg": "8.22.0",
+		"testcontainers": "11.8.1",
+		"@tanstack/oracles": "^0.0.1"
+	}
+}

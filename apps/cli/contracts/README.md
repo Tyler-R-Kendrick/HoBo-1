@@ -8,7 +8,7 @@ generated protobuf JSON and the current policy revision in `If-Match`.
 exported relay client and checks the complete request sequence. These are
 hand-authored consumer expectations, not captured or provider-verified traffic.
 The corresponding HTTP provider suite remains in
-`../../../packages/providers/ci/gh-actions/contracts/hosted-control-boundary.pact.json` and its provider
+`../../../packages/internal/providers/ci/gh-actions/contracts/hosted-control-boundary.pact.json` and its provider
 tests. The CLI adds no new server endpoint or response shape.
 
 `ci-github-device.pact.json` pins the GitHub device-code and pending-token HTTP

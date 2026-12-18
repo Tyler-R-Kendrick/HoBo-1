@@ -9,20 +9,22 @@ import {
 	openSync,
 	readSync,
 	realpathSync,
-	unlinkSync,
-	writeSync,
 } from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
-
-import type { TrustedVault } from "@hobo/core";
+import { toUSVString } from "node:util";
+import type { TrustedVault } from "@hobo-labs/core";
+import { openSqlite, type SqliteConnection } from "@hobo-labs/core/sqlite";
 import { z } from "zod";
 import { KEPT_STORE_SIGN_INS } from "./owner-channel.js";
 import {
+	noFollow,
 	OwnerSignInCacheUnavailableError,
 	type OwnerSignInEntries,
 	ownerSignInCache,
 	ownerSignInCacheDirectory,
+	removeQuiet,
+	syncDirectory,
+	writeAll,
 } from "./owner-sign-in-cache.js";
 import type { OwnerStoreDeps } from "./owner-store.js";
 
@@ -54,6 +56,7 @@ export function scopeForOwnerProject(
 	if (
 		(family !== "ci" && family !== "cd") ||
 		projectCanonicalPath.length === 0 ||
+		toUSVString(projectCanonicalPath) !== projectCanonicalPath ||
 		projectCanonicalPath.includes("\u0000")
 	)
 		throw new TypeError("owner sign-in cache: invalid scope");
@@ -65,7 +68,7 @@ export function scopeForOwnerProject(
 
 function requireScope(scope: string): string {
 	const parsed = z.string().min(1).max(MAX_SCOPE_LENGTH).safeParse(scope);
-	if (!parsed.success)
+	if (!parsed.success || toUSVString(parsed.data) !== parsed.data)
 		throw new TypeError("owner sign-in cache: invalid scope");
 	const parts = parsed.data.split("\u0000");
 	if (
@@ -86,12 +89,6 @@ function ownedByCurrentUser(uid: number): boolean {
 	return current === undefined || uid === current;
 }
 
-function noFollow(): number {
-	const flag = z.number().int().positive().safeParse(constants.O_NOFOLLOW);
-	if (!flag.success) throw new OwnerSignInCacheUnavailableError();
-	return flag.data;
-}
-
 function hasCode(error: Error, code: string): boolean {
 	return "code" in error && error.code === code;
 }
@@ -107,22 +104,15 @@ function keyFromMaterial(material: string): Uint8Array {
 	}
 }
 
-function syncDirectory(directory: string): void {
-	const handle = openSync(directory, constants.O_RDONLY | noFollow());
-	try {
-		fsyncSync(handle);
-	} finally {
-		closeSync(handle);
-	}
-}
-
 function guardGeneration(file: string): string | undefined {
 	let info: ReturnType<typeof lstatSync>;
 	try {
 		info = lstatSync(file);
 	} catch (error) {
 		if (error instanceof Error && hasCode(error, "ENOENT")) return undefined;
-		throw new OwnerSignInCacheUnavailableError();
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	}
 	if (
 		info.isSymbolicLink() ||
@@ -131,9 +121,9 @@ function guardGeneration(file: string): string | undefined {
 		!ownedByCurrentUser(info.uid)
 	)
 		throw new OwnerSignInCacheUnavailableError();
-	let database: DatabaseSync | undefined;
+	let database: SqliteConnection | undefined;
 	try {
-		database = new DatabaseSync(file, { readOnly: true });
+		database = openSqlite(file, { readOnly: true });
 		const parsed = generationRow.safeParse(
 			database
 				.prepare("SELECT generation FROM owner_selection WHERE id = 1")
@@ -143,7 +133,9 @@ function guardGeneration(file: string): string | undefined {
 		return parsed.data.generation;
 	} catch (error) {
 		if (error instanceof OwnerSignInCacheUnavailableError) throw error;
-		throw new OwnerSignInCacheUnavailableError();
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	} finally {
 		database?.close();
 	}
@@ -152,11 +144,16 @@ function guardGeneration(file: string): string | undefined {
 function readSealKey(file: string): Uint8Array | undefined {
 	let handle: number;
 	try {
-		handle = openSync(file, constants.O_RDONLY | noFollow());
+		handle = openSync(
+			file,
+			constants.O_RDONLY | constants.O_NONBLOCK | noFollow(),
+		);
 	} catch (error) {
 		if (error instanceof Error && hasCode(error, "ENOENT")) return undefined;
 		if (error instanceof Error && hasCode(error, "ELOOP")) return undefined;
-		throw new OwnerSignInCacheUnavailableError();
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	}
 	const key = Buffer.alloc(32);
 	try {
@@ -165,6 +162,7 @@ function readSealKey(file: string): Uint8Array | undefined {
 			!info.isFile() ||
 			(info.mode & 0o077) !== 0 ||
 			!ownedByCurrentUser(info.uid) ||
+			info.nlink !== 1 ||
 			info.size !== 32
 		)
 			throw new OwnerSignInCacheUnavailableError();
@@ -174,27 +172,11 @@ function readSealKey(file: string): Uint8Array | undefined {
 	} catch (error) {
 		key.fill(0);
 		if (error instanceof OwnerSignInCacheUnavailableError) throw error;
-		throw new OwnerSignInCacheUnavailableError();
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	} finally {
 		closeSync(handle);
-	}
-}
-
-function writeAll(handle: number, body: Buffer): void {
-	let offset = 0;
-	while (offset < body.length) {
-		const wrote = writeSync(handle, body, offset, body.length - offset);
-		if (wrote <= 0) throw new OwnerSignInCacheUnavailableError();
-		offset += wrote;
-	}
-}
-
-function removeQuiet(file: string): void {
-	try {
-		unlinkSync(file);
-	} catch (error) {
-		if (error instanceof Error && hasCode(error, "ENOENT")) return;
-		throw new OwnerSignInCacheUnavailableError();
 	}
 }
 
@@ -247,6 +229,32 @@ function createSealKey(directory: string, file: string): Uint8Array {
 function machineSealKey(directory: string, scope: string): Uint8Array {
 	const file = path.join(directory, `${scopeHash(scope)}.seal-key`);
 	return readSealKey(file) ?? createSealKey(directory, file);
+}
+
+export function adoptOwnerSignInCache(scope: string, generation: string): void {
+	const checked = requireScope(scope);
+	const directory = ownerSignInCacheDirectory();
+	const file = path.join(directory, `${scopeHash(checked)}.seal-key`);
+	const key = readSealKey(file);
+	if (!key) return;
+	try {
+		const entries = ownerSignInCache({
+			scope: checked,
+			sealingKey: key,
+		}).unseal();
+		if (entries) {
+			const sealingKey = keyFromMaterial(generation);
+			try {
+				ownerSignInCache({ scope: checked, sealingKey }).seal(entries);
+			} finally {
+				sealingKey.fill(0);
+			}
+		}
+		removeQuiet(file);
+		syncDirectory(directory);
+	} finally {
+		key.fill(0);
+	}
 }
 
 export function deriveOwnerSignInCacheKey(scope: string): Uint8Array {

@@ -1,105 +1,484 @@
 ---
 import { href } from "../lib/url";
-import { plates } from "../lib/trail-plates";
-import { props } from "../lib/trail-props";
+import Icon from "./TrailIcon.astro";
+import "../styles/trail.css";
+import application from "../../../../examples/try-site/checkout/application.ts?raw";
+import yard from "../../../../examples/try-site/checkout/aws-yard.ts?raw";
+import station from "../../../../examples/try-site/checkout.station.ts?raw";
+import aws from "../assets/aws.svg?raw";
+import beacon from "../assets/beacon.svg?raw";
+import birds from "../assets/birds.svg?raw";
+import crossing from "../assets/crossing.svg?raw";
+import horizon from "../assets/horizon.svg?raw";
+import mill from "../assets/mill.svg?raw";
+import plane from "../assets/plane.svg?raw";
+import post from "../assets/post.svg?raw";
+import ufo from "../assets/ufo.svg?raw";
+import worker from "../assets/worker.svg?raw";
 
-const UNITS_PER_SECOND = 13 / 0.05;
-const loopSeconds = (aspect: number, speed: number) =>
-	Math.round(((aspect * 300) / (UNITS_PER_SECOND * speed)) * 100) / 100;
-
-const DEPTH = new Map([
-	["sky", 1],
-	["hills", 3],
-	["poles", 5],
-	["trail", 10],
-	["trail-front", 40],
-]);
-
-const scene = plates().map((p) => ({
-	...p,
-	src: href(`/parallax/plates/${p.file}`),
-	style: [
-		`--plate:url("${href(`/parallax/plates/${p.file}`)}")`,
-		`--aspect:${p.aspect}`,
-		`--speed:${p.speed}`,
-		`--loop:${loopSeconds(p.aspect, p.speed)}s`,
-		`--tone:${p.tone}`,
-		`z-index:${DEPTH.get(p.key) ?? 10}`,
-		`opacity:${p.opacity}`,
-	].join(";"),
-}));
-const behind = scene.filter((p) => !p.front);
-const inFront = scene.filter((p) => p.front);
-
-const art = props();
-const cast = ["tuck", "cog", "mags", "pip"];
+const localCmd = `git clone --recurse-submodules https://github.com/Hobo-Labs/HoBo.git
+cd HoBo
+pnpm install --frozen-lockfile
+pnpm -C examples/try-site routing:demo`;
+const layers = [
+	{ name: "sky", height: 315, repeat: 3 },
+	{ name: "hills", height: 170, repeat: 3 },
+	{ name: "meadow", height: 124, repeat: 4 },
+];
+const stops = [
+	{
+		name: "Trailhead",
+		lead: "Pack your bindle and hitch a ride —",
+		title: "we’ll find your",
+		end: "app a home.",
+		text: "HoBo routes each request to a healthy cloud provider that fits your budget.",
+		next: "Walk with Bo",
+	},
+	{
+		name: "AWS",
+		lead: "AWS Lambda",
+		title: "First stop,",
+		end: "AWS.",
+		text: "Lambda costs $8 a month in this example. An $8 credit covers it all, so HoBo picks AWS under a $5 cap.",
+		result: "200 · Lambda",
+		next: "Use up the credit",
+		art: beacon,
+		sign: "AWS Lambda",
+	},
+	{
+		name: "Cloudflare",
+		lead: "Cloudflare Workers",
+		title: "A change",
+		end: "of route.",
+		text: "The credit expires. Lambda now costs $8. The $3 Worker fits the $5 cap, so HoBo routes the same URL to Cloudflare.",
+		result: "200 · Worker",
+		next: "Lower the cap",
+		art: mill,
+		sign: "Cloudflare",
+	},
+	{
+		name: "Budget cap",
+		lead: "Budget exhausted",
+		title: "Hold up,",
+		end: "Bo.",
+		text: "At $2, neither host fits the budget. HoBo stops the request at the gateway before it reaches either provider.",
+		result: "503 · budget-exhausted",
+		next: "Take the controls",
+		art: crossing,
+		sign: "Budget cap",
+	},
+];
 ---
 
-<link rel="preload" as="image" href={href("/parallax/bo-walk.png")} />
-<div
-	class="tst"
-	data-trail-stage
-	data-base={import.meta.env.BASE_URL}
-	style={`--bo-walk:url("${href("/parallax/bo-walk.png")}");--bo-left:url("${href("/parallax/bo-walk-left.png")}");--bo-idle:url("${href("/parallax/bo-idle.png")}")`}
->
-	<svg class="tst-defs" width="0" height="0" aria-hidden="true" focusable="false">
-		<filter id="tst-ink" x="-4%" y="-8%" width="108%" height="116%">
-			<feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="2" seed="7" result="n"></feTurbulence>
-			<feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
-		</filter>
-	</svg>
+<div id="trailhead">
+	<div id="distance">
+		<div id="roadbook">
+			<header>
+				<button type="button" id="brand" data-go="0" aria-label="HoBo, back to the start">
+					<span id="logo"></span>HoBo
+				</button>
+				<nav aria-label="Resources">
+					<button type="button" data-jump="codeLab">How it works</button>
+					<button type="button" data-open="local">Quickstart</button>
+					<button type="button" data-jump="agents">Agents</button>
+				</nav>
+				<button type="button" id="chooser" data-jump="sim">
+					<Icon name="compass" />
+					<span>Try a request</span>
+					<Icon name="lower" />
+				</button>
+				<button type="button" id="mobile" aria-label="Menu" data-open="menu">
+					<Icon name="menu" />
+				</button>
+				<div class="tools">
+					<button type="button" id="theme" class="theme-toggle" aria-label="Night mode">
+						<Icon name="sun" />
+						<Icon name="moon" />
+					</button>
+					<button type="button" id="motion" aria-label="Pause motion">
+						<Icon name="pause" />
+						<Icon name="play" />
+					</button>
+					<button type="button" data-offline aria-label="Save Ridgeline offline" title="Save offline">
+						<Icon name="download" />
+					</button>
+				</div>
+			</header>
 
-	<div class="tst-scene" aria-hidden="true">
-		{behind.map((p) => <div class:list={["tst-plate", `tst-plate-${p.key}`, `is-${p.night}`]} style={p.style} data-plate data-speed={p.speed} data-aspect={p.aspect}></div>)}
-		<div class="tst-clouds" data-clouds>
-			{[1, 3, 2, 4, 1, 3, 2].map((n) => (
-				<span class="tst-cloud" data-cloud><img src={href(`/parallax/clouds/cloud-${n}.png`)} alt="" draggable="false" /></span>
-			))}
+			<section id="scene" data-step="0" aria-label="Walk with Bo">
+				<Fragment set:html={horizon} />
+				<div class="cutaway">
+					<div class="weather">
+						{[1, 2, 3, 4].map((n) => (
+							<button type="button"
+								class={`puff puff-${n}`}
+								aria-label={`Bounce cloud ${n}`}
+								title="Bounce the cloud"
+								tabindex="-1"
+							>
+								<span class="float">
+									<img src={href(`/parallax/clouds/cloud-${n}.png`)} draggable="false" alt="" />
+								</span>
+							</button>
+						))}
+					</div>
+					<div class="airspace" aria-hidden="true"></div>
+					{Object.entries({ birds, plane, ufo }).map(([name, art]) => (
+						<template id={name} set:html={art} />
+					))}
+					<div class="etch sky" aria-hidden="true">
+						{Array.from({ length: layers[0].repeat }, () => (
+							<svg aria-hidden="true" class="art" preserveAspectRatio="none" viewBox="0 0 1600 315">
+								<use href="#ridge-sky" />
+							</svg>
+						))}
+					</div>
+				</div>
+				{layers.slice(1).map(({ name, height, repeat }) => (
+					<div class:list={["etch", name]} aria-hidden="true">
+						{Array.from({ length: repeat }, () => (
+							<svg aria-hidden="true" class="art" preserveAspectRatio="none" viewBox={`0 0 1600 ${height}`}>
+								<use href={`#ridge-${name}`} />
+							</svg>
+						))}
+					</div>
+				))}
+				<div class="stages">
+					<div class="stop waysign">
+						<Fragment set:html={post} />
+						<button type="button" aria-label="AWS" data-go="1">
+							<Fragment set:html={aws} />
+							<span>AWS</span>
+						</button>
+						<button type="button" aria-label="Cloudflare" data-go="2">
+							<Fragment set:html={worker} />
+							<span>Cloudflare</span>
+						</button>
+					</div>
+					{stops.slice(1).map(({ art, sign }) => (
+						<div class="stop destination" inert>
+							<div aria-hidden="true" class="landmark" set:html={art} />
+							<button type="button" class="plank" data-jump="sim">
+								{sign}
+							</button>
+						</div>
+					))}
+				</div>
+				<div class="bo" role="img" aria-label="Bo, a little ink traveler with a bindle">
+					<b></b>
+				</div>
+				<div class="copy">
+					<div id="words" aria-live="polite" aria-atomic="true">
+						{stops.map((s, i) => (
+							<div hidden={i !== 0}>
+								<div class:list={["story", { initial: i === 0 }]}>
+									{i === 0 ? (
+										<h1 id="trailhead-title" class="tagline">
+											<span class="kicker">{s.lead}</span>{" "}
+											<span class="promise">
+												{s.title} <em>{s.end}</em>
+											</span>
+										</h1>
+									) : (
+										<>
+											<div class="kicker">
+												Stop 0{i + 1} <i></i> {s.lead}
+											</div>
+											<h2>
+												{s.title} <em>{s.end}</em>
+											</h2>
+										</>
+									)}
+									<p>{s.text}</p>
+									{s.result && (
+										<div class="result">
+											<span>GET /checkout</span> <Icon name="right" />
+											<b>{s.result}</b>
+										</div>
+									)}
+								</div>
+								<div class="actions">
+									<button type="button"
+										class="main"
+										data-act="primary"
+										data-next={i !== 3 ? "" : undefined}
+										data-jump={i === 3 ? "sim" : undefined}
+									>
+										{s.next} <Icon name={i === 0 || i === 3 ? "lower" : "right"} />
+									</button>
+									{i === 1 || i === 2 ? (
+										<button type="button" class="link" data-act="detail" data-jump="sim">
+											Try a budget
+										</button>
+									) : (
+										<button type="button" class="link" data-act="detail" data-open="local">
+											<Icon name="terminal" /> Run locally
+										</button>
+									)}
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+				<footer>
+					<button type="button" class="scroll" data-next>
+						<i>
+							<Icon name="cue" />
+						</i>
+						<span>Scroll to travel</span>
+						<Icon name="lower" />
+						<Icon name="rewind" />
+					</button>
+					<fieldset class="stops" aria-label="Journey stops">
+						{stops.map(({ name }, i) => (
+							<button type="button" data-go={i} aria-current={i === 0 ? "step" : "false"}>
+								<span>0{i + 1}</span>
+								<b>{name}</b>
+							</button>
+						))}
+					</fieldset>
+					<div class="arrows">
+						<button type="button" data-prev aria-label="Previous stop" disabled>
+							<Icon name="left" />
+						</button>
+						<button type="button" data-next aria-label="Next stop">
+							<Icon name="right" />
+							<Icon name="rewind" />
+						</button>
+					</div>
+				</footer>
+			</section>
 		</div>
-		<div class="tst-sets" data-sets></div>
-		<div class="tst-bo" data-bo>
-			<span class="tst-bo-walk" data-bo-walk></span>
-			<span class="tst-bo-walk tst-bo-left" data-bo-left></span>
-			<span class="tst-bo-idle"></span>
-		</div>
-		{inFront.map((p) => <div class:list={["tst-plate", `tst-plate-${p.key}`, `is-${p.night}`]} style={p.style} data-plate data-speed={p.speed} data-aspect={p.aspect}></div>)}
-		<div class="tst-iris" data-iris hidden></div>
+	</div>
+	<div id="below">
+		<section class="chapter" id="sim" tabindex="-1">
+			{["why", "why-title", "compare", "compare-title"].map(id => <span class="fragment" id={id} aria-hidden="true"></span>)}
+			<div class="railhead">
+				<span>At the fork</span>
+				<span class="dash"></span>
+				<button type="button" data-go="0">↑ Back to the trail</button>
+			</div>
+			<div class="playground">
+				<div class="column">
+					<h2>Choose a path.</h2>
+					<p>
+						Move the monthly cap and spend the credit. Then send a request and watch which trail it takes.
+					</p>
+					<div class="knobs">
+						<label for="amount">
+							Monthly cap <strong id="usd">$5</strong>
+						</label>
+						<input type="range" id="amount" min="1" max="10" step="1" value="5" />
+						<label for="grant">
+							<input type="checkbox" id="grant" checked />
+							<span>Use $8 in AWS credit</span>
+						</label>
+
+						<div class="controls">
+							<button type="button" id="send" class="main">
+								Send a request <Icon name="right" />
+							</button>
+							<button type="button" id="restore">
+								<Icon name="rewind" /> Reset
+							</button>
+						</div>
+					</div>
+				</div>
+				<div class="report">
+					<div class="slip">
+						<div class="serial">
+							<strong>
+								TRAIL PASS <span id="serialNo">001</span>
+							</strong>
+							<span>GET /checkout</span>
+						</div>
+						<svg id="diagram" viewBox="0 0 460 178" aria-hidden="true">
+							<path d="M58 90H151 C244 90 188 39 284 39H307" id="fork0" />
+							<path d="M58 90H151 C244 90 188 139 284 139H307" id="fork1" />
+							<path d="M58 90H151" id="fork2" />
+							<circle cx="58" cy="90" r="6" />
+							<circle cx="151" cy="90" r="6" />
+							<circle cx="307" cy="39" r="6" />
+							<circle cx="307" cy="139" r="6" />
+							<text x="8" y="121">
+								Gateway
+							</text>
+							<text x="327" y="35">
+								Lambda
+							</text>
+							<text x="327" y="59" id="lambda">
+								$0 / mo
+							</text>
+							<text x="327" y="135">
+								Worker
+							</text>
+							<text x="327" y="159">
+								$3 / mo
+							</text>
+							<g id="parcel">
+								<circle r="15" />
+								<path d="M-8-5H8V5H-8zM-8-5L0 1L8-5" fill="none" stroke-width="1.5" />
+							</g>
+						</svg>
+						<div class="verdict" role="status" aria-live="polite">
+							<strong id="arrival"></strong>
+							<p id="reason"></p>
+						</div>
+					</div>
+					<div class="ledger">
+						<strong>Trail log</strong>
+						<ol id="history"></ol>
+					</div>
+				</div>
+			</div>
+			<p class="note">
+				This browser simulation uses the local demo’s monthly estimates. Both hosts are healthy. No
+				cloud resources are created.
+			</p>
+		</section>
+		<section class="chapter" id="codeLab" tabindex="-1">
+			{["how", "how-title", "vocabulary", "vocabulary-title", "roles", "roles-title"].map(id => <span class="fragment" id={id} aria-hidden="true"></span>)}
+			<div class="railhead">
+				<span>03 · How it works</span>
+				<span class="dash"></span>
+				<button type="button" data-open="local">
+					Run locally <Icon name="terminal" />
+				</button>
+			</div>
+			<div class="stepgrid">
+				<div class="column">
+					<h2>Pack once.</h2>
+					<p>
+						HoBo separates what the app needs from where it can run. Explore the three pieces of the
+						checkout example.
+					</p>
+					<div class="filetabs">
+						<button type="button" aria-pressed="true" data-file="0">
+							<small>01</small> Bindle <Icon name="right" />
+						</button>
+						<button type="button" aria-pressed="false" data-file="1">
+							<small>02</small> Yard <Icon name="right" />
+						</button>
+						<button type="button" aria-pressed="false" data-file="2">
+							<small>03</small> Station <Icon name="right" />
+						</button>
+					</div>
+				</div>
+				<div class="console">
+					<div class="serial">
+						<span id="filename"></span>
+						<button type="button" id="copyfile">
+							<Icon name="copy" /> Copy
+						</button>
+					</div>
+					<pre data-copy><code id="snippet"></code></pre>
+					<template id="sources">
+						{[
+							application.slice(
+								application.indexOf("const entrypoint"),
+								application.indexOf("export const checkoutApplication"),
+							),
+							yard,
+							station,
+						].map((text) => (
+							<code>{text.trim()}</code>
+						))}
+					</template>
+					<p id="detail"></p>
+				</div>
+			</div>
+		</section>
+		<section class="chapter" id="agents" tabindex="-1">
+			{["ai-native", "ai-title", "get-started", "start-title"].map(id => <span class="fragment" id={id} aria-hidden="true"></span>)}
+			<div class="railhead">
+				<span>04 · Quickstart</span>
+				<span class="dash"></span>
+				<button type="button" data-go="0">
+					<Icon name="rewind" /> Back to Bo
+				</button>
+			</div>
+			<div class="endcap">
+				<div class="still" role="img" aria-label="Bo with his bindle"></div>
+				<h2>Take it with you.</h2>
+				<p>
+					Working with a coding agent? Copy the instructions below into its task. For a hands-on
+					run, open the terminal commands.
+				</p>
+				<div class="controls">
+					<button type="button" class="main" data-open="local">
+						Get the commands <Icon name="terminal" />
+					</button>
+					<button type="button" id="agentCopy">
+						<Icon name="copy" /> Copy agent instructions
+					</button>
+				</div>
+				<details>
+					<summary>Read the agent instructions</summary>
+					<p id="agentText">
+						Use this HoBo checkout with Node.js 24 and pnpm 10.33.4. Run pnpm install
+						--frozen-lockfile, then pnpm hobo --help for @hobo/cli. Never use npx hobo. That
+						resolves an unrelated package. With Docker running, try pnpm -C examples/try-site
+						routing:demo and verify the sequence 200, 200, 503 budget-exhausted. The default GitHub
+						Actions fleet label is runs-on: hobo. Stay local and do not deploy.
+					</p>
+				</details>
+				<div class="sources">
+					<button type="button" data-offline>Save offline <Icon name="lower" /></button>
+					<a href={href("/guide/getting-started/")} target="_blank" rel="noopener">Docs <Icon name="external" /></a>
+					<a href={href("/examples/")} target="_blank" rel="noopener">Examples <Icon name="external" /></a>
+					<a href="https://github.com/Hobo-Labs/HoBo" target="_blank" rel="noopener">GitHub <Icon name="external" /></a>
+				</div>
+			</div>
+		</section>
 	</div>
 
-	<div class="tst-world" data-world></div>
-
-	<nav class="tst-route" aria-label="Sections" data-route hidden>
-		<button class="tst-arrow" type="button" data-prev aria-label="Previous section">←</button>
-		<ol data-marks></ol>
-		<button class="tst-arrow is-nudging" type="button" data-next aria-label="Next section">→</button>
-	</nav>
-
-	<button class="tst-pause" type="button" aria-pressed="false" data-pause hidden>
-		<span class="tst-pause-icon" aria-hidden="true"></span>
-		<span class="tst-pause-label">Pause the trail and its travelers</span>
-	</button>
-
-	<p class="tst-sr" data-stage-help hidden>
-		This page moves one section at a time. Use the section list, the Previous
-		and Next buttons, or the arrow keys.
-	</p>
-	<p class="tst-sr" aria-live="polite" data-stage-said></p>
-	<div class="tst-toast" role="status" aria-live="polite" data-toast></div>
-
-	<ul class="tst-catalog" hidden data-props>
-		{art.map((p) => (
-			<li data-key={p.key} data-src={href(`/parallax/landmarks/${p.file}`)} data-aspect={p.aspect} data-units={p.units} data-say={p.say}></li>
-		))}
-	</ul>
-	<ul class="tst-catalog" hidden data-cast>
-		{cast.map((who) => <li data-key={who} data-src={href(`/cast/${who}.png`)}></li>)}
-	</ul>
+	<p role="status" id="offline-status" hidden></p>
+	<dialog id="dialog" aria-labelledby="menuTitle">
+		<form method="dialog">
+			<button type="submit" aria-label="Close" class="close">
+				<Icon name="close" />
+			</button>
+		</form>
+		<div id="menu">
+			<h2 id="menuTitle">Explore HoBo</h2>
+			<div class="mobileLinks">
+				<button type="button" data-jump="codeLab">How it works</button>
+				<button type="button" data-open="local">Quickstart</button>
+				<button type="button" data-jump="agents">Agents</button>
+				<button type="button" data-jump="sim">Try a request <Icon name="right" /></button>
+			</div>
+		</div>
+		<div id="local" hidden>
+			<h2 id="localTitle">Run it locally</h2>
+			<p>
+				Use Git, Node.js 24, pnpm 10.33.4 and a running Docker engine. The demo uses local emulators
+				and needs no cloud credentials.
+			</p>
+			<pre data-copy><code>{localCmd}</code></pre>
+			<button type="button" class="main" id="clip">
+				<Icon name="copy" /> Copy commands
+			</button>
+			<p>
+				Expect two 200s, then <code>503 budget-exhausted</code>. The last request stops at the
+				gateway.
+			</p>
+			<p>
+				<strong>
+					Avoid <code>npx hobo</code>.
+				</strong>{" "}
+				It runs an unrelated npm package. Use <code>pnpm hobo</code> for <code>@hobo/cli</code> in
+				the checkout.
+			</p>
+			<a href={href("/launch/")}>Launch your own app →</a>
+			<a href={href("/guide/getting-started/")}>Read the getting started guide →</a>
+		</div>
+	</dialog>
+	<noscript>
+		<a href={href("/launch/")}>Launch your app</a> ·{" "}
+		<a href={href("/guide/getting-started/")}>Get started</a> ·{" "}
+		<a href={href("/guide/concepts/")}>Core concepts</a> · <a href={href("/examples/")}>Examples</a>
+	</noscript>
 </div>
-
 <script>
-	import { mountLanding } from "../lib/stage/landing";
-
-	const stage = document.querySelector<HTMLElement>("[data-trail-stage]");
-	const page = document.querySelector<HTMLElement>("[data-trail-page]");
-	if (stage && page) mountLanding(page, stage);
+	import "../lib/stage/landing";
 </script>

@@ -1,0 +1,18 @@
+{
+  "supported": 2,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "Enqueue",
+      "file": "enqueue.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "GithubEnqueueRequest",
+      "file": "enqueue.cue",
+      "line": 5,
+      "supported": true
+    }
+  ]
+}

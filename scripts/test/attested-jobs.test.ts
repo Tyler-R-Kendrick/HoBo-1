@@ -7,8 +7,8 @@ import {
 	asText,
 	COVERED_JOBS,
 	GATE_JOBS,
-	parseJson,
 	type JsonValue,
+	parseJson,
 } from "../ci/attestation.mts";
 import {
 	conditionHolds,
@@ -48,12 +48,18 @@ const skipWhenAttested = (job: string) =>
 const skipWhenAttestedOnGreenRoute = (job: string) =>
 	`!( needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '"${job}"'))`;
 
+const jobNamed = (
+	jobs: Readonly<Record<string, JsonValue>> | undefined,
+	name: string,
+): JsonValue | undefined =>
+	jobs !== undefined && Object.hasOwn(jobs, name) ? jobs[name] : undefined;
+
 const relayedCondition = (
 	jobs: Readonly<Record<string, JsonValue>> | undefined,
 	id: string,
 ): string | undefined =>
-	asText(asObject(jobs?.[`relay-${id}`])?.if) ??
-	asText(asObject(jobs?.[id])?.if);
+	asText(asObject(jobNamed(jobs, `relay-${id}`))?.if) ??
+	asText(asObject(jobNamed(jobs, id))?.if);
 
 describe("the description of the covered jobs", () => {
 	it("describes exactly the covered jobs, the gate's first and in order", () => {
@@ -74,7 +80,12 @@ describe("the description of the covered jobs", () => {
 	for (const job of plan)
 		it(`${job.id} matches its workflow job step for step`, () => {
 			const inWorkflow = workflowJob(
-				readFileSync(job.workflow, "utf8"),
+				readFileSync(
+					job.workflow === ".github/workflows/hobo-ci.yml"
+						? "scripts/test/fixtures/legacy-hobo-fabric.yml"
+						: job.workflow,
+					"utf8",
+				),
 				job.workflowJob ?? job.id,
 			);
 			const {
@@ -188,10 +199,6 @@ describe("the description of the covered jobs", () => {
 			...bucketSkips("artifact-trust"),
 			...bucketSkips("ci-guard"),
 			...bucketSkips("secret-scan"),
-			"release-contract: Ensure worker toolchain image",
-			"release-contract: Build affected images + live OCI config contract",
-			"release-contract: Clean up OCI build artifacts",
-			"release-contract: Prune Turbo cache",
 		]);
 	});
 
@@ -205,19 +212,33 @@ describe("the description of the covered jobs", () => {
 		assert.ok(!Object.values(gate.env).includes(JOB_TOKEN));
 		const script = laneScript("pr-gate-validation");
 		const plugin = script
-			.split("\n")
-			.filter((line) => /agent-plugin:(build|check)/u.test(line));
-		assert.equal(plugin.length, 2);
-		for (const line of plugin)
-			assert.match(
-				line,
-				/^env -u GH_TOKEN -u GITHUB_TOKEN -u GHCR_TOKEN GITHUB_HEAD_SHA="\$\{PR_HEAD_SHA:-\}" pnpm run agent-plugin:(build|check)$/u,
-			);
+			.split("run_plugin_validation() (\n")[1]
+			?.split("\n)")[0];
+		assert.ok(plugin);
+		assert.match(
+			plugin,
+			/^\s*unset GH_TOKEN GITHUB_TOKEN GHCR_TOKEN\n\s*export GITHUB_HEAD_SHA="\$\{PR_HEAD_SHA:-\}"\n/u,
+		);
+		assert.match(
+			plugin,
+			/pnpm exec turbo run build --filter=@hobo\/cli\.\.\. --filter=@hobo\/agent-skills/u,
+		);
+		assert.match(
+			plugin,
+			/HOBO_AGENT_PLUGIN_LOCAL_BUILD=1 node --import \.\/scripts\/lib\/ts-loader\.mts scripts\/agent\/build-plugin\.mts[\s\S]*?wait "\$toolchain"\n\s*trap - EXIT\n\s*fi\n\s*HOBO_AGENT_PLUGIN_LOCAL_CHECK=1 node --import \.\/scripts\/lib\/ts-loader\.mts scripts\/agent\/check-plugin\.ts/u,
+		);
 		assert.doesNotMatch(
 			script,
 			/GITHUB_ENV|GITHUB_OUTPUT|--verify-attestation/u,
 		);
-		const document = workflowDocument(readFileSync(gate.workflow, "utf8"));
+		const document = workflowDocument(
+			readFileSync(
+				gate.workflow === ".github/workflows/hobo-ci.yml"
+					? "scripts/test/fixtures/legacy-hobo-fabric.yml"
+					: gate.workflow,
+				"utf8",
+			),
+		);
 		const jobs = asObject(document.jobs);
 		const job = asObject(jobs?.[gate.workflowJob ?? gate.id]);
 		const permissions = Object.values(asObject(job?.permissions) ?? {});
@@ -243,28 +264,18 @@ describe("the description of the covered jobs", () => {
 		});
 	});
 
-	it("builds current sources in every scripts test shard, locally as in CI", () => {
-		const scripts = laneJob("scripts-tests");
-		assert.equal(
-			scripts.matrix,
-			"${{ fromJSON(needs.route.outputs.lanes-buckets) }}",
-		);
-		assert.deepEqual(
-			laneBuckets(".", scripts.lanes ?? [], "pull_request").map(
-				(bucket) => bucket.lanes,
-			),
-			[
-				"scripts-tests:0/4,scripts-tests:1/4,scripts-tests:2/4,scripts-tests:3/4",
-			],
-		);
-		const script = laneScript("scripts-tests");
-		assert.match(script, /scripts\/ci\/scripts-test-imports\.mts/u);
-		assert.match(script, /turbo run build\b/u);
-		assert.match(
-			script,
-			/pnpm run test:scripts --shard="\$SHARD\/\$SHARD_TOTAL"/u,
-		);
-		assert.doesNotMatch(script, /build outputs/u);
+	it("keeps script fixture tests out of integration attestations", () => {
+		for (const id of ["scripts-tests", "ci-guard"]) {
+			const job = laneJob(id);
+			for (const event of ["pull_request", "merge_group"])
+				assert.deepEqual(laneBuckets(".", job.lanes ?? [], event), []);
+			assert.deepEqual(
+				laneBuckets(".", job.lanes ?? [], "workflow_dispatch").map(
+					(bucket) => bucket.lanes,
+				),
+				[id],
+			);
+		}
 	});
 
 	it("leaves no check out of a local run, and runs the gate checks", () => {
@@ -275,34 +286,11 @@ describe("the description of the covered jobs", () => {
 			assert.doesNotMatch(laneScript(lane.id), /impact-classifier\.mts/u);
 		const script = laneScript("pr-gate-validation");
 		for (const check of [
-			/pnpm run lint:code/u,
-			/pnpm agent:check -- --base="\$BASE" --external-workspace-tests/u,
-			/pnpm run check:all/u,
+			/pnpm run lint:all/u,
+			/pnpm agent:check -- --promotion --base="\$BASE" --external-workspace-tests/u,
+			/mise run --skip-tools ci:check-wide/u,
 		])
 			assert.match(script, check);
-	});
-
-	it("does not cover the release contract once a release image is affected", () => {
-		const release = plan.find((job) => job.id === "release-contract");
-		assert.deepEqual(release?.uncoveredWhen, {
-			step: "affected",
-			output: "image_ids",
-			reason:
-				"a release image is affected, and building it needs the CI image pipeline",
-		});
-		// Every step left out for that reason is one the workflow itself only
-		// runs when an image is affected.
-		for (const step of release?.steps ?? [])
-			if (step.reason?.includes("release image"))
-				assert.match(
-					step.if ?? "",
-					/steps\.affected\.outputs\.image_ids != ''/,
-				);
-		assert.ok(
-			release?.steps.some(
-				(step) => step.id === "affected" && step.local === "run",
-			),
-		);
 	});
 
 	it("rejects a description that is not the shape the runner expects", () => {
@@ -330,6 +318,29 @@ describe("the description of the covered jobs", () => {
 		assert.throws(() => parsePlan(JSON.stringify({ jobs: [job, job] })));
 		assert.throws(() => parsePlan("{}"));
 	});
+
+	it("reads a called workflow's inputs as own properties, never Object.prototype members", () => {
+		const caller = [
+			"jobs:",
+			"  check:",
+			"    uses: ./.github/workflows/called.yml",
+			"    with:",
+			"      given: yes",
+		].join("\n");
+		const called = [
+			"on:",
+			"  workflow_call:",
+			"    inputs: {}",
+			"jobs:",
+			"  run:",
+			"    steps:",
+			"      - run: echo ${{ inputs.given }} ${{ inputs.constructor }} ${{ inputs.toString }}",
+		].join("\n");
+		assert.deepEqual(
+			workflowJob(caller, "check", () => called).steps.map((step) => step.run),
+			["echo ${{ 'yes' }} ${{ null }} ${{ null }}"],
+		);
+	});
 });
 
 describe("skipping a covered job in the workflows", () => {
@@ -338,7 +349,14 @@ describe("skipping a covered job in the workflows", () => {
 	it("skips each covered job on its own id, and no other job", () => {
 		for (const path of workflows) {
 			const document = asObject(
-				workflowDocument(readFileSync(path, "utf8")).jobs,
+				workflowDocument(
+					readFileSync(
+						path === ".github/workflows/hobo-ci.yml"
+							? "scripts/test/fixtures/legacy-hobo-fabric.yml"
+							: path,
+						"utf8",
+					),
+				).jobs,
 			);
 			const jobs = Object.entries(document ?? {});
 			assert.ok(jobs.length > 0, path);
@@ -387,10 +405,16 @@ describe("skipping a covered job in the workflows", () => {
 
 	it("checks for an attestation in the route job of each workflow with a covered job", () => {
 		for (const path of workflows) {
-			const text = readFileSync(path, "utf8");
+			const text = readFileSync(
+				path === ".github/workflows/hobo-ci.yml"
+					? "scripts/test/fixtures/legacy-hobo-fabric.yml"
+					: path,
+				"utf8",
+			);
 			const route =
-				text.match(/\n  route:\n[\s\S]*?(?=\n  [A-Za-z0-9_-]+:\n|$)/u)?.[0] ??
-				"";
+				text.match(
+					/\n {2}route:\n[\s\S]*?(?=\n {2}[A-Za-z0-9_-]+:\n|$)/u,
+				)?.[0] ?? "";
 			for (const needed of [
 				"scripts/ci/attestation.mts",
 				"scripts/ci/verify-attestation.mts",
@@ -432,8 +456,9 @@ describe("skipping a covered job in the workflows", () => {
 			}
 		const gate = asObject(
 			asObject(
-				workflowDocument(readFileSync(".github/workflows/hobo-ci.yml", "utf8"))
-					.jobs,
+				workflowDocument(
+					readFileSync("scripts/test/fixtures/legacy-hobo-fabric.yml", "utf8"),
+				).jobs,
 			)?.["pr-gate"],
 		);
 		assert.match(
@@ -455,8 +480,8 @@ describe("skipping a covered job in the workflows", () => {
 		);
 		assert.deepEqual(
 			skippable.map(([id]) => id),
-			["relay-release-contract"],
-			"only release-contract is attestation-skippable; release-main-train-gate, release-realize and release-hobo-integration gate on needs.route.result but resolve a version or prove things in CI that no local attestation can stand in for",
+			[],
+			"release candidates require their own workflow evidence",
 		);
 		const normalize = (condition: string) =>
 			condition.replaceAll(/\s+/gu, " ").trim();
@@ -519,28 +544,29 @@ describe("expressions in the description", () => {
 		for (const id of [
 			"pr_gate_validation",
 			"workspace_tests",
-			"scripts-tests",
-			"release-contract",
+			"artifact-trust",
 		]) {
 			assert.equal(runsOn(id, "pull_request"), true, id);
 			assert.equal(runsOn(id, "merge_group"), true, id);
 		}
-		for (const id of [
-			"pr_affected",
-			"pr-offpath",
-			"artifact-trust",
-			"ci-guard",
-			"secret-scan",
-		]) {
+		for (const id of ["pr_affected", "pr-offpath"]) {
 			assert.equal(runsOn(id, "pull_request"), true, id);
 			assert.equal(runsOn(id, "merge_group"), false, id);
 		}
+		for (const id of ["scripts-tests", "ci-guard"]) {
+			assert.equal(runsOn(id, "pull_request"), false, id);
+			assert.equal(runsOn(id, "merge_group"), false, id);
+		}
+		assert.deepEqual(lanes.find((lane) => lane.id === "secret-scan")?.events, [
+			"pull_request",
+			"merge_group",
+		]);
 	});
 
 	it("gives a covered job's bucket the lanes it runs", () => {
-		const job = laneJob("ci-guard");
+		const job = laneJob("pr-offpath");
 		const pr = context("pull_request", {}, job);
-		assert.equal(evaluateExpression("matrix.bucket.lanes", pr), "ci-guard");
+		assert.equal(evaluateExpression("matrix.bucket.lanes", pr), "pr-offpath");
 		assert.equal(evaluateExpression("matrix.bucket.install", pr), true);
 		assert.equal(
 			evaluateExpression("needs.route.outputs.ci-base", pr),

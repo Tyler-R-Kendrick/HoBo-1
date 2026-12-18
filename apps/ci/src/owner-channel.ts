@@ -1,5 +1,6 @@
-import type { TrustedVault } from "@hobo/core";
 import type { SettingsStore } from "@hobo/ui-connect";
+import type { TrustedVault } from "@hobo-labs/core";
+import type { JsonObject, JsonValue } from "@hobo-labs/core/json";
 import type { PreparedStoreWrite } from "./secret-stores.js";
 
 export interface OwnerSettingsStore extends SettingsStore {
@@ -84,6 +85,7 @@ export interface OwnerChannel {
 		readonly message: string;
 	}): Promise<boolean | undefined>;
 	canConfirm?(): boolean;
+	askForm?(params: JsonObject): Promise<JsonValue | undefined>;
 	choose?(request: {
 		readonly title?: string;
 		readonly message: string;

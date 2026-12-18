@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package hobo.alchemy_rivet_external;
+
+message ExternalEnvironment {
+  bool reachable = 1;
+  string claim_digest = 2;
+}

@@ -1,0 +1,40 @@
+{
+	"name": "@hobo/packs-postgres-oci",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "PostgreSQL as a HoBo implementation pack: a digest-pinned upstream PostgreSQL image that satisfies data.postgres/v1 and data.relational/v1 on generic compute, with mandatory persistent storage, credentials minted inside secret custody, a binding.postgresql/v1 output, and pg_dump/pg_restore backup and migration operations built as argv arrays.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/packs-framework": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"typecheck:test": "tsc -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../../vitest.config.ts test/"
+	}
+}

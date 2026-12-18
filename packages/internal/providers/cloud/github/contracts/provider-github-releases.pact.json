@@ -1,0 +1,30 @@
+{
+"consumer": {"name":"HoBoCdReleaseSource"},
+"provider":{"name":"GitHubRestApi"},
+"metadata":{"pactSpecification":{"version":"3.0.0"},"provenance":"Offline consumer contract for an authorized installation reading a pinned release when GitHub limits binary downloads."},
+"interactions":[
+ {
+  "description":"Read the repository identity",
+  "providerState":"The installation can read north/shop",
+  "request":{"method":"GET","path":"/repos/north/shop","headers":{"accept":"application/vnd.github+json","x-github-api-version":"2022-11-28"}},
+  "response":{"status":200,"headers":{"content-type":"application/json"},"body":{"id":42,"full_name":"north/shop"}}
+ },
+ {
+  "description":"Read the release by numeric ID",
+  "providerState":"Release 10 is immutable",
+  "request":{"method":"GET","path":"/repos/north/shop/releases/10","headers":{"accept":"application/vnd.github+json","x-github-api-version":"2022-11-28"}},
+  "response":{"status":200,"headers":{"content-type":"application/json"},"body":{"id":10,"tag_name":"v2","draft":false,"prerelease":false,"immutable":true}}
+ },
+ {
+  "description":"Read uploaded assets",
+  "providerState":"The release has a single published asset",
+  "request":{"method":"GET","path":"/repos/north/shop/releases/10/assets","query":"per_page=100&page=1","headers":{"accept":"application/vnd.github+json","x-github-api-version":"2022-11-28"}},
+  "response":{"status":200,"headers":{"content-type":"application/json"},"body":[{"id":72,"name":"site.zip","state":"uploaded","size":5,"digest":"sha256:4be72cf29a33b5f223067ab9d5dd9567e0c14978e6ed54e2d556ddc9e2cc6038"}]}
+ },
+ {
+  "description":"Request the selected binary",
+  "providerState":"The installation is rate limited",
+  "request":{"method":"GET","path":"/repos/north/shop/releases/assets/72","headers":{"accept":"application/octet-stream","x-github-api-version":"2022-11-28"}},
+  "response":{"status":429,"headers":{"content-type":"application/json","retry-after":"45"},"body":{"message":"Please retry later","status":"429"}}
+ }
+]}

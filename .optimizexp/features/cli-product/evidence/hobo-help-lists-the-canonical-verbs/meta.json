@@ -59,7 +59,7 @@
   ],
   "frames": [],
   "repro": {
-    "command": "node packages/core/commands/dist/bin/hobo.js --help",
+    "command": "node packages/internal/core/commands/dist/bin/hobo.js --help",
     "cwd": ".",
     "via": "capture-evidence"
   },

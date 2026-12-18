@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { BindleDefinition } from "@hobo/bindles";
 import { STANDARD_CONNECTIVITY } from "@hobo/cloud-defaults/connectivity";
 import { STANDARD_RECIPE_TERMS } from "@hobo/cloud-defaults/deployment-recipes";
 import type { YardRuntime } from "@hobo/commands";
@@ -45,10 +44,25 @@ import {
 	parseTrustEvidence,
 	type TrustEvidence,
 } from "@hobo/manifest-trust";
+import type { BindleDefinition } from "@hobo-labs/sdk";
 import { FIRST_PARTY_DEFINITIONS } from "./first-party-catalog.js";
 import { isJsonObject } from "./json.js";
 import { stationEvidenceVerifier } from "./trust-root.js";
 
+// The composition root for the anonymous deployment plane.
+//
+// `@hobo/recipes` owns no catalog and reads no clock, by design: it takes a
+// projected catalog, a profile registry, connectivity, evidence, and an
+// instant. This module is where those come from in the CLI — the same live,
+// approval-gated registry the Planner matches over, the first-party profile
+// and connectivity registries, and trust evidence published by the live
+// conformance harness.
+//
+// Evidence is read from disk rather than compiled in on purpose. Evidence
+// expires; a build-time constant would let a stale attestation outlive the
+// run that produced it.
+
+/** Where published trust evidence lives, relative to `HOBO_HOME`. */
 export const EVIDENCE_DIRECTORY = "evidence";
 
 const templateTerms = STANDARD_RECIPE_TERMS.map(readRecipeTerms);
@@ -88,6 +102,13 @@ export function projectCatalog(
 	};
 }
 
+/**
+ * Read published trust evidence.
+ *
+ * A malformed artifact is an error rather than a skipped file: silently
+ * ignoring an unparseable attestation would let a provider lose its evidence
+ * and keep its ranking.
+ */
 export async function loadTrustEvidence(
 	directory: string,
 ): Promise<readonly TrustEvidence[]> {
@@ -121,7 +142,9 @@ export async function loadTrustEvidence(
 				{ cause },
 			);
 		}
-
+		// The live harness publishes a signed artifact that wraps the evidence
+		// alongside its provenance; a hand-exported document is the evidence
+		// itself. Both are legitimate on disk, so unwrap when wrapped.
 		const document =
 			isJsonObject(parsedJson) && parsedJson.evidence !== undefined
 				? parsedJson.evidence
@@ -143,7 +166,13 @@ export async function loadTrustEvidence(
 export interface RecipeContext {
 	readonly catalog: RecipeCatalogSnapshot;
 	readonly evidence: readonly TrustEvidence[];
-
+	/**
+	 * The Station's trust roots, as a verifier.
+	 *
+	 * Present even when no root is configured: that verifier answers `unknown`
+	 * for everything, so an operator who never said whose attestations they
+	 * accept selects nothing rather than everything.
+	 */
 	readonly verifier: EvidenceVerifier;
 	readonly registry: ReturnType<typeof createCapabilityProfileRegistry>;
 	readonly connectivity: ReturnType<typeof createConnectivityRegistry>;
@@ -153,7 +182,7 @@ export interface RecipeContext {
 export interface BuildRecipeContextInput {
 	readonly definitions: readonly ResourceDefinition[];
 	readonly evidenceDirectory: string;
-
+	/** Station home holding `trust-roots/`. */
 	readonly home: string;
 }
 
@@ -174,6 +203,14 @@ export async function buildRecipeContext(
 	};
 }
 
+/**
+ * Every definition selection can see, in a stable order.
+ *
+ * Two sources, deliberately: the first-party catalog compiled into the binary,
+ * and whatever the durable registry stream has since registered and approved
+ * (`hobo add`). The stream wins on a collision, because an operator who
+ * re-registers a product id is overriding the shipped default on purpose.
+ */
 export function definitionsOf(
 	runtime: YardRuntime,
 ): readonly ResourceDefinition[] {
@@ -199,6 +236,7 @@ export interface RecipeSummary {
 	readonly credentialCustody: string;
 }
 
+/** The read-only view `hobo recipes list` renders. */
 export function summarizeRecipe(recipe: RecipeTerms): RecipeSummary {
 	const providerIds = [
 		...new Set(recipe.yards.map((yard) => yard.providerId)),
@@ -289,6 +327,15 @@ export async function requireRecipe(
 	);
 }
 
+/**
+ * Read a project's provider-neutral Bindle as a deployment request.
+ *
+ * Profile intent lives in the Bindle's `require`/`prefer` lists, and profile
+ * ids are namespaced by primitive (`data.postgres/v1`), so each resource takes
+ * the requirements that name its own primitive. A resource whose primitive
+ * nobody constrained asks only for its base primitive profile, which is what
+ * "any relational store will do" looks like in this model.
+ */
 export function deploymentRequestFromBindle(
 	definition: BindleDefinition,
 	deploymentRef: string,
@@ -368,6 +415,11 @@ export function deploymentRequestFromBindle(
 	});
 }
 
+/**
+ * The profile a primitive asks for when the Bindle named no narrower one.
+ * These are the base profiles in the standard registry, so an unconstrained
+ * request stays satisfiable rather than resolving to nothing.
+ */
 const BASE_PROFILE_PATH = {
 	web: "static",
 	api: "http",
@@ -393,6 +445,13 @@ export interface CompileOfferTopologyInput {
 	readonly nowMs: number;
 }
 
+/**
+ * Compile a recipe against the live catalog.
+ *
+ * Rejections are returned rather than thrown: "no candidate has fresh evidence
+ * for `data.postgres/v1`" is an answer the caller must be able to render, not
+ * an exception to swallow.
+ */
 export function compileTopology(input: CompileOfferTopologyInput) {
 	return compileRecipe({
 		recipe: input.recipe,

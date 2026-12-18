@@ -78,7 +78,7 @@ function engine(): LintEngine {
 		name: "fake",
 		fingerprintFiles: ["linter.config", "fake-linter.cjs"],
 		selects: (file) => file.endsWith(".ts"),
-		bypassCache: false,
+		crossFile: false,
 		shards: 2,
 		command: (files) => [process.execPath, "fake-linter.cjs", ...files],
 		findingsByFile: (output) => {

@@ -12,7 +12,7 @@ publish, switch, remove, in that order. Each step is idempotent and its
 progress is stored before the next starts, so an interrupted rotation is
 finished by running the same command again. A device that refreshes every
 second sees no refused request during a rotation. Details:
-[`@hobo/fleet-authority` operations](../../../packages/fleet/authority/src/ops/README.md).
+[`@hobo/fleet-authority` operations](../../../packages/internal/fleet/authority/src/ops/README.md).
 
 | Key | Publish | Grace before remove |
 |---|---|---|

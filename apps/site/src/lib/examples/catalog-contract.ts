@@ -15,7 +15,13 @@ import type {
 
 export type { JsonObject, JsonValue };
 
-export type ExampleUiKind = "counter" | "hello" | "notes" | "todos" | "queue" | "saas";
+export type ExampleUiKind =
+	| "counter"
+	| "hello"
+	| "notes"
+	| "todos"
+	| "queue"
+	| "saas";
 export type ExamplePolicy = SparseBudgetPolicy;
 
 export interface ExampleYard {
@@ -80,7 +86,10 @@ export interface ExampleTopology {
 		readonly registeredYardIds: readonly string[];
 	};
 	readonly yards: readonly ExampleYard[];
-	readonly junction: { readonly id: string; readonly yardIds: readonly string[] };
+	readonly junction: {
+		readonly id: string;
+		readonly yardIds: readonly string[];
+	};
 	readonly allowedYardIds: readonly string[] | null;
 }
 
@@ -139,8 +148,11 @@ const ACTIONS = [
 	"adminListUsers",
 ] as const;
 
-export function parseExamplesCatalog(value: JsonValue): readonly ExampleCatalogEntry[] {
-	if (!isJsonArray(value)) throw new TypeError("Examples catalog must be an array");
+export function parseExamplesCatalog(
+	value: JsonValue,
+): readonly ExampleCatalogEntry[] {
+	if (!isJsonArray(value))
+		throw new TypeError("Examples catalog must be an array");
 	return value.map((entry, index) => parseExample(entry, `catalog[${index}]`));
 }
 
@@ -159,7 +171,9 @@ function parseExample(value: JsonValue, label: string): ExampleCatalogEntry {
 	if (
 		topology.homeStation.registeredYardIds.some((id) => !yardIds.has(id)) ||
 		topology.junction.yardIds.some((id) => !yardIds.has(id)) ||
-		topology.allowedYardIds?.some((id) => !topology.junction.yardIds.includes(id))
+		topology.allowedYardIds?.some(
+			(id) => !topology.junction.yardIds.includes(id),
+		)
 	) {
 		throw new TypeError(`${label}.topology references an unknown Yard`);
 	}
@@ -189,9 +203,15 @@ function parseExample(value: JsonValue, label: string): ExampleCatalogEntry {
 			input.bindleContainers,
 			`${label}.bindleContainers`,
 		),
-		bindleWebApp: parseBindleWebApp(input.bindleWebApp, `${label}.bindleWebApp`),
+		bindleWebApp: parseBindleWebApp(
+			input.bindleWebApp,
+			`${label}.bindleWebApp`,
+		),
 		appPolicy: parsePolicy(input.appPolicy, `${label}.appPolicy`),
-		deploymentPolicy: parsePolicy(input.deploymentPolicy, `${label}.deploymentPolicy`),
+		deploymentPolicy: parsePolicy(
+			input.deploymentPolicy,
+			`${label}.deploymentPolicy`,
+		),
 		topology,
 		runtime: parseRuntime(input.runtime, `${label}.runtime`),
 	};
@@ -226,7 +246,10 @@ function parseBindleContainers(
 	});
 }
 
-function parseTopology(value: JsonValue | undefined, label: string): ExampleTopology {
+function parseTopology(
+	value: JsonValue | undefined,
+	label: string,
+): ExampleTopology {
 	const input = record(value, label);
 	const home = record(input.homeStation, `${label}.homeStation`);
 	const junction = record(input.junction, `${label}.junction`);
@@ -239,11 +262,20 @@ function parseTopology(value: JsonValue | undefined, label: string): ExampleTopo
 			id: string(yard.id, `${label}.yards[${index}].id`),
 
 			targetId: string(yard.targetId, `${label}.yards[${index}].targetId`),
-			providerId: string(yard.providerId, `${label}.yards[${index}].providerId`),
+			providerId: string(
+				yard.providerId,
+				`${label}.yards[${index}].providerId`,
+			),
 			campId: string(yard.campId, `${label}.yards[${index}].campId`),
 		};
-        if (yard.moduleSpecifier === undefined) return row;
-        return {...row,moduleSpecifier:string(yard.moduleSpecifier, `${label}.yards[${index}].moduleSpecifier`)};
+		if (yard.moduleSpecifier === undefined) return row;
+		return {
+			...row,
+			moduleSpecifier: string(
+				yard.moduleSpecifier,
+				`${label}.yards[${index}].moduleSpecifier`,
+			),
+		};
 	});
 	if (new Set(yards.map(({ id }) => id)).size !== yards.length) {
 		throw new TypeError(`${label}.yards must have unique ids`);
@@ -251,7 +283,10 @@ function parseTopology(value: JsonValue | undefined, label: string): ExampleTopo
 	return {
 		homeStation: {
 			id: string(home.id, `${label}.homeStation.id`),
-			registeredYardIds: strings(home.registeredYardIds, `${label}.homeStation.registeredYardIds`),
+			registeredYardIds: strings(
+				home.registeredYardIds,
+				`${label}.homeStation.registeredYardIds`,
+			),
 		},
 		yards,
 		junction: {
@@ -265,7 +300,10 @@ function parseTopology(value: JsonValue | undefined, label: string): ExampleTopo
 	};
 }
 
-function parseRuntime(value: JsonValue | undefined, label: string): ExampleRuntimeDescriptor {
+function parseRuntime(
+	value: JsonValue | undefined,
+	label: string,
+): ExampleRuntimeDescriptor {
 	const input = record(value, label);
 	if (input.schemaVersion !== "hobo.try-runtime/v1") {
 		throw new TypeError(`${label}.schemaVersion is invalid`);
@@ -275,7 +313,10 @@ function parseRuntime(value: JsonValue | undefined, label: string): ExampleRunti
 	for (const [name, raw] of Object.entries(resourcesInput)) {
 		const resource = record(raw, `${label}.resources.${name}`);
 		resources[name] = {
-			kind: oneOf(resource.kind, `${label}.resources.${name}.kind`, ["kv", "queue"] as const),
+			kind: oneOf(resource.kind, `${label}.resources.${name}.kind`, [
+				"kv",
+				"queue",
+			] as const),
 			initial: resource.initial ?? null,
 		};
 	}
@@ -289,7 +330,9 @@ function parseRuntime(value: JsonValue | undefined, label: string): ExampleRunti
 				? undefined
 				: string(route.resource, `${label}.routes[${index}].resource`);
 		if (resource !== undefined && !(resource in resources)) {
-			throw new TypeError(`${label}.routes[${index}] references an unknown resource`);
+			throw new TypeError(
+				`${label}.routes[${index}] references an unknown resource`,
+			);
 		}
 		const parsed: MutableRuntimeRoute = {
 			method: oneOf(route.method, `${label}.routes[${index}].method`, METHODS),
@@ -305,7 +348,10 @@ function parseRuntime(value: JsonValue | undefined, label: string): ExampleRunti
 	return { schemaVersion: "hobo.try-runtime/v1", resources, routes };
 }
 
-function parsePolicy(value: JsonValue | undefined, label: string): ExamplePolicy {
+function parsePolicy(
+	value: JsonValue | undefined,
+	label: string,
+): ExamplePolicy {
 	const input = record(value, label);
 	const output: MutableSparseBudgetPolicy = {};
 	if (input.preferLocal !== undefined) {
@@ -330,7 +376,11 @@ function parsePolicy(value: JsonValue | undefined, label: string): ExamplePolicy
 		output.maxReplicas = integer(input.maxReplicas, `${label}.maxReplicas`, 0);
 	}
 	if (input.maxConcurrent !== undefined) {
-		output.maxConcurrent = integer(input.maxConcurrent, `${label}.maxConcurrent`, 1);
+		output.maxConcurrent = integer(
+			input.maxConcurrent,
+			`${label}.maxConcurrent`,
+			1,
+		);
 	}
 	if (input.monthlySpendCapUsd !== undefined) {
 		output.monthlySpendCapUsd = number(
@@ -339,13 +389,15 @@ function parsePolicy(value: JsonValue | undefined, label: string): ExamplePolicy
 		);
 	}
 	if (input.resourcePool !== undefined) {
-		output.resourcePool = strings(input.resourcePool, `${label}.resourcePool`).map(
-			(entry) =>
-				oneOf(entry, `${label}.resourcePool`, [
-					"local",
-					"anonymous-remote",
-					"paid-remote",
-				] as const),
+		output.resourcePool = strings(
+			input.resourcePool,
+			`${label}.resourcePool`,
+		).map((entry) =>
+			oneOf(entry, `${label}.resourcePool`, [
+				"local",
+				"anonymous-remote",
+				"paid-remote",
+			] as const),
 		);
 	}
 	return output;
@@ -358,7 +410,8 @@ function requireJson(value: JsonValue | undefined, label: string): JsonValue {
 
 function record(value: JsonValue | undefined, label: string): JsonObject {
 	const required = requireJson(value, label);
-	if (!isJsonObject(required)) throw new TypeError(`${label} must be an object`);
+	if (!isJsonObject(required))
+		throw new TypeError(`${label} must be an object`);
 	return required;
 }
 
@@ -378,10 +431,12 @@ function stringAllowEmpty(value: JsonValue | undefined, label: string): string {
 
 function strings(value: JsonValue | undefined, label: string): string[] {
 	const required = requireJson(value, label);
-	if (!isJsonArray(required)) throw new TypeError(`${label} must be a string array`);
+	if (!isJsonArray(required))
+		throw new TypeError(`${label} must be a string array`);
 	const out: string[] = [];
 	for (const entry of required) {
-		if (!isJsonString(entry)) throw new TypeError(`${label} must be a string array`);
+		if (!isJsonString(entry))
+			throw new TypeError(`${label} must be a string array`);
 		out.push(entry);
 	}
 	return [...new Set(out)];
@@ -401,7 +456,11 @@ function number(value: JsonValue | undefined, label: string): number {
 	return required;
 }
 
-function integer(value: JsonValue | undefined, label: string, minimum: number): number {
+function integer(
+	value: JsonValue | undefined,
+	label: string,
+	minimum: number,
+): number {
 	const parsed = number(value, label);
 	if (!Number.isInteger(parsed) || parsed < minimum) {
 		throw new TypeError(`${label} must be an integer >= ${minimum}`);

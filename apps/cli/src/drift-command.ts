@@ -12,9 +12,9 @@ import {
 	deploymentViewProjection,
 	type IacProgram,
 } from "@hobo/control-plane";
-import type { CloudProvider, EventInput, PrincipalRef } from "@hobo/core";
-import { must } from "@hobo/core/total-access";
-import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo/iac-pulumi";
+import type { CloudProvider, EventInput, PrincipalRef } from "@hobo-labs/core";
+import { must } from "@hobo-labs/core/total-access";
+import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo-labs/platform-sdk/provisioning/pulumi";
 import type { CloudflareFetch } from "./cloudflare-client.js";
 import {
 	deployEnvironment,
@@ -28,7 +28,8 @@ import type { PulumiAutomationAdapter } from "./pulumi-iac-provider.js";
 
 export interface DriftCommandDeps {
 	readonly runtime?: YardRuntime;
-
+	// The realize()-capable CloudProviders the IaC bridge drives. Defaults to the
+	// same @hobo/provider-cloudflare the default runtime registers.
 	readonly providers?: readonly CloudProvider[];
 	readonly env?: Record<string, string | undefined>;
 	readonly adapter?: PulumiAutomationAdapter;
@@ -40,7 +41,7 @@ export const DRIFT_CHECKED_EVENT = "drift.Checked";
 export const DRIFT_DETECTED_EVENT = "drift.Detected";
 
 // domain-view: one per-resource drift verdict derived by comparing the declared
-
+// manifest against the state the IaC backend actually holds.
 export type DriftKind = "missing" | "orphaned" | "diverged";
 
 interface ResourceDrift {

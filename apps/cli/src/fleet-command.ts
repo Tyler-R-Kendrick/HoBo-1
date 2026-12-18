@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-import { hostname as osHostname } from "node:os";
 import { parseArgs } from "node:util";
 import {
 	create,
@@ -9,7 +8,6 @@ import {
 	toJson,
 } from "@bufbuild/protobuf";
 import type { CommandModule } from "@hobo/commands";
-import { parseTenantId } from "@hobo/core";
 import type { RotatableKey } from "@hobo/fleet-authority";
 import {
 	type AuditCheckpoints,
@@ -62,6 +60,7 @@ import {
 	WorkStatusSchema,
 	WorkSubmissionRequestSchema,
 } from "@hobo/fleet-core";
+import { parseTenantId } from "@hobo-labs/core";
 import { type NamedFleetView, renderFleetStatus } from "./fleet-status.js";
 
 export type FleetClientAuth =
@@ -801,7 +800,7 @@ export async function fleetViews(
 const doctor: Handler = async (deps, argv) => {
 	noArgs(parse(argv, {}).positionals);
 	const lines: string[] = [];
-	const checks: Record<string, JsonValue> = {};
+	const checks: Record<string, JsonValue> = Object.create(null);
 	const mark = (name: string, good: boolean, detail: string) => {
 		lines.push(`${good ? "ok  " : "FAIL"} ${name}: ${detail}`);
 		checks[name] = { ok: good, detail };
@@ -1658,8 +1657,4 @@ export function createFleetCommand(
 			return runFleetCommand(args, deps(emitProgress));
 		},
 	};
-}
-
-export function defaultHostName(): string {
-	return osHostname();
 }

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import process from "node:process";
 import {
 	isWorkspaceContainer,
@@ -83,6 +84,76 @@ function rootManifestWidens(readRootFile: ReadRootFile | undefined): boolean {
 	return [...keys].some(
 		(key) => key !== "scripts" && !jsonEqual(base[key], head[key]),
 	);
+}
+
+const rootVerificationScripts = new Set([
+	"actions:lint",
+	"test:root",
+	"test:scripts",
+	"typecheck:root",
+	"typecheck:skills",
+]);
+
+export function onlyRootVerificationScripts(read: ReadRootFile): boolean {
+	const before = parseRootObject(read("package.json", "base"));
+	const after = parseRootObject(read("package.json", "head"));
+	if (!before || !after) return false;
+	const base = before.scripts;
+	const head = after.scripts;
+	if (!isJsonObject(base) || !isJsonObject(head)) return false;
+	if (!jsonEqual(replacing(before, "scripts", head), after)) return false;
+	const keys = new Set([...Object.keys(base), ...Object.keys(head)]);
+	let changed = false;
+	for (const key of keys) {
+		if (
+			tagOf.call(base[key]) !== "[object String]" ||
+			tagOf.call(head[key]) !== "[object String]"
+		)
+			return false;
+		if (base[key] === head[key]) continue;
+		if (!rootVerificationScripts.has(key)) return false;
+		changed = true;
+	}
+	return changed;
+}
+
+function buildDependencies(value: JsonValue | undefined): boolean {
+	return (
+		Array.isArray(value) &&
+		value.every(
+			(item) =>
+				tagOf.call(item) === "[object String]" && item.endsWith("#build"),
+		)
+	);
+}
+
+function replacing(
+	object: JsonObject,
+	key: string,
+	value: JsonValue,
+): JsonObject {
+	return { ...object, [key]: value };
+}
+
+export function onlyRootTypecheckDependencies(read: ReadRootFile): boolean {
+	const base = parseRootObject(read("turbo.json", "base"));
+	const head = parseRootObject(read("turbo.json", "head"));
+	const key = "//#typecheck:root";
+	if (!isJsonObject(base?.tasks) || !isJsonObject(head?.tasks)) return false;
+	const before = base.tasks[key];
+	const after = head.tasks[key];
+	if (!isJsonObject(before) || !isJsonObject(after)) return false;
+	const deps = after.dependsOn;
+	if (
+		!deps ||
+		!buildDependencies(before.dependsOn) ||
+		!buildDependencies(deps) ||
+		jsonEqual(before.dependsOn, deps)
+	)
+		return false;
+	const task = replacing(before, "dependsOn", deps);
+	const tasks = replacing(base.tasks, key, task);
+	return jsonEqual(replacing(base, "tasks", tasks), head);
 }
 
 function turboPackageNames(
@@ -306,7 +377,6 @@ export function affectedLanes(
 			return { mode: "all", reason: `workspace-wide input changed: ${path}` };
 		if (LOCKFILE_ONLY_GLOBAL.test(path)) {
 			lockfileChanged = true;
-			continue;
 		}
 	}
 	for (const name of [...turboPackages].sort()) {
@@ -380,15 +450,18 @@ export function cliRootFileReader(baseRef: string): ReadRootFile {
 	} catch {
 		// An unrelated or unavailable history falls back to the ref itself.
 	}
-	if (mergeBase === "") mergeBase = baseRef;
+	return diffRootFileReader(mergeBase || baseRef);
+}
+
+export function diffRootFileReader(base: string): ReadRootFile {
 	return (path, side) => {
 		// An empty ref would make `git show :path` read the index, which
 		// matches a clean tree and would narrow. No base means widen.
-		if (side === "base" && mergeBase === "") return undefined;
+		if (side === "base" && base === "") return undefined;
 		try {
 			return side === "head"
 				? readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
-				: execFileSync("git", ["show", `${mergeBase}:${path}`], {
+				: execFileSync("git", ["show", `${base}:${path}`], {
 						encoding: "utf8",
 						stdio: ["ignore", "pipe", "ignore"],
 					});
@@ -396,6 +469,79 @@ export function cliRootFileReader(baseRef: string): ReadRootFile {
 			return undefined;
 		}
 	};
+}
+
+type CheckTask = Readonly<{
+	dependencies?: readonly string[] | undefined;
+	taskId: string;
+	task: string;
+	directory: string;
+	command: string;
+}>;
+
+export function remainingChecks(
+	tasks: readonly CheckTask[],
+	{
+		rootLint,
+		workspaceSuites,
+	}: { rootLint: boolean; workspaceSuites: ReadonlySet<string> },
+	manifest: (directory: string) => Record<string, string>,
+): string[] {
+	if (
+		!Array.isArray(tasks) ||
+		!tasks.length ||
+		tasks.some(
+			(t) =>
+				!t.taskId ||
+				!t.task ||
+				!t.command ||
+				(t.task === "lint" &&
+					t.command === "<NONEXISTENT>" &&
+					t.dependencies?.length !== 0),
+		)
+	)
+		return ["lint", "test:unit"];
+	const remaining: string[] = [];
+	if (!workspaceSuites.size) remaining.push("test:unit");
+	if (!rootLint) remaining.push("lint");
+	for (const task of tasks) {
+		if (task.command === "<NONEXISTENT>") continue;
+		if (task.task === "lint" && rootLint) {
+			const scripts = manifest(task.directory);
+			const entry = posix.relative(task.directory, "scripts/checks/lint.mts");
+			const wrapper = `${entry} --engine=biome --here`;
+			if (
+				task.dependencies?.length === 0 &&
+				!scripts.prelint &&
+				!scripts.postlint &&
+				scripts.lint === task.command &&
+				(task.command ===
+					`node --experimental-strip-types --no-warnings ${wrapper}` ||
+					task.command === `node --experimental-strip-types ${wrapper}`)
+			)
+				continue;
+			remaining.push(task.taskId);
+			continue;
+		}
+		if (task.task !== "test:unit" || !workspaceSuites.size) continue;
+		const name = task.taskId.split("#")[0] ?? "";
+		if (
+			workspaceSuites.has(name) &&
+			task.command.startsWith("vitest run ") &&
+			name !== "@hobo/data-wasm-sqlite"
+		) {
+			const scripts = manifest(task.directory);
+			if (
+				scripts.test === task.command &&
+				scripts["test:unit"] === task.command &&
+				!scripts["pretest:unit"] &&
+				!scripts["posttest:unit"]
+			)
+				continue;
+		}
+		remaining.push(task.taskId);
+	}
+	return remaining;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -415,23 +561,38 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		process.stdin.on("end", () => resolve(text));
 		process.stdin.on("error", reject);
 	});
-	if (process.argv.includes("--main-gate")) {
+	if (process.argv.includes("--remaining-checks")) {
+		const workspaceSuites = new Set(
+			(process.env.HOBO_WORKSPACE_SUITES ?? "").split(" ").filter(Boolean),
+		);
+		const rootLint =
+			process.env.HOBO_PR_ROOT_LINT === "1" &&
+			JSON.parse(readFileSync("package.json", "utf8")).scripts?.["lint:all"] ===
+				"NODE_COMPILE_CACHE=node_modules/.cache/node-compile-cache node --experimental-strip-types --no-warnings scripts/checks/lint.mts";
+		const ids = remainingChecks(
+			JSON.parse(input).tasks,
+			{ rootLint, workspaceSuites },
+			(dir) => JSON.parse(readFileSync(`${dir}/package.json`, "utf8")).scripts,
+		);
+		for (const id of ids) console.log(id);
+	} else if (process.argv.includes("--main-gate")) {
 		const scope = mainGateScope(input.split("\n"), existsSync, readRootFile);
 		if (scope.mode === "repo-wide")
 			console.error(`affected-lanes: repo-wide (${scope.reason})`);
 		process.stdout.write(`${scope.mode}\n`);
 		process.exit(0);
-	}
-	const lanes = affectedLanes(
-		input.split("\n"),
-		existsSync,
-		PACKAGE_LANE_GLOBS,
-		readRootFile,
-	);
-	if (lanes.mode === "filtered") {
-		process.stdout.write(`${lanes.filters.join("\n")}\n`);
 	} else {
-		console.error(`affected-lanes: ${lanes.mode} (${lanes.reason})`);
-		if (lanes.mode === "all") process.stdout.write("--filter=*\n");
+		const lanes = affectedLanes(
+			input.split("\n"),
+			existsSync,
+			PACKAGE_LANE_GLOBS,
+			readRootFile,
+		);
+		if (lanes.mode === "filtered") {
+			process.stdout.write(`${lanes.filters.join("\n")}\n`);
+		} else {
+			console.error(`affected-lanes: ${lanes.mode} (${lanes.reason})`);
+			if (lanes.mode === "all") process.stdout.write("--filter=*\n");
+		}
 	}
 }

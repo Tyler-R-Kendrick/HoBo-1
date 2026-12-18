@@ -53,13 +53,7 @@ export function outcomeProcess(root: string): OutcomeRunner {
 	return (id) => {
 		const result = spawnSync(
 			process.execPath,
-			[
-				"--import",
-				import.meta.resolve("tsx"),
-				join(scriptsDir, "fleet-outcome.mts"),
-				id,
-				`--root=${root}`,
-			],
+			[join(scriptsDir, "fleet-outcome.mts"), id, `--root=${root}`],
 			{
 				cwd: root,
 				encoding: "utf8",

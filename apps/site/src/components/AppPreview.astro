@@ -1,0 +1,96 @@
+---
+import { packingForm } from "../lib/examples/browser/packing";
+import { href } from "../lib/url";
+---
+
+<div data-preview hidden>
+	{
+		["todo", "hello"].map((id) => (
+			<div data-app={id} data-bindle hidden aria-busy="true">
+				<div class="list-placeholder" aria-hidden="true">
+					<>
+						<i />
+						<i />
+						<i />
+					</>
+				</div>
+			</div>
+		))
+	}
+	<section data-app="workerd" hidden>
+		<div class="preview-content">
+			<div class="booking" inert>
+				{
+					["Matinee", "Evening"].map((title, i) => (
+						<div data-show={i === 0 ? "early" : "late"}>
+							<>
+								<strong>{title}</strong>
+								<p data-count />
+							</>
+							<div class="seats" aria-hidden="true">
+								{Array.from({ length: 8 }, () => (
+									<i />
+								))}
+							</div>
+							<button type="button" data-action="reserve">
+								Book a seat
+							</button>
+							<button type="button" data-action="clear">
+								Reset
+							</button>
+						</div>
+					))
+				}
+			</div>
+			<div class="preview-actions">
+				<p role="status">About 70 MB on first use. Allow site storage to keep your seats after reloading.</p>
+			</div>
+			<details>
+				<summary>How it works</summary>
+				<p>
+					Cloudflare’s workerd runs inside a Linux guest on your device. Each show is a Durable Object with
+					its own SQLite storage. No cloud account or remote bookings.
+				</p>
+			</details>
+		</div>
+	</section>
+	<section data-app="native" hidden>
+		<div class="preview-content">
+			<div data-screen inert>
+				<div class="frame">
+					<canvas
+						width="320"
+						height="150"
+						aria-label="Camp checklist. Use 1 for tent, 2 for water and 3 for map."
+						tabindex="0"></canvas>
+				</div>
+				<div class="pack-controls">
+					{
+						["Tent", "Water", "Map"].map((item, i) => (
+							<button type="button" data-key={i + 1}>
+								{i + 1} · {item}
+							</button>
+						))
+					}
+				</div>
+			</div>
+			<div class="preview-actions">
+				<p role="status">About 15 MB on first use. The app starts fresh each time.</p>
+			</div>
+			<details>
+				<summary>Where do the pixels come from?</summary><p>
+					A native ARM64 executable draws to the Linux framebuffer. HoBo displays those pixels here and sends
+					your button presses to the Linux keyboard. <a href={href("/examples/native/pack.c")} download
+						>Download the C source</a
+					>.
+				</p>
+			</details>
+		</div>
+	</section>
+	<section data-app="agent" hidden>
+		<div class="preview-content">
+			<div class="agent-list"><strong>From your to-do list</strong><ul data-items></ul></div>
+			<div data-assistant inert set:html={packingForm} />
+		</div>
+	</section>
+</div>

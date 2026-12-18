@@ -1,0 +1,40 @@
+{
+	"name": "@hobo/data-mongodb",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo MongoDB data engine: the data.mongodb/v1 profile and the @hobo/data-core SPI over an injected command executor \u2014 collections from the canonical schema, change-stream capture with resume tokens, idempotent apply with watermarks, bucketed digests, entry-point write fences, guarded retire \u2014 with no driver dependency at runtime.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/data-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/data-postgres": "workspace:*",
+		"@hobo/data-sqlite": "workspace:*",
+		"@types/node": "^22.15.29",
+		"@types/pg": "8.23.1",
+		"mongodb": "6.21.0",
+		"pg": "8.22.0",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+	}
+}

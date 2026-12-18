@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/Docs.astro
 title: CLI surface
-description: "Canonical hobo verbs by role: lifecycle, diagnosis, authoring, identity, progressive delivery, broker/station, and distribution (source: verbs.ts)."
+description: "Find HoBo CLI commands by role, including local hosting, deployment, diagnostics, identity, and distribution."
 ---
 
 # CLI surface
@@ -12,7 +12,7 @@ The `hobo` CLI is deliberately **small and stable**. The same canonical verb set
 
 | Verb | Role |
 |---|---|
-| `up` | Realize the object graph (build, plan, gate, provision, deploy) |
+| `up` | Deploy the Bindle and set up hosting automatically for local deployments |
 | `down` | Reverse |
 | `dev` | Offline local Camp / inner loop |
 | `plan` | Dry-run the up decision (approvable diff) |
@@ -35,7 +35,6 @@ The `hobo` CLI is deliberately **small and stable**. The same canonical verb set
 | `incident` | CD failure disposition / A2H |
 | `trails` | Continuous migration recipes (`status` \| `plan` \| `inspect`) |
 | `station` | Station **ops/setup** (not app lifecycle) |
-| `yard` | Bare-metal Yard install / inspect |
 | `broker` | Conductor config + resolve + matrix |
 | `serve` | Serve the local control-plane HTTP and SSE API |
 
@@ -59,7 +58,7 @@ The `hobo` CLI is deliberately **small and stable**. The same canonical verb set
 | `inspect` | Projections / time-travel (`run`, `deploy`, `topology`, …) |
 | `logs` | Live-tail Camp Streamer |
 | `replay` | **Session Replay** — `list` \| `get` \| `open` \| `summarize` \| `retention` \| `doctor` |
-| `doctor` | Environment / credential / portability hazards (incl. messaging readiness) |
+| `doctor` | Check local hosting, deployment target, tools, credentials, portability, and messaging readiness |
 | `messaging` | Inspect messaging capability and delivery-guarantee readiness |
 | `drift` | Drift + governed remediation |
 | `runbook` | Execute runbooks (writes still policy-gated) |

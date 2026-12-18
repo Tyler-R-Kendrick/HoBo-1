@@ -1,0 +1,14 @@
+---
+import Icon from "./ExampleIcon.astro";
+---
+
+<div data-runtime>
+	<dialog id="gateway-runtime" aria-labelledby="gateway-runtime-title" data-settings-panel>
+		<header>
+			<h2 id="gateway-runtime-title">Gateway hosting &amp; local models</h2>
+			<button type="button" data-settings-close aria-label="Close settings"><Icon name="close" /></button>
+		</header>
+		<div class="policy-body"><slot /></div>
+		<footer><button class="btn btn-primary" type="button" data-settings-close data-done>Done</button></footer>
+	</dialog>
+</div>

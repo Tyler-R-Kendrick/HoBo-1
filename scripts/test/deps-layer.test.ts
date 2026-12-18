@@ -68,19 +68,31 @@ describe("deps layer linking", () => {
 				`${JSON.stringify({ storeDir: "/pnpm-store/v10", virtualStoreDir: ".pnpm" }, null, 2)}\n`,
 			);
 			write(
-				join(payload, "node_modules", ".pnpm", "tsx", "package.json"),
-				'{"name":"tsx","version":"4.22.4","main":"index.js","bin":{"tsx":"index.js"}}\n',
+				join(payload, "node_modules", ".pnpm", "oxc-transform", "package.json"),
+				'{"name":"oxc-transform","version":"0.162.0","main":"index.js"}\n',
 			);
 			write(
-				join(payload, "node_modules", ".pnpm", "tsx", "index.js"),
-				'#!/usr/bin/env node\nconsole.log("tsx-test");\n',
+				join(payload, "node_modules", ".pnpm", "oxc-transform", "index.js"),
+				"module.exports = {};\n",
+			);
+			write(
+				join(payload, "node_modules", ".pnpm", "turbo", "package.json"),
+				'{"name":"turbo","version":"2.11.10","bin":{"turbo":"bin.js"}}\n',
+			);
+			write(
+				join(payload, "node_modules", ".pnpm", "turbo", "bin.js"),
+				'#!/usr/bin/env node\nconsole.log("turbo-test");\n',
 			);
 			chmodSync(
-				join(payload, "node_modules", ".pnpm", "tsx", "index.js"),
+				join(payload, "node_modules", ".pnpm", "turbo", "bin.js"),
 				0o755,
 			);
-			link(join(payload, "node_modules", "tsx"), ".pnpm/tsx");
-			link(join(payload, "node_modules", ".bin", "tsx"), "../tsx/index.js");
+			link(
+				join(payload, "node_modules", "oxc-transform"),
+				".pnpm/oxc-transform",
+			);
+			link(join(payload, "node_modules", "turbo"), ".pnpm/turbo");
+			link(join(payload, "node_modules", ".bin", "turbo"), "../turbo/bin.js");
 			link(
 				join(
 					payload,
@@ -93,12 +105,18 @@ describe("deps layer linking", () => {
 				"../../../ci",
 			);
 			link(
-				join(payload, "packages", "ci-gh-actions", "node_modules", "tsx"),
-				"../../../node_modules/tsx",
+				join(
+					payload,
+					"packages",
+					"ci-gh-actions",
+					"node_modules",
+					"oxc-transform",
+				),
+				"../../../node_modules/oxc-transform",
 			);
 			link(
-				join(payload, "packages", "dropped", "node_modules", "tsx"),
-				"../../../node_modules/tsx",
+				join(payload, "packages", "dropped", "node_modules", "oxc-transform"),
+				"../../../node_modules/oxc-transform",
 			);
 			const env = {
 				...process.env,
@@ -162,7 +180,7 @@ describe("deps layer linking", () => {
 			]) {
 				const resolved = run(
 					process.execPath,
-					["-e", 'process.stdout.write(require.resolve("tsx"))'],
+					["-e", 'process.stdout.write(require.resolve("oxc-transform"))'],
 					cwd,
 					env,
 				);
@@ -170,12 +188,12 @@ describe("deps layer linking", () => {
 			}
 			const executable = run(
 				"pnpm",
-				["exec", "tsx", "--version"],
+				["exec", "turbo", "--version"],
 				checkout,
 				env,
 			);
 			assert.equal(executable.status, 0, executable.stderr);
-			assert.match(executable.stdout, /tsx-test/);
+			assert.match(executable.stdout, /turbo-test/);
 		} finally {
 			rmSync(temporary, { recursive: true, force: true });
 		}
@@ -225,8 +243,31 @@ describe("deps layer linking", () => {
 			const env = {
 				...process.env,
 				HOBO_CI_DEPS_LAYER: key,
+				HOBO_CI_DEPS_EXPECTED_KEY: key,
 				HOBO_CI_DEPS_PAYLOAD: payload,
 			};
+			for (const override of [
+				{ HOBO_CI_DEPS_EXPECTED_KEY: "wrong" },
+				{ HOBO_CI_DEPS_LAYER: "wrong" },
+			]) {
+				const stale = run(process.execPath, [script, "link"], checkout, {
+					...env,
+					...override,
+				});
+				assert.equal(stale.status, 0, stale.stderr);
+				assert.ok(
+					existsSync(
+						join(
+							checkout,
+							"packages",
+							"ci-gh-actions",
+							"node_modules",
+							"leftover",
+							"package.json",
+						),
+					),
+				);
+			}
 			const linked = run(
 				process.execPath,
 				["--experimental-strip-types", script, "link"],
@@ -271,19 +312,31 @@ describe("deps layer linking", () => {
 				`${JSON.stringify({ storeDir: "/pnpm-store/v10", virtualStoreDir: ".pnpm" }, null, 2)}\n`,
 			);
 			write(
-				join(payload, "node_modules", ".pnpm", "tsx", "package.json"),
-				'{"name":"tsx","version":"4.22.4","main":"index.js","bin":{"tsx":"index.js"}}\n',
+				join(payload, "node_modules", ".pnpm", "oxc-transform", "package.json"),
+				'{"name":"oxc-transform","version":"0.162.0","main":"index.js"}\n',
 			);
 			write(
-				join(payload, "node_modules", ".pnpm", "tsx", "index.js"),
-				'#!/usr/bin/env node\nconsole.log("tsx-test");\n',
+				join(payload, "node_modules", ".pnpm", "oxc-transform", "index.js"),
+				"module.exports = {};\n",
+			);
+			write(
+				join(payload, "node_modules", ".pnpm", "turbo", "package.json"),
+				'{"name":"turbo","version":"2.11.10","bin":{"turbo":"bin.js"}}\n',
+			);
+			write(
+				join(payload, "node_modules", ".pnpm", "turbo", "bin.js"),
+				'#!/usr/bin/env node\nconsole.log("turbo-test");\n',
 			);
 			chmodSync(
-				join(payload, "node_modules", ".pnpm", "tsx", "index.js"),
+				join(payload, "node_modules", ".pnpm", "turbo", "bin.js"),
 				0o755,
 			);
-			link(join(payload, "node_modules", "tsx"), ".pnpm/tsx");
-			link(join(payload, "node_modules", ".bin", "tsx"), "../tsx/index.js");
+			link(
+				join(payload, "node_modules", "oxc-transform"),
+				".pnpm/oxc-transform",
+			);
+			link(join(payload, "node_modules", "turbo"), ".pnpm/turbo");
+			link(join(payload, "node_modules", ".bin", "turbo"), "../turbo/bin.js");
 			link(
 				join(
 					payload,

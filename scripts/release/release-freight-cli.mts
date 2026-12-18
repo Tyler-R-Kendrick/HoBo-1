@@ -41,6 +41,8 @@ const dryRunSchema = z.object({
 				package: z.string().min(1),
 				directory: z.string(),
 				outputs: z.array(z.string()),
+				command: z.string().optional(),
+				cache: z.object({ status: z.string() }).optional(),
 			}),
 		)
 		.min(1),
@@ -62,9 +64,13 @@ function closure(entries: readonly CliBundleEntry[]): CliBundleEntry[] {
 }
 
 export function cliBundlePlan(dryRunJson: string): CliBundleEntry[] {
+	return cliBuildPlan(dryRunJson).packages;
+}
+
+export function cliBuildPlan(dryRunJson: string) {
 	const dryRun = dryRunSchema.safeParse(JSON.parse(dryRunJson));
 	if (!dryRun.success) throw new Error("turbo dry run lists no build tasks");
-	return closure(
+	const packages = closure(
 		dryRun.data.tasks.map((task) => {
 			if (task.outputs.length !== 1 || task.outputs[0] !== "dist/**")
 				throw new Error(
@@ -78,6 +84,16 @@ export function cliBundlePlan(dryRunJson: string): CliBundleEntry[] {
 			return entry.data;
 		}),
 	);
+	const batch = dryRun.data.tasks.every((task) => {
+		if (task.directory.startsWith("external/")) return true;
+		if (task.cache?.status !== "MISS" || !task.command) return false;
+		const steps = task.command.split("&&").map((step) => step.trim());
+		return (
+			steps.some((step) => /^tsrs -p \S+$/u.test(step)) &&
+			!steps.some((step) => /^(?:tsc|tsgo)\s/u.test(step))
+		);
+	});
+	return { packages, batch };
 }
 
 function run(command: string, args: readonly string[], cwd: string): string {
@@ -126,6 +142,7 @@ export function packCliBundle(options: {
 			"tar",
 			[
 				"--sort=name",
+				"--mtime=@0",
 				"--owner=0",
 				"--group=0",
 				"--numeric-owner",

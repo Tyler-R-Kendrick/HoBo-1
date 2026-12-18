@@ -19,12 +19,12 @@ Failed validation is not a completion state. Fix the failure or report the block
 
 ## Common Commands
 
-- Single-file / package tests: `pnpm --filter <pkg> exec vitest run <file>`, `pnpm --filter <pkg> test`, `node --import tsx --test scripts/test/<file>.test.ts`
-- Changed / affected test lanes: `pnpm run test:changed`, `pnpm run test:affected`, `pnpm exec turbo run test --filter=./packages/<family>/<member>`
+- Single-file / package tests: `pnpm --filter <pkg> exec vitest run <file>`, `pnpm --filter <pkg> test`, `node --test scripts/test/<file>.test.ts`
+- Changed / affected test lanes: `pnpm run test:changed`, `pnpm run test:affected`, `pnpm exec turbo run test --filter=./packages/internal/<family>/<member>`
 - Staged path: `pnpm run check:relevant:staged`
 - Latest-commit path: `pnpm run agent:check`
 - Branch path: `pnpm run check:relevant -- --base=origin/main`
-- Final PR-base path: `pnpm run agent:check -- --base=origin/main`
+- Final PR-base path: `pnpm run agent:check -- --base=origin/main`. For upper layers substitute the parent branch and set `HOBO_ARCHITECTURE_BASE=<parent>` at commit time. Split a `lint:pr-scope` failure into one PR per package layer.
 - Technical standards: `pnpm run standards:check -- --base=origin/main`
 - Visual tokens: always for visual/UI/TUI/dashboard changes, run impeccable critique/audit, `pnpm run design:lint`, and the affected package's design-lint and rendered-surface tests; do not wait to be asked
 - OKF structure: `pnpm run docs:okf`

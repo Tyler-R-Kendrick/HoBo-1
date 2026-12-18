@@ -9,7 +9,6 @@ import {
 	type OwnerChannel,
 	type OwnerJobs,
 } from "@hobo/ci";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
 import {
 	createSecretCaptureApp,
 	linkField,
@@ -18,23 +17,35 @@ import {
 	type SecretStoreConnector,
 	secretCaptureSpec,
 } from "@hobo/mcp";
+import { AGENT37_API_KEY_REF } from "@hobo/runners-agent37";
 import type { SettingsStore } from "@hobo/ui-connect";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 
 import { z } from "zod";
 
 import type { JsonObject, JsonValue } from "./json.js";
 import { RELAY_SECRET_CAPTURE_SPECS } from "./mcp-secret-capture.js";
 
+/** A confirmation the owner submitted with Done ticked (not declined, closed or unticked). */
 const Accepted = z.object({
 	action: z.literal("accept"),
 	content: z.object({ done: z.literal(true) }).loose(),
 });
 
+/**
+ * The owner channel of a ceremony run through the HoBo MCP server (an agent
+ * on a remote dev box). The server lives across the agent's tool calls, so a
+ * run that needs the owner refuses with what to do (the link to open, the
+ * value to hand over), the agent shows the owner the link and the secret
+ * capture form, and the value the owner submits waits here, in this
+ * process's memory, until the next run takes it. It never reaches the agent,
+ * chat, a file or a log, and each value is taken once.
+ */
 export interface McpOwnerChannel extends OwnerChannel {
 	readonly jobs: OwnerJobs;
-
+	/** Hold a value the owner submitted through the capture form. */
 	deposit(name: string, value: string): void;
-
+	/** The link the waiting run gave for a value, to show before its form. */
 	linkFor(name: string): Readonly<{ url: string; message: string }> | undefined;
 	handoffFor: NonNullable<
 		Parameters<typeof createSecretCaptureApp>[0]["handoffFor"]
@@ -63,16 +74,23 @@ export function createMcpOwnerChannel(
 			readonly storeSettings: SettingsStore;
 		};
 		readonly requireScope?: boolean;
-
+		/** Ask the host for a prompt (`elicitation/create`). */
 		readonly prompt?: (params: JsonObject) => Promise<void>;
-
+		/** Send the host a notification. */
 		readonly notify?: (method: string, params: JsonValue) => void;
-
+		/**
+		 * Ask the host for a form and wait for the owner's answer; `undefined`
+		 * when this host shows no forms (it said so at initialize).
+		 */
 		readonly form?: (
 			params: JsonObject,
 		) => Promise<JsonValue | undefined> | undefined;
 		readonly canConfirm?: () => boolean;
-
+		/**
+		 * Open the capture form for a value the waiting run needs now (its
+		 * link in the form); the value the owner submits is deposited here.
+		 * `false` when this host shows no form.
+		 */
 		readonly ask?: (name: string) => Promise<boolean>;
 	} = {},
 ): McpOwnerChannel {
@@ -140,7 +158,7 @@ export function createMcpOwnerChannel(
 			reserve(defaultScope, [name]);
 		return waiting.get(name);
 	};
-
+	// Each prompt belongs to a job, even when several jobs share one URL.
 	const prompted = new Map<string, string>();
 	const methods = (
 		scope: string,
@@ -277,7 +295,9 @@ export function createMcpOwnerChannel(
 			epochs.clear();
 			prompted.clear();
 		},
-
+		// A link the owner opens while a step waits on them (Vercel's device
+		// code): the host's own link prompt, since no progress line reaches
+		// them through MCP.
 		async show(url, message, jobKey) {
 			if (options.prompt === undefined) return;
 			const elicitationId = `hobo-${randomUUID()}`;
@@ -287,7 +307,9 @@ export function createMcpOwnerChannel(
 		async confirm({ url, message }) {
 			const answer = options.form?.({
 				mode: "form",
-
+				// One line, and the link as its own field (prefilled, marked as a
+				// link): an address in the text could be neither clicked nor
+				// copied.
 				message,
 				requestedSchema: {
 					type: "object",
@@ -301,6 +323,7 @@ export function createMcpOwnerChannel(
 			return Accepted.safeParse(await answer).success;
 		},
 		canConfirm: () => options.canConfirm?.() === true,
+		askForm: async (params) => options.form?.(params),
 		async choose({ title = "Organization", message, choices }) {
 			if (options.canConfirm?.() !== true || choices.length === 0)
 				return undefined;
@@ -333,7 +356,9 @@ export function createMcpOwnerChannel(
 				? parsed.data.content.choice
 				: undefined;
 		},
-
+		// Steps that wait on the owner run here, off the request path, for as
+		// long as this server lives; when one ends, the prompt it showed is
+		// completed, so the host (and the agent) know without asking.
 		jobs: createOwnerJobs({
 			onSettled: (key) => {
 				const elicitationId = prompted.get(key);
@@ -344,12 +369,14 @@ export function createMcpOwnerChannel(
 				});
 			},
 		}),
-
+		// The store sign-in HoBo created, kept in this process's memory so the
+		// owner signs in once; never a file, gone when the server stops.
 		vault: createTrustedVault(),
 	};
 	return owner;
 }
 
+// public-contract: the capture name of Infisical's copied CLI session.
 export const INFISICAL_CLI_SESSION = INFISICAL_CLI_SESSION_CAPTURE;
 
 const handoff = (
@@ -371,8 +398,15 @@ const handoff = (
 		...limits,
 	});
 
+/** What the owner can hand to a waiting ceremony (never to a store). */
 export const OWNER_HANDOFF_SPECS: readonly ParsedSecretCaptureSpec[] =
 	Object.freeze([
+		handoff(
+			AGENT37_API_KEY_REF.slice("owner://".length),
+			"Agent37 API key",
+			"Create an API key in the dedicated CI workspace.",
+			{ minBytes: 16, maxBytes: 512, pattern: "^[!-~]+$" },
+		),
 		handoff(
 			INFISICAL_CLI_SESSION,
 			"Infisical session",
@@ -461,6 +495,7 @@ export const OWNER_HANDOFF_SPECS: readonly ParsedSecretCaptureSpec[] =
 		),
 	]);
 
+/** The capture app of the HoBo MCP server: relay secrets, and hand-overs to a waiting run. */
 export function createOwnerCaptureApp(options: {
 	readonly owner: McpOwnerChannel;
 	readonly connector: SecretStoreConnector;
@@ -472,7 +507,8 @@ export function createOwnerCaptureApp(options: {
 		specs: [...RELAY_SECRET_CAPTURE_SPECS, ...OWNER_HANDOFF_SPECS],
 		handoffFor: (name) => options.owner.handoffFor(name),
 		onEnd: () => options.owner.cancelAll(),
-
+		// The owner is elsewhere: no page on this box's 127.0.0.1 for them;
+		// the host's own elicitation form asks when it shows no MCP App.
 		remote: options.remote,
 		linkFor: (name) => options.owner.linkFor(name),
 		elicit: options.elicit,

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "hobo.local-containers/v1",
+  "projectDir": "/srv/project",
+  "composeSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "images": {
+    "web": "app:latest"
+  },
+  "assets": {},
+  "files": {},
+  "secrets": {}
+}

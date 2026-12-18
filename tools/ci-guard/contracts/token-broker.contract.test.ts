@@ -36,7 +36,7 @@ interface TokenBrokerResponseBody {
 }
 
 function objectField(parent: JsonObject, key: string): JsonObject {
-	const value = parent[key];
+	const value = Object.hasOwn(parent, key) ? parent[key] : undefined;
 	if (!isJsonObject(value)) {
 		throw new Error(`pact field ${key} must be an object`);
 	}
@@ -44,7 +44,7 @@ function objectField(parent: JsonObject, key: string): JsonObject {
 }
 
 function stringField(parent: JsonObject, key: string): string {
-	const value = parent[key];
+	const value = Object.hasOwn(parent, key) ? parent[key] : undefined;
 	if (!isJsonString(value)) {
 		throw new Error(`pact field ${key} must be a string`);
 	}
@@ -52,7 +52,7 @@ function stringField(parent: JsonObject, key: string): string {
 }
 
 function stringArrayField(parent: JsonObject, key: string): readonly string[] {
-	const value = parent[key];
+	const value = Object.hasOwn(parent, key) ? parent[key] : undefined;
 	if (!Array.isArray(value) || !value.every((item) => isJsonString(item))) {
 		throw new Error(`pact field ${key} must be a string array`);
 	}

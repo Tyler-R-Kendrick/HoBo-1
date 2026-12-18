@@ -1,4 +1,4 @@
-import { createHash, type Hash, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
 	mkdir,
@@ -22,8 +22,11 @@ import type {
 	DataModelPackage,
 } from "../../tools/schema-tools/src/types.ts";
 
+type HashSink = { update(data: string | Buffer): void };
+type SharedChunks = readonly (string | Buffer)[];
+
 async function hashTree(
-	hash: Hash,
+	hash: HashSink,
 	root: string,
 	directory: string,
 ): Promise<void> {
@@ -51,19 +54,18 @@ async function hashTree(
 	}
 }
 
-function resolvedVersion(lockfile: string, dependency: string): string {
-	const lines = lockfile.replaceAll("\r\n", "\n").split("\n");
+function resolvedVersion(lines: readonly string[], dependency: string): string {
 	const importer = lines.indexOf("  tools/schema-tools:");
 	if (importer === -1)
 		throw new Error("tools/schema-tools importer missing from pnpm-lock.yaml");
 	for (let index = importer + 1; index < lines.length; index += 1) {
 		const line = lines[index] ?? "";
-		if (/^  \S/u.test(line)) break;
+		if (/^ {2}\S/u.test(line)) break;
 		if (line !== `      '${dependency}':`) continue;
 		for (let field = index + 1; field < lines.length; field += 1) {
 			const candidate = lines[field] ?? "";
-			if (/^      \S/u.test(candidate)) break;
-			const version = /^        version: (.+)$/u.exec(candidate)?.[1];
+			if (/^ {6}\S/u.test(candidate)) break;
+			const version = /^ {8}version: (.+)$/u.exec(candidate)?.[1];
 			if (version) return version;
 		}
 	}
@@ -80,10 +82,19 @@ function requiredMatch(
 	return value;
 }
 
-async function hashSharedInputs(hash: Hash, root: string): Promise<void> {
+async function sharedInputChunks(root: string): Promise<SharedChunks> {
+	const chunks: (string | Buffer)[] = [];
+	const hash: HashSink = { update: (data) => chunks.push(data) };
 	await hashTree(hash, root, join(root, "tools/schema-tools/src"));
 	await hashTree(hash, root, join(root, "buf.gen.yaml"));
-	const lockfile = await readFile(join(root, "pnpm-lock.yaml"), "utf8");
+	await hashTree(
+		hash,
+		root,
+		join(root, "packages/internal/core/kernel/src/cue.ts"),
+	);
+	const lockfile = (await readFile(join(root, "pnpm-lock.yaml"), "utf8"))
+		.replaceAll("\r\n", "\n")
+		.split("\n");
 	const miseToml = await readFile(join(root, "mise.toml"), "utf8");
 	const miseLock = await readFile(join(root, "mise.lock"), "utf8");
 	const versions = [
@@ -97,17 +108,20 @@ async function hashSharedInputs(hash: Hash, root: string): Promise<void> {
 		),
 	];
 	for (const version of versions) hash.update(`version\0${version}\0`);
+	return chunks;
 }
 
 export async function hashCodegenInputs(
 	root: string,
 	pkg: DataModelPackage,
+	shared: () => Promise<SharedChunks> = () => sharedInputChunks(root),
 ): Promise<string> {
 	const hash = createHash("sha256");
 	hash.update(`package\0${pkg.name}\0`);
 	await hashTree(hash, root, pkg.dataModelsDir);
 	await hashTree(hash, root, pkg.generatedDir);
-	await hashSharedInputs(hash, root);
+	await hashTree(hash, root, join(pkg.packageDir, "package.json"));
+	for (const chunk of await shared()) hash.update(chunk);
 	return hash.digest("hex");
 }
 
@@ -204,9 +218,11 @@ export async function runAffectedCodegen(
 	const checked: string[] = [];
 	const skipped: string[] = [];
 	let status: CodegenStatus = "CLEAN";
+	let sharedChunks: Promise<SharedChunks> | undefined;
+	const shared = () => (sharedChunks ??= sharedInputChunks(root));
 
 	for (const pkg of packages) {
-		const hash = await hashCodegenInputs(root, pkg);
+		const hash = await hashCodegenInputs(root, pkg, shared);
 		if (await hasCleanStamp(cacheDir, pkg, hash)) {
 			skipped.push(pkg.name);
 			log(`codegen: ${pkg.name} HIT ${hash.slice(0, 12)}`);

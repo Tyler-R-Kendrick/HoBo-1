@@ -26,18 +26,17 @@ type CheckCliDocsOptions = {
 export async function loadCliSpec(root: string) {
 	const text = await readFile(path.join(root, SPEC_PATH), "utf8");
 
-	const verbs = parseTableSection(text, "Canonical CLI Verbs").map((row) => ({
-		name: cleanCell(row[0]!),
-		role: cleanCell(row[1]!),
-		implementationIssues: extractIssues(row[3]!),
+	const verbsHeading = "Canonical CLI Verbs";
+	const verbs = parseTableSection(text, verbsHeading).map((row) => ({
+		name: cleanCell(tableCell(row, 0, verbsHeading)),
+		role: cleanCell(tableCell(row, 1, verbsHeading)),
+		implementationIssues: extractIssues(tableCell(row, 3, verbsHeading)),
 	}));
 
-	const retiredAliases = parseTableSection(
-		text,
-		"Retired or Rejected Commands",
-	).map((row) => ({
-		name: cleanCell(row[0]!),
-		replacement: cleanCell(row[1]!),
+	const retiredHeading = "Retired or Rejected Commands";
+	const retiredAliases = parseTableSection(text, retiredHeading).map((row) => ({
+		name: cleanCell(tableCell(row, 0, retiredHeading)),
+		replacement: cleanCell(tableCell(row, 1, retiredHeading)),
 	}));
 
 	return { verbs, retiredAliases };
@@ -89,7 +88,7 @@ export function lintMarkdownContent(
 			if (summary) {
 				const commands = summary
 					.split("|")
-					.map((part) => part.trim().split(/\s+/)[0]!)
+					.map((part) => part.trim().split(/\s+/)[0] ?? "")
 					.filter(Boolean);
 
 				for (const command of commands) {
@@ -119,10 +118,9 @@ function lintCommandsInLine(
 ) {
 	const problems: CliDocProblem[] = [];
 	const commandPattern = /(?:^|[\s;&|])(?:npx\s+)?hobo\s+([a-z][a-z-]*)\b/g;
-	let match;
-
-	while ((match = commandPattern.exec(line)) !== null) {
-		const verb = match[1]!;
+	for (const match of line.matchAll(commandPattern)) {
+		const verb = match[1];
+		if (verb === undefined) continue;
 		addProblemIfInvalid({
 			problems,
 			file,
@@ -222,6 +220,16 @@ function parseTableSection(text: string, heading: string) {
 	}
 
 	return rows;
+}
+
+function tableCell(row: readonly string[], index: number, heading: string) {
+	const cell = row[index];
+	if (cell === undefined) {
+		throw new Error(
+			`Table row in section "${heading}" is missing column ${index + 1}: |${row.join("|")}|`,
+		);
+	}
+	return cell;
 }
 
 function cleanCell(value: string) {

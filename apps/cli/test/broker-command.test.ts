@@ -169,6 +169,24 @@ describe("hobo broker — the Conductor on the CLI", () => {
 		expect(types).toContain("broker.DeliverySubmitted");
 	});
 
+	it("broker up without a Station says how to create one", async () => {
+		const bare = await mkdtemp(join(tmpdir(), "hobo-broker-nostation-"));
+		const command = createBrokerCommand({
+			catalog,
+			trustCallerEstimates: true,
+		});
+		const input: Parameters<typeof command.run>[0] = {
+			args: [],
+			flags: { cwd: bare, home: bare },
+			context: { cwd: bare },
+			emitProgress: () => {},
+		};
+		const result = await command.run(input);
+		expect(result.ok).toBe(false);
+		expect(result.code).toBe("HOBO_BROKER_NO_STATION");
+		expect(result.remediation?.[0]).toContain("hobo station init");
+	});
+
 	it("broker up derives requirements from the project's bindle manifest", async () => {
 		const project = await mkdtemp(join(tmpdir(), "hobo-broker-proj-"));
 		await writeFile(

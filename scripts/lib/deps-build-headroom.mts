@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { depsBuildDockerReserve } from "../../packages/providers/ci/gh-actions/src/isolated-worker/deps-build-docker-reserve.ts";
+import { depsBuildDockerReserve } from "../../packages/internal/providers/ci/gh-actions/src/isolated-worker/deps-build-docker-reserve.ts";
 import {
 	isNonNegativeInt,
 	isObject,

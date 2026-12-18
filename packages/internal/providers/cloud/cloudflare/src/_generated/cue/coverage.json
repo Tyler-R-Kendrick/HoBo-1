@@ -1,0 +1,168 @@
+{
+  "supported": 27,
+  "total": 27,
+  "definitions": [
+    {
+      "name": "D1JournalName",
+      "file": "d1_immutable_journal.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "D1JournalDigest",
+      "file": "d1_immutable_journal.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "D1JournalMember",
+      "file": "d1_immutable_journal.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "D1JournalAssignment",
+      "file": "d1_immutable_journal.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "D1JournalSeal",
+      "file": "d1_immutable_journal.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "D1JournalLog",
+      "file": "d1_immutable_journal.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "D1ImmutableJournal",
+      "file": "d1_immutable_journal.cue",
+      "line": 43,
+      "supported": true
+    },
+    {
+      "name": "DnsId",
+      "file": "dns_inventory_page.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "DnsInventoryRecord",
+      "file": "dns_inventory_page.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "DnsPagination",
+      "file": "dns_inventory_page.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "DnsInventoryPage",
+      "file": "dns_inventory_page.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "DnsZone",
+      "file": "dns_inventory_page.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "DnsZoneLookup",
+      "file": "dns_inventory_page.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "DnsMutationAck",
+      "file": "dns_inventory_page.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "EquivalenceMapping",
+      "file": "provider_cloudflare.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CapabilityManifestIndex",
+      "file": "provider_cloudflare.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "HelloBindleResource",
+      "file": "provider_cloudflare.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "HelloBindlePlan",
+      "file": "provider_cloudflare.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "PublishedManifest",
+      "file": "provider_cloudflare.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "EquivalenceClass",
+      "file": "provider_cloudflare.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersionId",
+      "file": "worker_version_ref.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersionDigest",
+      "file": "worker_version_ref.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersionOperation",
+      "file": "worker_version_ref.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersionRef",
+      "file": "worker_version_ref.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersionUpload",
+      "file": "worker_version_ref.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "WorkerAllocationStep",
+      "file": "worker_version_ref.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "WorkerAllocationObservation",
+      "file": "worker_version_ref.cue",
+      "line": 33,
+      "supported": true
+    }
+  ]
+}

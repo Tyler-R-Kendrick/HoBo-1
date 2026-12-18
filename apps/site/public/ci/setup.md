@@ -3,7 +3,7 @@
 This page is written for a coding agent working in a person's repository. A
 person can hand it over with one prompt:
 
-> Follow https://tyler-r-kendrick.github.io/HoBo/ci/setup.md to route this
+> Follow https://hobo-labs.github.io/HoBo/ci/setup.md to route this
 > repository's GitHub Actions jobs through HoBo CI. Ask me before you commit,
 > push or change anything outside the workflow files and `.hobo/ci.json`.
 
@@ -24,15 +24,16 @@ https://github.com/Hobo-Labs/HoBo/blob/main/docs/ci/runner-order.md
 - The owner's secret store connected through HoBo MCP's `choose_secret_store`,
   and HoBo's GitHub App installed on the repository (`hobo ci app create`).
   HoBo reaches GitHub only with that App's installation tokens.
-- Node.js 22 or later and pnpm.
+- Git, Node.js 24, pnpm 10.33.4 and curl.
 
 Check: `node --version` succeeds.
 
 ## 1. Install the three agent skills
 
-The skills teach you the commands and the safe order of work. Put each
-`SKILL.md` where your agent loads skills: `.claude/skills/<name>/SKILL.md` for
-Claude Code, `.agents/skills/<name>/SKILL.md` for Cursor and Codex.
+Ask the owner where to install the skills before writing any files. The
+example uses `.agents/skills` for Codex and Cursor. For Claude Code, set
+`skills_dir` to `.claude/skills`. Use the owner's personal skills directory
+if they prefer to keep the files outside the repository.
 
 | Skill | Teaches |
 | --- | --- |
@@ -41,34 +42,39 @@ Claude Code, `.agents/skills/<name>/SKILL.md` for Cursor and Codex.
 | `hobo-ci-insights` | Which command or MCP tool answers which CI question |
 
 ```sh
+skills_dir=.agents/skills
 for skill in hobo-ci hobo-ci-route-jobs hobo-ci-insights; do
-  mkdir -p ".claude/skills/$skill"
-  curl -fsSL "https://raw.githubusercontent.com/Hobo-Labs/HoBo/main/.claude/skills/$skill/SKILL.md" \
-    -o ".claude/skills/$skill/SKILL.md"
+  file="$skills_dir/$skill/SKILL.md"
+  if [ -e "$file" ]; then
+    printf 'Already installed at %s\n' "$file"
+    continue
+  fi
+  mkdir -p "$skills_dir/$skill" || break
+  curl -fsSL "https://raw.githubusercontent.com/Hobo-Labs/HoBo/main/.agents/skills/$skill/SKILL.md" \
+    -o "$file" || break
 done
 ```
 
-Ask the person before adding these files to their repository; they may prefer
-to keep them in their own agent settings instead. Read each skill before
-going on.
-
-Check: each `SKILL.md` starts with `name:` matching its directory.
+Read all three files before continuing. Check that the `name` in each
+file’s frontmatter matches its directory.
 
 ## 2. Get the `hobo` CLI
 
 HoBo is pre-release and not on npm. Do not run `npx hobo`: that name belongs
-to an unrelated package. Build the CLI from source, outside the person's
-repository:
+to an unrelated package. Build the `@hobo/cli` workspace outside the person’s
+repository. Installation configures Git hooks. In a POSIX shell, define
+a function for this session so the CLI runs in the caller’s directory.
 
 ```sh
 git clone --recurse-submodules https://github.com/Hobo-Labs/HoBo.git ~/hobo-src
 cd ~/hobo-src
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter @hobo/bindles-hono --filter @hobo/cli
-alias hobo="node $HOME/hobo-src/packages/hobo/dist/bin/hobo.js"
+hobo() { node "$HOME/hobo-src/apps/cli/dist/bin/hobo.js" "$@"; }
 ```
 
-Check: `hobo ci --help` lists `route` and `init`.
+Run `hobo ci --help` and look for `route` and `init`. Return to the person’s
+repository in the same shell before continuing.
 
 ## 3. Write the runner order
 

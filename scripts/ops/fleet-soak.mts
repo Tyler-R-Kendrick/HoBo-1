@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
 	runSoak,
 	SoakFailure,
-} from "../../packages/fleet/authority/acceptance/soak.ts";
+} from "../../packages/internal/fleet/authority/acceptance/soak.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

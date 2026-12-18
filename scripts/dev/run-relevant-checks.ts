@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
+import { lintPrScope } from "../checks/pr-scope.mts";
 import { isCommit, reachRemedy } from "../lib/base-ref.ts";
 import {
 	type CommandInvocation,
@@ -13,12 +14,13 @@ import {
 	parseChangedFileRecords,
 	stagedChangedFileRecords,
 } from "../lib/staged-merge-files.mts";
-import { type Check, selectRelevantChecks } from "./relevant-check-policy.js";
+import { type Check, selectRelevantChecks } from "./relevant-check-policy.ts";
 
 const args = new Set(process.argv.slice(2));
 const baseArg = process.argv.find((arg) => arg.startsWith("--base="));
-const base =
-	baseArg?.slice("--base=".length) ?? process.env.HOBO_CHECK_BASE ?? "HEAD~1";
+const requestedBase =
+	baseArg?.slice("--base=".length) ?? process.env.HOBO_CHECK_BASE;
+const base = requestedBase ?? "HEAD~1";
 const staged = args.has("--staged");
 const all = args.has("--all");
 const explain = args.has("--explain");
@@ -171,7 +173,10 @@ async function runBounded(
 		while (nextIndex < checks.length) {
 			const index = nextIndex;
 			nextIndex += 1;
-			statuses[index] = await runAsync(checks[index]!);
+			const check = checks[index];
+			if (check === undefined)
+				throw new Error(`missing check at index ${index}`);
+			statuses[index] = await runAsync(check);
 		}
 	}
 
@@ -287,6 +292,23 @@ if (staged && baseArg !== undefined && !isCommit(base)) {
 }
 const diffBase = capture("git", ["merge-base", base, "HEAD"]) || base;
 const records = changedFileRecords();
+const event = process.env.EVENT_NAME ?? process.env.GITHUB_EVENT_NAME;
+const batch =
+	externalWorkspaceTests && (event === "merge_group" || event === "push");
+if (!all && !batch) {
+	if (explain) console.log("- lint:pr-scope (one workspace per PR)");
+	else {
+		const stackTopParent =
+			event === "pull_request" && process.env.PR_STACK_BASE
+				? process.env.PR_BASE_SHA
+				: undefined;
+		const status = lintPrScope(
+			staged,
+			staged ? requestedBase : (stackTopParent ?? base),
+		);
+		if (status !== 0) process.exit(status);
+	}
+}
 const files = records.map((record) => record.path);
 if (files.length === 0) {
 	console.log("No changed files; skipping relevant checks.");
@@ -303,7 +325,14 @@ const { checks, scopes } = selectRelevantChecks({
 	includeBuild,
 	includeBroadSweeps: all || finalValidation,
 	workspaceTestsCoveredExternally: externalWorkspaceTests,
+	promotion: args.has("--promotion"),
 	pluginCheckCoveredExternally: mainCiPluginAttestationCovered,
+	pluginBuildCompleted:
+		args.has("--promotion") &&
+		externalWorkspaceTests &&
+		args.has("--external-plugin-check") &&
+		fs.existsSync("apps/cli/dist/bin/hobo-mcp.js") &&
+		fs.existsSync("apps/agent-plugin/bin/hobo-mcp.mjs"),
 	formatCoveredExternally: externalFormatCheck,
 	rootPackageJsonScriptsOnlyChanged: rootPackageJsonScriptsOnlyChanged(),
 });

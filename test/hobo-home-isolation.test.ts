@@ -137,7 +137,9 @@ function runProbes(
 			([key]) =>
 				!key.startsWith("VITEST") &&
 				key !== "HOBO_HOME" &&
-				key !== "HOBO_TEST_HOMES",
+				key !== "HOBO_TEST_HOMES" &&
+				key !== "HOBO_TEST_HOBO_HOME" &&
+				key !== "HOBO_TEST_WORKER_HOME",
 		),
 	);
 	const run = spawnSync(
@@ -159,6 +161,7 @@ function runProbes(
 }
 
 const RECORDS = `it("records its home", () => record("file"));\n`;
+const WRITES = `it("writes to its home", () => { record("file"); appendFileSync(process.env.HOBO_HOME + "/written", "x"); });\n`;
 
 /** "<label> <a home inside the run's root> true" for a run whose TMPDIR is `temp`. */
 function inRoot(label: string, temp: string): RegExp {
@@ -202,16 +205,38 @@ describe("the throwaway HOBO_HOME", () => {
 		expect(left).toEqual([]);
 	}, 120_000);
 
-	it("is never one the runner set: that one is kept, and no root is made", () => {
-		const own = join(scratch, "own-home");
+	it.each([
+		["$HOME/.hobo", [".hobo"]],
+		["$HOME/.local/state/hobo", [".local", "state", "hobo"]],
+	])(
+		"replaces a HOBO_HOME the runner exported as %s, and leaves it unwritten",
+		(_, segments) => {
+			const user = join(scratch, `user-${segments.length}`);
+			const exported = join(user, ...segments);
+			mkdirSync(exported, { recursive: true });
+			const { status, seen, temp, left } = runProbes(
+				{ a: WRITES, b: WRITES },
+				{ HOME: user, HOBO_HOME: exported },
+			);
+			expect(status).toBe(0);
+			expect(seen).toHaveLength(2);
+			for (const line of seen) expect(line).toMatch(inRoot("file", temp));
+			expect(readdirSync(exported)).toEqual([]);
+			expect(left).toEqual([]);
+		},
+		120_000,
+	);
+
+	it("keeps HOBO_TEST_HOBO_HOME, the one deliberate override", () => {
+		const own = join(scratch, "deliberate-home");
 		mkdirSync(own);
 		const { status, seen, left } = runProbes(
 			{ a: RECORDS, b: RECORDS },
-			{ HOBO_HOME: own },
+			{ HOBO_HOME: join(scratch, "ambient"), HOBO_TEST_HOBO_HOME: own },
 		);
 		expect(status).toBe(0);
 		expect(seen).toEqual([`file ${own} true`, `file ${own} true`]);
-		expect(existsSync(own)).toBe(true);
+		expect(existsSync(join(scratch, "ambient"))).toBe(false);
 		expect(left).toEqual([]);
 	}, 120_000);
 });

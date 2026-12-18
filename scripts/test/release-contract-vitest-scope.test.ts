@@ -1,30 +1,12 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-
-function vitestFiles(workflowRel: string): string[] {
-	const workflow = readFileSync(join(root, workflowRel), "utf8");
-	const match = workflow.match(
-		/pnpm exec vitest run\s+([\s\S]*?)(?:\n {6}[A-Za-z]|\n      - name:)/,
+it("qualifies the real OCI image without running release harness fixtures", () => {
+	const workflow = readFileSync(".github/workflows/release-hobo.yml", "utf8");
+	expect(workflow).toContain("HOBO_RELEASE_OCI_CONTRACT=live");
+	expect(workflow).not.toMatch(/^ {2}(?:relay-)?release-contract:/mu);
+	expect(workflow).not.toMatch(/scripts\/test\/release-freight[-.]/u);
+	expect(workflow).not.toContain(
+		"scripts/test/stage-release-oci-app.deploy-integration.test.ts",
 	);
-	const block = match?.[1];
-	expect(block, `${workflowRel} vitest list`).toBeTruthy();
-	return block!
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line.endsWith(".test.ts"));
-}
-
-describe("release contract vitest scope", () => {
-	it("keeps full @hobo/cli deploy integration out of release workflows", () => {
-		const blocked =
-			"scripts/test/stage-release-oci-app.deploy-integration.test.ts";
-		for (const workflow of [".github/workflows/release-hobo.yml"]) {
-			const files = vitestFiles(workflow);
-			expect(files).not.toContain(blocked);
-		}
-	});
 });

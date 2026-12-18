@@ -9,6 +9,8 @@ import {
 	type ReleaseOciLayoutExec,
 } from "../release/load-release-oci-layout.mts";
 
+import { verifyReleaseOciHandoff } from "../release/release-oci-handoff.mts";
+
 const IMAGE = "hobo-sdk";
 const VERSION = "0.0.0-alpha.149";
 const REVISION = "0123456789abcdef0123456789abcdef01234567";
@@ -145,6 +147,63 @@ describe("loadVerifiedReleaseOciCandidate", () => {
 		expect(calls).toEqual([]);
 	});
 
+	it("requires the handoff even when the candidate tag already exists", () => {
+		identity();
+		const calls: string[] = [];
+		const valid = layout(REVISION);
+		const { digest } = verifyReleaseOciHandoff(valid, {
+			imageId: IMAGE,
+			revision: REVISION,
+			version: VERSION,
+		});
+		let loadedId = "sha256:" + "a".repeat(64);
+		let cachedId = loadedId;
+		const exec: ReleaseOciLayoutExec = (command, args) => {
+			calls.push([command, ...args].slice(0, 2).join(" "));
+			if (args[0] === "load") return "Loaded image: hobo-sdk:other\n";
+			if (args[0] === "image")
+				return args.at(-1) === "hobo-sdk:other" ? loadedId : cachedId;
+			return "";
+		};
+		const seams = { imageExists: () => true, exec };
+		const options = { requireLayout: true };
+		expect(() =>
+			loadVerifiedReleaseOciCandidate(
+				IMAGE,
+				layout(OTHER_REVISION),
+				seams,
+				options,
+			),
+		).toThrow(/revision/u);
+		expect(calls.splice(0)).toEqual([]);
+		expect(() =>
+			loadVerifiedReleaseOciCandidate(IMAGE, valid, seams, options),
+		).toThrow(/does not match the verified layout/u);
+		expect(calls.splice(0)).toEqual([
+			"docker image",
+			"tar -cf",
+			"docker load",
+			"docker image",
+		]);
+		loadedId = digest;
+		expect(
+			loadVerifiedReleaseOciCandidate(IMAGE, valid, seams, options).loaded,
+		).toBe(true);
+
+		expect(calls.splice(0)).toEqual([
+			"docker image",
+			"tar -cf",
+			"docker load",
+			"docker image",
+			"docker tag",
+		]);
+		cachedId = digest;
+		expect(
+			loadVerifiedReleaseOciCandidate(IMAGE, valid, seams, options).loaded,
+		).toBe(false);
+		expect(calls).toEqual(["docker image"]);
+	});
+
 	it("verifies the layout, loads it, and tags the current candidate ref", () => {
 		identity();
 		const calls: string[][] = [];
@@ -191,18 +250,23 @@ describe("loadVerifiedReleaseOciCandidate", () => {
 		expect(calls.map((call) => call[0])).toEqual(["tar", "docker"]);
 	});
 
-	it("accepts the release tag's v prefix, as the image build labels the bare semver", () => {
-		identity();
-		process.env.HOBO_RELEASE_VERSION = `v${VERSION}`;
-		const exec: ReleaseOciLayoutExec = (command) =>
-			command === "docker" ? "Loaded image: hobo-sdk:candidate-loadtest\n" : "";
-		expect(
-			loadVerifiedReleaseOciCandidate(IMAGE, layout(REVISION), {
-				imageExists: () => false,
-				exec,
-			}).loaded,
-		).toBe(true);
-	});
+	it.each(["v", "sdk-v", "cli-v"])(
+		"accepts the %s release prefix",
+		(prefix) => {
+			identity();
+			process.env.HOBO_RELEASE_VERSION = `${prefix}${VERSION}`;
+			const exec: ReleaseOciLayoutExec = (command) =>
+				command === "docker"
+					? "Loaded image: hobo-sdk:candidate-loadtest\n"
+					: "";
+			expect(
+				loadVerifiedReleaseOciCandidate(IMAGE, layout(REVISION), {
+					imageExists: () => false,
+					exec,
+				}).loaded,
+			).toBe(true);
+		},
+	);
 
 	it("does not load a layout built from a different revision", () => {
 		identity();

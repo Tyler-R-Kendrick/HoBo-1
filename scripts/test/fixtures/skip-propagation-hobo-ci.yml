@@ -1,0 +1,575 @@
+name: HoBo CI Fabric
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+
+jobs:
+  stack-top:
+    name: Stack position
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.base.ref != 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      below: ${{ steps.above.outputs.below }}
+    steps:
+      - name: Find a pull request stacked above this one
+        id: above
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          above=0
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            above="$(curl -fsS --retry 2 --max-time 15 -G -H "Authorization: Bearer $GH_TOKEN" \
+              --data-urlencode state=open --data-urlencode "base=$HEAD_REF" --data-urlencode per_page=1 \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls" | jq length)"
+          fi
+          below=false
+          [ "$above" -gt 0 ] && below=true
+          echo "below=$below" >> "$GITHUB_OUTPUT"
+
+  relay-validate:
+    needs: [stack-top]
+    if: ${{ !cancelled() && github.run_attempt == '1' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.stack-top.outputs.below != 'true' }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
+    with:
+      os: linux
+      github: ubuntu-latest
+
+  validate:
+    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'Validate planned checks' || 'Main integration' }}
+    needs: [relay-validate, stack-top]
+    if: ${{ !cancelled() && needs.relay-validate.result == 'success' }}
+    runs-on: ${{ needs.relay-validate.outputs.runner }}
+    timeout-minutes: &validation-timeout ${{ github.event_name == 'merge_group' && 40 || github.event_name == 'pull_request' && 90 || 40 }}
+    permissions: &validation-permissions
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    env: &validation-env
+      EVENT_NAME: ${{ github.event_name }}
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_HEAD_REPO_FORK: ${{ github.event.pull_request.head.repo.fork || false }}
+      PR_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name }}
+      MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      TURBO_RUN_SUMMARY: "true"
+    outputs:
+      groups: ${{ steps.distribute.outputs.groups }}
+      indexes: ${{ steps.distribute.outputs.indexes }}
+      worker-evidence: ${{ steps.distribute.outputs.worker-evidence }}
+      local: ${{ steps.check.outcome }}
+      partial-checkpoint: ${{ steps.scope.outcome == 'success' && steps.scope.outputs.partial == 'true' && steps.pr-tree.outputs.proven-lanes || '' }}
+      proven-base: ${{ steps.pr-tree.outputs.proven-base }}
+      proven-tree: ${{ steps.pr-tree.outputs.proven-tree }}
+      stack-base: ${{ steps.stack-base.outputs.base }}
+    steps: &validation-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: checkout.workers
+          GIT_CONFIG_VALUE_0: "0"
+        with:
+          fetch-depth: 0
+          filter: ${{ github.event_name != 'push' && 'blob:none' || '' }}
+          submodules: ${{ github.event_name != 'push' && 'recursive' || 'false' }}
+          persist-credentials: false
+      - name: Validate a stack top against main
+        id: stack-base
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main'
+        run: |
+          set -euo pipefail
+          base="$(git merge-base refs/remotes/origin/main HEAD)"
+          echo "PR_STACK_BASE=$base" >> "$GITHUB_ENV"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - name: Materialize the complete verification range
+        if: github.event_name != 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+        run: |
+          set -euo pipefail
+          base="${PR_STACK_BASE:-${PR_BASE_SHA:-$MERGE_GROUP_BASE_SHA}}"
+          trusted="$(git merge-base refs/remotes/origin/main "$base")"
+          tools="$(mktemp -d)"
+          git archive "$trusted" scripts/ci/{betterleaks-main-scan,resolve-main-test-base,runner-routing}.mts | tar -xC "$tools"
+          node --input-type=module - "$tools" "$base..$GITHUB_SHA" <<'JS'
+          const { prefetchRangeBlobs } = await import(process.argv[2] + "/scripts/ci/betterleaks-main-scan.mts");
+          console.log("Verification blobs", prefetchRangeBlobs(process.argv[3], 90000));
+          JS
+      - name: Compare merge-group tree to its base
+        id: group-tree
+        if: github.event_name == 'merge_group'
+        shell: bash
+        run: |
+          set -eu
+          if [[ "$MERGE_GROUP_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+            base_tree="$(git rev-parse --verify "${MERGE_GROUP_BASE_SHA}^{tree}")" &&
+            head_tree="$(git rev-parse --verify 'HEAD^{tree}')" &&
+            [ "$base_tree" = "$head_tree" ]; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Look up verified PR tree
+        id: pr-tree
+        if: github.job == 'validate' && github.event_name == 'merge_group' && steps.group-tree.outputs.unchanged != 'true'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          trusted_base="$(git merge-base refs/remotes/origin/main "$BASE_SHA")"
+          trusted_dir="$(mktemp -d)"
+          trap 'rm -rf "$trusted_dir"' EXIT
+          git archive "$trusted_base" .hobo/ci.json pnpm-workspace.yaml \
+            scripts/ci/{pr-fabric-reuse,merge-group-classifier,affected-lanes,runner-routing}.mts \
+            scripts/lib/workspace-packages.mts | tar -x -C "$trusted_dir"
+          HOBO_CHECKPOINT_HEAD_TREE="$(git rev-parse 'HEAD^{tree}')"
+          export HOBO_CHECKPOINT_HEAD_TREE
+          if ! timeout 15s node --no-warnings "$trusted_dir/scripts/ci/pr-fabric-reuse.mts" --proven-only; then
+            echo "::notice title=Verified PR tree unavailable::Using the merge-group base"
+            exit 1
+          fi
+      - uses: $/.github/actions/install-sjq
+      - uses: $/.github/actions/ci-runner-preflight
+        if: github.event_name != 'pull_request'
+        with:
+          tools: betterleaks
+          install-toolchain: "false"
+      - name: Verify PR coverage before restoring dependencies
+        id: scope
+        if: steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-lanes != ''
+        continue-on-error: true
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PROVEN_PR_BASE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-base || '' }}
+          PROVEN_PR_TREE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-tree || '' }}
+          PROVEN_LANE_CHECKPOINT: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-lanes || '' }}
+        run: node --no-warnings scripts/ci/workflow.mts prepare-merge-group
+      - name: Plan independent validation jobs
+        id: distribute
+        if: github.job == 'validate' && github.event_name != 'push' && (steps.pr-tree.outputs.proven-lanes == '' || (steps.scope.outcome == 'success' && steps.scope.outputs.redistribute == 'true'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --no-warnings scripts/ci/workflow.mts distribute
+      - name: Check the planning runner binding
+        if: github.event_name == 'pull_request' && steps.distribute.outputs.groups != '' && runner.environment == 'self-hosted'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/actions/ci-runner-preflight/runner-binding.sh
+      - uses: $/.github/actions/ci-runner-preflight
+        if: github.event_name == 'pull_request' && steps.distribute.outputs.groups == ''
+        with:
+          tools: all
+          install-toolchain: "false"
+      - name: Reconstruct the plan before installing packages
+        if: github.job == 'validate-parts'
+        run: node --no-warnings scripts/ci/workflow.mts plan-part
+      - name: Restore Turbo task results
+        if: steps.distribute.outputs.groups == '' && github.event_name != 'push' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: $/.github/actions/turbo-cache
+        with:
+          preferred-job: ${{ github.job == 'validate-parts' && format('validate-part-{0}', matrix.part) || '' }}
+          archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+      - name: Resolve verification dependencies
+        if: steps.distribute.outputs.groups == '' && github.event_name != 'push' && runner.environment == 'self-hosted'
+        uses: $/.github/actions/deps-layer
+        env: &verification-install
+          HOBO_CI_PART: ${{ matrix.part }}
+          HOBO_CI_GROUPS: ${{ github.job == 'validate-parts' && needs.validate.outputs.groups || '' }}
+          HOBO_CI_SCOPE_INSTALL: "true"
+          HOBO_CI_PLUGIN_DEPENDENCIES_ONLY: &plugin-only ${{ steps.scope.outcome == 'success' && steps.scope.outputs.plugin-only == 'true' }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PROVEN_PR_BASE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-base || '' }}
+          PROVEN_PR_TREE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-tree || '' }}
+          PROVEN_LANE_CHECKPOINT: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-lanes || '' }}
+      - name: Restore hosted pnpm store
+        if: steps.distribute.outputs.groups == '' && github.event_name != 'push' && runner.environment == 'github-hosted' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: $/.github/actions/pnpm-store
+        with:
+          plugin-only: *plugin-only
+          compact: "true"
+      - name: Install dependencies
+        id: install
+        if: steps.distribute.outputs.groups == '' && github.event_name != 'push' && runner.environment == 'github-hosted'
+        env: *verification-install
+        run: node --no-warnings scripts/ci/pnpm-install.mts --frozen-lockfile --prefer-offline --config.confirmModulesPurge=false
+      - name: Check pull request or merge group
+        id: check
+        if: steps.distribute.outputs.groups == '' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        env:
+          HOBO_CI_PART: ${{ matrix.part }}
+          HOBO_CI_GROUPS: ${{ github.job == 'validate-parts' && needs.validate.outputs.groups || '' }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GHCR_TOKEN: ${{ github.token }}
+          HOBO_CI_INDEXES: ${{ github.job == 'validate-parts' && needs.validate.outputs.indexes || '' }}
+          HOBO_CI_WORKER_EVIDENCE: ${{ github.job == 'validate-parts' && needs.validate.outputs.worker-evidence || '' }}
+          HOBO_CI_VERIFIED_IMPACT: ${{ steps.scope.outcome == 'success' && steps.scope.outputs.verified-impact == 'true' }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PROVEN_PR_BASE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-base || (github.job == 'validate-parts' && needs.validate.outputs.proven-base) || '' }}
+          PROVEN_PR_TREE: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-tree || (github.job == 'validate-parts' && needs.validate.outputs.proven-tree) || '' }}
+          PROVEN_LANE_CHECKPOINT: ${{ steps.pr-tree.outcome == 'success' && steps.pr-tree.outputs.proven-lanes || (github.job == 'validate-parts' && needs.validate.outputs.partial-checkpoint) || '' }}
+        run: mise run --skip-tools --output interleave ci:verify
+      - name: Upload completed validation results
+        if: github.job == 'validate-parts' && needs.validate.outputs.worker-evidence != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: validation-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/hobo-lanes/part-${{ matrix.part }}.json
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - name: Record the successfully tested PR tree
+        id: tested
+        if: (github.job != 'validate-parts' || steps.check.outputs.record-worker == 'true') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.check.outcome == 'success'
+        continue-on-error: ${{ github.job != 'validate-parts' }}
+        env:
+          PLANNED_LANES: ${{ steps.check.outputs.planned-lanes }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: &record-tree |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          base="${PR_STACK_BASE:-$(git rev-parse HEAD^1)}"
+          if [ -n "${HOBO_CI_GROUPS:-}" ]; then
+            export CI_BASE="$base" HOBO_CI_TREE="$tree"
+            PLANNED_LANES="$(node --no-warnings scripts/ci/validation-pool.mts "$RUNNER_TEMP/hobo-lanes")"
+          fi
+          sjq -n --arg mergeSha "$GITHUB_SHA" --arg tree "$tree" --arg prHead "$PR_HEAD_SHA" --arg base "$base" \
+            '{mergeSha:$mergeSha,tree:$tree,prHead:$prHead,base:$base}' > "$RUNNER_TEMP/pr-fabric-tested.json"
+          echo "name=pr-fabric-tested-${GITHUB_SHA}-${tree}" >> "$GITHUB_OUTPUT"
+          checkpoint="$(node --no-warnings scripts/ci/lane-checkpoints.mts record \
+            "$RUNNER_TEMP/hobo-lanes/results-local.json" "$PLANNED_LANES")" || checkpoint=""
+          echo "checkpoint=$checkpoint" >> "$GITHUB_OUTPUT"
+      - &publish-tree
+        name: Upload the successfully tested PR tree
+        if: github.event_name == 'pull_request' && steps.tested.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.tested.outputs.name }}
+          path: ${{ runner.temp }}/pr-fabric-tested.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+      - &publish-checkpoint
+        name: Upload verified lane checkpoint evidence
+        if: github.event_name == 'pull_request' && steps.tested.outcome == 'success' && steps.tested.outputs.checkpoint != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.tested.outputs.checkpoint }}
+          path: ${{ runner.temp }}/hobo-lanes/results-local.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+      - name: Check main
+        if: github.event_name == 'push'
+        env:
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$PUSH_BASE"
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^1)"
+          fi
+          if [ "$base" != "$GITHUB_SHA" ]; then
+            node --no-warnings scripts/ci/betterleaks-main-scan.mts --range "$base..$GITHUB_SHA"
+          fi
+      - name: Prune Turbo task results
+        id: turbo-prune
+        if: "!cancelled() && steps.checkout.outcome == 'success' && steps.distribute.outputs.groups == '' && github.event_name != 'push' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+        continue-on-error: true
+        run: node --no-warnings scripts/ci/turbo-cache-prune.mts
+      - name: Save new Turbo task results
+        if: "!cancelled() && steps.turbo-prune.outcome == 'success' && steps.turbo-prune.outputs.save != 'false'"
+        continue-on-error: true
+        uses: $/.github/actions/turbo-cache
+        with:
+          mode: save
+          archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
+          cache-name: ${{ github.job == 'validate-parts' && format('validate-part-{0}', matrix.part) || '' }}
+
+  relay-validate-parts:
+    needs: [validate]
+    if: needs.validate.outputs.groups != ''
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
+    with:
+      os: linux
+      cpus: 4
+      github: ubuntu-latest
+
+  validate-parts:
+    name: Validate group ${{ matrix.part }}
+    needs: [relay-validate-parts, validate]
+    if: ${{ !cancelled() && needs.relay-validate-parts.result == 'success' }}
+    runs-on: ${{ needs.relay-validate-parts.outputs.runner }}
+    timeout-minutes: *validation-timeout
+    permissions: *validation-permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.validate.outputs.indexes) }}
+    env: *validation-env
+    steps: *validation-steps
+
+  relay-lint-cache-seed:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
+    with:
+      github: ubuntu-latest
+
+  lint-cache-seed:
+    name: Main build cache
+    needs: [relay-lint-cache-seed]
+    if: ${{ !cancelled() && needs.relay-lint-cache-seed.result == 'success' }}
+    runs-on: ${{ needs.relay-lint-cache-seed.outputs.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: $/.github/actions/ci-runner-preflight
+        with:
+          tools: all
+          install-toolchain: "false"
+      - name: Reuse the mounted dependency layer
+        if: runner.environment == 'self-hosted'
+        uses: $/.github/actions/deps-layer
+      - name: Select lint tools from the workspace lock
+        if: runner.environment == 'github-hosted'
+        run: node --no-warnings scripts/ci/locked-tools.mts lint
+      - name: Install frozen lint tools at the workspace root
+        if: runner.environment == 'github-hosted'
+        run: pnpm --ignore-workspace --dir .tmp/lint-tools install --frozen-lockfile --ignore-scripts --prefer-offline --modules-dir ../../node_modules
+      - name: Lint cache (Biome and anti-slop)
+        id: lint-cache
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm run lint:all
+      - name: Publish lint cache seed
+        if: always() && steps.lint-cache.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --experimental-strip-types --no-warnings scripts/ci/lint-cache-seed.mts
+
+  validation-probe:
+    needs: [validate, validate-parts, relay-validate, relay-validate-parts]
+    if: ${{ !cancelled() && (needs.validate.result == 'failure' || needs.validate-parts.result == 'failure' || needs.relay-validate.result == 'failure' || needs.relay-validate-parts.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      retry: ${{ steps.classify.outputs.retry }}
+      runner: ${{ steps.capacity.outputs.runner }}
+    steps:
+      - name: Classify interrupted validation
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: &classify-interruption |
+          set -euo pipefail
+          jobs="$(curl -fsS --retry 2 --max-time 15 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100")"
+          retry="$(jq -c '
+            def relevant:
+              if $ENV.GITHUB_JOB == "direct-probe" then .name == "Validate directly"
+              else .name | test("^(Validate planned checks|Main integration|Validate group [0-9]+|relay-(validate|validate-parts) / RelayRunner)$")
+              end;
+            def setup_failure:
+              (.[0].name == "Set up job" and .[0].conclusion == "failure" or
+               .[0].name == "Set up job" and .[0].conclusion == "success" and
+               .[1].name == "Set up runner" and .[1].conclusion == "failure") and
+              all(.[]; .status == "completed" and
+                (.conclusion == "success" or .conclusion == "skipped" or
+                 (.conclusion == "failure" and (.name == "Set up job" or .name == "Set up runner"))));
+            def disconnected:
+              .[0].name == "Set up job" and .[0].conclusion == "success" and
+              ([.[] | select(.status == "in_progress")] | length == 1) and
+              all(.[]; (.status == "completed" and (.conclusion == "success" or .conclusion == "skipped")) or
+                ((.status == "pending" or .status == "in_progress") and has("conclusion") and .conclusion == null));
+            (.total_count // (.jobs | length)) == (.jobs | length) and
+            ([.jobs[] | select(relevant and .conclusion != "success" and .conclusion != "skipped")] |
+              length > 0 and length == (unique_by(.name) | length) and
+              all(.[]; .status == "completed" and .conclusion == "failure" and
+                (.steps | type == "array" and (length == 0 or setup_failure or disconnected))))
+          ' <<< "$jobs")"
+          printf 'retry=%s\n' "$retry" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$jobs" > "$RUNNER_TEMP/validation-jobs.json"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: routing
+        if: steps.classify.outputs.retry == 'true' && github.event.pull_request.head.repo.fork != true
+        continue-on-error: true
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .hobo/ci.json
+            packages/internal/ci/core/src/pool-authorization.ts
+            scripts/ci/pool-routing.mts
+            scripts/ci/route-runner.mts
+            scripts/ci/runner-routing.mts
+            scripts/ci/validation-fallback.mts
+      - name: Check independent provider capacity
+        id: capacity
+        if: steps.routing.outcome == 'success'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PUBLIC_REPOSITORY: ${{ github.event.repository.private == false }}
+        run: timeout 30s node --experimental-strip-types scripts/ci/validation-fallback.mts "$RUNNER_TEMP/validation-jobs.json"
+
+  validate-direct:
+    name: Validate directly
+    needs: [validation-probe, validate]
+    if: ${{ !cancelled() && needs.validation-probe.outputs.retry == 'true' && needs.validation-probe.outputs.runner != '' }}
+    runs-on: ${{ needs.validation-probe.outputs.runner }}
+    timeout-minutes: *validation-timeout
+    permissions: *validation-permissions
+    env: *validation-env
+    steps: *validation-steps
+
+  direct-probe:
+    needs: [validate-direct]
+    if: ${{ !cancelled() && needs.validate-direct.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      retry: ${{ steps.classify.outputs.retry }}
+    steps:
+      - name: Classify interrupted direct validation
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: *classify-interruption
+
+  validate-retry:
+    name: Validate planned checks (retry)
+    needs: [validation-probe, validate-direct, direct-probe, relay-validate, validate, stack-top]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.stack-top.outputs.below != 'true' && ((github.run_attempt != '1' && needs.relay-validate.result == 'skipped') || (needs.validation-probe.outputs.retry == 'true' && needs.validate-direct.result == 'skipped') || needs.direct-probe.outputs.retry == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: *validation-timeout
+    permissions: *validation-permissions
+    env: *validation-env
+    steps: *validation-steps
+
+  required-checks:
+    name: PR impact gate
+    needs: [validate, validate-direct, validate-retry, validate-parts, stack-top]
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.stack-top.outputs.below != 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+    env:
+      HOBO_CI_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.validate.result == 'success' && needs.validate.outputs.groups != '' && needs.validate.outputs.worker-evidence != 'true' && needs.validate-parts.result == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.HOBO_CI_EVIDENCE == 'true'
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            .github/actions
+            .mise/locks
+            scripts
+            packages/internal/providers/ci/gh-actions
+          persist-credentials: false
+      - uses: ./.github/actions/ci-runner-preflight
+        if: env.HOBO_CI_EVIDENCE == 'true'
+        with:
+          install-toolchain: "false"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: env.HOBO_CI_EVIDENCE == 'true'
+        with:
+          pattern: validation-part-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/hobo-lanes
+      - name: Check all validation results against the plan
+        id: tested
+        if: env.HOBO_CI_EVIDENCE == 'true'
+        continue-on-error: true
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_STACK_BASE: ${{ needs.validate.outputs.stack-base }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          HOBO_CI_GROUPS: ${{ needs.validate.outputs.groups }}
+        run: *record-tree
+      - *publish-tree
+      - *publish-checkpoint
+      - name: Report the gate under the required check names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GATE: >-
+            ${{ needs.validate-retry.result == 'success' || needs.validate-direct.result == 'success' ||
+              (needs.validate.result == 'success' &&
+              ((needs.validate.outputs.local == 'success' && needs.validate.outputs.groups == '') ||
+              (needs.validate.outputs.groups != '' && needs.validate-parts.result == 'success' &&
+              (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name != github.repository ||
+              needs.validate.outputs.worker-evidence == 'true' || steps.tested.outcome == 'success')))) }}
+        run: |
+          set -euo pipefail
+          conclusion=failure
+          [ "$GATE" = true ] && conclusion=success
+          pids=()
+          for name in "CI runner image (mise oci)" "CI fabric contract guard" "Secret scan" \
+            "artifact signing and install verification" "hobo dev cold loop (offline <=60s)"; do
+            (
+              result="$conclusion"
+              summary="Result of PR impact gate."
+              if [ "$name" = "hobo dev cold loop (offline <=60s)" ]; then
+                summary="Result of PR impact gate. Developer verification runs on demand."
+              fi
+              jq -n --arg name "$name" --arg sha "$HEAD_SHA" --arg result "$result" --arg summary "$summary" \
+                '{name:$name,head_sha:$sha,status:"completed",conclusion:$result,output:{title:$name,summary:$summary}}' \
+                | curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
+                    "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d @- >/dev/null
+            ) &
+            pids+=("$!")
+          done
+          reported=true
+          for pid in "${pids[@]}"; do
+            wait "$pid" || reported=false
+          done
+          [ "$reported" = true ]
+          [ "$conclusion" = success ]

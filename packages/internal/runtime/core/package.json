@@ -1,0 +1,183 @@
+{
+	"name": "@hobo/runtime-core",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./replay": {
+			"types": "./dist/replay/index.d.ts",
+			"default": "./dist/replay/index.js"
+		},
+		"./websocket-sessions": {
+			"types": "./dist/websocket-sessions.d.ts",
+			"default": "./dist/websocket-sessions.js"
+		},
+		"./timed-operation-boundary": {
+			"types": "./dist/timed-operation-boundary.d.ts",
+			"default": "./dist/timed-operation-boundary.js"
+		},
+		"./websocket-wit-host": {
+			"types": "./dist/websocket-wit-host.d.ts",
+			"default": "./dist/websocket-wit-host.js"
+		},
+		"./websocket-component-callbacks": {
+			"types": "./dist/websocket-component-callbacks.d.ts",
+			"default": "./dist/websocket-component-callbacks.js"
+		},
+		"./bindle-websocket-component": {
+			"types": "./dist/bindle-websocket-component.d.ts",
+			"default": "./dist/bindle-websocket-component.js"
+		},
+		"./bindle-websocket-application": {
+			"types": "./dist/bindle-websocket-application.d.ts",
+			"default": "./dist/bindle-websocket-application.js"
+		},
+		"./durable-messaging-host": {
+			"types": "./dist/durable-messaging-host.d.ts",
+			"default": "./dist/durable-messaging-host.js"
+		},
+		"./durable-topic-codec": {
+			"types": "./dist/durable-topic-codec.d.ts",
+			"default": "./dist/durable-topic-codec.js"
+		},
+		"./durable-topic-journal": {
+			"types": "./dist/durable-topic-journal.d.ts",
+			"default": "./dist/durable-topic-journal.js"
+		},
+		"./atomic-topic-port": {
+			"types": "./dist/atomic-topic-port.d.ts",
+			"default": "./dist/atomic-topic-port.js"
+		},
+		"./atomic-topic-journal": {
+			"types": "./dist/atomic-topic-journal.d.ts",
+			"default": "./dist/atomic-topic-journal.js"
+		},
+		"./durable-topic-reducer": {
+			"types": "./dist/durable-topic-reducer.d.ts",
+			"default": "./dist/durable-topic-reducer.js"
+		},
+		"./durable-queue-host": {
+			"types": "./dist/durable-queue-host.d.ts",
+			"default": "./dist/durable-queue-host.js"
+		},
+		"./bindle-external-host": {
+			"types": "./dist/bindle-external-host.d.ts",
+			"default": "./dist/bindle-external-host.js"
+		},
+		"./bindle-named-component": {
+			"types": "./dist/bindle-named-component.d.ts",
+			"default": "./dist/bindle-named-component.js"
+		},
+		"./scheduler-wit-host": {
+			"types": "./dist/scheduler-wit-host.d.ts",
+			"default": "./dist/scheduler-wit-host.js"
+		},
+		"./remote-durable-queue-host": {
+			"types": "./dist/remote-durable-queue-host.d.ts",
+			"default": "./dist/remote-durable-queue-host.js"
+		},
+		"./atomic-durable-queue": {
+			"types": "./dist/atomic-durable-queue.d.ts",
+			"default": "./dist/atomic-durable-queue.js"
+		},
+		"./sqlite-atomic-queue-store": {
+			"types": "./dist/sqlite-atomic-queue-store.d.ts",
+			"default": "./dist/sqlite-atomic-queue-store.js"
+		},
+		"./bindle-queue-host": {
+			"types": "./dist/bindle-queue-host.d.ts",
+			"default": "./dist/bindle-queue-host.js"
+		},
+		"./bindle-flag-host": {
+			"types": "./dist/bindle-flag-host.d.ts",
+			"default": "./dist/bindle-flag-host.js"
+		},
+		"./bindle-flag-grants": {
+			"types": "./dist/bindle-flag-grants.d.ts",
+			"default": "./dist/bindle-flag-grants.js"
+		},
+		"./bindle-kv-grants": {
+			"types": "./dist/bindle-kv-grants.d.ts",
+			"default": "./dist/bindle-kv-grants.js"
+		},
+		"./bindle-websocket-grants": {
+			"types": "./dist/bindle-websocket-grants.d.ts",
+			"default": "./dist/bindle-websocket-grants.js"
+		},
+		"./bindle-kv-host": {
+			"types": "./dist/bindle-kv-host.d.ts",
+			"default": "./dist/bindle-kv-host.js"
+		},
+		"./bindle-bucket-grants": {
+			"types": "./dist/bindle-bucket-grants.d.ts",
+			"default": "./dist/bindle-bucket-grants.js"
+		},
+		"./bindle-queue-component": {
+			"types": "./dist/bindle-queue-component.d.ts",
+			"default": "./dist/bindle-queue-component.js"
+		},
+		"./bindle-storage-component": {
+			"types": "./dist/bindle-storage-component.d.ts",
+			"default": "./dist/bindle-storage-component.js"
+		},
+		"./bindle-bucket-host": {
+			"types": "./dist/bindle-bucket-host.d.ts",
+			"default": "./dist/bindle-bucket-host.js"
+		},
+		"./job-wit-host": {
+			"types": "./dist/job-wit-host.d.ts",
+			"default": "./dist/job-wit-host.js"
+		},
+		"./notification-wit-host": {
+			"types": "./dist/notification-wit-host.d.ts",
+			"default": "./dist/notification-wit-host.js"
+		},
+		"./bindle-job-grants": {
+			"types": "./dist/bindle-job-grants.d.ts",
+			"default": "./dist/bindle-job-grants.js"
+		},
+		"./bindle-job-host": {
+			"types": "./dist/bindle-job-host.d.ts",
+			"default": "./dist/bindle-job-host.js"
+		},
+		"./bindle-schedule-grants": {
+			"types": "./dist/bindle-schedule-grants.d.ts",
+			"default": "./dist/bindle-schedule-grants.js"
+		},
+		"./bindle-scheduler-host": {
+			"types": "./dist/bindle-scheduler-host.d.ts",
+			"default": "./dist/bindle-scheduler-host.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"ts-autocode-grounding": "workspace:*",
+		"@hobo/runtime-wit": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@types/node": "^22.15.3",
+		"fast-check": "^4.3.0"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.bindle-queue-tests.json && tsrs -p tsconfig.type-tests.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"model:check": "node --experimental-strip-types model/check-scheduler-outcome.mts",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "tsrs --noEmit -p tsconfig.test.json && vitest run --config ../../../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer"
+	}
+}

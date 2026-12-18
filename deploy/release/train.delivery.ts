@@ -1,14 +1,18 @@
 /** public-contract: HoBo release train delivery-as-code. */
+import {
+	PAGES_RELEASE_PROBE_INTERVAL_MS,
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS,
+	PAGES_RELEASE_VERIFICATION_WINDOW_MS,
+} from "./pages-timing.ts";
+
 const repository = process.env.GITHUB_REPOSITORY?.trim() || "Hobo-Labs/HoBo";
 
 const RELEASE_YARD = "hobo-release";
 const RELEASE_FAMILIES = ["npm", "oci", "pages"] as const;
 const RELEASE_CHANNELS = ["candidate", "stable"] as const;
 
-export const PAGES_RELEASE_BUILD_MARGIN_MS = 540_000;
-const PAGES_RELEASE_VERIFICATION_WINDOW_MS = 300_000;
-const PAGES_RELEASE_VERIFICATION_PROGRESS_MS =
-	PAGES_RELEASE_BUILD_MARGIN_MS + PAGES_RELEASE_VERIFICATION_WINDOW_MS;
+export const PAGES_RELEASE_BUILD_MARGIN_MS =
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS - PAGES_RELEASE_VERIFICATION_WINDOW_MS;
 
 type Family = (typeof RELEASE_FAMILIES)[number];
 type Channel = (typeof RELEASE_CHANNELS)[number];
@@ -108,7 +112,8 @@ function verification(family: Family) {
 				name: `${family}-target`,
 				urlRef: PROBE[family].url,
 				expectStatus: PROBE[family].status,
-				intervalMs: family === "pages" ? "10000" : "5000",
+				intervalMs:
+					family === "pages" ? String(PAGES_RELEASE_PROBE_INTERVAL_MS) : "5000",
 				minSuccessRatio: 1,
 			},
 		],

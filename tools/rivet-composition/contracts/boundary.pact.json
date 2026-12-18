@@ -1,0 +1,22 @@
+{
+	"consumer": {
+		"name": "@hobo/rivet-composition"
+	},
+	"provider": {
+		"name": "Rivet composed component"
+	},
+	"interactions": [
+		{
+			"description": "completes the storage and messaging round trip",
+			"request": {
+				"operation": "compose"
+			},
+			"response": {
+				"body": {
+					"status": 0,
+					"completionMarker": "rivet-composed-live-ok"
+				}
+			}
+		}
+	]
+}

@@ -82,7 +82,7 @@ export function prepareRuntimeGroundingManifest(
 	const existing = manifest.dependencies.typescript;
 	if (existing !== undefined && existing !== version)
 		throw new Error("Runtime and grounding TypeScript ranges disagree");
-	const { ["ts-autocode-grounding"]: removed, ...remaining } =
+	const { "ts-autocode-grounding": removed, ...remaining } =
 		manifest.dependencies;
 	if (removed !== "workspace:*")
 		throw new Error("Unexpected runtime grounding dependency");

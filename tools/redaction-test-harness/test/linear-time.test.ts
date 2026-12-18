@@ -14,6 +14,7 @@ import {
 	patternFragments,
 	SEPARATOR_CLASSES,
 	SweepGrowthError,
+	steadierGrowth,
 	sweepInputs,
 } from "../src/linear-sweep.js";
 import {
@@ -21,6 +22,7 @@ import {
 	assertScreensLinearAsync,
 	type Growth,
 	grewLinearly,
+	growthBreach,
 	HANG_BACKSTOP_MS,
 	holdToBackstop,
 	logLogSlope,
@@ -85,6 +87,81 @@ describe("measureGrowth", () => {
 		);
 		expect(grewLinearly({ ...uncalibratedGrowth, calibrated: true }, 30)).toBe(
 			false,
+		);
+	});
+
+	it("names the cap a growth breaks", () => {
+		const linear: Growth = {
+			length: 512,
+			repeat: 1,
+			calibrated: true,
+			smallMs: 20,
+			largeMs: 48,
+			ratio: 2.4,
+			points: [
+				{ length: 512, minMs: 20 },
+				{ length: 1024, minMs: 40 },
+				{ length: 2048, minMs: 48 },
+			],
+			logLogSlope: 1.2,
+		};
+		expect(growthBreach(linear, 20)).toBeUndefined();
+		expect(growthBreach({ ...linear, ratio: 9 }, 20)).toBe(
+			"9.0x overall, at or over 8x",
+		);
+		expect(growthBreach({ ...linear, logLogSlope: 1.7 }, 20)).toBe(
+			"log-log slope 1.70, over 1.55",
+		);
+		expect(
+			growthBreach(
+				{
+					...linear,
+					points: [
+						{ length: 512, minMs: 10 },
+						{ length: 1024, minMs: 40 },
+						{ length: 2048, minMs: 48 },
+					],
+				},
+				20,
+			),
+		).toBe("4.0x on one doubling, at or over 3.25x");
+		expect(
+			growthBreach({ ...linear, calibrated: false, largeMs: 200 }, 20),
+		).toBe(
+			"200.0 ms at the largest size of an operation too cheap to calibrate, at or over 160 ms",
+		);
+	});
+
+	it("passes an input that grew linearly in either of its two measurements", () => {
+		const linear: Growth = {
+			length: 512,
+			repeat: 1,
+			calibrated: true,
+			smallMs: 20,
+			largeMs: 48,
+			ratio: 2.4,
+			points: [
+				{ length: 512, minMs: 20 },
+				{ length: 1024, minMs: 40 },
+				{ length: 2048, minMs: 48 },
+			],
+			logLogSlope: 1.2,
+		};
+		const noisyStep: Growth = {
+			...linear,
+			smallMs: 10,
+			ratio: 2.2,
+			points: [
+				{ length: 512, minMs: 10 },
+				{ length: 1024, minMs: 44 },
+				{ length: 2048, minMs: 22 },
+			],
+		};
+		const quadratic: Growth = { ...linear, ratio: 16, largeMs: 320 };
+		expect(steadierGrowth(noisyStep, linear)).toBe(linear);
+		expect(steadierGrowth(linear, noisyStep)).toBe(linear);
+		expect(steadierGrowth(quadratic, { ...quadratic, ratio: 15 }).ratio).toBe(
+			15,
 		);
 	});
 

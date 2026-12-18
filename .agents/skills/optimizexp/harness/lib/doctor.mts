@@ -532,11 +532,11 @@ function auditProjectMaps(
 }
 
 export function runDoctorCheck(input: {
-	root?: string;
-	selection?: ProjectSelection;
+	root?: string | undefined;
+	selection?: ProjectSelection | undefined;
 	/** Include feature quality deep scan */
-	deepFeatures?: boolean;
-	confirmedSurfaces?: string[];
+	deepFeatures?: boolean | undefined;
+	confirmedSurfaces?: string[] | undefined;
 }): DoctorReport {
 	const root = input.root ?? repoRoot();
 	const selection =
@@ -634,11 +634,11 @@ export function runDoctorCheck(input: {
 }
 
 export function runDoctorRepair(input: {
-	root?: string;
-	selection?: ProjectSelection;
+	root?: string | undefined;
+	selection?: ProjectSelection | undefined;
 	/** Only apply these repairAction ids when set */
-	only?: string[];
-	confirmedSurfaces?: string[];
+	only?: string[] | undefined;
+	confirmedSurfaces?: string[] | undefined;
 }): DoctorReport {
 	const root = input.root ?? repoRoot();
 	const writeSelection = input.selection ?? resolveProjects("all", root);
@@ -781,10 +781,10 @@ export function runDoctorRepair(input: {
  * Does not copy large evidence media by default.
  */
 export function runDoctorSnapshot(input: {
-	root?: string;
-	selection?: ProjectSelection;
-	outDir?: string;
-	confirmedSurfaces?: string[];
+	root?: string | undefined;
+	selection?: ProjectSelection | undefined;
+	outDir?: string | undefined;
+	confirmedSurfaces?: string[] | undefined;
 }): DoctorReport {
 	const root = input.root ?? repoRoot();
 	const selection = input.selection ?? resolveProjects("all", root);

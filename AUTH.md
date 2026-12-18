@@ -25,7 +25,7 @@ These need **no API keys** and stay local-first:
 | Tool | Notes |
 |---|---|
 | Serena, headroom, RTK | Local MCP/CLI |
-| improve, caveman, ponytail, superpowers skills | No keys; Superpowers may have optional telemetry (`SUPERPOWERS_DISABLE_TELEMETRY=1`) |
+| improve, ponytail, superpowers skills | No keys; Superpowers may have optional telemetry (`SUPERPOWERS_DISABLE_TELEMETRY=1`) |
 | tgrep, ast-grep | Local binaries |
 | optimizexp review loop | Local bus + scorer; no network |
 

@@ -9,25 +9,29 @@ import {
 	cdJournalYard,
 } from "@hobo/cd";
 import {
-	createVercelClient,
-	isProjectNotFound,
-	type VercelClient,
-	type VercelFetch,
-} from "@hobo/cloud-vercel/deployment-client";
-import type { CommandModule, CommandResult, YardRuntime } from "@hobo/commands";
+	type CommandModule,
+	type CommandResult,
+	createLifecycleFamilyCommand,
+	type YardRuntime,
+} from "@hobo/commands";
 import {
 	createInProcessExecutor,
 	createRegistryFromProviders,
 	type Executor,
-	type IacOutputs,
 	type IacProgram,
 	type IacProvider,
 	type PlannerRegistry,
 } from "@hobo/control-plane";
-import type { TrustedVault } from "@hobo/core";
-import { BUNDLED_SECRET_STORE_BINDING_FILE } from "@hobo/secrets-claim-adapters";
-import { relayServiceOf } from "@hobo/yard-vercel";
-import type { Yard } from "@hobo/yards";
+import type { TrustedVault } from "@hobo-labs/core";
+import type { Yard } from "@hobo-labs/platform-sdk/orchestration";
+import { relayServiceOf } from "@hobo-labs/platform-sdk/providers/vercel";
+import type { ParsedCdVercelRevision } from "./_generated/cue/hobo/parse.js";
+import { splitCdStagedOptions } from "./cd-staged-selection.js";
+import {
+	type CdPrebuiltDelivery,
+	type CdPrebuiltDeps,
+	createCdPrebuiltProvider,
+} from "./cd-staged-vercel.js";
 import { relayYardRegistryProvider } from "./ci-relay-delivery.js";
 import {
 	loadRelayJoinedYards,
@@ -35,16 +39,18 @@ import {
 	RelayPlacementRefusal,
 	resolveRelayPlacement,
 } from "./ci-relay-yard.js";
-import { gitHead } from "./ci-up-relay.js";
-import {
-	checkoutHeadOf,
-	promoteStagedBuild,
-	repositoryRoot,
-	stageVercelBuild,
-	type VercelBuildRunner,
-	vercelBuildEnvironment,
-	vercelBuildRunnerFrom,
-} from "./vercel-prebuilt.js";
+
+export {
+	type CdPrebuiltDelivery,
+	type CdPrebuiltDeps,
+	CdPrebuiltRefusal,
+	createCdPrebuiltProvider,
+} from "./cd-staged-vercel.js";
+
+// `hobo cd plan|up` place the CD project with this machine's providers plus
+// the Yards `hobo cd up` makes for it (`@hobo/hobo-cd` `placement.ts`): the
+// journal's fleet and the owner's config service. Neither is registered here,
+// so a plan without them rejects `cd-journal` and `cd-config`.
 
 export function withYardOfferings(
 	base: PlannerRegistry,
@@ -144,7 +150,16 @@ export function retainPreparedOnDown(next: Executor): Executor {
 export function cdVercelDirFor(projectDir: string): string | undefined {
 	for (const candidate of [
 		projectDir,
-		path.join(projectDir, "..", "..", "packages", "providers", "cd", "vercel"),
+		path.join(
+			projectDir,
+			"..",
+			"..",
+			"packages",
+			"internal",
+			"providers",
+			"cd",
+			"vercel",
+		),
 	])
 		if (existsSync(path.join(candidate, "deploy", "yard.ts")))
 			return path.resolve(candidate);
@@ -207,159 +222,51 @@ function refusedUp(
 
 export const CD_UP_REFUSAL = Object.freeze({
 	storeSessionRequired: "HOBO_CD_UP_STORE_SESSION_REQUIRED",
-	noCheckout: "HOBO_CD_UP_NO_CHECKOUT",
+	buildRequired: "BUILD_REQUIRED",
 	noDeployable: "HOBO_CD_UP_NO_DEPLOYABLE",
 } as const);
 
-export type CdPrebuiltDelivery = Readonly<{
-	token: string;
-	teamId?: string;
-	project: string;
-	rootDirectory?: string;
-	repoRoot: string;
-	sha: string;
-	bundle: Readonly<{ file: string; text: string }>;
-	emit: (message: string) => void;
-}>;
-
-export type CdPrebuiltDeps = Readonly<{
-	env?: Readonly<Record<string, string | undefined>>;
-	fetch?: VercelFetch;
-	runVercelBuild?: (projectId: string) => VercelBuildRunner;
-	checkoutHead?: (repoRoot: string) => Promise<string>;
-}>;
-
-export class CdPrebuiltRefusal extends Error {
-	readonly code: string;
-	constructor(code: string, message: string) {
-		super(message);
-		this.name = "CdPrebuiltRefusal";
-		this.code = code;
-	}
-}
-
-async function readOrCreateProject(
-	client: VercelClient,
-	delivery: CdPrebuiltDelivery,
-): Promise<Readonly<{ id: string; created: boolean }>> {
-	try {
-		return {
-			id: (await client.readProject(delivery.project)).id,
-			created: false,
-		};
-	} catch (error) {
-		if (!(error instanceof Error) || !isProjectNotFound(error)) throw error;
-	}
-	const made = await client.createProject(
-		delivery.project,
-		delivery.rootDirectory === undefined
-			? {}
-			: { rootDirectory: delivery.rootDirectory },
+function missingRevision(): CommandResult {
+	return refusedUp(
+		CD_UP_REFUSAL.buildRequired,
+		"CD needs a completed production build staged upstream. A source checkout or preview cannot be promoted.",
+		[
+			"Supply --staged-deployment dpl_ID --staged-project prj_ID --staged-team team_ID --staged-sha SHA --from dpl_PREVIOUS (or --from none for the first deployment).",
+		],
 	);
-	return {
-		id: made.created
-			? made.id
-			: (await client.readProject(delivery.project)).id,
-		created: made.created,
-	};
 }
 
-export function createCdPrebuiltProvider(
-	delivery: CdPrebuiltDelivery,
-	deps: CdPrebuiltDeps = {},
-	createClient: typeof createVercelClient = createVercelClient,
-): IacProvider {
-	const teamId =
-		delivery.teamId !== undefined && delivery.teamId !== ""
-			? delivery.teamId
-			: undefined;
-	const client = createClient({
-		token: delivery.token,
-		...(deps.fetch !== undefined ? { fetch: deps.fetch } : undefined),
-		...(teamId !== undefined ? { teamId } : undefined),
-	});
-	const env = deps.env ?? {};
-	const runnerFor =
-		deps.runVercelBuild ??
-		((projectId: string) =>
-			vercelBuildRunnerFrom(
-				env.HOBO_VERCEL_CLI || "vercel",
-				vercelBuildEnvironment(env, {
-					VERCEL_TOKEN: delivery.token,
-					VERCEL_PROJECT_ID: projectId,
-					...(teamId !== undefined ? { VERCEL_ORG_ID: teamId } : undefined),
-				}),
-			));
-	const freightId = `hobo-cd-${delivery.sha.toLowerCase()}`;
-	const delivered = new Map<string, IacOutputs>();
-	const summary = `vercel prebuilt ${delivery.project} target=production sha=${delivery.sha} (store binding bundled into the build, no project variables)`;
+type CdLifecycleSpec = Parameters<typeof createLifecycleFamilyCommand>[0];
+
+export function createCdLifecycleCommand(
+	spec: Omit<CdLifecycleSpec, "upWith"> & {
+		prepare: NonNullable<CdLifecycleSpec["prepare"]>;
+		upUnavailable?: () => CommandResult | undefined;
+		upWith: (
+			credentials: TrustedVault,
+			revision: ParsedCdVercelRevision | undefined,
+		) => CommandModule;
+	},
+): CommandModule {
 	return {
-		id: `vercel-prebuilt:${delivery.project}`,
-		preview: async () => ({ summary, changes: 1 }),
-		async apply(program) {
-			const cached = delivered.get(program.deploymentId);
-			if (cached !== undefined) return cached;
-			const project = await readOrCreateProject(client, delivery);
-			const staged = await stageVercelBuild({
-				run: runnerFor(project.id),
-				client,
-				project: project.id,
-				cwd: delivery.repoRoot,
-				head: await (deps.checkoutHead ?? checkoutHeadOf)(delivery.repoRoot),
-				freightId,
-				sha: delivery.sha,
-				emit: delivery.emit,
-				bundle: delivery.bundle,
-			});
-			if (!staged.ok) throw new CdPrebuiltRefusal(staged.code, staged.message);
-			const promoted = await promoteStagedBuild({
-				client,
-				project: project.id,
-				freightId,
-				sha: delivery.sha,
-				emit: delivery.emit,
-			});
-			if (!promoted.ok)
-				throw new CdPrebuiltRefusal(promoted.code, promoted.message);
-			const outputs: IacOutputs = {
-				url: promoted.deployment.url,
-				deploymentId: promoted.deployment.id,
-				provider: "vercel",
-				target: "production",
-				build: "prebuilt",
-				projectCreated: String(project.created),
-				scope: teamId ?? "token-default",
-				gitSha: delivery.sha,
-				...(promoted.previousDeploymentId !== undefined
-					? { promotedFrom: promoted.previousDeploymentId }
-					: undefined),
-			};
-			delivered.set(program.deploymentId, outputs);
-			return outputs;
-		},
-		async destroy(program) {
-			const receipt = delivered.get(program.deploymentId);
-			const deploymentId = receipt?.deploymentId;
-			if (deploymentId === undefined || deploymentId === "")
-				throw new Error(
-					"a prebuilt CD deployment is removed only with the receipt of the run that made it",
-				);
-			await client.deleteDeployment(deploymentId);
-			delivered.delete(program.deploymentId);
-		},
-		async refresh(program) {
-			const receipt = delivered.get(program.deploymentId);
-			const deploymentId = receipt?.deploymentId;
-			if (deploymentId === undefined || deploymentId === "")
-				return { drift: true, observed: { contentVerified: "false" } };
-			const observed = await client.getDeployment(deploymentId);
-			return {
-				drift: true,
-				observed: {
-					exists: String(observed !== undefined),
-					contentVerified: "false",
+		implemented: true,
+		async run(input) {
+			const selection = splitCdStagedOptions(input.args);
+			if (!selection) return missingRevision();
+			const { args, revision } = selection;
+			return createLifecycleFamilyCommand({
+				...spec,
+				prepare: async (input) => {
+					if (!input.whatIf) {
+						const unavailable = spec.upUnavailable?.();
+						if (unavailable) return { kind: "refused", result: unavailable };
+						if (!revision && !input.handOff)
+							return { kind: "refused", result: missingRevision() };
+					}
+					return spec.prepare(input);
 				},
-			};
+				upWith: (credentials) => spec.upWith(credentials, revision),
+			}).run({ ...input, args });
 		},
 	};
 }
@@ -368,27 +275,14 @@ export type CdVercelUpDeps<R extends YardRuntime> = Readonly<{
 	credentials: TrustedVault;
 	runtime: R;
 	upWith: (runtime: R) => CommandModule;
-	resolveGitHead?: (dir: string) => Promise<CdCheckoutHead | undefined>;
+	revision?: ParsedCdVercelRevision | undefined;
 	prebuiltProvider?: (delivery: CdPrebuiltDelivery) => IacProvider;
 	prebuilt?: CdPrebuiltDeps;
 }>;
 
-export type CdCheckoutHead = Readonly<{ sha: string; ref?: string }>;
-
-async function cdCheckoutHead(
-	dir: string,
-): Promise<CdCheckoutHead | undefined> {
-	const named = await gitHead(dir);
-	if (named !== undefined) return named;
-	const sha = await checkoutHeadOf(dir);
-	return sha === "" ? undefined : { sha };
-}
-
 export function createCdVercelUpCommand<R extends YardRuntime>(
 	deps: CdVercelUpDeps<R>,
 ): CommandModule {
-	const token = () => deps.credentials.reveal("VERCEL_TOKEN") ?? "";
-	const team = () => deps.credentials.reveal("VERCEL_TEAM_ID");
 	return {
 		implemented: true,
 		async run(input) {
@@ -397,17 +291,8 @@ export function createCdVercelUpCommand<R extends YardRuntime>(
 			if (dir === undefined || yards === undefined)
 				return refusedUp(
 					CD_UP_REFUSAL.noDeployable,
-					"hobo cd up builds HoBo.CD from packages/providers/cd/vercel (its Yard is deploy/yard.ts), and this project has no such directory beside it.",
-					[
-						"Run hobo cd up from a HoBo checkout, in apps/cd or packages/providers/cd/vercel.",
-					],
-				);
-			const head = await (deps.resolveGitHead ?? cdCheckoutHead)(dir);
-			if (head === undefined)
-				return refusedUp(
-					CD_UP_REFUSAL.noCheckout,
-					`${dir} is not inside a git checkout: hobo cd up builds the checkout of the commit it deploys.`,
-					["Run hobo cd up from a git checkout of the commit to deploy."],
+					"HoBo.CD requires its Vercel placement Yard (deploy/yard.ts).",
+					["Select the installed CD project and its Vercel Yard."],
 				);
 			const [cdYard, ...joined] = yards;
 			if (cdYard === undefined)
@@ -443,26 +328,28 @@ export function createCdVercelUpCommand<R extends YardRuntime>(
 					"HOBO_CD_UP_NO_PROJECT",
 					`CD's Yard ${placement.yard} names no Vercel project and repository to deploy.`,
 					[
-						"Declare project and repository in the Yard's properties (packages/providers/cd/vercel/deploy/yard.ts).",
+						"Declare project and repository in the Yard's properties (packages/internal/providers/cd/vercel/deploy/yard.ts).",
 					],
 				);
 			const coordinates = deps.credentials.reveal(CD_STORE_COORDINATES_HANDOFF);
 			if (coordinates === undefined)
 				return refusedUp(
 					CD_UP_REFUSAL.storeSessionRequired,
-					"HoBo.CD reads its journal with store coordinates that live only in the owner's secret store, and this run read none: hobo cd up bundles them into the build it makes and never sets them as Vercel variables.",
+					"HoBo.CD requires an owner session to verify the staged store binding and never sets the coordinates as Vercel variables.",
 					[
 						"Run hobo cd up --hand-off with the owner's store session (HoBo MCP's choose_secret_store) on an Infisical store the run can sign in to.",
 					],
 				);
-			const repoRoot = repositoryRoot(dir);
-			if (repoRoot === undefined)
+			const revision = deps.revision;
+			if (!revision) return missingRevision();
+			const teamId = deps.credentials.reveal("VERCEL_TEAM_ID");
+			const token = deps.credentials.reveal("VERCEL_TOKEN");
+			if (!teamId || teamId !== revision.teamId || !token)
 				return refusedUp(
-					CD_UP_REFUSAL.noCheckout,
-					`${dir} is not inside a git checkout: hobo cd up builds the checkout of the commit it deploys.`,
-					["Run hobo cd up from a git checkout of the commit to deploy."],
+					"WRONG_TARGET",
+					"The owner session does not match the selected Vercel team.",
+					[],
 				);
-			const teamId = team();
 			const provider = (
 				deps.prebuiltProvider ??
 				((delivery: CdPrebuiltDelivery) =>
@@ -472,22 +359,16 @@ export function createCdVercelUpCommand<R extends YardRuntime>(
 						service.createClient,
 					))
 			)({
-				token: token(),
-				...(teamId !== undefined ? { teamId } : undefined),
+				token,
+				teamId,
 				project: placement.project,
-				...(placement.rootDirectory !== undefined
-					? { rootDirectory: placement.rootDirectory }
-					: undefined),
-				repoRoot,
-				sha: head.sha,
-				bundle: {
-					file: path.join(dir, BUNDLED_SECRET_STORE_BINDING_FILE),
-					text: coordinates,
-				},
+				revision,
+				bindingDigest: createHash("sha256").update(coordinates).digest("hex"),
+				store: deps.runtime.store,
 				emit: input.emitProgress,
 			});
 			input.emitProgress(
-				`building ${head.ref === undefined ? "" : `${head.ref}@`}${head.sha.slice(0, 12)} with HoBo.CD's store binding bundled in, then promoting it to CD's ${CD_DEPLOY_ENVIRONMENT} on Vercel (project ${placement.project})`,
+				`Selected staged production deployment ${revision.deploymentId} on ${placement.project}`,
 			);
 			return deps
 				.upWith({

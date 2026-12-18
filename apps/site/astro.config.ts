@@ -1,10 +1,11 @@
-import type { AstroIntegration } from "astro";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { unified } from "@astrojs/markdown-remark";
+import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeSlug from "rehype-slug";
 
-import { tsImport } from "tsx/esm/api";
 import { temporaryStationApiPlugin } from "./scripts/vite-temporary-station-api.mts";
 
 function browserWitRuntime(): AstroIntegration {
@@ -16,10 +17,15 @@ function browserWitRuntime(): AstroIntegration {
 					"./scripts/build-browser-wit-runtime.mts",
 					import.meta.url,
 				);
-				const { buildBrowserWitRuntime } = await tsImport(
-					script.href,
-					import.meta.url,
+				const load = createRequire(import.meta.url);
+				load(
+					fileURLToPath(
+						new URL("../../scripts/lib/ts-loader.mts", import.meta.url),
+					),
 				);
+				const { buildBrowserWitRuntime } = load(fileURLToPath(script)) as {
+					buildBrowserWitRuntime: () => Promise<void>;
+				};
 				await buildBrowserWitRuntime();
 			},
 		},
@@ -28,7 +34,7 @@ function browserWitRuntime(): AstroIntegration {
 
 export default defineConfig({
 	integrations: [browserWitRuntime()],
-	site: "https://tyler-r-kendrick.github.io",
+	site: "https://hobo-labs.github.io",
 	base: "/HoBo",
 	trailingSlash: "ignore",
 	vite: {
@@ -45,7 +51,11 @@ export default defineConfig({
 					rehypeAutolinkHeadings,
 					{
 						behavior: "append",
-						properties: { class: "heading-anchor", ariaHidden: "true", tabIndex: -1 },
+						properties: {
+							class: "heading-anchor",
+							ariaHidden: "true",
+							tabIndex: -1,
+						},
 						content: { type: "text", value: "#" },
 					},
 				],

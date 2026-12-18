@@ -19,7 +19,7 @@ GitHub fixes the runner label when a job joins the queue. The fleet planner eval
 With room on the box, the available included minutes put Blacksmith first for eligible pull requests and trunk jobs. Fork jobs keep the fleet label.
 
 <!-- generated:routes-box-free:start -->
-<!-- Generated from the runner routing code by packages/ci/core/scripts/runner-routing-docs.ts. Do not edit by hand. -->
+<!-- Generated from the runner routing code by packages/internal/ci/core/scripts/runner-routing-docs.ts. Do not edit by hand. -->
 
 ```json
 {"fork":"hobo","pr":"blacksmith-4vcpu-ubuntu-2404","trunk":"blacksmith-4vcpu-ubuntu-2404"}
@@ -30,7 +30,7 @@ With room on the box, the available included minutes put Blacksmith first for el
 Filling the box leaves this example’s labels unchanged because the highest-ranked eligible choices still have capacity.
 
 <!-- generated:routes-box-full:start -->
-<!-- Generated from the runner routing code by packages/ci/core/scripts/runner-routing-docs.ts. Do not edit by hand. -->
+<!-- Generated from the runner routing code by packages/internal/ci/core/scripts/runner-routing-docs.ts. Do not edit by hand. -->
 
 ```json
 {"fork":"hobo","pr":"blacksmith-4vcpu-ubuntu-2404","trunk":"blacksmith-4vcpu-ubuntu-2404"}

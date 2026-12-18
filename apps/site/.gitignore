@@ -5,3 +5,4 @@ node_modules/
 .hobo-anon-hosts/
 # Generated browser WIT runtime (large wasm) — built by examples:runtime / prebuild
 public/examples/runtime/
+public/examples/browser/

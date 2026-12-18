@@ -5,6 +5,7 @@ import {
 	readScriptsRepo,
 	SCRIPTS_TEST,
 	SCRIPTS_TEST_SHARDS,
+	scriptsTests,
 	selectScriptsTests,
 	shardCount,
 } from "../ci/scripts-test-selection.mts";
@@ -13,8 +14,12 @@ import { testRunner } from "./support/test-runner.ts";
 const { describe, it } = await testRunner();
 
 const repo = readScriptsRepo();
-const releaseLane = readFileSync(
+const releaseContract = readFileSync(
 	"scripts/ci/lanes/release-contract.sh",
+	"utf8",
+);
+const releaseOciLane = readFileSync(
+	"scripts/ci/lanes/release-oci-live.sh",
 	"utf8",
 );
 
@@ -42,7 +47,7 @@ describe("scripts test selection", () => {
 			"scripts/ci/dependent-tests.mts",
 			"scripts/ci/lanes/scripts-tests.sh",
 			"test/setup/isolate-hobo-home.ts",
-			"packages/runtime/wasm/test/wasmtime-global-setup.ts",
+			"packages/internal/runtime/wasm/test/wasmtime-global-setup.ts",
 		])
 			assert.equal(selectScriptsTests([path], repo).mode, "all", path);
 	});
@@ -86,6 +91,39 @@ describe("scripts test selection", () => {
 		);
 	});
 
+	it("keeps harness verification manual for affected selections and full fallbacks", () => {
+		const harness = "scripts/test/merge-group-gate.test.ts";
+		const product = "scripts/test/release-version.test.ts";
+		assert.ok(scriptsTests(repo).includes(harness));
+		assert.ok(!scriptsTests(repo, true).includes(harness));
+		assert.ok(scriptsTests(repo, true).includes(product));
+		const selection = selectScriptsTests([harness, product], repo, true);
+		assert.equal(selection.mode, "affected");
+		assert.ok(selection.tests.includes(product));
+		assert.ok(!selection.tests.includes(harness));
+		assert.equal(
+			selectScriptsTests(["pnpm-lock.yaml"], repo, true).mode,
+			"all",
+		);
+	});
+
+	it("keeps the full CLI deploy rehearsal manual and the SDK overlay contract in integration", () => {
+		const rehearsal =
+			"scripts/test/stage-release-oci-app.deploy-integration.test.ts";
+		const product = "scripts/test/npm-publish-install.test.ts";
+		assert.ok(scriptsTests(repo).includes(rehearsal));
+		const integration = scriptsTests(repo, true);
+		assert.ok(!integration.includes(rehearsal));
+		assert.ok(integration.includes(product));
+		const selected = selectScriptsTests(
+			["scripts/release/stage-release-oci-app.mts"],
+			repo,
+			true,
+		);
+		assert.equal(selected.mode, "affected");
+		assert.ok(selected.tests.includes(product));
+		assert.ok(!selected.tests.includes(rehearsal));
+	});
 	it("skips the lane for a change no scripts test reaches", () => {
 		assert.deepEqual(affected(["notes/never-read.txt"]), []);
 	});
@@ -100,15 +138,15 @@ describe("scripts test selection", () => {
 			for (const test of RELEASE_CONTRACT_TESTS)
 				assert.ok(tests.includes(test), `${path} misses ${test}`);
 		}
-		assert.doesNotMatch(releaseLane, /--test\b/u);
-		const vitestRuns = [...releaseLane.matchAll(/vitest run ([^\n|]+)/gu)].map(
-			([, args = ""]) => args.trim(),
-		);
+		assert.doesNotMatch(releaseContract, /vitest run|--test\b/u);
+		const vitestRuns = [
+			...releaseOciLane.matchAll(/vitest run ([^\n|]+)/gu),
+		].map(([, args = ""]) => args.trim());
 		assert.deepEqual(vitestRuns, [
 			"scripts/test/release-oci-image-contract.test.ts",
 		]);
 		assert.match(
-			releaseLane,
+			releaseOciLane,
 			/HOBO_RELEASE_OCI_CONTRACT=live HOBO_RELEASE_OCI_IMAGE_ID="\$id" \\\n\s+pnpm exec vitest run scripts\/test\/release-oci-image-contract\.test\.ts/u,
 		);
 	});

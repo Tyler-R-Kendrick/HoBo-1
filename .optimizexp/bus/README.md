@@ -3,7 +3,7 @@
 Existing bus entries can be checked with:
 
 ```sh
-node --import tsx .agents/skills/optimizexp/workflows/cross-agent/review-loop.mts --mode validate-bus
+node .agents/skills/optimizexp/workflows/cross-agent/review-loop.mts --mode validate-bus
 ```
 
 Use real observations and tests for new work. Do not create synthetic review records or planning documents.

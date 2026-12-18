@@ -5,16 +5,17 @@
  * First deploy auto-creates account + returns cship_ API key (7-day trial).
  * Do not loop/retry on timeout — one-shot only.
  */
-import { type JsonObject } from "../../src/lib/json-inspect.js";
+
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { JsonObject } from "../../src/lib/json-inspect.js";
 
 import {
-	AnonContainerHostError,
 	type AnonContainerDeployInput,
+	AnonContainerHostError,
 	type AnonContainerHostResult,
 } from "./types.mts";
 
@@ -142,8 +143,10 @@ export async function provisionClawdship(
 		);
 	}
 	const url =
-		(Object.prototype.toString.call(parsed.url) === "[object String]" && parsed.url) ||
-		(Object.prototype.toString.call(parsed.siteUrl) === "[object String]" && parsed.siteUrl) ||
+		(Object.prototype.toString.call(parsed.url) === "[object String]" &&
+			parsed.url) ||
+		(Object.prototype.toString.call(parsed.siteUrl) === "[object String]" &&
+			parsed.siteUrl) ||
 		"";
 	if (!url) {
 		throw new AnonContainerHostError(
@@ -153,8 +156,10 @@ export async function provisionClawdship(
 	}
 	// Never log apiKey from response — only surface claim/billing URL if present.
 	const claimUrl =
-		(Object.prototype.toString.call(parsed.billingUrl) === "[object String]" && parsed.billingUrl) ||
-		(Object.prototype.toString.call(parsed.claimUrl) === "[object String]" && parsed.claimUrl) ||
+		(Object.prototype.toString.call(parsed.billingUrl) === "[object String]" &&
+			parsed.billingUrl) ||
+		(Object.prototype.toString.call(parsed.claimUrl) === "[object String]" &&
+			parsed.claimUrl) ||
 		undefined;
 	return {
 		ok: true,
@@ -162,7 +167,9 @@ export async function provisionClawdship(
 		url,
 		claimUrl,
 		expiresAt:
-			Object.prototype.toString.call(parsed.trialEnds) === "[object String]" ? parsed.trialEnds : undefined,
+			Object.prototype.toString.call(parsed.trialEnds) === "[object String]"
+				? parsed.trialEnds
+				: undefined,
 		kind: type === "docker" ? "dockerfile" : "node-source",
 		anonymous: true,
 		temporary: true,

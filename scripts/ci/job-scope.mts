@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import process from "node:process";
 import { readStdin } from "../lib/read-stdin.mts";
-import { affectedLanes } from "./affected-lanes.mts";
+import { readWorkspaceInventory } from "../lib/workspace-packages.mts";
+import { affectedLanes, cliRootFileReader } from "./affected-lanes.mts";
 
 export type JobScope =
 	| { readonly run: true; readonly reason: string }
@@ -21,7 +22,7 @@ export type Tree = Readonly<{
 }>;
 
 export const CI_INPUTS: readonly RegExp[] = [
-	/^\.github\//,
+	/^\.github\/(?!workflows\/(?:pricing-ci\.yml|actions\.lock)$)/,
 	/^mise\.lock$/,
 	/^\.gitmodules$/,
 	/^external\//,
@@ -30,9 +31,18 @@ export const CI_INPUTS: readonly RegExp[] = [
 	/^scripts\/ci\/(job-scope|affected-lanes)\.mts$/,
 	/^scripts\/test\/release-integration-job\.test\.ts$/,
 	/^scripts\/lib\/read-stdin\.mts$/,
-	/^packages\/providers\/ci\/gh-actions\/deploy\/ci-runner\//,
+	/^packages\/internal\/providers\/ci\/gh-actions\/deploy\/ci-runner\//,
 	/^scripts\/(lib\/ci-runner-contract|ci\/runner-preflight)\.mts$/,
 ];
+const WORKFLOW_HARNESS_INPUTS: readonly RegExp[] = [
+	/^\.github\/actions\/(?:ci-deps-recovery|provider-setup|provider-cache)\/action\.yml$/u,
+	/^packages\/internal\/providers\/ci\/gh-actions\/deploy\/ci-runner\/(?:README\.md|deps\/publish-deps\.sh)$/u,
+	/^\.github\/workflows\//u,
+	/^scripts\/ci\/(?:job-scope|affected-lanes)\.mts$/u,
+	/^scripts\/test\/release-integration-job\.test\.ts$/u,
+	/^scripts\/lib\/read-stdin\.mts$/u,
+];
+
 export const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const STATIC_IMPORT =
 	/\b(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?["']([^"'\n]+)["']/g;
@@ -55,6 +65,17 @@ export function candidates(base: string): string[] {
 	];
 }
 
+export function workspaceDistSource(
+	path: string,
+	workspace: Workspace,
+	tree: Tree,
+): string | undefined {
+	const dist = `${workspace.dir}/dist/`;
+	if (!path.startsWith(dist)) return undefined;
+	const source = `${workspace.dir}/src/${path.slice(dist.length)}`;
+	return candidates(source).find((candidate) => tree.isFile(candidate));
+}
+
 export function packageName(specifier: string): string {
 	const parts = specifier.split("/");
 	return specifier.startsWith("@")
@@ -68,6 +89,53 @@ export function literalSpecifiers(source: string): string[] {
 		...[...source.matchAll(MODULE_URL)].map((match) => match[1]),
 		...[...source.matchAll(DYNAMIC_IMPORT)].map((match) => match[2]),
 	].filter((specifier): specifier is string => Boolean(specifier));
+}
+
+const FLEET_TEST = "apps/cli/test/cd-runner-fleet-delivery.test.ts";
+const YARD_LOADER = "apps/cli/src/cd-production-yard.ts";
+const DELIVERY_IMPORTS = new Map([
+	[YARD_LOADER, "import(url.href)"],
+	["apps/cli/src/cd-delivery-module.ts", "import(url)"],
+	[
+		"apps/cli/src/typescript-module-import.ts",
+		"import(`${pathToFileURL(path).href}?hobo-import=${generation}`)",
+	],
+]);
+
+function deliveryFixtures(
+	entries: readonly string[],
+	tree: Tree,
+): string[] | undefined {
+	if (
+		!entries.includes("scripts/ci/lanes/release-integration.scope.sh") ||
+		!entries.includes(FLEET_TEST) ||
+		entries.some(
+			(entry) =>
+				![
+					FLEET_TEST,
+					"apps/cli/test/vercel-project.test.ts",
+					"scripts/ci/lanes/release-integration.sh",
+					"scripts/ci/lanes/release-integration.scope.sh",
+					"scripts/ci/lanes/release-integration.json",
+					"apps/cli/vitest.release-integration.config.ts",
+					"apps/cli/test/support/release-integration-test-files.ts",
+				].includes(entry),
+		)
+	)
+		return undefined;
+	const provider = tree.workspaces.find(
+		(ws) => ws.name === "@hobo/ci-gh-actions",
+	);
+	if (!provider) return undefined;
+	const test = tree.read(FLEET_TEST);
+	const fixtures = ["hobo.delivery.ts", "hosts.json"].map(
+		(name) => `${provider.dir}/deploy/runner-fleet/${name}`,
+	);
+	return fixtures.every(
+		(path) => test?.includes(`"${path}"`) && tree.isFile(path),
+	)
+		? fixtures
+		: undefined;
 }
 
 export function reach(
@@ -88,7 +156,8 @@ export function reach(
 			if (next) addPackage(next);
 		}
 	};
-	const queue = [...entries];
+	const fixtures = deliveryFixtures(entries, tree);
+	const queue = [...entries, ...(fixtures ?? [])];
 	const seen = new Set<string>();
 	for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
 		if (seen.has(file)) continue;
@@ -99,8 +168,28 @@ export function reach(
 		if (!CODE.test(file)) continue;
 		const source = tree.read(file);
 		if (source === undefined) return { unscoped: `cannot read ${file}` };
-		if ([...source.matchAll(DYNAMIC_IMPORT)].some((match) => !match[2]))
-			return { unscoped: `computed import() in ${file}` };
+		const computed = [...source.matchAll(DYNAMIC_IMPORT)].filter(
+			(match) => !match[2],
+		);
+		if (computed.length) {
+			const expression = fixtures && DELIVERY_IMPORTS.get(file);
+			if (
+				!expression ||
+				(file === YARD_LOADER &&
+					![
+						'const path = join(home, "release-yard.mjs");',
+						"if (requested !== path) return unavailable();",
+						"return owned(path, yard.topologyDigest);",
+						"const source = await verify();",
+						"const url = pathToFileURL(path);",
+						"const hooks = registerHooks({",
+						'return { format: "module", shortCircuit: true, source };',
+					].every((line) => source.includes(line))) ||
+				computed.length !== 1 ||
+				!source.startsWith(expression, computed[0]?.index)
+			)
+				return { unscoped: `computed import() in ${file}` };
+		}
 		for (const specifier of literalSpecifiers(source)) {
 			if (specifier.startsWith(".")) {
 				const base = posix.normalize(
@@ -108,7 +197,10 @@ export function reach(
 				);
 				if (base.startsWith("../"))
 					return { unscoped: `${file} imports outside the repository` };
-				const target = candidates(base).find((path) => tree.isFile(path));
+				const workspace = byDepth.find((ws) => base.startsWith(`${ws.dir}/`));
+				const target =
+					(workspace && workspaceDistSource(base, workspace, tree)) ??
+					candidates(base).find((path) => tree.isFile(path));
 				if (target) queue.push(target);
 				else if (!owner || !base.startsWith(`${owner.dir}/`))
 					return { unscoped: `cannot resolve ${specifier} from ${file}` };
@@ -125,6 +217,10 @@ export function jobScope(
 	changedPaths: readonly string[],
 	entries: readonly string[],
 	tree: Tree,
+	options: {
+		readonly base?: string | undefined;
+		readonly productOnly?: boolean;
+	} = {},
 ): JobScope {
 	const changed = changedPaths
 		.map((path) => path.trim())
@@ -134,11 +230,20 @@ export function jobScope(
 	const outside = changed.filter(
 		(path) => !tree.workspaces.some((ws) => path.startsWith(`${ws.dir}/`)),
 	);
-	const lanes = affectedLanes(outside, tree.isFile);
+	const lanes = affectedLanes(
+		outside,
+		tree.isFile,
+		undefined,
+		options.base === undefined ? undefined : cliRootFileReader(options.base),
+	);
 	if (outside.length > 0 && lanes.mode === "all")
 		return { run: true, reason: lanes.reason };
-	const always = changed.find((path) =>
-		CI_INPUTS.some((pattern) => pattern.test(path)),
+	const always = changed.find(
+		(path) =>
+			!(
+				options.productOnly &&
+				WORKFLOW_HARNESS_INPUTS.some((pattern) => pattern.test(path))
+			) && CI_INPUTS.some((pattern) => pattern.test(path)),
 	);
 	if (always)
 		return { run: true, reason: `CI or pin input changed: ${always}` };
@@ -160,73 +265,10 @@ export function jobScope(
 	};
 }
 
-type Json =
-	| string
-	| number
-	| boolean
-	| null
-	| readonly Json[]
-	| { readonly [key: string]: Json };
-type JsonObject = { readonly [key: string]: Json };
-
-const tag = (value: Json | undefined): string =>
-	Object.prototype.toString.call(value);
-function isObject(value: Json | undefined): value is JsonObject {
-	return tag(value) === "[object Object]";
-}
-function isString(value: Json | undefined): value is string {
-	return tag(value) === "[object String]";
-}
-
-function dependencyNames(manifest: JsonObject): string[] {
-	return [
-		"dependencies",
-		"devDependencies",
-		"peerDependencies",
-		"optionalDependencies",
-	].flatMap((field) => {
-		const block = manifest[field];
-		return isObject(block) ? Object.keys(block) : [];
-	});
-}
-
-function directories(path: string): string[] {
-	try {
-		return readdirSync(path, { withFileTypes: true })
-			.filter((entry) => entry.isDirectory())
-			.map((entry) => posix.join(path, entry.name));
-	} catch {
-		return [];
-	}
-}
-
 export function readWorkspaces(): Workspace[] {
-	const yaml = readFileSync("pnpm-workspace.yaml", "utf8");
-	const block = /^packages:\n((?:[ \t]+-[^\n]*\n)+)/m.exec(yaml)?.[1] ?? "";
-	const patterns = [...block.matchAll(/-\s*["']?([^"'\n]+?)["']?\s*$/gm)]
-		.map((match) => match[1] ?? "")
-		.filter((pattern) => pattern !== "" && !pattern.startsWith("!"));
-	const workspaces: Workspace[] = [];
-	for (const pattern of patterns) {
-		let dirs = ["."];
-		for (const segment of pattern.split("/"))
-			dirs =
-				segment === "*"
-					? dirs.flatMap(directories)
-					: dirs.map((dir) => posix.join(dir, segment));
-		for (const dir of dirs) {
-			const path = posix.join(dir, "package.json");
-			if (!existsSync(path)) continue;
-			const manifest: Json = JSON.parse(readFileSync(path, "utf8"));
-			if (!isObject(manifest) || !isString(manifest.name)) continue;
-			workspaces.push({
-				dir,
-				name: manifest.name,
-				dependencies: dependencyNames(manifest),
-			});
-		}
-	}
-	return workspaces;
+	return readWorkspaceInventory(process.cwd()).map(
+		({ name, dir, dependencies }) => ({ dir, name, dependencies }),
+	);
 }
 
 export function diskTree(): Tree {
@@ -250,13 +292,21 @@ export function diskTree(): Tree {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const entries = process.argv.slice(2);
+	const args = process.argv.slice(2);
+	const base = args
+		.find((arg) => arg.startsWith("--base="))
+		?.slice("--base=".length);
+	const productOnly = args.includes("--product-only");
+	const entries = args.filter((arg) => !arg.startsWith("--"));
 	if (entries.length === 0) {
 		console.error("usage: job-scope.mts <entry file>... < changed-paths");
 		process.exit(2);
 	}
 	const input = readStdin();
-	const scope = jobScope(input.split("\n"), entries, diskTree());
+	const scope = jobScope(input.split("\n"), entries, diskTree(), {
+		base,
+		productOnly,
+	});
 	console.error(`job-scope: ${scope.run ? "run" : "skip"} (${scope.reason})`);
 	process.stdout.write(`run=${scope.run}\n`);
 }

@@ -1,0 +1,41 @@
+---
+const paths = {
+	wave: "M7.5 13 4 7a1.5 1.5 0 0 1 2.6-1.5l3.4 5.8L6.4 4.9a1.5 1.5 0 0 1 2.6-1.5l3.7 6.4-2.6-4.6a1.5 1.5 0 0 1 2.6-1.5l3.5 6V6a1.6 1.6 0 0 1 3.2 0l.5 7.7a8 8 0 0 1-14.5 5L2 13a1.5 1.5 0 0 1 2.6-1.5l2.4 4M18 2l3 1",
+	tent: "M2 20 12 5l10 15H2ZM10 2l2 3 2-3M8 20l4-8 4 8",
+	box: "M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5",
+	switch: "M3 7h17l-4-4m5 14H4l4 4",
+	settings:
+		"M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
+	close: "M5 5l14 14M19 5 5 19",
+	seat: "M5 13V6q0-3 3-3h8q3 0 3 3v7M5 20v2m14-2v2M2 12q0-2 2-2t2 2v3h12v-3q0-2 2-2t2 2v5q0 2-2 2H4q-2 0-2-2z",
+	list: "M3 6l2 2 4-5m3 3h9M3 14l2 2 4-5m3 3h9M4 21h17",
+	chat: "M21 11c0 4.5-4 8-9 8a10 10 0 0 1-4-.8L3 21l1-6a7 7 0 0 1-1-4c0-4.5 4-8 9-8s9 3.5 9 8ZM8 10v.1M16 10v.1M9 13q3 3 6 0",
+	route: "M4 18V6m0 8c0-6 14 0 14-9m-4 2 4-4 4 4M14 16l4 4 4-4M4 11c0 5 14-1 14 8",
+	coin: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M15 8.5c-1.5-2-6-1.7-6 .8 0 3.9 6 1.5 6 5.4 0 2.5-4.5 2.8-6 .8M12 5.5v2M12 16.5v2",
+	browser: "M5 3h14q3 0 3 3v12q0 3-3 3H5q-3 0-3-3V6q0-3 3-3ZM2 9h20M6 6h.1M9 6h.1",
+	cloud: "M6 19a4.5 4.5 0 0 1-.8-8.9 6.8 6.8 0 0 1 13.3-1A5 5 0 0 1 18 19Z",
+	computer: "M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 17v4M7 21h10",
+	code: "M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16",
+	arrow: "M4 12h16m-7-7 7 7-7 7",
+	check: "m5 12 5 5L20 6",
+};
+interface Props {
+	name: keyof typeof paths;
+	size?: number;
+}
+const { name, size = 22 } = Astro.props;
+---
+
+<svg
+	aria-hidden="true"
+	width={size}
+	height={size}
+	viewBox="0 0 24 24"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+>
+	<path d={paths[name]}></path>
+</svg>

@@ -22,7 +22,7 @@ function failInstall(reason: string): never {
 		"next  bash scripts/dev/bootstrap.sh --project-only && pnpm run install:check",
 	);
 	console.error(
-		"hint  Workspace scripts need local deps (tsx). Install once, then re-run.",
+		"hint  Workspace scripts need local deps (oxc-transform). Install once, then re-run.",
 	);
 	process.exit(1);
 }
@@ -31,11 +31,12 @@ function hasNodeModules(): boolean {
 	return existsSync(path.join(root, "node_modules"));
 }
 
-function resolveTsx(): string | null {
+function resolvesTypeScriptLoader(): boolean {
 	try {
-		return require.resolve("tsx");
+		require.resolve("oxc-transform");
+		return true;
 	} catch {
-		return null;
+		return false;
 	}
 }
 
@@ -52,15 +53,6 @@ function runNode(loaderArgs: string[], script: string, args: string[]): number {
 	return result.status ?? 1;
 }
 
-function runWithTsxOrStrip(scriptRel: string, args: string[]): number {
-	const script = path.join(root, scriptRel);
-	const tsx = resolveTsx();
-	if (tsx) {
-		return runNode(["--import", "tsx"], script, args);
-	}
-	return runNode(["--experimental-strip-types"], script, args);
-}
-
 if (verb === "doctor") {
 	const code = runNode(
 		["--experimental-strip-types"],
@@ -74,11 +66,12 @@ if (verb === "agent:check" || verb === "check") {
 	if (!hasNodeModules()) {
 		failInstall("node_modules missing — cannot run agent:check");
 	}
-	if (!resolveTsx()) {
-		failInstall("package 'tsx' not found under node_modules");
+	if (!resolvesTypeScriptLoader()) {
+		failInstall("package 'oxc-transform' not found under node_modules");
 	}
-	const code = runWithTsxOrStrip(
-		"scripts/dev/run-relevant-checks.ts",
+	const code = runNode(
+		[],
+		path.join(root, "scripts/dev/run-relevant-checks.ts"),
 		passthrough,
 	);
 	process.exit(code);

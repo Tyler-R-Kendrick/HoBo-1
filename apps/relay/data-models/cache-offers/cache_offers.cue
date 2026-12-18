@@ -31,8 +31,8 @@ package vercel
 	plan:                   string & =~"^[a-z0-9][a-z0-9 ._-]{0,63}$"
 	fixedMonthlyFeeMicros?: int & >=0
 	capMicros?:             int & >=0
-	allowances: [...#RelayCacheAllowance]
-	evidence: #RelayCacheEvidence
+	allowances:             [...#RelayCacheAllowance]
+	evidence:               #RelayCacheEvidence
 }
 
 #RelayCacheMarks: {
@@ -47,7 +47,7 @@ package vercel
 }
 
 #RelayCacheOffers: {
-	offers?: [...#RelayCacheOffer]
-	marks?: #RelayCacheMarks
+	offers?:           [...#RelayCacheOffer]
+	marks?:            #RelayCacheMarks
 	membershipEpochs?: bool
 }
