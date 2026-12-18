@@ -151,34 +151,34 @@ describe("hobo ci fleet", () => {
 		leaksNothing(result.stdout + result.stderr);
 	});
 
-	it.each([
-		"start",
-		"restart",
-	])("%ss an owned machine by hostname", async (action) => {
-		const wire = hostinger();
-		const result = await cli(
-			await session({ HOSTINGER_API_TOKEN: TOKEN }),
-			wire.transport,
-		).run(["ci", "fleet", action, "hobo-arc.example.test", "--json"], {
-			cwd: CWD,
-		});
-		expect(result.exitCode).toBe(0);
-		const envelope = JSON.parse(result.stdout);
-		expect(envelope.data.fleetAction).toMatchObject({
-			provider: "hostinger",
-			action,
-			actionId: "77",
-			actionState: "sent",
-			host: { id: "3301" },
-		});
-		expect(wire.calls.filter((call) => call.method === "POST")).toEqual([
-			{
-				method: "POST",
-				path: `/api/vps/v1/virtual-machines/3301/${action}`,
-			},
-		]);
-		leaksNothing(result.stdout + result.stderr);
-	});
+	it.each(["start", "restart"])(
+		"%ss an owned machine by hostname",
+		async (action) => {
+			const wire = hostinger();
+			const result = await cli(
+				await session({ HOSTINGER_API_TOKEN: TOKEN }),
+				wire.transport,
+			).run(["ci", "fleet", action, "hobo-arc.example.test", "--json"], {
+				cwd: CWD,
+			});
+			expect(result.exitCode).toBe(0);
+			const envelope = JSON.parse(result.stdout);
+			expect(envelope.data.fleetAction).toMatchObject({
+				provider: "hostinger",
+				action,
+				actionId: "77",
+				actionState: "sent",
+				host: { id: "3301" },
+			});
+			expect(wire.calls.filter((call) => call.method === "POST")).toEqual([
+				{
+					method: "POST",
+					path: `/api/vps/v1/virtual-machines/3301/${action}`,
+				},
+			]);
+			leaksNothing(result.stdout + result.stderr);
+		},
+	);
 
 	it("refuses without a token, naming only the reference and choose_secret_store", async () => {
 		for (const sessions of [undefined, await session({})]) {

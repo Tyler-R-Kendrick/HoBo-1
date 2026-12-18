@@ -1,24 +1,8 @@
-/**
- * Which of this process's Node options reach the run it relaunches itself as
- * under OpenSesame (ADR-0170, credentials-opensesame.ts).
- *
- * The relaunch runs this same invocation again, so a Node option it is given
- * acts again in the command, after the adapter built the command's
- * environment from an allowlist: `--env-file=.env` re-reads the file, and
- * `--require dotenv/config` does the same from code, so a token the allowlist
- * kept back (a `CLOUDFLARE_API_TOKEN`) comes back beside the surrogate. An
- * option is passed on only when it is on the lists below, none of which reads
- * environment or code from disk, or when it is the one loader a hobo started
- * from source needs: `--import` of the TypeScript loader @hobo/hobo itself
- * depends on (tsx), resolved to the same file. NODE_OPTIONS, which the
- * allowlist passes on as a `NODE_*` name, is reduced by the same rule.
- * Everything else is left out and named, never with its value.
- */
-
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { typescriptLoaderFile } from "./typescript-loader-file.js";
 
 /** Options that take no value and read nothing: diagnostics, strictness, type stripping, which CA store. */
 const FLAGS: ReadonlySet<string> = new Set([
@@ -54,7 +38,6 @@ export type NodeOptionsInput = Readonly<{
 	nodeOptions: string | undefined;
 	/** Where a relative or bare `--import` is resolved from, as Node resolves it. */
 	cwd: string;
-	/** The TypeScript loader that may be imported. Defaults to the tsx @hobo/hobo depends on. */
 	typeScriptLoader?: string | undefined;
 }>;
 
@@ -95,14 +78,6 @@ function optionsOf(tokens: readonly string[]): NodeOption[] {
 		if (takesNext) index += 1;
 	}
 	return options;
-}
-
-function defaultTypeScriptLoader(): string | undefined {
-	try {
-		return createRequire(import.meta.url).resolve("tsx");
-	} catch {
-		return undefined;
-	}
 }
 
 /** Whether `specifier`, imported from `cwd`, is the file `target`. */
@@ -153,7 +128,7 @@ export function nodeOptionsForRun(input: NodeOptionsInput): NodeOptionsForRun {
 	const loader =
 		"typeScriptLoader" in input
 			? input.typeScriptLoader
-			: defaultTypeScriptLoader();
+			: typescriptLoaderFile();
 	const fromArgv = reduce(input.execArgv, input.cwd, loader);
 	const text = input.nodeOptions?.trim() ?? "";
 	if (text === "") {

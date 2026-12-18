@@ -1,0 +1,15 @@
+{
+	"workload": "checkout",
+	"revision": 1,
+	"previous": "east",
+	"target": "west",
+	"targetDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	"previousDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+	"decisionDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+	"cause": "budget",
+	"changedAtMs": 1750000300000,
+	"undoAction": "review-previous-target",
+	"gatewayDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+	"expiresAtMs": 1750000400000,
+	"signature": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

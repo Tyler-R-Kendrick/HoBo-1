@@ -1,9 +1,0 @@
-import {spawnSync} from 'node:child_process';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-const root=process.env.BROKER_WHOLE_QUOTE_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/economics/broker');
-const config=fileURLToPath(new URL('../models/vitest.config.mts',import.meta.url));
-const vitest=path.resolve('node_modules/vitest/vitest.mjs');
-const result=spawnSync(process.execPath,[vitest,'run','test/whole-quote-routing.test.ts','test/quote-admission.test.ts','test/default-billing-holds.test.ts','test/delivery-authorization.test.ts','--root',root,'--config',config,'--maxWorkers=1','--no-file-parallelism'],{stdio:'inherit'});
-if (result.error) throw result.error;
-if (result.status !== 0) process.exit(result.status ?? 1);

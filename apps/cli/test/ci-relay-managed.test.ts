@@ -39,6 +39,7 @@ async function harness(
 		wrongProject?: boolean;
 		wrongTeam?: boolean;
 		invalidProjectId?: boolean;
+		inspectRelay?: import("../src/owner-store-session.js").OwnerStoreEntries["inspectRelay"];
 	} = {},
 ) {
 	const home = await mkdtemp(join(tmpdir(), "managed-relay-"));
@@ -239,6 +240,8 @@ async function harness(
 		credentials: vault,
 		bindingStore: {
 			read: async () => syntheticRelayBinding(),
+			inspectRelay:
+				options.inspectRelay ?? (async () => ({ missing: [], invalid: [] })),
 			write: async () => undefined,
 		},
 		...(options.store || options.storeDenied
@@ -277,19 +280,44 @@ async function harness(
 }
 
 describe("managed relay delivery through HoBo CD", () => {
-	it.each([
-		"infisical",
-		"1password",
-		"bitwarden",
-	] as const)("uses the owner's %s store without exposing its coordinates", async (store) => {
-		const { result } = await harness({ store, previewOnly: true });
-		expect(result.code).toBe("HOBO_CI_MANAGED_PREVIEW");
-		const output = JSON.stringify(result);
-		expect(output).not.toContain("private-store-coordinate");
-		expect(output).not.toContain("synthetic-deploy-token");
-		expect(output).not.toContain(PROJECT);
-	});
+	it.each(["infisical", "1password", "bitwarden"] as const)(
+		"uses the owner's %s store without exposing its coordinates",
+		async (store) => {
+			const { result } = await harness({ store, previewOnly: true });
+			expect(result.code).toBe("HOBO_CI_MANAGED_PREVIEW");
+			const output = JSON.stringify(result);
+			expect(output).not.toContain("private-store-coordinate");
+			expect(output).not.toContain("synthetic-deploy-token");
+			expect(output).not.toContain(PROJECT);
+		},
+	);
 
+	it("refuses an unreadable runtime folder before provider discovery and redacts the error", async () => {
+		const { result, calls } = await harness({
+			inspectRelay: async () => {
+				throw new Error("sensitive-provider-response");
+			},
+		});
+		expect(result.code).toBe("HOBO_CI_RELAY_CONFIG_UNVERIFIED");
+		expect(JSON.stringify(result)).not.toContain("sensitive-provider-response");
+		expect(calls).toEqual([]);
+	});
+	it("rechecks the configuration after preview and blocks a changed production folder", async () => {
+		let reads = 0;
+		const { result, current, calls } = await harness({
+			inspectRelay: async () => ({
+				missing: ++reads === 1 ? [] : ["HOBO_CI_CONFIG_JSON"],
+				invalid: [],
+			}),
+		});
+		expect(result.code).toBe("HOBO_CI_RELAY_CONFIG_INCOMPLETE");
+		expect(current).toBe("dpl_old");
+		expect(
+			calls.filter(
+				(call) => call.method === "POST" && call.path === "/v13/deployments",
+			),
+		).toHaveLength(1);
+	});
 	it("refuses an unavailable owner connection before contacting Vercel", async () => {
 		const { result, calls } = await harness({ storeDenied: true });
 		expect(result.code).toBe("HOBO_CI_DEPLOY_AUTH_REQUIRED");
@@ -313,14 +341,16 @@ describe("managed relay delivery through HoBo CD", () => {
 		expect(calls.some((call) => call.path === "/v13/deployments")).toBe(false);
 	});
 
-	it.each([
-		{ wrongTeam: true },
-		{ invalidProjectId: true },
-	])("refuses an invalid project receipt: %o", async (options) => {
-		const { result, calls } = await harness(options);
-		expect(result.code).toBe("HOBO_CI_MANAGED_PROJECT_UNAVAILABLE");
-		expect(calls.some((call) => call.path === "/v13/deployments")).toBe(false);
-	});
+	it.each([{ wrongTeam: true }, { invalidProjectId: true }])(
+		"refuses an invalid project receipt: %o",
+		async (options) => {
+			const { result, calls } = await harness(options);
+			expect(result.code).toBe("HOBO_CI_MANAGED_PROJECT_UNAVAILABLE");
+			expect(calls.some((call) => call.path === "/v13/deployments")).toBe(
+				false,
+			);
+		},
+	);
 
 	it("rejects a delivery pipeline with duplicate nodes", async () => {
 		const loaded = await loadDeliveryFile("deploy/delivery.ts", { cwd: RELAY });

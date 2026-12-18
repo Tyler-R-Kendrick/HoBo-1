@@ -1,0 +1,46 @@
+syntax = "proto3";
+package hobo.backend_routing;
+
+message MoveCandidate {
+  string id = 1;
+  string endpoint_digest = 2;
+  string quote_digest = 3;
+  string evidence_digest = 4;
+  double observed_at_ms = 5;
+  double valid_until_ms = 6;
+  double credit_expires_at_ms = 7;
+  double remaining_credits_micros = 8;
+  double estimated_monthly_cost_micros = 9;
+  bool healthy = 10;
+  bool verified = 11;
+  repeated string capabilities = 12;
+}
+
+message MoveSnapshot {
+  string workload = 1;
+  string snapshot_digest = 2;
+  string policy_digest = 3;
+  bool stateful = 4;
+  double budget_ceiling_micros = 5;
+  double minimum_saving_micros = 6;
+  double hold_ms = 7;
+  double max_age_ms = 8;
+  repeated string required = 9;
+  repeated MoveCandidate offers = 10;
+}
+
+message ApprovedMove {
+  string workload = 1;
+  uint32 revision = 2;
+  string previous = 3;
+  string target = 4;
+  string target_digest = 5;
+  string previous_digest = 6;
+  string decision_digest = 7;
+  string cause = 8;
+  double changed_at_ms = 9;
+  string undo_action = 10;
+  string gateway_digest = 11;
+  double expires_at_ms = 12;
+  string signature = 13;
+}

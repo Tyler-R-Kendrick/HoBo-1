@@ -85,10 +85,10 @@ function fixture() {
 
 describe("main train release scope uses its own conservative policy", () => {
 	it.each([
-		"packages/core/kernel/src/index.ts",
-		"packages/runtime/core/src/index.ts",
-		"packages/providers/cloud/github/src/index.ts",
-		"packages/core/commands/README.md",
+		"packages/internal/core/kernel/src/index.ts",
+		"packages/internal/runtime/core/src/index.ts",
+		"packages/internal/providers/cloud/github/src/index.ts",
+		"packages/internal/core/commands/README.md",
 		"apps/site/src/index.astro",
 		"external/ts-autocode",
 		"deploy/release/images/oci.json",
@@ -99,8 +99,6 @@ describe("main train release scope uses its own conservative policy", () => {
 		"pnpm-lock.yaml",
 		"docs/future-generator.ts",
 		"docs/notes.md",
-		"media/artwork/image.webp",
-		"media/package.json",
 		"unknown-new-area/output.ts",
 	])("releases a deployable, tooling or unknown change: %s", (path) => {
 		const f = fixture();
@@ -119,7 +117,7 @@ describe("main train release scope uses its own conservative policy", () => {
 			'on:\n  pull_request:\n    paths:\n      - "apps/site/**"\n',
 		);
 		const before = f.commit("narrow PR filters");
-		f.write("packages/core/kernel/src/index.ts");
+		f.write("packages/internal/core/kernel/src/index.ts");
 		const head = f.commit("change core");
 		const cli = f.runCli(before, head);
 		expect(cli.status, cli.stderr).toBe(0);
@@ -129,7 +127,7 @@ describe("main train release scope uses its own conservative policy", () => {
 	it("releases a mixed docs and code range", () => {
 		const f = fixture();
 		f.write("docs/notes.md");
-		f.write("packages/core/kernel/src/index.ts");
+		f.write("packages/internal/core/kernel/src/index.ts");
 		const head = f.commit("mixed change");
 		expect(releaseScopeBetween(f.dir, f.base, head).run).toBe(true);
 	});
@@ -142,32 +140,31 @@ describe("main train release scope uses its own conservative policy", () => {
 		const cli = f.runCli(f.base, head);
 		expect(cli.status, cli.stderr).toBe(0);
 		expect(cli.stdout).toContain("not-release-relevant");
-		expect(isMainTrainReleasePath("media/generator.ts")).toBe(true);
 		expect(isMainTrainReleasePath("docs/data.json")).toBe(true);
 	});
 
 	it("does not hide relevant files moved to docs or removed", () => {
 		const f = fixture();
-		f.write("packages/core/kernel/src/index.ts");
+		f.write("packages/internal/core/kernel/src/index.ts");
 		const withCode = f.commit("add code");
-		f.git("mv", "packages/core/kernel/src/index.ts", "docs/moved.md");
+		f.git("mv", "packages/internal/core/kernel/src/index.ts", "docs/moved.md");
 		const moved = f.commit("move code");
 		expect(releaseScopeBetween(f.dir, withCode, moved).run).toBe(true);
-		f.write("packages/core/kernel/src/deleted.ts");
+		f.write("packages/internal/core/kernel/src/deleted.ts");
 		const beforeDelete = f.commit("add another file");
-		f.git("rm", "packages/core/kernel/src/deleted.ts");
+		f.git("rm", "packages/internal/core/kernel/src/deleted.ts");
 		const deleted = f.commit("delete code");
 		expect(releaseScopeBetween(f.dir, beforeDelete, deleted).run).toBe(true);
 	});
 
 	it("detects a release input moved into excluded metadata", () => {
 		const f = fixture();
-		f.write("packages/core/kernel/src/index.ts");
+		f.write("packages/internal/core/kernel/src/index.ts");
 		const beforeMove = f.commit("add core");
 		mkdirSync(join(f.dir, ".github/ISSUE_TEMPLATE"), { recursive: true });
 		f.git(
 			"mv",
-			"packages/core/kernel/src/index.ts",
+			"packages/internal/core/kernel/src/index.ts",
 			".github/ISSUE_TEMPLATE/moved.md",
 		);
 		const afterMove = f.commit("move core to metadata");
@@ -187,11 +184,13 @@ describe("main train release scope uses its own conservative policy", () => {
 		expect(releaseScopeBetween(f.dir, beforeMove, metadataMove).run).toBe(
 			false,
 		);
-		mkdirSync(join(f.dir, "packages/core/kernel/src"), { recursive: true });
+		mkdirSync(join(f.dir, "packages/internal/core/kernel/src"), {
+			recursive: true,
+		});
 		f.git(
 			"mv",
 			".github/ISSUE_TEMPLATE/new.md",
-			"packages/core/kernel/src/new.ts",
+			"packages/internal/core/kernel/src/new.ts",
 		);
 		const codeMove = f.commit("move to code");
 		expect(releaseScopeBetween(f.dir, metadataMove, codeMove).run).toBe(true);
@@ -199,7 +198,7 @@ describe("main train release scope uses its own conservative policy", () => {
 
 	it("keeps unusual filenames intact and refuses option-shaped revisions", () => {
 		const f = fixture();
-		f.write("packages/core/kernel/src/name\nwith newline.ts");
+		f.write("packages/internal/core/kernel/src/name\nwith newline.ts");
 		const head = f.commit("odd filename");
 		expect(releaseScopeBetween(f.dir, f.base, head).run).toBe(true);
 		expect(() =>

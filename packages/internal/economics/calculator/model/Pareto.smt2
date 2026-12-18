@@ -1,0 +1,17 @@
+(set-logic QF_NRA)
+(declare-const a Real)
+(declare-const b Real)
+(declare-const c Real)
+(declare-const x Real)
+(declare-const y Real)
+(declare-const z Real)
+(assert (and (>= x 0) (>= y 0) (>= z 0)))
+(define-fun covers ((p Real) (q Real) (s Real) (t Real)) Bool
+ (or (= t 0) (and (> q 0) (<= (* p t) (* s q)))))
+(check-sat)
+(assert (not (and
+ (covers a x a x)
+ (=> (and (covers a x b y) (covers b y c z)) (covers a x c z))
+ (=> (and (covers a x b y) (> y 0)) (and (> x 0) (<= (/ a x) (/ b y))))
+ (=> (and (<= a b) (<= b c)) (<= a c)))))
+(check-sat)

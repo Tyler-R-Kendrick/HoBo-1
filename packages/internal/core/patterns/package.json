@@ -1,0 +1,50 @@
+{
+	"name": "@hobo/patterns",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"dist",
+		"LICENSE",
+		"patterns",
+		"atoms",
+		"vocabulary"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/data-eventstore-sqlite": "workspace:*",
+		"typescript": "^6.0.3",
+		"@hobo/secrets-locators": "workspace:*",
+		"@hobo/core": "workspace:*"
+	},
+	"scripts": {
+		"codegen": "pnpm --dir ../../../.. exec node --import ./scripts/lib/ts-loader.mts tools/schema-tools/src/cli.ts --packages-root packages --filter packages/internal/core/patterns",
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts",
+		"eval": "node --import ../../../../scripts/lib/ts-loader.mts scripts/run-evals.ts",
+		"build:catalog": "node --import ../../../../scripts/lib/ts-loader.mts scripts/build-catalog.ts",
+		"build:index": "node --import ../../../../scripts/lib/ts-loader.mts scripts/build-index.ts",
+		"generate:vscode": "node --import ../../../../scripts/lib/ts-loader.mts scripts/generate-vscode-snippets.ts"
+	},
+	"description": "Canonical HoBo pattern catalog, ontology-vector retrieval, typed rendering, and zero-LLM template receipts (ADR-0153).",
+	"devDependencies": {
+		"@hobo/camps": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@hobo/yards": "workspace:*",
+		"hono": "^4.12.27"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

@@ -1,0 +1,226 @@
+{
+  "supported": 23,
+  "total": 29,
+  "definitions": [
+    {
+      "name": "VercelAnonymousDeploymentEvidenceRecord",
+      "file": "anonymous_deployment.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CoverageProductId",
+      "file": "hosting_coverage.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "TrafficOfferingId",
+      "file": "hosting_coverage.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "UnresolvedHostingProduct",
+      "file": "hosting_coverage.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "AbsentTrafficOffering",
+      "file": "hosting_coverage.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "HostingCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 24,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57",
+          "via": "#TrafficCoverage"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92",
+          "via": "#TrafficCoverage"
+        }
+      ]
+    },
+    {
+      "name": "TrafficCoverage",
+      "file": "hosting_coverage.cue",
+      "line": 32,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "call-argument:list.MinItems",
+          "at": "hosting_coverage.cue:36:57"
+        },
+        {
+          "construct": "call-argument:list.MaxItems",
+          "at": "hosting_coverage.cue:36:92"
+        }
+      ]
+    },
+    {
+      "name": "PathSafeId",
+      "file": "provider_vercel.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "SecretRefLocator",
+      "file": "provider_vercel.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "EpochMillis",
+      "file": "provider_vercel.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "IsoDate",
+      "file": "provider_vercel.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "VercelApiHost",
+      "file": "provider_vercel.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "VercelClaimHost",
+      "file": "provider_vercel.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "TransferCodeTtlMs",
+      "file": "provider_vercel.cue",
+      "line": 31,
+      "supported": true
+    },
+    {
+      "name": "SponsoredClaimSubjectKind",
+      "file": "provider_vercel.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "SponsoredClaimObservedStatus",
+      "file": "provider_vercel.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "VerifiedSourceRef",
+      "file": "provider_vercel.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "SponsorIsolationRecord",
+      "file": "provider_vercel.cue",
+      "line": 46,
+      "supported": true
+    },
+    {
+      "name": "SponsoredTransferBootstrapRecord",
+      "file": "provider_vercel.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "ProjectTransferCodeRecord",
+      "file": "provider_vercel.cue",
+      "line": 73,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_vercel.cue:83:2"
+        }
+      ]
+    },
+    {
+      "name": "VercelProjectView",
+      "file": "provider_vercel.cue",
+      "line": 86,
+      "supported": true
+    },
+    {
+      "name": "SponsoredClaimItemRecord",
+      "file": "provider_vercel.cue",
+      "line": 94,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "provider_vercel.cue:107:2"
+        }
+      ]
+    },
+    {
+      "name": "SubjectClaimOutcomeRecord",
+      "file": "provider_vercel.cue",
+      "line": 114,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_vercel.cue:122:2"
+        }
+      ]
+    },
+    {
+      "name": "SponsoredClaimReport",
+      "file": "provider_vercel.cue",
+      "line": 126,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "provider_vercel.cue:135:2"
+        }
+      ]
+    },
+    {
+      "name": "SponsorAuthorityRevocationRecord",
+      "file": "provider_vercel.cue",
+      "line": 138,
+      "supported": true
+    },
+    {
+      "name": "RotatedAssociatedResourceBindingRecord",
+      "file": "provider_vercel.cue",
+      "line": 146,
+      "supported": true
+    },
+    {
+      "name": "VercelDropClassificationRecord",
+      "file": "provider_vercel.cue",
+      "line": 158,
+      "supported": true
+    },
+    {
+      "name": "VercelProductionSelection",
+      "file": "vercel_production_selection.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "VercelProductionObservation",
+      "file": "vercel_production_selection.cue",
+      "line": 11,
+      "supported": true
+    }
+  ]
+}

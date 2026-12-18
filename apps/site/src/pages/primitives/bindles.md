@@ -1,24 +1,24 @@
 ---
 layout: ../../layouts/Docs.astro
 title: Bindles
-description: "The Bindle is HoBo's first primitive: your whole app — services, resources, wiring, and permissions — packed into one provider-agnostic bundle that's cheap to move."
+description: "A Bindle packages your application’s services, resources, connections and permissions for deployment with HoBo."
 ---
 
 # Bindles
 
-> *A hobo's bindle is everything they own, tied to a stick. If it doesn't fit in the bindle, it doesn't come along.*
+A **Bindle** is the application package HoBo deploys. It declares the app’s services, resources, connections, permissions and deployment policies. A web interface, API and database can all belong to the same Bindle.
 
-The **Bindle** is HoBo's first primitive and the only thing HoBo ships. It's your whole application — services, resources, wiring, policies, deployment intent — packed into one **provider-agnostic** bundle. You cannot run HoBo without one, and the discipline it imposes is the whole business model: an app that fits in its bindle is an app that's cheap to move, and an app that's cheap to move is an app whose rent goes down.
+Use `hobo up` to deploy the Bindle. A [Station](/HoBo/primitives/stations/) registers eligible [Yards](/HoBo/primitives/yards/). Each Yard represents a cloud hosting provider, with one exception for local hosting. The application stays a Bindle even when you run it on your own computer.
 
-## Declaring a bindle
+## Declaring a Bindle
 
-A bindle is plain code, and this surface ships today in `hobo/bindles`: the default export of your project's `src/bindle.ts` is exactly what `hobo collect`, `hobo plan`, `hobo up`, and `hobo dev` load (a committed `hobo.bindle.json` manifest artifact wins when present). `bindle(name, build)` hands your build function a resource builder; the object you return *is* the manifest:
+Export your Bindle as the default export of `src/bindle.ts`. HoBo uses a committed `hobo.bindle.json` manifest when present. The `bindle(name, build)` function supplies a resource builder. The object you return names the resources in the manifest.
 
 ```ts
-import { bindle } from "hobo/bindles";
+import { bindle } from "@hobo/bindles";
 
-import { app as api } from "./api";
-import { app as web } from "./webapp";
+import { app as api } from "./api.js";
+import { app as web } from "./webapp.js";
 
 export default bindle("my-app", (b) => {
  const db = b.data().allow("read", "write");
@@ -27,9 +27,7 @@ export default bindle("my-app", (b) => {
  const uploads = b.bucket();
  const apiKey = b.secret().allow("access");
 
- const apiSvc = b
-.api(() => api.fetch)
-.dependsOn(db, jobs, cache, apiKey);
+ const apiSvc = b.api(() => api.fetch).dependsOn(db, jobs, cache, apiKey);
 
  const webSvc = b.web(() => web.fetch).dependsOn(apiSvc);
 
@@ -75,7 +73,7 @@ Every resource supports three chainable refinements:
 Every App Kit is annotated with platform option `session-replay` by default — **api, web, service, ui, websocket, job, wasm-component**, not only `web`. Local `hobo dev` wraps HTTP App Kits: HTML gets a privacy-first bootstrap; `/__hobo/replay/*` serves ingest/list — **no app tracker code required**.
 
 ```ts
-import { sessionReplay } from "hobo/bindles";
+import { sessionReplay } from "@hobo/bindles";
 
 // opt out one Kit
 b.api(() => handler).with(sessionReplay({ enabled: false }));
@@ -88,8 +86,8 @@ Details: [Session Replay](/HoBo/reference/session-replay/) · [App Kits](/HoBo/p
 Packing an existing app — the brownfield path above — is only half the story. A component can also be **declared**: a `@component` class whose `@operation` methods carry the groundings HoBo generates code from — an **intent** (what it's for, in prose), a **contract declaring the shape** (typed input and output, plus invariants and forbidden outputs — the boundary generated code may never cross; the shape is never optional), and an optional **rubric** (named scorers with promotion thresholds, enforced as policy at the gate — omit it and the gate defaults to exact-match over your contract's examples). An operation with a `stub()` body is **code to be generated**; a hand-written body is a baseline the optimizer improves.
 
 ```ts
-import { bindle } from "hobo/bindles";
-import { component, operation, param, stub } from "hobo/runtime";
+import { bindle } from "@hobo/bindles";
+import { component, operation, param, stub } from "@hobo/runtime-core";
 import { z } from "zod";
 import { Cart, Order, Photo, RankInput, submitOrder } from "./domain";
 
@@ -157,16 +155,16 @@ Brownfield and greenfield converge on the same artifact: one manifest, one `hobo
 ## Rules the bindle enforces
 
 - **Names come from the returned object keys.** `{ db, api }` yields stable IDs like `data:db` and `api:api`. Duplicate stable IDs are a hard error.
-- **The manifest is pure data.** Serializing a bindle yields exactly `{ name, resources, edges }` — handlers are reachable for tooling via `definition.entrypoint(name)` but never leak into the graph.
+- **The manifest is pure data.** Serializing a Bindle includes its name, resources, edges, requirements and any declared connectors. Tooling accesses handlers separately through `definition.entrypoint(name)`.
 - **Everything is frozen.** A built bindle is deeply immutable. The manifest you planned against is the manifest that ships.
 - **Provider-agnostic by construction.** Nothing in the builder surface names a cloud. Provider choices live in [Camps](/HoBo/primitives/camps/); provider *hints* live in `.with(...)` annotations, which any other provider is free to ignore.
 
 ## Why this shape matters
 
-Every classic lock-in mechanism is a thing that lives *outside* your app description: the console-clicked queue, the IAM policy in a wiki, the env var that only exists in one region. The bindle's job is to leave nothing outside. When permissions (`.allow`), wiring (`.dependsOn`), and intent are all in the bundle, **unpacking it somewhere cheaper is a mechanical operation** — which is what lets [continuous migration](/HoBo/guide/concepts/#continuous-migration) be routine rather than heroic.
+When the Bindle declares a queue, the service that needs it and the permissions that service requires, HoBo can evaluate the same requirements on another provider. That makes [continuous migration](/HoBo/guide/concepts/#continuous-migration) possible when another Yard supports the same capabilities.
 
-## Where bindles go next
+## Where Bindles run
 
-- A bindle needs a home: [Camps](/HoBo/primitives/camps/) — pitch one to pin placement, or let HoBo infer it from the code you've configured.
-- Multiple homes under one provider: [Yards](/HoBo/primitives/yards/).
-- Homes across clouds: [Junctions](/HoBo/primitives/junctions/).
+- [Camps](/HoBo/primitives/camps/) describe the environments a Bindle needs.
+- [Yards](/HoBo/primitives/yards/) provide hosting for those Camps.
+- [Junctions](/HoBo/primitives/junctions/) connect Yards that share policy or connectivity.

@@ -1,0 +1,32 @@
+{
+	"name": "@hobo/iac-terraform",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo HCL-lane IacProvider: one adapter driving the OpenTofu (default) or Terraform binary over per-resource workspaces (HOBO-717).",
+	"type": "module",
+	"private": true,
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../../../../vitest.config.ts contracts/consumer"
+	}
+}

@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Placement"
-description: "Placement decisions and score snapshots. Assembled from the Runbook section of packages/cd/core/src/placement/README.md."
+description: "Placement decisions and score snapshots. Assembled from the Runbook section of packages/internal/cd/core/src/placement/README.md."
 tags: [hobo, cd, runbook, placement]
 ---
 
 # HoBo.CD runbook: Placement
 
-Placement decisions and score snapshots. This page is assembled from the **Runbook** section of `packages/cd/core/src/placement/README.md`,
+Placement decisions and score snapshots. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/placement/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

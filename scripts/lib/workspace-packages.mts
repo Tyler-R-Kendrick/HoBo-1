@@ -172,12 +172,47 @@ export function listPackageDirs(
 	return [...dirs].sort();
 }
 
-type PackageManifest = { readonly name?: string };
+type PackageManifest = {
+	readonly name?: string;
+	readonly scripts?: Record<string, string>;
+	readonly dependencies?: unknown;
+	readonly devDependencies?: unknown;
+	readonly peerDependencies?: unknown;
+	readonly optionalDependencies?: unknown;
+};
 
 const tagOf = Object.prototype.toString;
 
-function isManifest<T>(value: T): value is T & PackageManifest {
+function isRecord<T>(value: T): value is T & PackageManifest {
 	return tagOf.call(value) === "[object Object]";
+}
+
+function namedManifest(dir: string, root: string) {
+	const manifest: unknown = JSON.parse(
+		readFileSync(join(root, dir, "package.json"), "utf8"),
+	);
+	if (!isRecord(manifest)) return undefined;
+	const name = manifest.name;
+	if (tagOf.call(name) !== "[object String]" || !name) return undefined;
+	return { name, manifest };
+}
+
+export function readWorkspaceInventory(root: string = REPO_ROOT) {
+	const globs = parseWorkspaceGlobs(
+		readFileSync(join(root, "pnpm-workspace.yaml"), "utf8"),
+	);
+	return listPackageDirs(root, globs).flatMap((dir) => {
+		const entry = namedManifest(dir, root);
+		if (!entry) return [];
+		const { name, manifest } = entry;
+		const dependencies = [
+			manifest.dependencies,
+			manifest.devDependencies,
+			manifest.peerDependencies,
+			manifest.optionalDependencies,
+		].flatMap((block) => (isRecord(block) ? Object.keys(block) : []));
+		return [{ name, dir, dependencies, scripts: manifest.scripts ?? {} }];
+	});
 }
 
 export function packageNameOf(
@@ -185,14 +220,7 @@ export function packageNameOf(
 	root: string = REPO_ROOT,
 ): string | undefined {
 	try {
-		const manifest: unknown = JSON.parse(
-			readFileSync(join(root, dir, "package.json"), "utf8"),
-		);
-		if (!isManifest(manifest)) return undefined;
-		const name = manifest.name;
-		return tagOf.call(name) === "[object String]" && name !== ""
-			? name
-			: undefined;
+		return namedManifest(dir, root)?.name;
 	} catch {
 		return undefined;
 	}

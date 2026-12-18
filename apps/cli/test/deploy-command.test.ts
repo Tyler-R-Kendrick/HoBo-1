@@ -67,6 +67,7 @@ const REQUIRED = [
 	"campset list",
 	"camp list",
 	"camp show",
+	"camp enroll",
 	"camp taint",
 	"camp untaint",
 	"camp manage",
@@ -94,10 +95,24 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 				pipelines: {
 					get: () => ({
 						nodes: [
-							{ name: "preview", fromSources: ["ci"], fromNodes: ["build"] },
+							{
+								name: "preview",
+								fromSources: ["ci"],
+								fromNodes: ["build"],
+								campIds: ["preview-a"],
+							},
 						],
 					}),
 					available: () => [FREIGHT],
+					autoPromotionHolds: () => [
+						{
+							pipeline: "web",
+							node: "preview",
+							slot: "release",
+							freightId: "pinned",
+						},
+						{ pipeline: "unrelated", node: "preview", freightId: "private" },
+					],
 				},
 			},
 			calls,
@@ -116,6 +131,8 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 					fromSources: ["ci"],
 					fromNodes: ["build"],
 					available: [{ freightId: FREIGHT.freightId }],
+					holds: [{ slot: "release", freightId: "pinned" }],
+					camps: [{ campId: "preview-a" }],
 				},
 			],
 		});
@@ -184,6 +201,31 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 			expect(CD_DEPLOY_SUBCOMMANDS[sub], sub).toBeDefined();
 	});
 
+	it("rejects malformed or delegated Yard enrollment before opening the host", async () => {
+		const openCd = async () => {
+			throw new Error("Unexpected host open");
+		};
+		const command = createDeployCommand({ openCd, env: {} });
+		for (const parts of [
+			["missing"],
+			["restore", "bad"],
+			["restore", "one", "two"],
+		])
+			expect(
+				await command.run(runInput(["camp", "enroll", ...parts])),
+			).toMatchObject({ status: "usage" });
+		for (const env of [
+			{ HOBO_AGENT_ID: "delegated" },
+			{ HOBO_CD_TOPOLOGY: "untrusted.mjs" },
+			{ HOBO_CD_APPLICATION_TARGETS: "external" },
+		])
+			expect(
+				await createDeployCommand({ openCd, env }).run(
+					runInput(["camp", "enroll", "restore"]),
+				),
+			).toMatchObject({ status: "usage" });
+	});
+
 	it("matches two-word groups before single words", () => {
 		expect(matchCdSubcommand(["freight", "show", "x"])).toEqual({
 			name: "freight show",
@@ -196,6 +238,82 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 		expect(matchCdSubcommand(["nope"])).toBeUndefined();
 	});
 
+	it("promotes a source candidate and keeps pending decisions distinct from lineage exceptions", async () => {
+		const calls: Call[] = [];
+		const cd = fakeCd(
+			{
+				pipelines: {
+					promoteByOrigin: () => ({
+						ok: true,
+						value: { freightId: FREIGHT.freightId },
+					}),
+				},
+				promotions: {
+					approve: () => ({ ok: true, value: promotion() }),
+					reject: () => refusal("promotion-unauthorized", "Ask a human"),
+				},
+			},
+			calls,
+		);
+		const runtime = host(cd);
+		const flags = { pipeline: "web", node: "preview" };
+		const command = createDeployCommand({
+			env: {},
+			hoboHome: "/tmp/h",
+			openCd: async () => ({
+				ok: true,
+				value: { host: runtime, close: async () => {} },
+			}),
+		});
+		const selected = await command.run(
+			runInput(["promote", "origin", "ci"], {
+				subcommandOptions: flags,
+				cwd: "/work",
+			}),
+		);
+		expect(selected.ok).toBe(true);
+		expect(calls[0]).toEqual({
+			module: "pipelines",
+			method: "promoteByOrigin",
+			args: [{ ...flags, origin: "ci", idempotencyKey: "" }, ctx],
+		});
+		for (const args of [
+			["promote", "reject", "prm-1"],
+			["promote", "approve", "prm-1", "other"],
+		])
+			expect((await runCdDeploySubcommand(runtime, args, {})).ok).toBe(false);
+		expect(
+			(
+				await runCdDeploySubcommand(runtime, ["promote", "origin", "ci"], {
+					...flags,
+					propose: true,
+				})
+			).ok,
+		).toBe(false);
+		expect(
+			(
+				await runCdDeploySubcommand(
+					runtime,
+					["promote", "approve", "prm-1"],
+					{},
+				)
+			).ok,
+		).toBe(true);
+		const denied = await runCdDeploySubcommand(
+			runtime,
+			["promote", "reject", "prm-1", "smoke test failed"],
+			{},
+		);
+		expect(denied.ok).toBe(false);
+		expect(calls.slice(1)).toEqual([
+			{ module: "promotions", method: "approve", args: ["prm-1", ctx] },
+			{
+				module: "promotions",
+				method: "reject",
+				args: ["prm-1", "smoke test failed", ctx],
+			},
+		]);
+	});
 	it("promote calls PromotionService with a deterministic idempotency key (I12)", async () => {
 		const calls: Call[] = [];
 		const cd = fakeCd(
@@ -256,10 +374,12 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 		expect(out.code).toBe("HOBO_CD_PROMOTION_PROPOSED");
 		expect(
 			(
-				calls.find((c) => c.method === "promote")?.args[0] as {
-					proposal?: boolean;
-				}
-			).proposal,
+				calls.find((c) => c.method === "promote")?.args[0] as
+					| {
+							proposal?: boolean;
+					  }
+					| undefined
+			)?.proposal,
 		).toBe(true);
 	});
 
@@ -283,7 +403,7 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 		expect(out.status).toBe("refused");
 		expect(out.code).toBe("lineage-unsatisfied");
 		expect(out.remediation).toEqual(["Qualify the Freight in staging first."]);
-		expect((out.data?.reasons as unknown[]).length).toBe(1);
+		expect((out.data?.reasons as unknown[] | undefined)?.length).toBe(1);
 	});
 
 	it("usage errors name the missing flag and the usage line as the next step", async () => {
@@ -349,7 +469,9 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 		const out = await runCdDeploySubcommand(host(cd), ["freight", "list"], {
 			format: "json",
 		});
-		const freight = (out.data?.freight as Record<string, unknown>[])[0];
+		const freight = (
+			out.data?.freight as Record<string, unknown>[] | undefined
+		)?.[0];
 		expect(freight?.alias).toBe("brave-otter");
 		expect(freight?.freightId).toBe(FREIGHT.freightId);
 		expect(out.data?.simulated).toBe(false);
@@ -467,9 +589,11 @@ describe("hobo deploy CD subcommands (WP18)", () => {
 			reason: "outage",
 		});
 		const taint = (
-			calls[0]?.args[0] as { taint: { effect: TaintEffect; source: number } }
-		).taint;
-		expect(taint.effect).toBe(TaintEffect.NO_RUN);
+			calls[0]?.args[0] as
+				| { taint: { effect: TaintEffect; source: number } }
+				| undefined
+		)?.taint;
+		expect(taint?.effect).toBe(TaintEffect.NO_RUN);
 		const bad = await runCdDeploySubcommand(
 			host(cd),
 			["camp", "taint", "prod"],
@@ -674,7 +798,7 @@ describe("hobo incident (migrated to the CD rollback)", () => {
 		}).run(runInput(["status"]));
 		expect(out.data?.active).toBe(true);
 		expect(
-			(out.data?.promotions as { promotionId: string }[]).map(
+			(out.data?.promotions as { promotionId: string }[] | undefined)?.map(
 				(p) => p.promotionId,
 			),
 		).toEqual(["a", "c"]);

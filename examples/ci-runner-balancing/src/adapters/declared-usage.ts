@@ -53,7 +53,7 @@ function pickNumber(
 	keys: readonly string[],
 ): number | undefined {
 	for (const key of keys) {
-		const value = Number(record[key]);
+		const value = Object.hasOwn(record, key) ? Number(record[key]) : Number.NaN;
 		if (Number.isFinite(value) && value >= 0) return value;
 	}
 	return undefined;
@@ -66,7 +66,8 @@ export function declaredUsage(options: DeclaredUsageOptions): UsageReader {
 	return {
 		providerId: options.providerId,
 		async read(): Promise<UsageSnapshot> {
-			const spendRaw = env[envKeyForProvider(options.providerId, "USD")]?.trim();
+			const spendRaw =
+				env[envKeyForProvider(options.providerId, "USD")]?.trim();
 			if (spendRaw !== undefined && spendRaw !== "") {
 				const spendUsd = Number(spendRaw);
 				const unitsUsed = Number(

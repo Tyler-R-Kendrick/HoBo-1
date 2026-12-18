@@ -66,10 +66,10 @@ function pinnedDigests(source: string): ReadonlyMap<string, string> {
 }
 
 const PINNING_FILES = [
-	"apps/cli/test/cloud/planner.test.ts",
-	"apps/cli/test/cloud/gateway.test.ts",
-	"apps/cli/test/cloud/placement.test.ts",
-	"packages/manifest/plan/test/round-trip.test.ts",
+	"tools/control-plane-integration/test/planner.test.ts",
+	"tools/control-plane-integration/test/gateway.test.ts",
+	"tools/control-plane-integration/test/placement.test.ts",
+	"packages/internal/manifest/plan/test/round-trip.test.ts",
 ] as const;
 
 describe("the golden plan digest, against every file that pins it", () => {
@@ -97,7 +97,7 @@ describe("the golden plan digest, against every file that pins it", () => {
 
 	it("and @hobo/manifest-plan reproduces it from @hobo/control-plane's committed fixture", () => {
 		const raw = readJson(
-			"packages/core/control-plane/test/fixtures/golden-plan.json",
+			"packages/internal/core/control-plane/test/fixtures/golden-plan.json",
 		);
 		const parsed = parseDeploymentPlan(raw);
 		expect(hashDeploymentPlan(parsed)).toBe(pins[0]?.[1]);
@@ -149,7 +149,7 @@ type ManifestResource = {
  */
 function lowerToIntents(): readonly ReturnType<typeof parseResourceIntent>[] {
 	const manifest = readJson(
-		"packages/core/control-plane/test/fixtures/hello-bindle.manifest.json",
+		"packages/internal/core/control-plane/test/fixtures/hello-bindle.manifest.json",
 	) as { readonly resources: Readonly<Record<string, ManifestResource>> };
 	return Object.entries(manifest.resources).map(([name, resource]) =>
 		parseResourceIntent({
@@ -167,7 +167,9 @@ function lowerToIntents(): readonly ReturnType<typeof parseResourceIntent>[] {
 describe("the declaration and the plan describe the same graph", () => {
 	const intents = lowerToIntents();
 	const plan = parseDeploymentPlan(
-		readJson("packages/core/control-plane/test/fixtures/golden-plan.json"),
+		readJson(
+			"packages/internal/core/control-plane/test/fixtures/golden-plan.json",
+		),
 	);
 
 	it("every resource in the manifest parses as a ResourceIntent", () => {
@@ -293,7 +295,9 @@ function isProfileId(entry: ProfileShorthand): entry is string {
  * read out of the case file it drives itself from.
  */
 function selectionCaseCandidates(): readonly SelectionCandidate[] {
-	const lines = read("packages/manifest/profiles/test/selection.cases.jsonl")
+	const lines = read(
+		"packages/internal/manifest/profiles/test/selection.cases.jsonl",
+	)
 		.split("\n")
 		.filter((line) => line.trim().length > 0 && !line.startsWith("#"));
 	const candidates: SelectionCandidate[] = [];
@@ -351,14 +355,15 @@ describe("the candidate codec is decision-preserving", () => {
 		expect(candidates.length).toBeGreaterThan(30);
 	});
 
-	it.each(
-		candidates.map((c, i) => [i, c] as const),
-	)("candidate %i reaches the same verdict after record -> JSON -> record", (_index, candidate) => {
-		const decoded = fromSelectionCandidateRecord(
-			JSON.parse(JSON.stringify(toSelectionCandidateRecord(candidate))),
-		);
-		expect(verdict([decoded])).toEqual(verdict([candidate]));
-	});
+	it.each(candidates.map((c, i) => [i, c] as const))(
+		"candidate %i reaches the same verdict after record -> JSON -> record",
+		(_index, candidate) => {
+			const decoded = fromSelectionCandidateRecord(
+				JSON.parse(JSON.stringify(toSelectionCandidateRecord(candidate))),
+			);
+			expect(verdict([decoded])).toEqual(verdict([candidate]));
+		},
+	);
 
 	it("and the whole corpus at once reaches the same verdict", () => {
 		// One at a time cannot catch a codec that perturbs *ranking*: the tiebreak

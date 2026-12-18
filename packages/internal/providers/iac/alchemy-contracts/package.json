@@ -1,0 +1,73 @@
+{
+	"name": "@hobo/iac-alchemy-contracts",
+	"version": "0.0.1",
+	"description": "Alchemy mapper contracts, source verification, and existing connections for HoBo Yards.",
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"exports": {
+		"./bindle-contract": {
+			"types": "./dist/bindle-contract.d.ts",
+			"default": "./dist/bindle-contract.js"
+		},
+		"./errors": {
+			"types": "./dist/errors.d.ts",
+			"default": "./dist/errors.js"
+		},
+		"./existing-connection": {
+			"types": "./dist/existing-connection.d.ts",
+			"default": "./dist/existing-connection.js"
+		},
+		"./hosted-primitive": {
+			"types": "./dist/hosted-primitive.d.ts",
+			"default": "./dist/hosted-primitive.js"
+		},
+		"./port": {
+			"types": "./dist/port.d.ts",
+			"default": "./dist/port.js"
+		},
+		"./source-fence": {
+			"types": "./dist/source-fence.d.ts",
+			"default": "./dist/source-fence.js"
+		},
+		"./synchronous-result": {
+			"types": "./dist/synchronous-result.d.ts",
+			"default": "./dist/synchronous-result.js"
+		},
+		"./target-selection": {
+			"types": "./dist/target-selection.d.ts",
+			"default": "./dist/target-selection.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*"
+	},
+	"peerDependencies": {
+		"alchemy": "2.0.0-beta.88",
+		"effect": "~4.2.0"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.2",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1",
+		"vitest": "^5.1.2",
+		"ws": "8.23.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.tests.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --no-isolate --maxWorkers=1"
+	}
+}

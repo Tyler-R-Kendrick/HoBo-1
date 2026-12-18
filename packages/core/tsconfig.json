@@ -1,0 +1,26 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"outDir": "dist",
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"index.ts",
+		"config-sensitivity/**/*.ts",
+		"cue/**/*.ts",
+		"delivery-coverage/**/*.ts",
+		"envelope/**/*.ts",
+		"eventstore/**/*.ts",
+		"iac-program/**/*.ts",
+		"job/**/*.ts",
+		"json-value/**/*.ts",
+		"json/**/*.ts",
+		"notification/**/*.ts",
+		"provider-mapping/**/*.ts",
+		"sqlite/**/*.ts",
+		"total-access/**/*.ts"
+	]
+}

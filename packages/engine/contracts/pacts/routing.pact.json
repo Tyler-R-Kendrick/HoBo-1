@@ -1,0 +1,181 @@
+{
+	"consumer": {
+		"name": "routing-host"
+	},
+	"provider": {
+		"name": "@hobo-labs/engine"
+	},
+	"interactions": [
+		{
+			"description": "reserve the least expensive route for a metered observation",
+			"request": {
+				"method": "POST",
+				"path": "/routing/observe",
+				"body": {
+					"revision": 1,
+					"expires": 120,
+					"network": {
+						"now": 100,
+						"maxAge": 60,
+						"budgetMicros": "300",
+						"availabilityBps": 10000,
+						"rpoMs": 100,
+						"rtoMs": 100,
+						"regions": [
+							"eu"
+						],
+						"limit": 1000,
+						"objective": "cost",
+						"resources": [
+							{
+								"id": "east",
+								"domains": [
+									"east"
+								],
+								"region": "eu",
+								"capacity": 10,
+								"latencyMs": 30,
+								"recoveryMs": 20,
+								"unitMicros": "1",
+								"fixedMicros": "100",
+								"observedAt": 100,
+								"healthy": true,
+								"to": "east",
+								"from": "edge"
+							},
+							{
+								"id": "west",
+								"domains": [
+									"west"
+								],
+								"region": "eu",
+								"capacity": 10,
+								"latencyMs": 10,
+								"recoveryMs": 20,
+								"unitMicros": "4",
+								"fixedMicros": "100",
+								"observedAt": 100,
+								"healthy": true,
+								"to": "west",
+								"from": "edge"
+							}
+						],
+						"demands": [
+							{
+								"id": "api",
+								"source": "edge",
+								"units": 5,
+								"maxLatencyMs": 40,
+								"paths": [
+									{
+										"id": "east",
+										"hops": [
+											"east"
+										],
+										"voters": []
+									},
+									{
+										"id": "west",
+										"hops": [
+											"west"
+										],
+										"voters": []
+									}
+								]
+							}
+						],
+						"events": [
+							{
+								"id": "normal",
+								"probabilityBps": 10000,
+								"failed": [],
+								"required": true,
+								"detectionMs": 5
+							}
+						]
+					},
+					"pricing": {
+						"at": 100,
+						"budget": "0.0003",
+						"usage": [
+							{
+								"dimension": "tokens",
+								"quantity": "1000",
+								"unit": "token"
+							}
+						],
+						"offers": [
+							{
+								"id": "east",
+								"currency": "USD",
+								"fixed": "0",
+								"rates": [
+									{
+										"dimension": "tokens",
+										"unit": "token",
+										"per": "1000",
+										"baseline": "0",
+										"mode": "graduated",
+										"settlement": "cash",
+										"adjustments": [],
+										"bands": [
+											{
+												"from": "0",
+												"price": "0.0002",
+												"flat": "0"
+											}
+										]
+									}
+								],
+								"balances": [],
+								"bundles": [],
+								"reserves": [],
+								"adjustments": []
+							},
+							{
+								"id": "west",
+								"currency": "USD",
+								"fixed": "0",
+								"rates": [
+									{
+										"dimension": "tokens",
+										"unit": "token",
+										"per": "1000",
+										"baseline": "0",
+										"mode": "graduated",
+										"settlement": "cash",
+										"adjustments": [],
+										"bands": [
+											{
+												"from": "0",
+												"price": "0.00001",
+												"flat": "0"
+											}
+										]
+									}
+								],
+								"balances": [],
+								"bundles": [],
+								"reserves": [],
+								"adjustments": []
+							}
+						]
+					}
+				}
+			},
+			"response": {
+				"status": 200,
+				"body": {
+					"status": "applied",
+					"path": "west",
+					"expectedMicros": "30"
+				}
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "2.0.0"
+		}
+	}
+}

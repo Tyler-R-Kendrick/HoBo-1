@@ -6,8 +6,8 @@
  * discovery endpoints. Real hosted brokers plug in without changing CLI control flow.
  */
 
-import type { PrincipalRef } from "@hobo/core";
-import { mustGet } from "@hobo/core/total-access";
+import type { PrincipalRef } from "@hobo-labs/core";
+import { mustGet } from "@hobo-labs/core/total-access";
 import {
 	type BrokerDiscoveryClient,
 	type BrokerDiscoveryDocument,
@@ -554,12 +554,12 @@ function parseClaimResult(raw: JsonValue | undefined): RemoteClaimResult {
 }
 
 function stringBagFrom(value: JsonValue | undefined): StringBag {
-	const bag: StringBag = {};
-	if (!isJsonObject(value)) return bag;
-	for (const [key, entry] of Object.entries(value)) {
-		if (isJsonString(entry)) bag[key] = entry;
-	}
-	return bag;
+	if (!isJsonObject(value)) return {};
+	return Object.fromEntries(
+		Object.entries(value).filter((entry): entry is [string, string] =>
+			isJsonString(entry[1]),
+		),
+	);
 }
 
 function principalFrom(value: JsonValue | undefined): PrincipalRef | null {
@@ -579,7 +579,7 @@ function principalFrom(value: JsonValue | undefined): PrincipalRef | null {
 }
 
 function requireField(obj: JsonObject, field: string): string {
-	const value = obj[field];
+	const value = Object.hasOwn(obj, field) ? obj[field] : undefined;
 	if (!isJsonString(value) || value.length === 0) {
 		throw new RemoteBrokerClientError(
 			`missing field ${field}`,

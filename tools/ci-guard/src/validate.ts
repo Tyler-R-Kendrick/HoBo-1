@@ -4,7 +4,7 @@ import {
 	CiFabricContractError,
 	REQUIRED_PR_CHECKS,
 } from "./contract.js";
-import type { WorkflowFile } from "./workflows.js";
+import { LANE_FILE_PREFIX, type WorkflowFile } from "./workflows.js";
 
 const FORBIDDEN_CLOUD_ACTION_PREFIXES = [
 	"iam:",
@@ -12,7 +12,9 @@ const FORBIDDEN_CLOUD_ACTION_PREFIXES = [
 	"secrets:",
 	"resources:admin",
 ] as const;
-const SECRET_REFERENCE_PATTERN = /\$\{\{\s*secrets\./i;
+const SECRET_REFERENCE_PATTERN = /\$\{\{[^}]*(?<![\w.-])secrets(?![\w-])/i;
+const SECRET_ENV_KEY_PATTERN = /secret/i;
+const JOB_HEADER_PATTERN = /^ {2}([A-Za-z_][\w-]*):\s*(?:#.*)?$/u;
 
 export interface ContractViolation {
 	readonly code: string;
@@ -171,7 +173,8 @@ function validateE2eContract(
 	const secretEnvKeys = Object.entries(e2e.env)
 		.filter(
 			([key, value]) =>
-				key.includes("SECRET") || SECRET_REFERENCE_PATTERN.test(String(value)),
+				SECRET_ENV_KEY_PATTERN.test(key) ||
+				SECRET_REFERENCE_PATTERN.test(String(value)),
 		)
 		.map(([key]) => key)
 		.sort();
@@ -255,54 +258,207 @@ function validateWorkflowFiles(
 	}
 
 	if (hoboCi) {
-		validateHoboCiWorkflow(hoboCi.content, violations);
+		validateHoboCiWorkflow(
+			hoboCi.content,
+			workflows,
+			workflows.filter((file) => file.name.startsWith(LANE_FILE_PREFIX)),
+			violations,
+		);
 	}
 	if (examplesE2e) {
 		validateExamplesE2eWorkflow(examplesE2e.content, contract, violations);
 	}
 }
 
+function laneFile(
+	lanes: readonly WorkflowFile[],
+	file: string,
+): string | undefined {
+	return lanes.find((entry) => entry.name === `${LANE_FILE_PREFIX}${file}`)
+		?.content;
+}
+
+function laneEvents(lanes: readonly WorkflowFile[], id: string): string[] {
+	const text = laneFile(lanes, `${id}.json`);
+	if (text === undefined) return [];
+	try {
+		const events: unknown = JSON.parse(text).events;
+		return Array.isArray(events) ? events.map(String) : [];
+	} catch {
+		return [];
+	}
+}
+
+function pullRequestLane(
+	lanes: readonly WorkflowFile[],
+	id: string,
+): string | undefined {
+	if (!laneEvents(lanes, id).includes("pull_request")) return undefined;
+	return laneFile(lanes, `${id}.sh`);
+}
+
+function pullRequestLaneScripts(lanes: readonly WorkflowFile[]): string[] {
+	return lanes
+		.filter((entry) => entry.name.endsWith(".json"))
+		.map((entry) =>
+			pullRequestLane(
+				lanes,
+				entry.name.slice(LANE_FILE_PREFIX.length, -".json".length),
+			),
+		)
+		.filter((script): script is string => script !== undefined);
+}
+
+function runsAffectedChecks(script: string): boolean {
+	const commands = script.replace(/\\\r?\n/gu, " ").split("\n");
+	const defaults = commands.some((line) =>
+		/^checks=\(lint test:unit\)$/u.test(line.trim()),
+	);
+	return commands.some((command) => {
+		const run = /^(?:- run:\s*)?(?:pnpm exec )?turbo run (.+)$/u.exec(
+			command.trim(),
+		);
+		if (!run || command.includes("--dry")) return false;
+		const args = run[1]?.split(/\s+/u) ?? [];
+		const lint =
+			args.includes("lint") ||
+			(defaults &&
+				args.includes('"${checks[@]}"') &&
+				script.includes("scripts/ci/affected-lanes.mts --remaining-checks"));
+		const filtered =
+			args.includes("--affected") ||
+			args.some(
+				(arg) =>
+					arg.includes("{packages/*}[origin") ||
+					arg.startsWith("--filter=./packages/"),
+			) ||
+			(args.includes('"${FILTERS[@]}"') &&
+				script.includes("scripts/ci/affected-lanes.mts --base="));
+		return (
+			args.includes("build") && args.includes("typecheck") && lint && filtered
+		);
+	});
+}
+
+function workflowSection(workflow: string, name: string): string | undefined {
+	const heading = new RegExp(`^${name}:[ \\t]*$`, "mu").exec(workflow);
+	if (!heading) return undefined;
+	const rest = workflow.slice(heading.index + heading[0].length);
+	const next = /^[A-Za-z0-9_-]+:/mu.exec(rest);
+	return next ? rest.slice(0, next.index) : rest;
+}
+
+function workflowJob(workflow: string, name: string): string | undefined {
+	const jobs = workflowSection(workflow, "jobs");
+	if (jobs === undefined) return undefined;
+	const heading = new RegExp(`^  ${name}:[ \\t]*$`, "mu").exec(jobs);
+	if (!heading) return undefined;
+	const rest = jobs.slice(heading.index + heading[0].length);
+	const next = /^ {2}[A-Za-z0-9_-]+:[ \t]*$/mu.exec(rest);
+	return next ? rest.slice(0, next.index) : rest;
+}
+
 function validateHoboCiWorkflow(
-	content: string,
+	workflow: string,
+	workflows: readonly WorkflowFile[],
+	lanes: readonly WorkflowFile[],
 	violations: ContractViolation[],
 ): void {
-	if (!/pr-gate:/u.test(content)) {
+	if (!/pr-gate:|validate:/u.test(workflow)) {
 		violations.push({
 			code: "workflow.pr-gate.missing",
 			message: "hobo-ci.yml must define pr-gate job",
 		});
 	}
-	if (!/main-gate:/u.test(content)) {
+	const releaseWorkflow =
+		findWorkflow(workflows, "release-hobo.yml")?.content ?? "";
+	const qualification = workflowJob(releaseWorkflow, "release-qualify") ?? "";
+	const verifiesScheduledMain =
+		/^ {2}schedule:\s*$/mu.test(workflowSection(releaseWorkflow, "on") ?? "") &&
+		qualification.includes("ref: ${{ github.sha }}") &&
+		qualification.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"') &&
+		qualification.includes("scripts/ci/betterleaks-main-scan.mts --range") &&
+		qualification.includes("run: pnpm run test:unit");
+	if (
+		!verifiesScheduledMain &&
+		!/main-gate:|pnpm run (?:verify:full|test:unit)/u.test(workflow)
+	) {
 		violations.push({
 			code: "workflow.main-gate.missing",
-			message: "hobo-ci.yml must define main-gate job",
+			message:
+				"require main validation in Fabric or the scheduled production qualification",
 		});
 	}
-	if (!/ci-guard:/u.test(content)) {
+	const laneJob = workflowJob(workflow, "lanes") ?? "";
+	const runner =
+		/^[ \t]*(?:-[ \t]*)?run:[ \t]*node(?:[ \t]+--[\w-]+(?:=[^\s]+)?)*[ \t]+scripts\/ci\/ci-lanes\.mts[ \t]+run\b/mu;
+	const gate = workflowJob(workflow, "validate") ?? "";
+	const miseGate =
+		/^ {8}run: mise run(?: --[\w-]+(?: [\w-]+)?)* ci:verify[ \t]*$/mu;
+	const inline =
+		miseGate.test(gate) ||
+		runner.test(laneJob) ||
+		(gate.includes("scripts/ci/ci-lanes.mts plan") &&
+			gate.includes("scripts/ci/ci-lanes.mts run"));
+	const calledName =
+		/^ {4}uses:[ \t]*\.\/\.github\/workflows\/([\w.-]+\.ya?ml)[ \t]*$/mu.exec(
+			laneJob,
+		)?.[1];
+	const called =
+		calledName === undefined
+			? undefined
+			: findWorkflow(workflows, calledName)?.content;
+	const calledJobs =
+		called === undefined ? undefined : workflowSection(called, "jobs");
+	const calledEvents =
+		called === undefined ? undefined : workflowSection(called, "on");
+	const reusable =
+		calledEvents !== undefined &&
+		/^ {2}workflow_call:[ \t]*$/mu.test(calledEvents) &&
+		calledJobs !== undefined &&
+		runner.test(calledJobs);
+	if (!inline && !reusable) {
+		violations.push({
+			code: "workflow.lanes.missing",
+			message:
+				"hobo-ci.yml must run pull request lanes directly or through a callable local workflow",
+		});
+	}
+	if (
+		!laneEvents(lanes, "ci-guard").includes("workflow_dispatch") ||
+		laneEvents(lanes, "ci-guard").some(
+			(event) => event !== "workflow_dispatch",
+		) ||
+		!laneFile(lanes, "ci-guard.sh")?.includes(
+			"tools/ci-guard/bin/assert-ci-contract.ts",
+		)
+	) {
 		violations.push({
 			code: "workflow.ci-guard.missing",
-			message: "hobo-ci.yml must define ci-guard job",
+			message:
+				"scripts/ci/lanes must define a dispatch-only ci-guard lane that asserts the CI fabric contract",
 		});
 	}
-	if (!/secret-scan:/u.test(content)) {
+	if (
+		!pullRequestLane(lanes, "secret-scan")?.includes(
+			"scripts/ci/betterleaks-main-scan.mts",
+		)
+	) {
 		violations.push({
 			code: "workflow.secret-scan.missing",
-			message: "hobo-ci.yml must define secret-scan job",
+			message:
+				"scripts/ci/lanes must define a pull request secret-scan lane that scans the pull request range",
 		});
 	}
+	const scripts = [workflow, ...pullRequestLaneScripts(lanes)];
+	const content = scripts.join("\n");
 	if (!/pnpm agent:check/u.test(content)) {
 		violations.push({
 			code: "workflow.pr-gate.agent-check",
 			message: "pr-gate must run pnpm agent:check with base ref",
 		});
 	}
-	if (
-		!/turbo run build typecheck lint/u.test(content) ||
-		(!/--affected/u.test(content) &&
-			!content.includes("{packages/*}[origin") &&
-			!content.includes("--filter=./packages/") &&
-			!content.includes("scripts/ci/affected-lanes.mts"))
-	) {
+	if (!scripts.some(runsAffectedChecks)) {
 		violations.push({
 			code: "workflow.pr-gate.affected",
 			message:
@@ -312,15 +468,15 @@ function validateHoboCiWorkflow(
 	// Jobs may be skipped for a signed local run only while the pr-gate still
 	// decides: the route job must verify the signature, and the gate must see
 	// that the route job itself succeeded before it accepts a skipped job.
-	if (/needs\.route\.outputs\.attested/u.test(content)) {
-		if (!content.includes("scripts/ci/verify-attestation.mts")) {
+	if (/outputs\.attested/u.test(workflow)) {
+		if (!workflow.includes("scripts/ci/verify-attestation.mts")) {
 			violations.push({
 				code: "workflow.pr-gate.attestation-unverified",
 				message:
 					"jobs are skipped for a signed local run, but the route job does not check out scripts/ci/verify-attestation.mts to verify it",
 			});
 		}
-		if (!content.includes("ROUTE_RESULT: ${{ needs.route.result }}")) {
+		if (!workflow.includes("ROUTE_RESULT: ${{ needs.route.result }}")) {
 			violations.push({
 				code: "workflow.pr-gate.attestation-route-result",
 				message:
@@ -354,6 +510,10 @@ function validateExamplesE2eWorkflow(
 		"hello-bindle-fixture",
 		"hello-bindle-fixture-quarantine",
 	]);
+	const relays = extractJobBlocks(content, [
+		"relay-hello-bindle-fixture",
+		"relay-hello-bindle-fixture-quarantine",
+	]);
 
 	if (!cloudJobs.has("hello-bindle-fixture")) {
 		violations.push({
@@ -370,6 +530,7 @@ function validateExamplesE2eWorkflow(
 	}
 
 	for (const [jobName, jobContent] of cloudJobs) {
+		const gateContent = `${relays.get(`relay-${jobName}`) ?? ""}\n${jobContent}`;
 		if (!/id-token:\s*write/u.test(jobContent)) {
 			violations.push({
 				code: "oidc.missing",
@@ -386,8 +547,8 @@ function validateExamplesE2eWorkflow(
 
 		if (jobName === "hello-bindle-fixture") {
 			if (
-				!/'hobo\/e2e'/u.test(jobContent) &&
-				!/"hobo\/e2e"/u.test(jobContent)
+				!/'hobo\/e2e'/u.test(gateContent) &&
+				!/"hobo\/e2e"/u.test(gateContent)
 			) {
 				violations.push({
 					code: "e2e.cost-gate.missing",
@@ -411,7 +572,7 @@ function validateExamplesE2eWorkflow(
 						"hello-bindle-fixture-quarantine must set continue-on-error: true",
 				});
 			}
-			if (!jobContent.includes(contract.e2e.quarantine.label)) {
+			if (!gateContent.includes(contract.e2e.quarantine.label)) {
 				violations.push({
 					code: "e2e.quarantine.label",
 					message: `quarantine job must gate on ${contract.e2e.quarantine.label}`,
@@ -442,20 +603,18 @@ function extractJobBlocks(
 	const lines = content.split("\n");
 	const blocks = new Map<string, string>();
 
+	const jobIds = lines.map((line) => JOB_HEADER_PATTERN.exec(line)?.[1]);
+
 	for (const jobName of jobNames) {
-		const start = lines.indexOf(`  ${jobName}:`);
+		const start = jobIds.indexOf(jobName);
 		if (start === -1) {
 			continue;
 		}
 
-		let end = lines.length;
-		for (let index = start + 1; index < lines.length; index += 1) {
-			const line = lines[index];
-			if (line && /^ {2}[a-z0-9-]+:$/u.test(line)) {
-				end = index;
-				break;
-			}
-		}
+		const next = jobIds.findIndex(
+			(id, index) => index > start && id !== undefined,
+		);
+		const end = next === -1 ? lines.length : next;
 
 		blocks.set(jobName, lines.slice(start, end).join("\n"));
 	}
@@ -464,9 +623,12 @@ function extractJobBlocks(
 }
 
 function isOverbroadCloudAction(action: string): boolean {
+	const normalized = action.trim().toLowerCase();
 	return (
-		action.includes("*") ||
-		FORBIDDEN_CLOUD_ACTION_PREFIXES.some((prefix) => action.startsWith(prefix))
+		normalized.includes("*") ||
+		FORBIDDEN_CLOUD_ACTION_PREFIXES.some((prefix) =>
+			normalized.startsWith(prefix),
+		)
 	);
 }
 

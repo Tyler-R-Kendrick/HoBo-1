@@ -1,0 +1,6 @@
+{
+	"code": "rate_limited",
+	"message": "Too many calls",
+	"reason": "usage_limit",
+	"retryAfterMs": 30000
+}

@@ -1,0 +1,62 @@
+{
+	"name": "@hobo/mcp",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./launch": {
+			"types": "./dist/launch.d.ts",
+			"default": "./dist/launch.js"
+		},
+		"./handshake": {
+			"types": "./dist/handshake.d.ts",
+			"default": "./dist/handshake.js"
+		},
+		"./source-workspace": {
+			"types": "./dist/source-workspace.d.ts",
+			"default": "./dist/source-workspace.js"
+		},
+		"./observations": {
+			"types": "./dist/_generated/cue/mcp_observations/parse.d.ts",
+			"default": "./dist/_generated/cue/mcp_observations/parse.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"hobo": {
+		"webUi": true
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/commands": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/identity-core": "workspace:*",
+		"zod": "^4.1.13",
+		"@hobo-labs/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/bindles": "workspace:*",
+		"@hobo/control-plane": "workspace:*",
+		"@hobo/data-cqrs": "workspace:*",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/runtime-local": "workspace:*",
+		"fast-check": "^4.3.0"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../vitest.config.ts contracts/consumer"
+	}
+}

@@ -1462,7 +1462,7 @@ describe("release OCI disk guard", () => {
 			build.indexOf("stageReleaseOciApp("),
 		);
 		expect(build).toMatch(
-			/guardReleaseOciDisk\(\s*staging\.stagingRoot,\s*requiredImageRefs,\s*\[\s*toolchain\s*\]\s*\)/u,
+			/guardReleaseOciDisk\(\s*staging\.stagingRoot,\s*requiredImageRefs,\s*\[\s*base\s*\]\s*\)/u,
 		);
 		expect(build).toMatch(/keepCandidate: options\.keepCandidate === true/u);
 
@@ -1556,8 +1556,8 @@ describe("release OCI disk guard", () => {
 			"release-contract",
 			"release-oci-build-tag",
 			"release-oci-build-cli",
-			"release-oci-build-mcp",
 			"release-publish",
+			"release-publish-cli",
 			"release-service-images",
 		];
 		const runnerEnv =
@@ -1568,8 +1568,8 @@ describe("release OCI disk guard", () => {
 			);
 			expect(header?.[0] ?? "", job).not.toMatch(runnerEnv);
 		}
-		const jobStart = /^  ([A-Za-z0-9_-]+):\s*$/u;
-		const stepStart = /^      - name:/u;
+		const jobStart = /^ {2}([A-Za-z0-9_-]+):\s*$/u;
+		const stepStart = /^ {6}- name:/u;
 		const scripts = [
 			"scripts/release/build-release-oci-image.mts",
 			"scripts/release/release-oci-handoff.mts",

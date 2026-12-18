@@ -229,40 +229,40 @@ describe("Vercel source preparation", () => {
 		expect(plan.uploadDigests).toHaveLength(2);
 	});
 
-	it.each([
-		false,
-		true,
-	])("keeps the %s archive plan stable across repeated and reordered selections", async (archive) => {
-		const source = fixture();
-		const selections = [
-			["app/file.bin", "app/script.sh"],
-			["app/script.sh", "app/file.bin"],
-			["app", "app/script.sh", "app/file.bin"],
-			["app"],
-			["app/file.bin", "app/script.sh"],
-		];
-		const plans = [];
-		for (const paths of selections)
-			plans.push(
-				await prepareVercelSource({
-					...source,
-					paths,
-					projectId: "prj_fixture",
-					name: "fixture",
-					rootDirectory: "app",
-					target: "preview",
-					archive,
-				}),
-			);
-		const first = plans[0];
-		if (!first) throw new Error("Missing fixture plan.");
-		for (const plan of plans.slice(1)) {
-			expect(plan.deploymentBody).toBe(first.deploymentBody);
-			expect(plan.uploadDigests).toEqual(first.uploadDigests);
-			for (const sha of first.uploadDigests)
-				expect(plan.readUpload(sha)).toEqual(first.readUpload(sha));
-		}
-	});
+	it.each([false, true])(
+		"keeps the %s archive plan stable across repeated and reordered selections",
+		async (archive) => {
+			const source = fixture();
+			const selections = [
+				["app/file.bin", "app/script.sh"],
+				["app/script.sh", "app/file.bin"],
+				["app", "app/script.sh", "app/file.bin"],
+				["app"],
+				["app/file.bin", "app/script.sh"],
+			];
+			const plans = [];
+			for (const paths of selections)
+				plans.push(
+					await prepareVercelSource({
+						...source,
+						paths,
+						projectId: "prj_fixture",
+						name: "fixture",
+						rootDirectory: "app",
+						target: "preview",
+						archive,
+					}),
+				);
+			const first = plans[0];
+			if (!first) throw new Error("Missing fixture plan.");
+			for (const plan of plans.slice(1)) {
+				expect(plan.deploymentBody).toBe(first.deploymentBody);
+				expect(plan.uploadDigests).toEqual(first.uploadDigests);
+				for (const sha of first.uploadDigests)
+					expect(plan.readUpload(sha)).toEqual(first.readUpload(sha));
+			}
+		},
+	);
 
 	it("refuses an oversized direct upload before returning a plan", async () => {
 		const source = fixture();
@@ -340,22 +340,23 @@ describe("Vercel source preparation", () => {
 		).rejects.toThrow(TypeError);
 	});
 
-	it.each([
-		"missing",
-		"app/script.sh",
-	])("refuses a build root without selected committed files: %s", async (rootDirectory) => {
-		const source = fixture();
-		await expect(
-			prepareVercelSource({
-				...source,
-				paths: ["app/file.bin"],
-				projectId: "prj_fixture",
-				name: "fixture",
-				rootDirectory,
-				target: "preview",
-			}),
-		).rejects.toThrow(/build root/u);
-	}, 60_000);
+	it.each(["missing", "app/script.sh"])(
+		"refuses a build root without selected committed files: %s",
+		async (rootDirectory) => {
+			const source = fixture();
+			await expect(
+				prepareVercelSource({
+					...source,
+					paths: ["app/file.bin"],
+					projectId: "prj_fixture",
+					name: "fixture",
+					rootDirectory,
+					target: "preview",
+				}),
+			).rejects.toThrow(/build root/u);
+		},
+		60_000,
+	);
 
 	it("refuses a committed reserved archive path", async () => {
 		const source = fixture();
@@ -376,89 +377,90 @@ describe("Vercel source preparation", () => {
 			}),
 		).rejects.toThrow(/reserved/u);
 	}, 60_000);
-	it.each([
-		false,
-		true,
-	])("feeds the prepared source to the synthetic emulator (archive=%s)", async (archive) => {
-		const source = fixture();
-		const plan = await prepareVercelSource({
-			...source,
-			projectId: "prj_fixture",
-			name: "fixture",
-			rootDirectory: "app",
-			target: "production",
-			requestId: "123e4567-e89b-42d3-a456-426614174000",
-			archive,
-		});
-		const token = "synthetic-test-token";
-		const emulator = createVercelDeploymentEmulator({
-			teamId: "team_fixture",
-			token,
-			opaqueSourceArchives: archive,
-			projectFetch: async (input, init) => {
-				const path = new URL(new Request(input, init).url).pathname;
-				if (path === "/v2/files") return new Response(null, { status: 200 });
-				if (path === "/v9/projects/prj_fixture")
-					return Response.json({
-						id: "prj_fixture",
-						name: "fixture",
-						accountId: "team_fixture",
-					});
-				return new Response(null, { status: 404 });
-			},
-		});
-		emulator.seedProject({
-			id: "prj_fixture",
-			name: "fixture",
-			teamId: "team_fixture",
-		});
-		emulator.seedDeployment({
-			id: "dpl_previous",
-			projectId: "prj_fixture",
-			target: "production",
-		});
-		emulator.seedAlias("fixture.vercel.app", "dpl_previous");
-		const headers = { authorization: `Bearer ${token}` };
-		for (const digest of plan.uploadDigests) {
-			const content = plan.readUpload(digest);
-			if (!content) throw new Error("Fixture upload is missing.");
-			const uploaded = await emulator.fetch(
-				"https://api.vercel.com/v2/files?teamId=team_fixture",
+	it.each([false, true])(
+		"feeds the prepared source to the synthetic emulator (archive=%s)",
+		async (archive) => {
+			const source = fixture();
+			const plan = await prepareVercelSource({
+				...source,
+				projectId: "prj_fixture",
+				name: "fixture",
+				rootDirectory: "app",
+				target: "production",
+				requestId: "123e4567-e89b-42d3-a456-426614174000",
+				archive,
+			});
+			const token = "synthetic-test-token";
+			const emulator = createVercelDeploymentEmulator({
+				teamId: "team_fixture",
+				token,
+				opaqueSourceArchives: archive,
+				projectFetch: async (input, init) => {
+					const path = new URL(new Request(input, init).url).pathname;
+					if (path === "/v2/files") return new Response(null, { status: 200 });
+					if (path === "/v9/projects/prj_fixture")
+						return Response.json({
+							id: "prj_fixture",
+							name: "fixture",
+							accountId: "team_fixture",
+						});
+					return new Response(null, { status: 404 });
+				},
+			});
+			emulator.seedProject({
+				id: "prj_fixture",
+				name: "fixture",
+				teamId: "team_fixture",
+			});
+			emulator.seedDeployment({
+				id: "dpl_previous",
+				projectId: "prj_fixture",
+				target: "production",
+			});
+			emulator.seedAlias("fixture.vercel.app", "dpl_previous");
+			const headers = { authorization: `Bearer ${token}` };
+			for (const digest of plan.uploadDigests) {
+				const content = plan.readUpload(digest);
+				if (!content) throw new Error("Fixture upload is missing.");
+				const uploaded = await emulator.fetch(
+					"https://api.vercel.com/v2/files?teamId=team_fixture",
+					{
+						method: "POST",
+						headers: { ...headers, "x-vercel-digest": digest },
+						body: new Uint8Array(content).buffer,
+					},
+				);
+				expect(uploaded.status).toBe(200);
+			}
+			expect(plan.forceNew).toBe(true);
+			const created = await emulator.fetch(
+				"https://api.vercel.com/v13/deployments?teamId=team_fixture&forceNew=1",
 				{
 					method: "POST",
-					headers: { ...headers, "x-vercel-digest": digest },
-					body: new Uint8Array(content).buffer,
+					headers: { ...headers, "content-type": "application/json" },
+					body: plan.deploymentBody,
 				},
 			);
-			expect(uploaded.status).toBe(200);
-		}
-		expect(plan.forceNew).toBe(true);
-		const created = await emulator.fetch(
-			"https://api.vercel.com/v13/deployments?teamId=team_fixture&forceNew=1",
-			{
-				method: "POST",
-				headers: { ...headers, "content-type": "application/json" },
-				body: plan.deploymentBody,
-			},
-		);
-		expect(created.status).toBe(200);
-		const deployment = await created.json();
-		if (archive)
-			expect(emulator.readOpaqueArchive(deployment.id)).toEqual(
-				plan.readUpload(plan.uploadDigests[0] ?? ""),
+			expect(created.status).toBe(200);
+			const deployment = await created.json();
+			if (archive)
+				expect(emulator.readOpaqueArchive(deployment.id)).toEqual(
+					plan.readUpload(plan.uploadDigests[0] ?? ""),
+				);
+			const alias = () =>
+				emulator.fetch(
+					"https://api.vercel.com/v4/aliases/fixture.vercel.app?teamId=team_fixture&projectId=prj_fixture",
+					{ headers },
+				);
+			expect((await (await alias()).json()).deploymentId).toBe("dpl_previous");
+			emulator.setState(deployment.id, "READY");
+			const promoted = await emulator.fetch(
+				`https://api.vercel.com/v10/projects/prj_fixture/promote/${deployment.id}?teamId=team_fixture`,
+				{ method: "POST", headers },
 			);
-		const alias = () =>
-			emulator.fetch(
-				"https://api.vercel.com/v4/aliases/fixture.vercel.app?teamId=team_fixture&projectId=prj_fixture",
-				{ headers },
-			);
-		expect((await (await alias()).json()).deploymentId).toBe("dpl_previous");
-		emulator.setState(deployment.id, "READY");
-		const promoted = await emulator.fetch(
-			`https://api.vercel.com/v10/projects/prj_fixture/promote/${deployment.id}?teamId=team_fixture`,
-			{ method: "POST", headers },
-		);
-		expect(promoted.status).toBe(201);
-		expect((await (await alias()).json()).deploymentId).toBe(deployment.id);
-	}, 120_000);
+			expect(promoted.status).toBe(201);
+			expect((await (await alias()).json()).deploymentId).toBe(deployment.id);
+		},
+		120_000,
+	);
 });

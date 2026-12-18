@@ -20,6 +20,5 @@ merge_driver() {
 	git config --file "$common/config" "merge.$1.name" "$2" >/dev/null 2>&1
 	git config --file "$common/config" "merge.$1.driver" "node --experimental-strip-types --no-warnings scripts/ci/merge-driver.mts $3 %O %A %B %P" >/dev/null 2>&1
 }
-merge_driver hobo-attestation-pins "HoBo attestation pins recomputed from the merged workflow and plan" pins
 merge_driver hobo-error-catalog "HoBo CI error catalog regenerated from the merged sources" catalog
 exit 0

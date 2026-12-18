@@ -1,0 +1,119 @@
+{
+	"consumer": {
+		"name": "HoBo Claude app"
+	},
+	"provider": {
+		"name": "Claude artifact db"
+	},
+	"interactions": [
+		{
+			"type": "Synchronous/Messages",
+			"description": "List a viewer's pinned dashboards newest first and skip malformed ones",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"userId": "u_viewer",
+						"docs": [
+							{
+								"id": "health-1765980000000",
+								"title": "Health",
+								"request": "Show deployments",
+								"program": "root = Dashboard(\"Deploys\", [releases])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)",
+								"pinnedAtMs": 1765980000000
+							},
+							{
+								"id": "Bad/Id",
+								"title": ""
+							},
+							{
+								"id": "deploys-1765990000000",
+								"title": "Deploys",
+								"request": "Show deployments",
+								"program": "root = Dashboard(\"Deploys\", [releases])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)",
+								"pinnedAtMs": 1765990000000
+							}
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"path": "data/users/u_viewer/lists/dashboards",
+							"ids": [
+								"deploys-1765990000000",
+								"health-1765980000000"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Pin a composed dashboard under the viewer's private list",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"userId": "u_viewer",
+						"title": "Deploys",
+						"request": "Show deployments",
+						"program": "root = Dashboard(\"Deploys\", [releases])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)",
+						"pinnedAtMs": 1765990000000
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"path": "data/users/u_viewer/lists/dashboards/deploys-1765990000000",
+							"record": {
+								"id": "deploys-1765990000000",
+								"title": "Deploys",
+								"request": "Show deployments",
+								"program": "root = Dashboard(\"Deploys\", [releases])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)",
+								"pinnedAtMs": 1765990000000
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Unpin a dashboard",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"userId": "u_viewer",
+						"id": "deploys-1765990000000"
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"path": "data/users/u_viewer/lists/dashboards/deploys-1765990000000",
+							"deleted": true
+						}
+					}
+				}
+			]
+		}
+	]
+}

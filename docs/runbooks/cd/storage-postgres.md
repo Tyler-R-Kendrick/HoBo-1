@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: PostgreSQL journal"
-description: "The multi-node fenced EventStore. Assembled from the Runbook section of packages/data/eventstore-postgres/README.md."
+description: "The multi-node fenced EventStore. Assembled from the Runbook section of packages/internal/data/eventstore-postgres/README.md."
 tags: [hobo, cd, runbook, storage-postgres]
 ---
 
 # HoBo.CD runbook: PostgreSQL journal
 
-The multi-node fenced EventStore. This page is assembled from the **Runbook** section of `packages/data/eventstore-postgres/README.md`,
+The multi-node fenced EventStore. This page is assembled from the **Runbook** section of `packages/internal/data/eventstore-postgres/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

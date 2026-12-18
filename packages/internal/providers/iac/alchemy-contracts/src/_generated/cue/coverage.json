@@ -1,0 +1,32 @@
+{
+  "supported": 1,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "HostedPrimitiveProps",
+      "file": "hosted_primitive_props.cue",
+      "line": 5,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "hosted_primitive_props.cue:13:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosted_primitive_props.cue:16:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "hosted_primitive_props.cue:19:2"
+        }
+      ]
+    },
+    {
+      "name": "SourceFenceEvidence",
+      "file": "source_fence_evidence.cue",
+      "line": 3,
+      "supported": true
+    }
+  ]
+}

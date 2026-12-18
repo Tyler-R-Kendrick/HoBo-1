@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -109,7 +115,9 @@ export function checkoutFromBareMirror(
 	for (const [index, delayMs] of retryDelaysMs.entries()) {
 		const attempt = index + 1;
 		if (delayMs > 0) {
-			spawnSync("sleep", [String(Math.ceil(delayMs / 1000))], { stdio: "ignore" });
+			spawnSync("sleep", [String(Math.ceil(delayMs / 1000))], {
+				stdio: "ignore",
+			});
 		}
 		rmSync(gitDir, { recursive: true, force: true });
 		if (git(workDir, ["init", "-q", "-b", "main"], env).ok === false) continue;
@@ -152,7 +160,9 @@ export function checkoutFromBareMirror(
 					.split("\n")
 					.filter(Boolean)
 					.every((marker) =>
-						statSync(join(workDir, marker), { throwIfNoEntry: false })?.isFile(),
+						statSync(join(workDir, marker), {
+							throwIfNoEntry: false,
+						})?.isFile(),
 					));
 		last = {
 			ok,
@@ -283,8 +293,7 @@ function parseArgs(args: readonly string[]) {
 			fetchDepth = raw === "0" ? 0 : Number(raw);
 		} else if (arg === "--submodules") {
 			submodules = submodulesEnabledFromCliArg(args[++i] ?? "");
-		}
-		else if (arg === "--marker") marker = args[++i] ?? "";
+		} else if (arg === "--marker") marker = args[++i] ?? "";
 	}
 	return {
 		sha,
@@ -356,7 +365,9 @@ function runCli(args: readonly string[]): number {
 		console.log("hobo_ci_repo_checkout=fail reason=missing-mirror-or-origin");
 		return 1;
 	}
-	const result = checkoutFromBareMirror(mirrorCheckoutOptionsFromParsed(parsed));
+	const result = checkoutFromBareMirror(
+		mirrorCheckoutOptionsFromParsed(parsed),
+	);
 	if (!result.ok) {
 		const reason = result.stderr.replace(/[\r\n]+/g, " ").slice(0, 500);
 		console.log(

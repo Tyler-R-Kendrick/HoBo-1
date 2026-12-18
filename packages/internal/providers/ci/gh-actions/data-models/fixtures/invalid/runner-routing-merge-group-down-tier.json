@@ -1,0 +1,45 @@
+{
+  "pin": "auto",
+  "labels": {
+    "fleet": "hobo",
+    "trunk": "hobo-trunk",
+    "local": "hobo-local-host",
+    "github": "ubuntu-24.04",
+    "box": "hobo-box"
+  },
+  "localRunner": false,
+  "boxRunner": false,
+  "mainWorkspaceParallelCap": 4,
+  "mainGate": {
+    "reuseMergeQueue": true
+  },
+  "verdict": {
+    "minFreeRunners": 1,
+    "enterMs": 60000,
+    "exitMs": 30000,
+    "stallMs": 600000
+  },
+  "box": {
+    "slots": 2,
+    "trunkSlots": 1,
+    "trunkLend": 0,
+    "prCapWithTrunk": 1,
+    "mergeGroupLeases": 1,
+    "capacityVolatilityMb": 1024,
+    "trunkHeadroomFleetDeferMs": 45000,
+    "jobAdmission": "pull"
+  },
+  "externalPools": [],
+  "mergeGroup": {
+    "reusePrFabric": true,
+    "minPoolHealth": "down"
+  },
+  "selfUpdate": {
+    "enabled": true,
+    "intervalHours": 3
+  },
+  "queue": {
+    "maxWaitSeconds": 120,
+    "maxQueued": 32
+  }
+}

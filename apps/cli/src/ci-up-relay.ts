@@ -16,7 +16,7 @@ import {
 	createRegistryFromProviders,
 	lowerManifest,
 } from "@hobo/control-plane";
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import { relayYardRegistryProvider } from "./ci-relay-delivery.js";
 import { runCiRelayDeploy } from "./ci-relay-deploy.js";
@@ -154,6 +154,9 @@ export async function relayCommitPlatformDrift(
 }
 
 export interface CiRelayUpOwnerSession {
+	readonly channel?: (
+		cwd: string,
+	) => import("./ci-relay-preflight.js").RelayPreflight["owner"];
 	readonly credentials: (cwd: string) => CredentialResolver;
 	readonly entries: (cwd: string) => OwnerStoreEntries;
 }
@@ -276,6 +279,7 @@ export function createCiRelayUpCommand(
 					credentials,
 					...(deps.owner !== undefined
 						? {
+								owner: deps.owner.channel?.(sessionKey),
 								ownerCredentials: deps.owner.credentials(sessionKey),
 								bindingStore: ownerSecretStoreBindingStore(
 									deps.owner.entries(sessionKey),

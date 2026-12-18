@@ -1,0 +1,66 @@
+{
+  "supported": 8,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "CanonicalVerb",
+      "file": "cli_envelope.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CliClients",
+      "file": "cli_envelope.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "CliContext",
+      "file": "cli_envelope.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "CliEnvelope",
+      "file": "cli_envelope.cue",
+      "line": 19,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cli_envelope.cue:29:2"
+        }
+      ]
+    },
+    {
+      "name": "ExitCode",
+      "file": "cli_envelope.cue",
+      "line": 35,
+      "supported": true
+    },
+    {
+      "name": "AgentDocCapability",
+      "file": "agent_docs.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "AgentDocEntry",
+      "file": "agent_docs.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "AgentDocsManifest",
+      "file": "agent_docs.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "AgentDocsArtifact",
+      "file": "agent_docs.cue",
+      "line": 27,
+      "supported": true
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+	"accountId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	"scriptName": "shop",
+	"versionId": "latest",
+	"moduleDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	"bindingsDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+	"etag": "pinned"
+}

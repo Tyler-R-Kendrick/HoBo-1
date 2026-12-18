@@ -18,8 +18,9 @@ sources, the `### hobo — HoBo's own MCP server (this repo)` section of
 `docs/development/agent-tooling.md`, `version.json`, `scripts/agent/build-plugin.mts`,
 `scripts/agent/check-plugin.ts`, and `scripts/lib/nbgv-release-version.mts`.
 A change that leaves those inputs alone inherits the pin that was gated when
-it last changed; the gate reports a note instead of failing on it, so
-unrelated pull requests and plain catch-up merges never re-pin the plugin.
+it last changed. Pull requests and merge groups with an inherited pin still
+validate the alpha version format and Git checkout. They reuse the verified
+pin without installing or running Nerdbank.GitVersioning.
 
 The change is the diff from the base to the checked tree: `HEAD^1` to `HEAD`
 on the `pull_request` / `merge_group` merge checkout (`GITHUB_SHA^1` to
@@ -57,10 +58,9 @@ author did not choose. When it touches the inputs, its version must be newer
 than the parent commit's `plugin.json` version; a height that differs from the
 train there is reported as a note because the exact pin was already checked at
 the reviewed branch tip.
-Version computation failures fail the gate. In CI (`CI`, `GITHUB_ACTIONS`, or
-`TF_BUILD`), the gate exits non-zero when the release train cannot be computed
-or `versionFromReleaseTrain` would be omitted; only an explicit
-`HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN=1` outside CI skips the check. Turbo tasks
+When a measured release-train version is required, computation failures fail
+the gate. An explicit `HOBO_AGENT_PLUGIN_SKIP_RELEASE_TRAIN=1` outside CI can
+skip measurement. Turbo tasks
 use `envMode: strict`; `turbo.json` passes enumerated GitHub Actions identity
 variables (`GITHUB_ACTIONS`, `GITHUB_EVENT_NAME`, `GITHUB_HEAD_SHA`,
 `GITHUB_SHA`, and related refs — not `GITHUB_TOKEN`), plus `TF_BUILD` and `CI`,
@@ -80,6 +80,9 @@ pnpm exec turbo run build --filter=@hobo/cli...
 pnpm run agent-plugin:build
 ```
 
+AgentV's optional Pi SDK stays external to this bundle. AgentV can load the SDK
+at runtime when a user has installed it.
+
 On trusted `main` pushes, schedules, and manual runs, HoBo Fabric's isolated
 `agent-plugin-provenance` job builds the bundle and publishes GitHub artifact
 provenance with pinned `actions/attest-build-provenance`. It is the only
@@ -92,7 +95,11 @@ wrong-digest record. The build writes no bearer token or local attestation
 record. `GITHUB_ACTIONS=true`, a caller-provided token, and custom environment
 switches cannot admit a build or substitute for verification. Trusted
 publication requires the isolated job's OIDC capability; trusted verification
-requires complete run identity and a read token.
+requires complete run identity and a read token. A non-publishing
+pull-request or merge-group build also accepts a checked-out commit whose
+tree is identical to the event commit's tree, because the proven-tree lane
+replaces the shared checkout's `HEAD` with a synthetic descendant carrying
+the identical tree. Trusted `main` builds require the exact event commit.
 
 On trusted `main`, `main-gate` has `contents: read` and `attestations: read`.
 It rebuilds the current commit's bundle immediately before verification on both

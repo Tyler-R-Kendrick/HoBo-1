@@ -64,3 +64,18 @@ export const privateCache = {
 	mappings: { kv: local.mapping },
 	providers: local.providers,
 };
+
+export class BitwardenRelayConnection extends Context.Service<
+	BitwardenRelayConnection,
+	{ readonly check: () => Promise<void> }
+>()("Hobo/CI/BitwardenRelayConnection") {}
+const bitwarden = existingConnection(
+	"Hobo.BitwardenRelayConfig",
+	Effect.flatMap(BitwardenRelayConnection, ({ check }) =>
+		Effect.tryPromise(check),
+	),
+);
+export const bitwardenService = {
+	mappings: { secretRef: bitwarden.mapping },
+	providers: bitwarden.providers,
+};

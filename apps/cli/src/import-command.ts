@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { canonicalManifestHash } from "@hobo/bindles";
 import type { CommandModule, YardRuntime } from "@hobo/commands";
 import {
 	DEFAULT_TENANT,
@@ -10,8 +9,9 @@ import {
 	deploymentImported,
 	deploymentViewProjection,
 } from "@hobo/control-plane";
-import type { EventInput, PrincipalRef } from "@hobo/core";
-import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo/iac-pulumi";
+import type { EventInput, PrincipalRef } from "@hobo-labs/core";
+import { PULUMI_STATE_PASSPHRASE_MISSING } from "@hobo-labs/platform-sdk/provisioning/pulumi";
+import { canonicalManifestHash } from "@hobo-labs/sdk";
 import {
 	deployEnvironment,
 	type EstateResourceState,
@@ -51,12 +51,9 @@ function stableJson(value: JsonValue | undefined): string {
 		return `[${value.map((item) => stableJson(item)).join(",")}]`;
 	}
 	if (value && isJsonObject(value)) {
-		return `{${Object.keys(value as JsonObject)
-			.sort()
-			.map(
-				(key) =>
-					`${JSON.stringify(key)}:${stableJson((value as JsonObject)[key])}`,
-			)
+		return `{${Object.entries(value)
+			.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+			.map(([key, member]) => `${JSON.stringify(key)}:${stableJson(member)}`)
 			.join(",")}}`;
 	}
 	return JSON.stringify(value);

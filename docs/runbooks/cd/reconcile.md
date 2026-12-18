@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Reconcilers and drift"
-description: "Leases, convergence, realizers and drift. Assembled from the Runbook section of packages/cd/core/src/reconcile/README.md."
+description: "Leases, convergence, realizers and drift. Assembled from the Runbook section of packages/internal/cd/core/src/reconcile/README.md."
 tags: [hobo, cd, runbook, reconcile]
 ---
 
 # HoBo.CD runbook: Reconcilers and drift
 
-Leases, convergence, realizers and drift. This page is assembled from the **Runbook** section of `packages/cd/core/src/reconcile/README.md`,
+Leases, convergence, realizers and drift. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/reconcile/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

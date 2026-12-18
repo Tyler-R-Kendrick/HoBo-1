@@ -28,7 +28,14 @@ export function createInspectCommand(
 	deps: InspectCommandDeps = {},
 ): CommandModule {
 	return {
-		run: async ({ context, flags, args, emitProgress }) => {
+		run: async (input) => {
+			const { context, flags, args, emitProgress } = input;
+			if (args[0] === "source") {
+				const { inspectDeliverySource } = await import(
+					"./source-inspection.js"
+				);
+				return inspectDeliverySource(input);
+			}
 			const { runtime } = deps;
 			if (!runtime) {
 				return {

@@ -22,7 +22,7 @@ export type ProjectRef = {
 	kind: ProjectKind;
 	label: string;
 	/** package.json name when present */
-	packageName?: string;
+	packageName?: string | undefined;
 };
 
 const ALL = "all";

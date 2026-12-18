@@ -1,0 +1,37 @@
+{
+	"name": "@hobo/redaction",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist",
+		"data-models"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/provider-redaction.d.ts",
+			"default": "./dist/provider-redaction.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run",
+		"test:deep": "vitest run --config vitest.deep.config.ts"
+	},
+	"dependencies": {
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/redaction-test-harness": "workspace:*",
+		"@types/node": "^22.15.29",
+		"fast-check": "^4.3.0",
+		"vitest": "^5.1.2"
+	}
+}

@@ -6,7 +6,7 @@ import {
 	OwnerStoreOperationUncertainError,
 	type SecretStoreOpening,
 } from "@hobo/ci";
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createTrustedVault } from "@hobo/core";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import {
@@ -182,9 +182,29 @@ describe("createVercelConnectFlow", () => {
 		expect(names()).not.toContain("HOBO_CD_VERCEL_TOKEN");
 	});
 
-	it("refuses a forged state, a missing integration secret, and a token for someone else", async () => {
+	it("ignores a callback with a forged state and still takes the owner's own", async () => {
+		const { store } = await memoryStore(true);
+		const flow = flowWith(store, fakeVercel("user1").fetch);
+		const chosen = await flow.onAction(
+			"connect.chooseStore",
+			{ store: "infisical" },
+			flow.initial,
+		);
+		const started = await flow.onAction("connect.start", {}, chosen.step);
+		const forged = await flow.onCallback?.(
+			new URLSearchParams({ code: "one-time", state: "forged" }),
+			started.step,
+		);
+		expect(forged?.step).toEqual(started.step);
+		const real = await flow.onCallback?.(
+			new URLSearchParams({ code: "one-time", state: "state-1" }),
+			started.step,
+		);
+		expect(real?.step.kind).toBe("connected");
+	});
+
+	it("refuses a missing integration secret and a token for someone else", async () => {
 		for (const [secret, userId, state, expected] of [
-			[true, "user1", "forged", /did not match/],
 			[false, "user1", "state-1", /integration secret is not in/],
 			[true, "someone-else", "state-1", /did not verify/],
 		] as const) {
@@ -463,29 +483,29 @@ describe("prepareVercelConnection", () => {
 			result: { code: "HOBO_CD_VERCEL_JUNCTION_UNRESOLVED" },
 		});
 	});
-	it.each([
-		undefined,
-		"foreign/team",
-	])("refuses missing or invalid stored team scope %s", async (team) => {
-		const { store } = await memoryStore();
-		await store.port.put("HOBO_CD_VERCEL_TOKEN", TOKEN);
-		if (team !== undefined)
-			await store.port.put("HOBO_CD_VERCEL_TEAM_ID", team);
-		await store.port.put("HOBO_CD_VERCEL_INSTALLATION_ID", "icfg_test");
-		const result = await prepareVercelConnection(prepareInput(), {
-			env: {},
-			locator: memorySettings(LOCATOR),
-			vault: signedInVault(),
-			openStore: opened(store),
-			startPage: () => {
-				throw new Error("must not open setup");
-			},
-		});
-		expect(result).toMatchObject({
-			kind: "refused",
-			result: { code: "HOBO_CD_SECRET_STORE_UNAVAILABLE" },
-		});
-	});
+	it.each([undefined, "foreign/team"])(
+		"refuses missing or invalid stored team scope %s",
+		async (team) => {
+			const { store } = await memoryStore();
+			await store.port.put("HOBO_CD_VERCEL_TOKEN", TOKEN);
+			if (team !== undefined)
+				await store.port.put("HOBO_CD_VERCEL_TEAM_ID", team);
+			await store.port.put("HOBO_CD_VERCEL_INSTALLATION_ID", "icfg_test");
+			const result = await prepareVercelConnection(prepareInput(), {
+				env: {},
+				locator: memorySettings(LOCATOR),
+				vault: signedInVault(),
+				openStore: opened(store),
+				startPage: () => {
+					throw new Error("must not open setup");
+				},
+			});
+			expect(result).toMatchObject({
+				kind: "refused",
+				result: { code: "HOBO_CD_SECRET_STORE_UNAVAILABLE" },
+			});
+		},
+	);
 
 	it("accepts an explicitly stored personal-account scope", async () => {
 		const { store } = await memoryStore();
@@ -542,39 +562,42 @@ describe("prepareVercelConnection", () => {
 		["HOBO_CD_VERCEL_TOKEN", "replacement-token"],
 		["HOBO_CD_VERCEL_TEAM_ID", ""],
 		["HOBO_CD_VERCEL_INSTALLATION_ID", "icfg_other"],
-	] as const)("refuses a changed %s before convergence", async (changedKey, replacement) => {
-		const { store } = await memoryStore();
-		await store.port.put("HOBO_CD_VERCEL_TOKEN", TOKEN);
-		await store.port.put("HOBO_CD_VERCEL_TEAM_ID", "team_test");
-		await store.port.put("HOBO_CD_VERCEL_INSTALLATION_ID", "icfg_test");
-		let reads = 0;
-		const changing: OpenedSecretStore = {
-			...store,
-			port: {
-				...store.port,
-				async access(name) {
-					if (name === changedKey && ++reads === 2)
-						return {
-							status: "ok",
-							valueRef: "fixture://changed",
-							source: "provider-federation",
-							material: replacement,
-						};
-					return store.port.access(name);
+	] as const)(
+		"refuses a changed %s before convergence",
+		async (changedKey, replacement) => {
+			const { store } = await memoryStore();
+			await store.port.put("HOBO_CD_VERCEL_TOKEN", TOKEN);
+			await store.port.put("HOBO_CD_VERCEL_TEAM_ID", "team_test");
+			await store.port.put("HOBO_CD_VERCEL_INSTALLATION_ID", "icfg_test");
+			let reads = 0;
+			const changing: OpenedSecretStore = {
+				...store,
+				port: {
+					...store.port,
+					async access(name) {
+						if (name === changedKey && ++reads === 2)
+							return {
+								status: "ok",
+								valueRef: "fixture://changed",
+								source: "provider-federation",
+								material: replacement,
+							};
+						return store.port.access(name);
+					},
 				},
-			},
-		};
-		const result = await prepareVercelConnection(prepareInput(), {
-			env: {},
-			locator: memorySettings(LOCATOR),
-			vault: signedInVault(),
-			openStore: opened(changing),
-		});
-		expect(result).toMatchObject({
-			kind: "refused",
-			result: { code: "HOBO_CD_VERCEL_JUNCTION_UNRESOLVED" },
-		});
-	});
+			};
+			const result = await prepareVercelConnection(prepareInput(), {
+				env: {},
+				locator: memorySettings(LOCATOR),
+				vault: signedInVault(),
+				openStore: opened(changing),
+			});
+			expect(result).toMatchObject({
+				kind: "refused",
+				result: { code: "HOBO_CD_VERCEL_JUNCTION_UNRESOLVED" },
+			});
+		},
+	);
 
 	it("refuses a scope changed while provisioning the journal fleet", async () => {
 		const { store } = await memoryStore();
@@ -776,26 +799,29 @@ describe("prepareVercelConnection", () => {
 		"https://127.0.0.1:8792/vercel/callback",
 		"http://example.test:8792/vercel/callback",
 		"http://127.0.0.1/vercel/callback",
-	])("refuses an invalid redirect URL before opening setup: %s", async (url) => {
-		const { store } = await memoryStore();
-		const outcome = await prepareVercelConnection(prepareInput(), {
-			locator: memorySettings(),
-			env: {
-				HOBO_CD_VERCEL_INTEGRATION: "hobo-cd",
-				HOBO_CD_VERCEL_CLIENT_ID: "oac_test",
-				HOBO_CD_VERCEL_REDIRECT_URI: url,
-			},
-			interactive: true,
-			openStore: opened(store),
-			startPage: () => {
-				throw new Error("must not open setup");
-			},
-		});
-		expect(outcome).toMatchObject({
-			kind: "refused",
-			result: { code: "HOBO_CD_REDIRECT_INVALID" },
-		});
-	});
+	])(
+		"refuses an invalid redirect URL before opening setup: %s",
+		async (url) => {
+			const { store } = await memoryStore();
+			const outcome = await prepareVercelConnection(prepareInput(), {
+				locator: memorySettings(),
+				env: {
+					HOBO_CD_VERCEL_INTEGRATION: "hobo-cd",
+					HOBO_CD_VERCEL_CLIENT_ID: "oac_test",
+					HOBO_CD_VERCEL_REDIRECT_URI: url,
+				},
+				interactive: true,
+				openStore: opened(store),
+				startPage: () => {
+					throw new Error("must not open setup");
+				},
+			});
+			expect(outcome).toMatchObject({
+				kind: "refused",
+				result: { code: "HOBO_CD_REDIRECT_INVALID" },
+			});
+		},
+	);
 
 	it("closes the real setup page if progress or browser launch throws", async () => {
 		for (const failure of ["progress", "browser"] as const) {

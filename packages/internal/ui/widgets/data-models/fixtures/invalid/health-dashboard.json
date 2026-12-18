@@ -1,0 +1,6 @@
+{
+	"title": "Release health",
+	"widgets": [
+		{ "id": "health", "kind": "chart", "title": "Service health", "source": "Monitoring Health", "span": 5 }
+	]
+}

@@ -1,0 +1,18 @@
+{
+	"consumer": { "name": "@hobo/commands" },
+	"provider": { "name": "@hobo/codegen" },
+	"interactions": [
+		{
+			"description": "check a freshly generated application without writing files",
+			"request": { "method": "POST", "path": "/codegen", "body": { "check": true } },
+			"response": { "status": 200, "body": { "mode": "check", "written": [] } }
+		},
+		{
+			"description": "report drift without overwriting the user's changes",
+			"request": { "method": "POST", "path": "/codegen", "body": { "check": true } },
+			"providerStates": [{ "name": "generated file changed" }],
+			"response": { "status": 409, "body": { "code": "HOBO_CODEGEN_DRIFT" } }
+		}
+	],
+	"metadata": { "pactSpecification": { "version": "3.0.0" } }
+}

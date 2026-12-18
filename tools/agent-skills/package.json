@@ -14,11 +14,11 @@
 		}
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check .",
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test": "vitest run"
+		"test": "vitest run --config ../../vitest.config.ts"
 	},
 	"description": "HoBo agent-skills bundle: the mirrored .agents/skills tree as a distributable module — parsed skills manifest (name/description/entry per skill), parse-don't-validate frontmatter, and a conformance check every skill must pass. Distribution rides Registry listings like Resource Packs."
 }

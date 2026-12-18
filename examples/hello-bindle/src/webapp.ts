@@ -5,7 +5,9 @@ export const app = new Hono().get("/", async (c) => {
 	const title = process.env.APP_TITLE?.trim() || "hello-bindle";
 	const apiBase = process.env.services__api__http__0;
 	if (!apiBase) {
-		throw new Error("services__api__http__0 missing — camp must inject discovery");
+		throw new Error(
+			"services__api__http__0 missing — camp must inject discovery",
+		);
 	}
 	const url = new URL(
 		name ? `hello?name=${encodeURIComponent(name)}` : "hello",

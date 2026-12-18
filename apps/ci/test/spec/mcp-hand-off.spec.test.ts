@@ -1,4 +1,4 @@
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createTrustedVault } from "@hobo/core";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import { describe, expect, it, vi } from "vitest";
@@ -90,6 +90,38 @@ describe("SPEC hand-off through MCP: no progress lines, no silent refusals", () 
 		expect(kept.reveal("OP_SERVICE_ACCOUNT_TOKEN")).toBe(token);
 		expect(JSON.stringify(outcome)).not.toContain(token);
 		kept.clear();
+	});
+
+	it("an empty OP_VAULT_ID setting does not hide the saved 1Password vault", async () => {
+		const saved = "b".repeat(26);
+		const asked: string[] = [];
+		await prepareGithubConnection(throughMcp(), {
+			env: { OP_VAULT_ID: "" },
+			ownerChannel: heldOwnerChannel(),
+			runCommand: async () => ({ code: 1, stdout: "", stderr: "" }),
+			openStore: async () => ({
+				ok: false,
+				message: "1Password is not signed in.",
+				remediation: [],
+			}),
+			onePasswordAccess: async (options) => {
+				asked.push(options.vaultId);
+				return {
+					kind: "refused",
+					code: "HOBO_ONEPASSWORD_FIXTURE",
+					message: "fixture",
+					remediation: [],
+				};
+			},
+			locator: {
+				read: async () => ({
+					HOBO_SECRET_STORE: "1password",
+					OP_VAULT_ID: saved,
+				}),
+				write: async () => undefined,
+			},
+		});
+		expect(asked).toEqual([saved]);
 	});
 
 	it("a store that will not open says why, never 'omit --json'", async () => {

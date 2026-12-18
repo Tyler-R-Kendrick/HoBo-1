@@ -11,6 +11,7 @@ import {
 } from "./support/temp-workspace.js";
 
 const INTEGRATION_TIMEOUT_MS = 60_000;
+const COLD_CODEGEN_SETUP_TIMEOUT_MS = 180_000;
 
 let repoRoot: string;
 let generatedFile: string;
@@ -25,7 +26,7 @@ beforeAll(async () => {
 	invalidFixturesDir = join(widgets, "data-models", "fixtures", "invalid");
 	const report = await runCodegen(parseCodegenArgv([], repoRoot));
 	expect(report.status).toBe("CLEAN");
-}, INTEGRATION_TIMEOUT_MS);
+}, COLD_CODEGEN_SETUP_TIMEOUT_MS);
 
 afterAll(async () => {
 	await removeTempRepo(repoRoot);

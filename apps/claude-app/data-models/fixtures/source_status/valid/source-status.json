@@ -1,0 +1,7 @@
+{
+	"widgetId": "health",
+	"source": "monitoring-health",
+	"server": "host:hobo",
+	"state": "live",
+	"storedAtMs": 1765990000000
+}

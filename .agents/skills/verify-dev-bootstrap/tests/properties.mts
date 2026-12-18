@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
-const requireRuntime = createRequire(path.resolve('packages/runtime/core/package.json'));
-const fc = requireRuntime('fast-check');
 const root = process.env.HOBO_BOOTSTRAP_VERIFY_ROOT ?? process.cwd();
 const writeExecutable = (file: string, text: string) => writeFileSync(file, text, { mode: 0o755 });
 
-fc.assert(fc.property(fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), (override: boolean, existing: boolean, system: boolean, custom: boolean) => {
+for (const override of [false, true]) for (const existing of [false, true]) for (const system of [false, true]) for (const custom of [false, true]) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'hobo-dev-bootstrap-property-'));
   try {
     const tools = path.join(dir, 'tools');
@@ -64,5 +61,5 @@ fc.assert(fc.property(fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), (o
     const expected = [`${selected}|trust ${path.join(root, 'mise.toml')}`, `${selected}|install`, `${selected}|activate bash`];
     assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [...expected, ...expected]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
-}), { seed: 614781, numRuns: 40 });
+}
 console.log('PASS: generated bootstrap selections and installation reuse');

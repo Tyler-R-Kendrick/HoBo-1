@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Pipelines"
-description: "Pipeline graph, availability and lineage. Assembled from the Runbook section of packages/cd/core/src/pipelines/README.md."
+description: "Pipeline graph, availability and lineage. Assembled from the Runbook section of packages/internal/cd/core/src/pipelines/README.md."
 tags: [hobo, cd, runbook, pipelines]
 ---
 
 # HoBo.CD runbook: Pipelines
 
-Pipeline graph, availability and lineage. This page is assembled from the **Runbook** section of `packages/cd/core/src/pipelines/README.md`,
+Pipeline graph, availability and lineage. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/pipelines/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

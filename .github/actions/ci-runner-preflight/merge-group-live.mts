@@ -29,7 +29,8 @@ export type MergeGroupEnv = {
 export const STALE_EXIT_CODE = 3;
 
 const LOOKUP_TIMEOUT_MS = 15_000;
-const QUEUE_REF = /^refs\/heads\/gh-readonly-queue\/(.+)\/pr-\d+-[0-9a-f]{40}$/u;
+const QUEUE_REF =
+	/^refs\/heads\/gh-readonly-queue\/(.+)\/pr-\d+-[0-9a-f]{40}$/u;
 
 function apiBase(env: MergeGroupEnv): string {
 	return (env.GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/u, "");
@@ -51,7 +52,7 @@ export function mergeGroupBase(ref: string): string | undefined {
 	return QUEUE_REF.exec(ref)?.[1];
 }
 
-type JsonValue =
+export type JsonValue =
 	| null
 	| boolean
 	| number
@@ -64,7 +65,7 @@ interface JsonObject {
 
 const tagOf = Object.prototype.toString;
 
-function parseBody(body: string): JsonValue | undefined {
+export function parseBody(body: string): JsonValue | undefined {
 	try {
 		// SAFETY: a JSON document is a JsonValue by construction.
 		return JSON.parse(body) as JsonValue;
@@ -73,7 +74,7 @@ function parseBody(body: string): JsonValue | undefined {
 	}
 }
 
-function member(
+export function member(
 	value: JsonValue | undefined,
 	key: string,
 ): JsonValue | undefined {
@@ -83,11 +84,15 @@ function member(
 		: undefined;
 }
 
-function text(value: JsonValue | undefined): string | undefined {
+export function text(value: JsonValue | undefined): string | undefined {
 	// SAFETY: the tag check proves a string primitive.
 	return tagOf.call(value) === "[object String]"
 		? (value as string)
 		: undefined;
+}
+
+export function list(value: JsonValue | undefined): readonly JsonValue[] {
+	return Array.isArray(value) ? value : [];
 }
 
 async function goneGroup(
@@ -115,7 +120,11 @@ async function goneGroup(
 		};
 	}
 	if (response.status !== 200) {
-		return { kind: "unknown", ref, reason: `compare answered HTTP ${response.status}` };
+		return {
+			kind: "unknown",
+			ref,
+			reason: `compare answered HTTP ${response.status}`,
+		};
 	}
 	const status = text(member(parseBody(response.body), "status"));
 	if (status === "identical" || status === "behind") {

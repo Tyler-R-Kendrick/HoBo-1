@@ -10,8 +10,8 @@ tags: [hobo, design, adr, ci, relay, routing, fleet]
 **Status:** Accepted. Built: the records, the parser, the walk and its rules,
 the committed `runnerOrder` block, the insight reports, runner-less check jobs
 in relay mode, machines, limit readers, provider health, retries,
-runner-less checks, stored history, the read API, the MCP tools and the
-dashboard. Proven in production: failure diagnosis only. Relay mode stays off
+runner-less checks, stored history, the read API and MCP tools.
+Proven in production: failure diagnosis only. Relay mode stays off
 by default ("Relay-mode default" below); what is still owed is in "Not built
 or not proven".
 **Date:** 2026-11-16; revised 2026-11-17
@@ -40,7 +40,7 @@ reason when nothing fits. The cases are scored on the generated [parity scorecar
 ## Decision
 
 1. **The runner order is a record.** `RunnerOrder`
-   (`packages/ci/core/data-models/runner_route.proto`) holds the ordered steps, a
+   (`packages/internal/ci/core/data-models/runner_route.proto`) holds the ordered steps, a
    retry policy, whether unhealthy runner types are skipped, and the size
    `auto` means. A step is `fleet`, `machine`, `github` or a hosted provider.
    `github` may carry a share of the included Actions minutes; a hosted
@@ -70,6 +70,12 @@ reason when nothing fits. The cases are scored on the generated [parity scorecar
 7. **Nothing is ranked here.** Cost ranking and budget reservation stay with
    allocation routing. A runner order is a preference; the ledger still
    reserves and settles what the chosen runner costs.
+   An external integration's included-minute and concurrency limits apply across
+   its configured runner labels. The route job sums ledger usage and observed
+   queued or running jobs across those labels, then keeps pickup evidence specific
+   to the label it is considering. Missing ledger coverage for any label makes a
+   metered integration ineligible. These observations are separate from the
+   provider's final invoice.
 8. **Insight reports are pure.** `@hobo/ci-core/insights` computes signals, runner
    and job times, and a failed job's diagnosis from plain run values. The
    diagnosis uses fixed, exported pattern tables; no log text is sent to a
@@ -118,69 +124,71 @@ production state, so it was not done from the build session.
 
 ## Jobs routed through RelayRunner
 
-Ten jobs ask RelayRunner for their runner: `ci-guard`, `artifact-trust`, `dev-cold-loop-gate`,
-`main_build_cache` and `secret-scan` in `hobo-ci.yml`; `aws-emulator` and
-`pricing-models` in `pricing-ci.yml`; `actions-lock`; `reroute` in
-`merge-queue-reaper.yml`; and `supersession` in `pr-supersession.yml`. Each
-has its own `relay-<job>` job, pinned by commit SHA:
+Every workflow job that runs steps asks RelayRunner for its runner through
+its own `relay-<job>` job, pinned by commit SHA. There is no other routing in
+the workflows: no `hobo`, `hobo-trunk`, Boat or fixed GitHub-hosted label, no
+route-job runner output and no matrix of test shards.
 
 ```yaml
 relay-aws-emulator:
-  needs: route
+  if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
   permissions: {}
   uses: relayrunner/actions/.github/workflows/relay.yml@<sha>
-  with:
-    github: ubuntu-24.04
 aws-emulator:
-  needs: [relay-aws-emulator, route]
-  if: ${{ !cancelled() && needs.relay-aws-emulator.result != 'skipped' }}
-  runs-on: ${{ needs.relay-aws-emulator.result == 'success' && needs.relay-aws-emulator.outputs.runner || 'ubuntu-24.04' }}
+  needs: [relay-aws-emulator]
+  if: ${{ !cancelled() && needs.relay-aws-emulator.result == 'success' }}
+  runs-on: ${{ needs.relay-aws-emulator.outputs.runner }}
 ```
 
-- RelayRunner's gateway answers the relay on its `relayrunner` label, so the
-  relay takes no GitHub-hosted slot. The workspace's runner order decides
-  among the providers requested by a relay. Every relay requests only
-  `github`, and `actions:lint` refuses any other input: a general Linux
-  request (`os: linux`) let the runner order pick a provider with no
-  remaining credit, which refused the job before it started. The relay
-  itself succeeds in that case, so the job's `ubuntu-24.04` fallback never
-  applies. `main_build_cache` kept that request after the PR checks dropped
-  it and failed every main CI run from 2026-12-05 22:43 UTC ("your
-  organization has no free minutes or Checklane credit left"); a red main run
-  starts no release. `reroute` and `supersession` dropped it at the same time.
-- A relay has exactly its job's `needs` and `if`, so it is decided only when
-  the job would start, and is skipped when the job would be. The job then
-  runs only if its relay was not skipped.
-- A relay that fails or is cancelled never leaves a job without a runner:
-  the job falls back to `ubuntu-24.04`. `github: ubuntu-24.04` is also the
-  relay's own fallback, because RelayRunner documents that public
-  repositories never run on self-hosted machines.
+- The relay carries the job's own `needs` and `if`; the job runs once its
+  relay succeeds, on the label the relay answered.
+- A relay that `needs` another job starts its `if` with `!cancelled()` and
+  checks the result of each job it needs. Without a status function GitHub
+  adds `success()`, which skips the relay, and the job behind it, whenever any
+  job upstream was skipped. A skipped `stack-top` once stopped every split
+  validation this way. `pnpm run actions:lint` rejects a relay with `needs`
+  whose `if` lacks the guard.
+- HoBo CI Fabric, its lane buckets, merge-queue recovery and most other workflows
+  ask the relay for `os: linux`. RelayRunner picks the runner from the
+  **runner order on the RelayRunner dashboard** for this repository (ADR-0183);
+  `.hobo/ci.json` remains the in-repo contract for the routing engine and
+  replay tests, not the live order source.
+- Jobs that need GitHub-hosted runners for OIDC or trusted publishing pin
+  `github: ubuntu-latest` on their relay with a one-line comment; the allowlist
+  is `GITHUB_HOSTED_RELAYS` in `scripts/checks/lint-actions.ts`.
+- A release chains one relay to the next: `relay-release-npm` hands its runner
+  to `release-npm`, and the scheduled Pages release guards `relay-freshness`
+  with `refs/heads/main` before `relay-candidate` and `relay-publish`.
+- The dashboard runner order must start with a runner type that can take the job:
+  on 2026-12-05 an order that led with a provider with no credit left
+  refused every Linux relay job before it started.
 - A relay holds no token (`permissions: {}`).
-- `actions:lint` checks every relay and its job: the pinned `uses`, the
-  empty permissions, the fallback, the copied `needs` and `if`, and the
-  exact `runs-on`. The local-signoff rule reads `relay-<job>` as `<job>`, so
-  a relay carries only its own job's attestation skip. The relay workflow's
-  pin is listed in `scripts/checks/action-pin-allowlist.json`, like every other
-  third-party action pinned by SHA.
-
-Left on their labels: both **Route runners** jobs, whose outputs every other
-job trusts; jobs whose steps depend on the tier the route job chose or that
-need a browser (`pr-gate`, `pr_gate_plan`, `main-gate-plan`, `main-gate`,
-`ci-deps-image`, `ci-runner-image`); `agent-plugin-provenance`, which signs;
-`data-live`, which uses the Boat environment; `fleet-enrollment`, which is
-self-hosted already; `state-machine-verification` and `pricing-gate`, which
-read a Turbo token; the fleet probes and the routing slip probe, which must
-ask for one pool by name (ADR-0181); the health monitor, which watches the
-fleet from GitHub-hosted; and the matrix test shards, because one relay
-answers one job. `.github/relayrunner.yml` turns on RelayRunner's
-runner-less PR title (Conventional Commits) and PR description checks. They
-read the file from `main`.
+- One relay answers one job, so the lane buckets (`docs/ci/lanes.md`) run
+  in the reusable `.github/workflows/lane-bucket.yml`: its `relay-lane`
+  and `lane` are one pair, and `hobo-ci.yml` calls it once per planned bucket.
+- The provider ledger runs on a relay with no inputs and scans workflows whose
+  relays ask for `os: linux` or bare relays for usage on metered labels.
+  A GitHub-only relay does not trigger a scan.
+- Merge-queue recovery relays also use the dashboard order so orphaned runs can
+  be cancelled or rerouted when a pool stops taking jobs.
+- The `Route runners` job no longer picks a runner; it reports what a run
+  may reuse. It loads the route action from the event's base commit
+  (`.ci-trusted`), so its sparse checkout still lists every file the base's
+  copy of that action reads. Its own checkout is full (`fetch-depth: 0`,
+  blobless), because it also plans the lanes from the diff against the base.
+- `actions:lint` checks every pair: the pinned `uses`, the empty
+  permissions, the request, the copied `needs`, the job's `if` and its
+  `runs-on`. Draft gating and local-signoff skips are read on the relay.
+  The relay workflow's pin is listed in
+  `scripts/checks/action-pin-allowlist.json`.
+- `.github/relayrunner.yml` turns on RelayRunner's runner-less PR title
+  (Conventional Commits) and PR description checks. They read the file from
+  `main`.
 
 ## Not built or not proven
 
-The [parity scorecard](parity-scorecard.md) is the record; on
-2026-11-17 it shows 27 of 57 cases `pass`, two built but not proven and
-one met differently. In short:
+The [parity scorecard](parity-scorecard.md) records which scenarios pass and
+which still need production evidence.
 
 - **Owed production runs.** Relay mode (R01) and the runner-less title check
   (C01) need relay mode turned on for one repository on a deployed relay.
@@ -216,7 +224,7 @@ reports another job's result has no pattern of its own yet.
 | M6 | A broken committed order is refused, not replaced | `test/runner-order-config.test.ts`, `test/ci-route.test.ts` |
 | M7 | No `auto` label is `ubuntu-latest` | `test/runner-order-catalog.test.ts` |
 | M8 | A re-run is called likely to pass only for a runner or network failure | `test/insights-failure-diagnosis.test.ts` |
-| M9 | Every gauntlet case has one scenario and the scorecard matches the last run | `node --import tsx scripts/ci/parity-scorecard.mts --check` |
+| M9 | Every gauntlet case has one scenario and the scorecard matches the last run | `node scripts/ci/parity-scorecard.mts --check` |
 
 ## Contracts and gates
 
@@ -235,5 +243,5 @@ reports another job's result has no pattern of its own yet.
   record is the event payload and the read model's row.
 - **PACT:** `apps/cli/contracts/ci-insights-github.pact.json` pins the
   GitHub reads of the insight commands. The relay's GitHub boundary is pinned
-  by the pacts under `packages/providers/ci/gh-actions/contracts/` (relay answer,
+  by the pacts under `packages/internal/providers/ci/gh-actions/contracts/` (relay answer,
   webhooks, billing, runner labels, read API, MCP tools).

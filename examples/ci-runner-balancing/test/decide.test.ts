@@ -12,7 +12,7 @@ import {
 	HardBlockSignalSchema,
 	RunnerTrackSchema,
 } from "../src/_generated/runner_balancing_pb.js";
-import { decide, type DecideInput } from "../src/decide.js";
+import { type DecideInput, decide } from "../src/decide.js";
 
 const TRACK = create(RunnerTrackSchema, {
 	resource: "runner.linux.small",
@@ -96,9 +96,7 @@ const BASE = entry({
 
 describe("decide: maximize-credits ordering", () => {
 	it("prefers free credit headroom over a cheaper list price (free before billing)", () => {
-		const decisions = decide(
-			input({ entries: [FREE_HEADROOM, CHEAP, BASE] }),
-		);
+		const decisions = decide(input({ entries: [FREE_HEADROOM, CHEAP, BASE] }));
 		expect(decisions[0]?.kind).toBe(DecisionKind.FLIP);
 		expect(decisions[0]?.toValue).toBe("free-a");
 		expect(decisions[0]?.reason).toBe("free credit headroom available");
@@ -117,7 +115,9 @@ describe("decide: maximize-credits ordering", () => {
 			spendUsd: 9.5,
 			envelopeUsd: 10,
 		});
-		const decisions = decide(input({ entries: [FREE_EXHAUSTED, overCapCheap, BASE] }));
+		const decisions = decide(
+			input({ entries: [FREE_EXHAUSTED, overCapCheap, BASE] }),
+		);
 		expect(decisions[0]?.kind).toBe(DecisionKind.FLIP);
 		expect(decisions[0]?.toValue).toBe("free-a");
 	});
@@ -299,7 +299,9 @@ describe("decide: honesty, pins, blocks, guards", () => {
 				{ value: "cheap-b", providerId: "cheap_b", requires: [] },
 			],
 		});
-		const held = decide(input({ entries: [CHEAP, BASE], tracks: [stickyTrack] }));
+		const held = decide(
+			input({ entries: [CHEAP, BASE], tracks: [stickyTrack] }),
+		);
 		expect(held[0]?.kind).toBe(DecisionKind.NON_FUNGIBLE_HOLD);
 		expect(held[0]?.reason).toContain("GPU-capable pool");
 

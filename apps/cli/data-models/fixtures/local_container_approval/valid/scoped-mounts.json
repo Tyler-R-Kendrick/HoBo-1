@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "hobo.local-containers/v1",
+  "projectDir": "/srv/project",
+  "composeSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "images": {
+    "web": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "worker": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "assets": {
+    "MODEL_FILE": {
+      "path": "/srv/models/file",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  },
+  "files": {
+    "./config.txt": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "secrets": {
+    "VAULT": "base64",
+    "PASSWORD": "hex"
+  },
+  "socketService": "worker"
+}

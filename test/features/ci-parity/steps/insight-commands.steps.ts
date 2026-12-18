@@ -2,18 +2,6 @@ import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { Before, Given, Then, When } from "@cucumber/cucumber";
-import { createHoboCli } from "../../../../packages/core/commands/src/index.js";
-import {
-	type MinutesUsage,
-	parseRunnerRouteEvent,
-} from "../../../../packages/ci/core/src/index.js";
-import { CI_SIGNAL_IDS } from "../../../../packages/ci/core/src/insights/index.js";
-import { SIGNAL_DIMENSIONS } from "../../../../packages/ci/core/src/insights/breakdown.js";
-import { SqliteRouteJournal } from "../../../../packages/ci/core/src/runner-order/journal-sqlite.js";
-import {
-	InMemoryInsightStore,
-	InMemoryMinutesReader,
-} from "../../../../packages/ci/core/src/runner-order/testing.js";
 import { CI_ACTIVITY_COMMAND } from "../../../../apps/cli/src/ci-activity.js";
 import { createCiCommand } from "../../../../apps/cli/src/ci-command.js";
 import { CI_PERFORMANCE_COMMAND } from "../../../../apps/cli/src/ci-performance.js";
@@ -28,6 +16,18 @@ import {
 	fakeOwnerCredentials,
 	fakeReadApiFetch,
 } from "../../../../apps/cli/test/support/ci-read-api-fake.js";
+import {
+	type MinutesUsage,
+	parseRunnerRouteEvent,
+} from "../../../../packages/internal/ci/core/src/index.js";
+import { SIGNAL_DIMENSIONS } from "../../../../packages/internal/ci/core/src/insights/breakdown.js";
+import { CI_SIGNAL_IDS } from "../../../../packages/internal/ci/core/src/insights/index.js";
+import { SqliteRouteJournal } from "../../../../packages/internal/ci/core/src/runner-order/journal-sqlite.js";
+import {
+	InMemoryInsightStore,
+	InMemoryMinutesReader,
+} from "../../../../packages/internal/ci/core/src/runner-order/testing.js";
+import { createHoboCli } from "../../../../packages/internal/core/commands/src/index.js";
 import { handleExtendedRunCommand } from "./parity-extended.steps.js";
 
 const DAY = 86_400_000;
@@ -289,16 +289,16 @@ Then(
 
 Then("it compares workflows, jobs and runners", () => {
 	const times = data().times;
-	assert.deepEqual(
-		times.workflows.map((row) => row.workflow).sort(),
-		["CI", "PR title"],
-	);
+	assert.deepEqual(times.workflows.map((row) => row.workflow).sort(), [
+		"CI",
+		"PR title",
+	]);
 	const test = times.jobs.find((job) => job.job === "test");
 	assert.equal(test?.fastest, "depot-ubuntu-24.04");
-	assert.deepEqual(
-		times.runners.map((row) => row.key).sort(),
-		["depot-ubuntu-24.04", "ubuntu-latest"],
-	);
+	assert.deepEqual(times.runners.map((row) => row.key).sort(), [
+		"depot-ubuntu-24.04",
+		"ubuntu-latest",
+	]);
 	assert.match(state.text, /workflows\n/u);
 	assert.match(state.text, /jobs on more than one runner\n/u);
 	assert.match(state.text, /runners\n/u);
@@ -333,7 +333,8 @@ Then(
 		for (const dimension of SIGNAL_DIMENSIONS)
 			assert.ok((signals.by[dimension] ?? []).length > 0, dimension);
 		assert.equal(signals.trend.length, 14);
-		for (const id of CI_SIGNAL_IDS) assert.match(state.text, new RegExp(id, "u"));
+		for (const id of CI_SIGNAL_IDS)
+			assert.match(state.text, new RegExp(id, "u"));
 		assert.match(state.text, /by repository: /u);
 		assert.match(state.text, /per day: /u);
 	},

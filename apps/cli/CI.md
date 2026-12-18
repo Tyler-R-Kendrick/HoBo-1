@@ -99,9 +99,8 @@ still need `choose_secret_store`. Refusals: `HOBO_RELAY_LOGIN_UNREACHABLE`,
 `login` tool, `HOBO_RELAY_LOGIN_USE_MCP_TOOL`.
 
 In HoBo MCP, `relay_login` asks the owner for the relay address in a host form,
-or on HoBo's sealed owner page when the host shows no forms (`relay_login` again
-with the page's `sealed` text), then shows the GitHub code in a second host form
-or on a confirmation page the agent publishes. Its results carry a status only,
+then shows the GitHub code in a second host form; a host without form elicitation
+gets `secure-form-unavailable`. Its results carry a status only,
 never the address, the code or the session. `hobo ci` and `hobo cd` verbs in that
 server resolve through the relay session while no store session is established
 for the project (`withRelaySession` in `src/owner-store-session.ts`); `doctor`
@@ -124,7 +123,7 @@ API and HTTP routes, over a local SQLite file. It adds the listener, a
 5-second worker tick and, with pull admission, the same GitHub job poller the
 box worker runs. It does not have the OAuth onboarding or the delivery
 repair, which only the hosted relay runs (on its cache). See [one relay, thin
-hosts](../../packages/providers/ci/gh-actions/README.md#one-relay-thin-hosts).
+hosts](../../packages/internal/providers/ci/gh-actions/README.md#one-relay-thin-hosts).
 
 When the `local` environment (or any profile with loopback `relayOrigin` and
 `jobAdmission: "pull"`) should admit jobs without a public webhook URL, run the
@@ -155,7 +154,7 @@ that exits first, or does not start within `HOBO_CI_WORKER_START_TIMEOUT_MS`
 The relay shuts down gracefully on SIGINT/SIGTERM.
 
 When `.hobo/ci.json` has an `agent` block, `hobo ci serve` also starts the
-[CI agent](../../packages/providers/ci/queue-agent/README.md) beside the relay: it plans the merge queue
+[CI agent](../../packages/internal/providers/ci/queue-agent/README.md) beside the relay: it plans the merge queue
 and resolves merge conflicts with the configured model, in the mode the block
 sets (`observe` writes nothing to GitHub). The agent keeps its journal and
 clones under `<HOBO_HOME>/ci/serve/agent`, and reads each model credential
@@ -171,13 +170,11 @@ routes; routing happens in HoBo CI, never in a workflow) only when the
 project's `.hobo/ci.json` says `"relayJobs": { "answer": true }`; a value in
 the shell does not count. Its rescue and leftover-runner sweep then run after
 each pull-admission poll, never holding the poll up. **Automatic retry**
-needs `HOBO_CI_AUTO_RETRY=1`. **The dashboard** needs `HOBO_CI_DASHBOARD=1`:
-the page is served at `/ci/dashboard` and the read API it reads under
-`/ci/accounts/self/`, checked with the relay's account tokens. Their records
-live in `<HOBO_HOME>/ci/serve/relay-wiring.sqlite`, opened only when one is on.
-With the agent block on, the relay starts through the agent's entry and the
-dashboard page is not served. See
-[the relay wiring](../../packages/providers/ci/gh-actions/README.md#wiring-turning-the-built-pieces-on).
+needs `HOBO_CI_AUTO_RETRY=1`. **The read API** needs `HOBO_CI_READ_API=1`.
+It serves `/ci/accounts/self/` endpoints to callers with an account token and
+read access. The relay opens `<HOBO_HOME>/ci/serve/relay-wiring.sqlite` only
+when at least one of these features is enabled. See
+[the relay wiring](../../packages/internal/providers/ci/gh-actions/README.md#wiring-turning-the-built-pieces-on).
 
 Alternatively, import a self-hosted App's key and webhook secret from files:
 
@@ -225,7 +222,7 @@ with GitHub's setting. This file import does not replace credentials in the host
 encrypted vault; hosted vault rotation and automatic distribution to joined devices
 or clusters are not implemented.
 
-Remote relay deployment: [`../../packages/providers/ci/gh-actions/REMOTE-RELAY-SERVE.md`](../../packages/providers/ci/gh-actions/REMOTE-RELAY-SERVE.md).
+Remote relay deployment: [`../../packages/internal/providers/ci/gh-actions/REMOTE-RELAY-SERVE.md`](../../packages/internal/providers/ci/gh-actions/REMOTE-RELAY-SERVE.md).
 
 ```sh
 hobo ci serve --environment production --host 0.0.0.0 --port 8787 \
@@ -234,7 +231,7 @@ hobo ci serve --environment local --port 8787 --admission pull --installation-id
 hobo ci serve --print-config --environment local
 ```
 
-See [`../../packages/ci/core/RUNNER-QUEUE.md`](../../packages/ci/core/RUNNER-QUEUE.md) for NAT/pull admission setup.
+See [`../../packages/internal/ci/core/RUNNER-QUEUE.md`](../../packages/internal/ci/core/RUNNER-QUEUE.md) for NAT/pull admission setup.
 
 `enable` and `connect` run the same setup. The CLI detects the sole Git remote,
 prompts when several exist, and asks before enabling isolated runners. Subsequent
@@ -261,7 +258,7 @@ hobo ci enable --relay https://ci.example.com --remote origin \
 The relay must support isolated repository connections and have eligible provider
 capacity and an account policy. The CLI does not create provider accounts, grant
 budgets, or refresh allocation/pricing evidence. See the
-[relay onboarding guide](../../packages/providers/ci/gh-actions/ONBOARDING.md).
+[relay onboarding guide](../../packages/internal/providers/ci/gh-actions/ONBOARDING.md).
 
 After connecting, change the runner label on the desired GitHub Actions jobs:
 
@@ -485,7 +482,7 @@ or has a matrix.
 
 This writes the opt-in that works today, `runs-on: <fleet label>`. A job moved
 this way waits when the fleet is down; the fallback to another runner type is
-what a [runner order](../../packages/ci/core/RUNNER-ORDER.md) describes and no host walks yet.
+what a [runner order](../../packages/internal/ci/core/RUNNER-ORDER.md) describes and no host walks yet.
 
 ## Signals and diagnosis
 
@@ -524,7 +521,7 @@ hobo ci route --github ubuntu-24.04 --depot auto --facts facts.json --json
 ```
 
 `hobo ci route` answers one relay job against the repository's
-[runner order](../../packages/ci/core/RUNNER-ORDER.md) and shows the walk: the committed
+[runner order](../../packages/internal/ci/core/RUNNER-ORDER.md) and shows the walk: the committed
 `runnerOrder` in `.hobo/ci.json` (the default order, fleet then machines then
 GitHub-hosted, when there is none), the label the job would ask each runner
 type for, and every step passed over with its reason. It contacts nothing.
@@ -538,6 +535,13 @@ committed order that breaks a rule is refused with
 existing configuration that cannot be read, including a dangling file link,
 or is not a JSON object is also refused; only an absent configuration or a
 valid object without a runner order selects the default.
+
+The preview receipt records reported capacity, included minutes, and monthly
+provider spend from the supplied facts. Machine slots are a snapshot before
+job-label and sharing filters. The runner-order decision lists each skipped
+step and its reason. The receipt always records zero jobs and reservations
+created. Actual charges stay unknown until usage is reconciled outside the
+preview.
 
 No relay endpoint or route job walks a runner order yet: this command is how
 an order is checked before it is committed.
@@ -594,8 +598,10 @@ tests so those checks neither touch a developer's credentials nor download tools
 control plane and the relay's SQLite store (`SqliteCiStore`, the store `hobo ci
 serve` uses). It covers consent and authentication refusal, credential-free link
 persistence, restart recovery, idempotency and a response lost after the
-connection commits. Only GitHub App identity calls are emulated; this lane does
-not launch a provider runner. With Node 24, Git and OpenSSL:
+connection commits. The local relay fixture emulates the GitHub App and owner device sign-in
+endpoints and issues a synthetic account credential. Each CLI process receives
+the explicit relay origin. The production control plane checks the credential
+against its configured digest. This lane launches no provider runner. With Node 24, Git and OpenSSL:
 
 ```sh
 pnpm exec turbo run build --filter=@hobo/cli
@@ -686,7 +692,7 @@ hobo ci deploy --cwd apps/relay --ref main --sha <commit> \
 |---|---|
 | `--repo`, `--project` | Override the Yard's `repository` and `project` (a fork, a scratch project) |
 | `--set NAME=value` | A non-secret setting the Bindle's `config()` declares, or an input a chosen binding asks for. Never a setting the Yard already sets, never a secret, and never a storage integration's variable (`DATABASE_*`, `REDIS_*`, `KV_*`, `UPSTASH_*`, `TURSO_*`, `LIBSQL_*`, `BLOB_*`, `VALKEY_*`) or a store coordinate (any `INFISICAL_*` name, `*_PROJECT_ID`, `*_TEAM_ID`, `*_ORG_ID`, `*_IDENTITY_ID`, OIDC, subject or binding name) |
-| `--provision` | Before deploying, attach the Marketplace bindings the Camp chooses (the Upstash cache), idempotently, with the Vercel CLI (`HOBO_VERCEL_CLI`, or `vercel` on the PATH). A failed attachment is reported in `provisioned` and the deploy goes ahead |
+| `--provision` | Before deploying, attach the Marketplace bindings the Camp chooses (the Upstash cache), idempotently. Uses `HOBO_VERCEL_CLI`, the pinned workspace Vercel CLI, or `vercel` on `PATH`. A failed attachment is reported in `provisioned` and the deploy goes ahead |
 | `--wait` | Drive the deployment to READY and verification with a 20-minute budget checked between passes; ERROR or CANCELED is `HOBO_CI_DEPLOY_NOT_READY` |
 | `--create-project` | Create the project when Vercel has none by that name, with the Yard's root directory |
 | `--build git\|prebuilt` | `git` (the default): Vercel builds the commit through its Git integration; preview only, since production needs the bundled store binding (`HOBO_CI_DEPLOY_PRODUCTION_NEEDS_PREBUILT`). `prebuilt` (what the relay's owner-session deploy runs): HoBo builds the checkout of `--sha` once (`vercel pull`, `vercel build --prod`, `vercel deploy --prebuilt --prod --skip-domain`, the CLI `HOBO_VERCEL_CLI` names, with production's settings set first) and the preview node qualifies that staged production build by its record; `--target production` then promotes that exact build (no rebuild) and, when production verification fails, rolls production back to the deployment it served before (`HOBO_CI_DEPLOY_ROLLED_BACK`). Needs `--sha`, and a checkout at that commit (`HOBO_CI_DEPLOY_CHECKOUT_MISMATCH`) |
@@ -897,7 +903,7 @@ form's own `submit_secret_value` (listed only to MCP Apps hosts, with
 `visibility: ["app"]`). `HOBO_SECRET_STORE_PROJECT` names the relay project
 when `hobo-mcp` does not start in the HoBo checkout; `HOBO_MCP_TOOLS` can
 leave the capture tools out of scope. Details:
-[`@hobo/mcp`](../../packages/core/mcp/README.md#secret-capture-mcp-app).
+[`@hobo/mcp`](../../apps/mcp/README.md#secret-capture-mcp-app).
 
 ## Create the hosted relay's GitHub App
 

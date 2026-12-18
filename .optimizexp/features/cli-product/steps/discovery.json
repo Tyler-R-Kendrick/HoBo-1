@@ -6,7 +6,7 @@
     {
       "kind": "product-cli",
       "id": "bin:hobo",
-      "command": "node packages/core/commands/dist/bin/hobo.js (fallback: pnpm exec tsx packages/core/commands/src/bin/hobo.ts)",
+      "command": "node packages/internal/core/commands/dist/bin/hobo.js (fallback: node --import ./scripts/lib/ts-loader.mts packages/internal/core/commands/src/bin/hobo.ts)",
       "confidence": "high",
       "reason": "seed wants the product CLI exercised directly; @hobo/commands bin runs offline once workspace deps are built",
       "implementsSteps": [

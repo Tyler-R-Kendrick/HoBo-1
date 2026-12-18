@@ -86,7 +86,7 @@ export type ImagetoolsCommandRunner = (
 ) => { status: number | null; stdout?: string; stderr?: string };
 
 function readStringField(root: JsonObject, key: string): string | undefined {
-	const value = root[key];
+	const value = Object.hasOwn(root, key) ? root[key] : undefined;
 	return isString(value) ? value : undefined;
 }
 

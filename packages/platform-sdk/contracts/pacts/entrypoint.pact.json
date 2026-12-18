@@ -1,0 +1,29 @@
+{
+	"consumer": {
+		"name": "@hobo/cli"
+	},
+	"provider": {
+		"name": "@hobo-labs/platform-sdk"
+	},
+	"interactions": [
+		{
+			"description": "Load the root entry point",
+			"request": {
+				"method": "GET",
+				"path": "@hobo-labs/platform-sdk"
+			},
+			"response": {
+				"status": 200,
+				"body": {
+					"package_name": "@hobo-labs/platform-sdk",
+					"symbol": "station"
+				}
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "2.0.0"
+		}
+	}
+}

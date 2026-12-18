@@ -2,6 +2,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { temporaryStationMiddleware } from "../../../scripts/vite-temporary-station-api.mts";
+import {
+	PROVIDER_TEMP_API_HEADER,
+	PROVIDER_TEMP_API_VERSION,
+} from "./provider-temp-client.js";
+
 const keys = [
 	"CLOUDFLARE_API_TOKEN",
 	"CLOUDFLARE_API_KEY",
@@ -69,19 +74,33 @@ describe("temporary API request isolation", () => {
 					}),
 				),
 			);
-			expect(results.map((r) => r.status)).toEqual([400, 200, 200]);
+			expect(results.map((r) => r.status)).toEqual([404, 200, 200]);
 			for (const key of keys)
 				expect(process.env[key]).toBe(
 					key.startsWith("HOBO_") ? "1" : `sentinel-${key}`,
 				);
 		});
 	});
+	it("advertises the installed temporary API only with the examples catalog", async () => {
+		await withApi(async (base) => {
+			for (const route of [
+				"/examples/index.json",
+				"/HoBo/examples/index.json",
+				"/HoBo/index.json",
+			]) {
+				const response = await fetch(base + route);
+				expect(response.headers.get(PROVIDER_TEMP_API_HEADER)).toBe(
+					route === "/HoBo/index.json" ? null : PROVIDER_TEMP_API_VERSION,
+				);
+			}
+		});
+	});
 	it("does not serve a Vercel temporary station route", async () => {
 		process.env.VERCEL_TOKEN = "sentinel-account-token";
 		await withApi(async (base) => {
-			const health = await fetch(base + "/api/vercel-temp");
+			const health = await fetch(`${base}/api/vercel-temp`);
 			expect(health.status).toBe(404);
-			const response = await fetch(base + "/api/vercel-temp/station", {
+			const response = await fetch(`${base}/api/vercel-temp/station`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: "{}",
@@ -101,7 +120,7 @@ describe("temporary API request isolation", () => {
 				}),
 			]) {
 				const response = await fetch(
-					base + "/api/provider-temp/netlify/station",
+					`${base}/api/provider-temp/netlify/station`,
 					{
 						method: "POST",
 						headers: { "content-type": "application/json" },

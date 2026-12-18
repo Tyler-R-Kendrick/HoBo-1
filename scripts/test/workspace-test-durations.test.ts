@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	expandShardUnits,
+	MAIN_WORKSPACE_SHARD_BUDGET_SECONDS,
 	MAIN_WORKSPACE_SHARD_MAX_SPREAD_SECONDS,
 	maxShardLoadSeconds,
 	partitionUnitsByWeight,
@@ -20,7 +21,7 @@ describe("workspace test duration balancing", () => {
 	it("weights subset packages by selected test files", () => {
 		const repo = readRepo();
 		const plan = planDependentTests(
-			["tools/redaction-test-harness/test/linear-time.test.ts"],
+			["tools/redaction-test-harness/src/index.ts"],
 			repo,
 		);
 		assert.equal(plan.mode, "scoped");
@@ -46,9 +47,13 @@ describe("workspace test duration balancing", () => {
 	it("keeps the slowest shard under the target for a scoped plan", () => {
 		const plan: TestPlan = {
 			mode: "scoped",
-			full: ["apps/cli", "packages/core/kernel", "packages/ci/core"],
+			full: [
+				"apps/cli",
+				"packages/internal/core/kernel",
+				"packages/internal/ci/core",
+			],
 			subsets: new Map([
-				["packages/providers/ci/gh-actions", ["test/x.test.ts"]],
+				["packages/internal/providers/ci/gh-actions", ["test/x.test.ts"]],
 			]),
 			skipped: [],
 		};
@@ -67,9 +72,9 @@ describe("workspace test duration balancing", () => {
 			plan,
 			[
 				"apps/cli",
-				"packages/core/kernel",
-				"packages/ci/core",
-				"packages/providers/ci/gh-actions",
+				"packages/internal/core/kernel",
+				"packages/internal/ci/core",
+				"packages/internal/providers/ci/gh-actions",
 			],
 			durations,
 			repo,
@@ -86,7 +91,11 @@ describe("workspace test duration balancing", () => {
 	it("isolates the heaviest workspace on its own shard when needed", () => {
 		const durations = loadWorkspaceDurations();
 		const parts = partitionUnitsByWeight(
-			["apps/cli", "packages/core/kernel", "packages/ci/core"],
+			[
+				"apps/cli",
+				"packages/internal/core/kernel",
+				"packages/internal/ci/core",
+			],
 			durations,
 			2,
 		);
@@ -94,34 +103,38 @@ describe("workspace test duration balancing", () => {
 		assert.equal(parts[hoboShard]?.length, 1);
 	});
 
-	it("spreads measured slow workspaces across main shards", () => {
+	it("spreads expanded repo-wide workspace units within the main shard budget", () => {
 		const durations = loadWorkspaceDurations();
 		const repo = readRepo();
 		const plan = planDependentTests([], repo);
-		const units = testWorkspaceUnits(plan, repo.workspaces);
-		const parts = partitionUnitsByWeight(units, durations, 4);
-		const heavy = [
-			"packages/core/commands",
-			"apps/cli",
-			"packages/providers/ci/gh-actions",
-		];
-		for (const dir of heavy) {
-			const shard = parts.findIndex((part) => part.includes(dir));
-			assert.ok(shard >= 0, `${dir} missing from repo-wide partition`);
-			const collocated = heavy.filter((other) => parts[shard]?.includes(other));
-			assert.ok(
-				collocated.length <= 1,
-				`${heavy.join(", ")} collided on shard ${shard}: ${collocated.join(", ")}`,
-			);
-		}
-		const loads = parts.map((part) =>
-			part.reduce(
-				(sum, dir) =>
-					sum + (durations.seconds.get(dir) ?? durations.defaultSeconds),
-				0,
-			),
+		const units = expandShardUnits(
+			plan,
+			testWorkspaceUnits(plan, repo.workspaces),
+			durations,
+			repo,
 		);
-		const spread = Math.max(...loads) - Math.min(...loads);
+		const weight = (unit: string) =>
+			shardUnitSeconds(plan, unit, repo, durations);
+		const count = planShardCountBalanced(
+			plan,
+			repo.workspaces,
+			8,
+			120,
+			durations,
+			undefined,
+			repo,
+		);
+		const parts = partitionUnitsByWeight(units, durations, count, weight);
+		assert.equal(parts.length, count);
+		const loads = parts.map((part) =>
+			part.reduce((sum, unit) => sum + weight(unit), 0),
+		);
+		const peak = Math.max(...loads);
+		const spread = peak - Math.min(...loads);
+		assert.ok(
+			peak <= MAIN_WORKSPACE_SHARD_BUDGET_SECONDS,
+			`peak load ${peak}s exceeds the ${MAIN_WORKSPACE_SHARD_BUDGET_SECONDS}s budget with ${count} shards`,
+		);
 		assert.ok(
 			spread <= MAIN_WORKSPACE_SHARD_MAX_SPREAD_SECONDS,
 			`repo-wide shard loads diverged by ${spread}s: ${loads.join(", ")}`,

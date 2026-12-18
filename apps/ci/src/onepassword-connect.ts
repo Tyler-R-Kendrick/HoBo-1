@@ -26,7 +26,9 @@ const ConnectItem = z.object({
 	fields: z.array(ConnectField).optional(),
 });
 const ConnectOverviews = z.array(
-	ConnectItem.pick({ id: true, title: true, vault: true }),
+	ConnectItem.pick({ id: true, title: true, vault: true }).extend({
+		createdAt: z.string().optional(),
+	}),
 );
 
 /** SDK names (`Password`, `Concealed`) as Connect spells them, and back. */
@@ -151,7 +153,18 @@ export function createOnePasswordConnectClient(
 					id: item.id,
 					title: item.title,
 					vaultId: item.vault.id,
+					...(item.createdAt !== undefined
+						? { createdAt: item.createdAt }
+						: undefined),
 				}));
+			},
+			async delete(vaultId, itemId) {
+				await call(
+					"delete secret",
+					z.unknown(),
+					"DELETE",
+					`${vaultPath(vaultId)}/${encodeURIComponent(itemId)}`,
+				);
 			},
 			async get(vaultId, itemId) {
 				return toItem(

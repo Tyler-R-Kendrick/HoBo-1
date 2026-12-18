@@ -1,121 +1,62 @@
-/**
- * Skill-mirror drift gate.
- *
- * The repo-local skills are maintained as byte-identical copies in `.claude/skills/<name>`
- * (Claude Code) and `.agents/skills/<name>` (Cursor/Codex). Nothing previously asserted the
- * two stayed equal, so edits to one mirror silently rotted the other. This gate fails when a
- * mirrored skill differs between the trees.
- *
- * Coverage: every skill directory present in BOTH `.claude/skills/` and `.agents/skills/`
- * is compared byte-for-byte, except those in `VENDORED_SKILLS` — third-party
- * skills whose own installer compiles different files per harness. The REQUIRED_SKILLS below must additionally exist in both
- * trees — a required skill missing from either (or both) mirrors fails the gate. For
- * non-required skills, existing in only one tree passes (deliberately unmirrored), and via
- * `compareSkill` a skill missing on BOTH sides passes (not yet created); a required skill
- * present on only one side fails.
- */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const REQUIRED_SKILLS = ["repo", "sdlc"];
 
-const VENDORED_SKILLS = new Set(["impeccable"]);
+export const VENDORED_SKILLS = new Set(["impeccable"]);
 
-function listSkillDirs(root: string, tree: string): Set<string> {
+export function linkTarget(skill: string): string {
+	return path.posix.join("..", "..", ".agents", "skills", skill);
+}
+
+function entries(root: string, tree: string): string[] {
 	const dir = path.join(root, tree, "skills");
-	if (!existsSync(dir)) return new Set();
-	return new Set(
-		readdirSync(dir, { withFileTypes: true })
-			.filter((entry) => entry.isDirectory())
-			.map((entry) => entry.name),
-	);
+	return existsSync(dir) ? readdirSync(dir).sort() : [];
 }
 
-export function discoverMirroredSkills(root = repoRoot): string[] {
-	const claude = listSkillDirs(root, ".claude");
-	const agents = listSkillDirs(root, ".agents");
-	const shared = [...claude]
-		.filter((skill) => agents.has(skill))
-		.filter((skill) => !VENDORED_SKILLS.has(skill));
-	return [...new Set([...REQUIRED_SKILLS, ...shared])].sort();
-}
-
-function listFiles(dir: string): string[] {
-	const out: string[] = [];
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const abs = path.join(dir, entry.name);
-		if (entry.isDirectory()) out.push(...listFiles(abs));
-		else out.push(abs);
-	}
-	return out;
-}
-
-export function compareSkill(skill: string, root = repoRoot): string[] {
+export function checkSkillLinks(root = repoRoot): string[] {
 	const problems: string[] = [];
-	const claudeDir = path.join(root, ".claude/skills", skill);
-	const agentsDir = path.join(root, ".agents/skills", skill);
-	const claudeExists = existsSync(claudeDir);
-	const agentsExists = existsSync(agentsDir);
-	if (!claudeExists && !agentsExists) return problems;
-	if (claudeExists !== agentsExists) {
-		problems.push(
-			`skill "${skill}" exists in ${claudeExists ? ".claude" : ".agents"} but not the other mirror`,
-		);
-		return problems;
-	}
-	const claudeFiles = new Map(
-		listFiles(claudeDir).map((f) => [path.relative(claudeDir, f), f]),
-	);
-	const agentsFiles = new Map(
-		listFiles(agentsDir).map((f) => [path.relative(agentsDir, f), f]),
-	);
-	for (const [rel, abs] of claudeFiles) {
-		const counterpart = agentsFiles.get(rel);
-		if (!counterpart) {
-			problems.push(`${skill}/${rel} exists only in .claude/skills`);
+	const agents = new Set(entries(root, ".agents"));
+	const claude = entries(root, ".claude");
+	for (const skill of claude) {
+		if (VENDORED_SKILLS.has(skill)) continue;
+		const link = path.join(root, ".claude/skills", skill);
+		const where = `.claude/skills/${skill}`;
+		if (!lstatSync(link).isSymbolicLink()) {
+			problems.push(
+				`${where} is a copy; replace it with a symlink to ${linkTarget(skill)}`,
+			);
 			continue;
 		}
-		if (
-			statSync(abs).size !== statSync(counterpart).size ||
-			!readFileSync(abs).equals(readFileSync(counterpart))
-		) {
-			problems.push(
-				`${skill}/${rel} differs between .claude and .agents mirrors`,
-			);
-		}
+		const target = readlinkSync(link);
+		if (target !== linkTarget(skill))
+			problems.push(`${where} points to ${target}, not ${linkTarget(skill)}`);
+		else if (!agents.has(skill))
+			problems.push(`${where} points to a missing .agents/skills/${skill}`);
 	}
-	for (const rel of agentsFiles.keys()) {
-		if (!claudeFiles.has(rel))
-			problems.push(`${skill}/${rel} exists only in .agents/skills`);
+	for (const skill of REQUIRED_SKILLS) {
+		if (!agents.has(skill))
+			problems.push(`required skill "${skill}" is missing from .agents/skills`);
+		if (!claude.includes(skill))
+			problems.push(`required skill "${skill}" is missing from .claude/skills`);
 	}
 	return problems;
 }
 
 function main() {
-	const skills = discoverMirroredSkills();
-	const problems = skills.flatMap((skill) => compareSkill(skill));
-	for (const skill of REQUIRED_SKILLS) {
-		if (
-			!existsSync(path.join(repoRoot, ".claude/skills", skill)) &&
-			!existsSync(path.join(repoRoot, ".agents/skills", skill))
-		) {
-			problems.push(
-				`required skill "${skill}" is missing from both .claude/skills and .agents/skills`,
-			);
-		}
-	}
+	const problems = checkSkillLinks();
 	if (problems.length > 0) {
 		console.error("skill-mirror gate failed:");
 		for (const problem of problems) console.error(`  - ${problem}`);
 		console.error(
-			"\nCopy the edited skill over its mirror so .claude/skills and .agents/skills stay byte-identical.",
+			"\nEdit the skill under .agents/skills and link it from .claude/skills:\n  ln -s ../../.agents/skills/<name> .claude/skills/<name>",
 		);
 		process.exit(1);
 	}
 	console.log(
-		`skill mirrors OK: ${skills.length} skills checked (required: ${REQUIRED_SKILLS.join(", ")}).`,
+		"skill mirrors OK: every .claude/skills entry links to .agents/skills.",
 	);
 }
 

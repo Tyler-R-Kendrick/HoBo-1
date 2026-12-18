@@ -59,7 +59,7 @@ function prepareMiseShellcheck(): boolean {
 	if (run("mise", ["trust", "./mise.toml"], repoRoot) !== 0) {
 		return false;
 	}
-	if (run("mise", ["install", "shellcheck"], repoRoot) !== 0) {
+	if (run("mise", ["install", "--locked", "shellcheck"], repoRoot) !== 0) {
 		return false;
 	}
 	return (

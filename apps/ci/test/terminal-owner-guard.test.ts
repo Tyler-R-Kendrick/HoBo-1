@@ -1,12 +1,17 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
+	chmodSync,
 	closeSync,
 	constants,
+	existsSync,
 	fsyncSync,
 	mkdtempSync,
 	openSync,
+	readFileSync,
 	realpathSync,
 	rmSync,
+	unlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,6 +19,11 @@ import { dirname, join } from "node:path";
 import { createTrustedVault } from "@hobo/core";
 import { createMemorySecretsPort, type SecretsPort } from "@hobo/identity-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	loadOwnerSignInCache,
+	saveOwnerSignInCache,
+	scopeForOwnerProject,
+} from "../src/owner-sign-in-cache-scope.js";
 import { ownerStore } from "../src/owner-store.js";
 import { ownerWriteGuard } from "../src/owner-write-guard.js";
 
@@ -92,6 +102,56 @@ async function openTerminalStore(cwd: string, port: SecretsPort) {
 }
 
 describe.runIf(supportsOwnerGuard())("terminal owner store guard", () => {
+	it.each(["ci", "cd"] as const)(
+		"keeps a %s sign-in through first guard creation and retires its machine key",
+		(family) => {
+			const scope = scopeForOwnerProject(family, project);
+			const vault = createTrustedVault();
+			const token = `synthetic-${randomUUID()}`;
+			vault.put("INFISICAL_TOKEN", token);
+			saveOwnerSignInCache(scope, vault);
+			vault.clear();
+			const file = join(
+				state,
+				"hobo",
+				"owner-write-guards",
+				createHash("sha256").update(scope).digest("hex"),
+			);
+			const original = readFileSync(`${file}.sign-ins`);
+			expect(loadOwnerSignInCache(scope)).toEqual({ INFISICAL_TOKEN: token });
+			const guard = ownerWriteGuard(scope, project);
+			const first = guard.currentSelection();
+			expect(loadOwnerSignInCache(scope)).toEqual({ INFISICAL_TOKEN: token });
+			expect(existsSync(`${file}.seal-key`)).toBe(false);
+			expect(readFileSync(`${file}.sign-ins`)).not.toEqual(original);
+			expect(ownerWriteGuard(scope, project).currentSelection()).toEqual(first);
+			guard.changeGeneration(first.generation);
+			expect(loadOwnerSignInCache(scope)).toBeUndefined();
+			unlinkSync(`${file}.sqlite`);
+			writeFileSync(`${file}.sign-ins`, original);
+			ownerWriteGuard(scope, project).currentSelection();
+			expect(loadOwnerSignInCache(scope)).toBeUndefined();
+		},
+	);
+	it("never adopts a previously unsafe cache, even after permissions are repaired", () => {
+		const scope = scopeForOwnerProject("ci", project);
+		const vault = createTrustedVault();
+		vault.put("BWS_ACCESS_TOKEN", `synthetic-${randomUUID()}`);
+		saveOwnerSignInCache(scope, vault);
+		vault.clear();
+		const file = join(
+			state,
+			"hobo",
+			"owner-write-guards",
+			`${createHash("sha256").update(scope).digest("hex")}.sign-ins`,
+		);
+		chmodSync(file, 0o644);
+		const guard = ownerWriteGuard(scope, project);
+		guard.currentSelection();
+		chmodSync(file, 0o600);
+		guard.currentSelection();
+		expect(loadOwnerSignInCache(scope)).toBeUndefined();
+	});
 	it("writes through the default file locator and clears the guard", async () => {
 		const memory = createMemorySecretsPort({ id: "memory" });
 		const store = await openTerminalStore(project, memory);

@@ -1,0 +1,621 @@
+---
+import { appDirectory } from "../lib/examples/directory-source";
+import { describeBindle } from "../lib/examples/live/bindles";
+import { SANDBOX_PROVIDERS } from "../lib/examples/live/sandbox/providers";
+import { href } from "../lib/url";
+import AppPreview from "./AppPreview.astro";
+import BoIdle from "./BoIdle.astro";
+import Destination from "./Destination.astro";
+import ExampleConnections from "./ExampleConnections.astro";
+import Icon from "./ExampleIcon.astro";
+import Gateway from "./Gateway.astro";
+import RouteOrigin from "./RouteOrigin.astro";
+import RoutingRules from "./RoutingRules.astro";
+import "../styles/examples-guide.css";
+
+const { directory, sourceDigest } = await appDirectory();
+const [featured] = directory.apps;
+if (!featured) throw new Error("Choose a featured app in the directory");
+const trials = [
+	{ id: "hello-world", title: "Personal greeting", action: "Try Hello World", icon: "wave" },
+	{ id: "todo-api", title: "To-do list", action: "Try the list", icon: "list" },
+] as const;
+
+const destinations = [
+	["browser", "This browser"],
+	["cloudflare", "Cloudflare"],
+	["netlify", "Netlify"],
+] as const;
+const applications = [
+	{
+		id: "todo",
+		name: "To-do list",
+		summary: "Take your tasks from this device to the cloud.",
+		icon: "list",
+		title: "Launch a to-do list",
+		intro: "Check off tasks here. Publish a snapshot to one or both clouds and claim each copy.",
+		modes: ["Private list", "Publish a copy", "Publish a copy"],
+		source: "To-do list",
+	},
+	{
+		id: "hello",
+		name: "Welcome page",
+		summary: "Publish a page that greets visitors by name.",
+		icon: "wave",
+		title: "Greet a visitor",
+		intro: "Type a name to see a personal greeting. Publish the page and share it with visitors.",
+		modes: ["Try a name", "Publish a page", "Publish a page"],
+		source: "Greeting",
+	},
+	{
+		id: "agent",
+		name: "Packing assistant",
+		summary: "Get a packing tip from AI on your device.",
+		icon: "chat",
+		title: "What did I forget?",
+		intro: "Get an AI packing tip. Each visitor’s trip details stay on their device.",
+		modes: ["Private AI", "Share the app", "Share the app"],
+		source: "Packing AI",
+	},
+	{
+		id: "workerd",
+		name: "Seat booking",
+		summary: "Keep seats in sync across devices.",
+		icon: "seat",
+		title: "Book a seat",
+		intro: "Book a seat for a show. Publish to let other people see which seats are still free.",
+		modes: ["Solo preview", "Shared seats"],
+		source: "Seat booking",
+	},
+	{
+		id: "native",
+		name: "Camp checklist",
+		summary: "Run a native app and light the tent.",
+		icon: "tent",
+		title: "Pack for camp",
+		intro: "Pack three items to light the tent. Run the same scene on your device or in the cloud.",
+		modes: ["Linux app", "Cloud rendering", "Local rendering"],
+		source: "Camp app",
+	},
+] as const;
+const routes = [
+	{
+		id: "ci",
+		name: "GitHub tests",
+		summary: "Send tests to GitHub or Blacksmith by budget.",
+		icon: "code",
+		title: "Route a checkout test",
+		intro: "Test that 10% off $10 gives $9. Change the limit to switch runners.",
+		source: "CI test",
+		targets: [
+			["github", "GitHub", "Hosted runner"],
+			["blacksmith", "Blacksmith", "If installed"],
+		],
+	},
+	{
+		id: "gateway",
+		name: "LLM gateway",
+		summary: "Compare AI providers and switch models to stay on budget.",
+		icon: "route",
+		title: "Route an AI question",
+		intro: "Pick a provider to choose a model. Add a key to ask it a question.",
+		source: "Gateway",
+		targets: [],
+	},
+	{
+		id: "sandbox",
+		name: "AI sandbox router",
+		summary: "Compare Agent 37, Boat and E2B for a Python job.",
+		icon: "box",
+		title: "Run code in a sandbox",
+		intro: "HoBo finds the cheapest sandbox to total three orders in Python, then requests deletion.",
+		source: "Python job",
+		targets: SANDBOX_PROVIDERS.map((p) => [p.id, p.label, p.machine] as const),
+	},
+] as const;
+const examples = [...applications, ...routes];
+const groups = [
+	{ title: "Web apps", items: applications.slice(0, 2) },
+	{ title: "CI & AI routers", items: routes },
+	{ title: "Interactive apps", items: applications.slice(2) },
+];
+
+const terms = [
+	[
+		"cloudflare",
+		"Cloudflare",
+		"https://www.cloudflare.com/terms/",
+		"https://www.cloudflare.com/privacypolicy/",
+	],
+	["netlify", "Netlify", "https://www.netlify.com/legal/terms-of-use/", "https://www.netlify.com/privacy/"],
+] as const;
+const liveUrl = import.meta.env.PUBLIC_HOBO_LIVE_URL;
+const companion =
+	liveUrl && new URL(liveUrl).protocol === "https:" ? liveUrl : "http://127.0.0.1:4321/HoBo/examples/";
+---
+
+<section
+	class="guide container"
+	data-guide
+	data-state="ready"
+	data-base={href("/examples/")}
+	aria-labelledby="guide-title"
+>
+	<header class="guide-intro">
+		<article class="featured-app" aria-labelledby="guide-title">
+			<BoIdle size="clamp(6rem, 14vw, 12rem)" still="rest" />
+			<div>
+				<h1 id="guide-title">{featured.job} with <em>{featured.title}</em></h1>
+				<p>{featured.outcome}</p>
+				<p>{featured.prerequisite}</p>
+				<a class="btn btn-primary" href={href(`/apps/${featured.id}/`)}>Explore {featured.title}</a>
+			</div>
+		</article>
+		<div data-browser-trials data-base={import.meta.env.BASE_URL} data-source-digest={sourceDigest}>
+			<h2>Try a browser example without an account</h2>
+			<p>Runs in this tab. Reset or reload to clear.</p>
+			<div class="quick-trials">
+				{trials.map(({ id, title, action, icon }) => (
+					<article data-trial={id} aria-label={title}>
+						<button class="btn" type="button" disabled aria-controls={`${id}-app`}>
+							<Icon name={icon} size={18} /><span>{action}</span>
+						</button>
+						<div role="status"></div>
+						<iframe id={`${id}-app`} title={title} sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+					</article>
+				))}
+			</div>
+		</div>
+		<button type="button" data-open-connections aria-haspopup="dialog" disabled>
+			<Icon name="settings" size={17} /><span>GitHub &amp; keys</span>
+		</button>
+	</header>
+	<noscript
+		>Enable JavaScript to run the examples.<style>
+			[data-browser-trials],
+			.guide-layout,
+			[data-checking] {
+				display: none;
+			}
+		</style></noscript
+	>
+	<p role="status" data-checking>Checking available destinations…</p>
+	<div class="guide-layout" inert aria-busy="true">
+		<div class="guide-detail">
+			<div id="example" class="guide-stage">
+				{
+					examples.map((item, i) => {
+						const binding = describeBindle(item.id);
+						const app = binding.entry === "web";
+						const targets =
+							"targets" in item
+								? item.targets
+								: destinations
+										.slice(0, item.modes.length)
+										.map(([id, name], i) => [id, name, item.modes[i]] as const);
+						const pair = targets.length === 2;
+
+						return (
+							<section
+								data-story={item.id}
+								data-bindle-name={binding.name}
+								data-entry={binding.entry}
+								data-application={app || undefined}
+								hidden={i !== 0}
+								aria-labelledby={`title-${i}`}
+							>
+								<header>
+									<h2 tabindex="-1" id={`title-${i}`}>
+										{item.title}
+									</h2>
+									<p data-paid={item.id === "gateway" || undefined}>{item.intro}</p>
+									{item.id === "gateway" && <p data-local-intro hidden />}
+								</header>
+								{app && (
+									<div class="destination-title">
+										<strong>Where should it run?</strong>
+										<span>{pair ? "Choose one" : "Try here or publish to one or two clouds"}</span>
+									</div>
+								)}
+								{item.id === "gateway" && <Gateway />}
+								{binding.entry === "job" && (
+									<div class="guide-fields">
+										<div data-ci-estimate>
+											<fieldset class="ci-budget" aria-label="Estimated test budget">
+												<strong>Limit per test</strong>
+												<button type="button" data-limit="0" aria-pressed="true">
+													Free only
+												</button>
+												<button type="button" data-limit="2" aria-pressed="false">
+													Up to 2¢
+												</button>
+											</fieldset>
+											<small data-ci-note>Two-minute estimate for a public repository.</small>
+										</div>
+										<div data-install hidden>
+											<a data-install-link href="https://github.com/settings/installations">
+												Finish installing on GitHub →
+											</a>
+										</div>
+										<div data-repos hidden>
+											<div class="inline">
+												<label>
+													Repository
+													<select name="repo" />
+												</label>
+												<label>
+													Test budget (¢)
+													<input name="ci-cost" type="number" min="0" max="100" value="0" />
+												</label>
+											</div>
+											<p data-runner-note />
+										</div>
+										<div data-account hidden>
+											<a
+												data-app-link
+												href="https://github.com/settings/apps"
+												target="_blank"
+												rel="noreferrer"
+											>
+												Manage GitHub App
+											</a>{" "}
+											·{" "}
+											<button type="button" data-disconnect>
+												Disconnect
+											</button>
+											<small>
+												Closing this session clears access here. Delete the App on GitHub when you finish.
+											</small>
+										</div>
+									</div>
+								)}
+								{item.id === "sandbox" && (
+									<div class="destination-title">
+										<strong>$12 + $18 + $9</strong>
+										<span data-limit-note />
+									</div>
+								)}
+								{item.id !== "gateway" && (
+									<div class="route-map" data-routes data-pair={pair ? "true" : "false"}>
+										<RouteOrigin icon={item.icon} source={item.source} name={item.name} pair={pair} trace />
+										<fieldset
+											class="route-targets"
+											aria-label={app ? "Choose clouds or this browser" : "Possible destinations"}
+										>
+											{targets.map(([id, name, mode]) => (
+												<button
+													type="button"
+													data-node={app ? undefined : "target"}
+													aria-haspopup={app ? undefined : "dialog"}
+													class="route-target"
+													data-target={id}
+													aria-pressed={app ? false : undefined}
+												>
+													{app && <Icon name={id === "browser" ? "browser" : "cloud"} />}
+													<div>
+														<span data-name>{name}</span>
+														{!app && <Icon name="settings" size={14} />}
+														<small>{mode}</small>
+													</div>
+													{item.id === "sandbox" ? (
+														<span class="quote-cost">
+															<b />
+															<small />
+														</span>
+													) : (
+														<span class={app ? "route-radio" : "route-verdict"}>
+															<Icon name="check" size={16} />
+														</span>
+													)}
+												</button>
+											))}
+										</fieldset>
+									</div>
+								)}
+
+								{item.id === "sandbox" && (
+									<div class="model-decision" role="status" data-sandbox-estimate>
+										<strong />
+										<p />
+									</div>
+								)}
+								{binding.entry === "job" && (
+									<>
+										<div class="ci-decision" data-decision role="status">
+											<strong data-winner />
+											<p data-reason />
+										</div>
+										<div data-register class="ci-register">
+											<button type="button" data-register-for aria-haspopup="dialog">
+												GitHub account
+											</button>
+										</div>
+									</>
+								)}
+								{item.id === "sandbox" && (
+									<dialog data-settings-panel data-relay aria-labelledby="relay-title">
+										<header>
+											<h2 id="relay-title">Router hosting</h2>
+											<button type="button" aria-label="Close">
+												<Icon name="close" />
+											</button>
+										</header>
+										<div class="policy-body">
+											<p>
+												Choose where HoBo compares prices and contacts your providers. Your code still runs on
+												the selected sandbox service.
+											</p>
+											<fieldset class="guide-setting" aria-label="Host the router">
+												<button type="button" data-host="local" aria-pressed="true">
+													Desktop companion
+												</button>
+												<button type="button" data-host="cloudflare" aria-pressed="false">
+													Cloudflare relay
+												</button>
+											</fieldset>
+											<p data-relay-note />
+										</div>
+										<footer>
+											<button class="btn btn-primary" type="button">
+												Done
+											</button>
+										</footer>
+									</dialog>
+								)}
+							</section>
+						);
+					})
+				}
+				<AppPreview />
+				<div class="guide-fields consent" data-consent hidden>
+					<strong data-consent-title></strong>
+					<p>
+						HoBo asks each provider for temporary access. After publishing, use the private claim link to keep
+						your copy.
+					</p>
+					<label data-import-state hidden class="check-line"
+						><input type="checkbox" name="include-state" /><span data-import-label>Bring my progress</span
+						></label
+					>
+					<details data-import-tasks hidden>
+						<summary>Bring my tasks (optional)</summary>
+
+						<label class="check-line"
+							><input type="checkbox" name="include-tasks" /><span>Include my tasks in an encrypted copy</span
+							></label
+						>
+						<label
+							>Use a task file or leave empty for this device<input
+								type="file"
+								accept=".json"
+								name="task-file"
+							/></label
+						>
+						<small
+							>Anyone with the private list link can read this snapshot. Save it separately from your claim
+							link. Later edits stay at each address.</small
+						>
+					</details>
+					{
+						terms.map(([provider, name, termsURL, privacyURL]) => (
+							<label class="check-line" data-terms={provider} hidden>
+								<input type="checkbox" name={provider} />
+								<span>
+									I accept {name}’s{" "}
+									<a href={termsURL} target="_blank" rel="noreferrer">
+										terms
+									</a>{" "}
+									and{" "}
+									<a href={privacyURL} target="_blank" rel="noreferrer">
+										privacy policy
+									</a>
+									.
+								</span>
+							</label>
+						))
+					}
+				</div>
+				<div data-connect class="guide-fields" hidden>
+					<strong data-connect-heading>Authorize your destinations</strong>
+					{
+						!liveUrl ? (
+							<>
+								<p data-setup-info>
+									Use the desktop companion to approve your choices and keep your claim links private. If it’s
+									already running, continue below.
+								</p>
+								<ol>
+									<li>
+										<a download href={href("/examples/HoBo-examples.zip")}>
+											Download the live examples
+										</a>{" "}
+										and unzip the folder.
+									</li>
+									<li>
+										With{" "}
+										<a href="https://nodejs.org/" target="_blank" rel="noreferrer">
+											Node.js 22.18 or newer
+										</a>
+										, open <b>Start.cmd</b> on Windows or <b>Start.command</b> on Mac.
+									</li>
+								</ol>
+								<details>
+									<summary>Linux and other systems</summary>Run <code>node scripts/examples.mjs</code> inside
+									the HoBo folder.
+								</details>
+							</>
+						) : (
+							<p>Continue on the live site to authorize this example.</p>
+						)
+					}
+					<label class="check-line" data-carry hidden
+						><input type="checkbox" name="carry" />Take my current progress to the authorization step</label
+					>
+					<details data-take-tasks hidden>
+						<summary>Bring my tasks (optional)</summary>
+
+						<p>Save a private file on this computer. Select it when you publish in the live examples.</p>
+						<button class="btn" type="button" data-export-tasks>Save task file</button>
+					</details>
+					<a class="btn btn-primary" href={companion} data-live-link
+						>{liveUrl ? "Continue to authorization →" : "Open running companion →"}</a
+					>
+					{
+						!liveUrl && (
+							<button type="button" data-copy-setup>
+								Copy setup link for desktop
+							</button>
+						)
+					}
+				</div>
+				<p data-prompt>Choose a destination to continue.</p>
+				<div class="guide-action" hidden>
+					<button type="button" class="btn btn-primary" data-run disabled>
+						<svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="currentColor"
+							><path d="M2 1 15 9 2 17Z"></path></svg
+						>
+						<Icon name="arrow" size={20} /><span>Run app</span>
+					</button>
+					<button type="button" class="next-action" data-publish-next hidden
+						>Publish<span> a copy</span> →</button
+					>
+					<button type="button" class="next-action" data-cancel hidden>Cancel</button>
+					<div class="guide-result" role="status">
+						<strong data-step></strong><p data-message>No account needed. Nothing gets published.</p>
+					</div>
+				</div>
+				<div data-output aria-live="polite" class="guide-output" hidden></div>
+				<div class="box-options" data-tools="sandbox" hidden>
+					<button type="button" data-check-code hidden> Check locally · 15 MB </button>
+					<button type="button" data-relay-open aria-haspopup="dialog"> Router hosting </button>
+				</div><div data-tools="gateway" class="model-settings" hidden>
+					<button type="button" data-settings-open aria-haspopup="dialog" aria-controls="gateway-runtime">
+						<Icon name="computer" size={19} /><span>Gateway hosting &amp; local models</span><Icon
+							name="arrow"
+							size={18}
+						/>
+					</button>
+				</div><div data-copies class="guide-copies" hidden></div>
+				<div class="guide-more" data-ci-help hidden>
+					<a href="/api/live/github/workflow" data-workflow download>Download workflow</a>
+					<a href={href("/ci/fleet-balancing/")}>How routing works →</a>
+				</div>
+			</div>
+		</div>
+	</div>
+	<dialog data-config aria-labelledby="config-title">
+		<header>
+			<h2 id="config-title">Switch Bindle</h2><button type="button" data-dismiss aria-label="Close settings"
+				><Icon name="close" /></button
+			>
+		</header>
+		<p data-summary></p><nav class="guide-menu" hidden aria-label="Examples">
+			{
+				groups.map(({ title, items }, i) => (
+					<section class="catalog-group" aria-labelledby={`group-${i}`}>
+						<h2 id={`group-${i}`}>{title}</h2>
+						{items.map((item) => (
+							<a
+								class="catalog-choice"
+								href={`#${item.id}`}
+								data-pick={item.id}
+								aria-controls="example"
+								aria-current={item.id === "todo" ? "true" : undefined}
+							>
+								<Icon name={item.icon} size={24} />
+								<span class="catalog-copy">
+									<strong>{item.name}</strong>
+									<span>{item.summary}</span>
+								</span>
+								<Icon name="arrow" size={17} />
+							</a>
+						))}
+					</section>
+				))
+			}
+		</nav><div data-options></div>
+	</dialog>
+	<RoutingRules />
+	<Destination />
+	<ExampleConnections companion={companion}/>
+	<script is:inline>
+		{
+			const requested = location.hash.slice(1).split("?")[0] || (new URLSearchParams(location.search).has("github") ? "ci" : "");
+			const stories = document.querySelectorAll("[data-guide] [data-story]");
+			if (Array.from(stories).some((el) => el.dataset.story === requested)) {
+				for (const el of stories) el.hidden = el.dataset.story !== requested;
+
+				for (const pick of document.querySelectorAll("[data-pick]")) {
+					if (pick.dataset.pick === requested) pick.setAttribute("aria-current", "true");
+					else pick.removeAttribute("aria-current");
+				}
+				if (requested === "ci") {
+					document.querySelector("[data-prompt]").hidden = true;
+					document.querySelector(".guide-action").hidden = false;
+					document.querySelector("[data-ci-help]").hidden = false;
+				}
+			}
+		}
+	</script>
+	<div class="runtime-notices">
+		<a href={href("/examples/native/SOURCES.txt")}>Runtime sources and licenses</a>
+	</div>
+</section>
+<script>
+	import { startGuide } from "../lib/examples/guide";
+
+	startGuide().catch(() => {
+		const note = document.querySelector<HTMLElement>("[data-checking]");
+		if (!note) return;
+		note.hidden = false;
+		note.textContent = "Couldn’t check destinations. Reload to try again.";
+		document.querySelector(".guide-layout")?.setAttribute("hidden", "");
+	});
+</script>
+
+<style>
+	.featured-app {
+		display: flex;
+		align-items: center;
+		gap: clamp(1.5rem, 4vw, 3rem);
+		max-width: 57rem;
+		margin: 0 auto 1.5rem;
+		padding-block: clamp(1.2rem, 3vw, 2.8rem);
+		border-bottom: var(--rule) solid var(--ink);
+		text-align: left;
+	}
+	.featured-app :global(.bo-idle) {
+		flex: none;
+	}
+	.featured-app h1 {
+		text-wrap: balance;
+	}
+	.guide .featured-app p {
+		margin-inline: 0;
+		text-wrap: pretty;
+	}
+	.guide .featured-app h1 + p {
+		color: var(--ink);
+		font-size: clamp(1.07rem, 1.5vw, 1.25rem);
+	}
+	.featured-app a {
+		margin-top: 1.15rem;
+	}
+	.guide-intro [data-browser-trials] h2 {
+		font: 400 clamp(1.55rem, 2.4vw, 1.9rem) / 1.2 var(--font-display);
+		text-wrap: balance;
+	}
+	@media (max-width: 680px) {
+		.featured-app {
+			display: block;
+		}
+		.featured-app :global(.bo-idle) {
+			float: right;
+			margin-inline-start: 0.5rem;
+		}
+		.guide .featured-app h1 + p {
+			clear: both;
+			padding-top: 0.2rem;
+		}
+	}
+</style>

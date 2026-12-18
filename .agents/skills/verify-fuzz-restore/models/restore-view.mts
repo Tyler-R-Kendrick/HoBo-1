@@ -1,5 +1,17 @@
+type State = {
+  readonly clock: number;
+  readonly fresh: boolean;
+  readonly oldClock: number;
+  readonly original: number;
+  readonly phase: string;
+  readonly replayed: number;
+  readonly sourceClock: number;
+  readonly valid: boolean;
+  readonly value: number;
+};
+type Action = 'Replay' | 'Wait' | 'Attempt';
 export const title = 'Restore a fuzz oracle state';
-export const state = (v) => {
+export const state = (v: State) => {
   if (v.phase === 'requested') return 'Restore requested';
   if (v.phase === 'rejected') return v.value !== v.original || v.clock !== v.oldClock ? 'Restore rejected after state changed' : 'Restore rejected with state unchanged';
   if (!v.valid) return v.phase === 'restored' ? 'Invalid snapshot restored' : 'Invalid snapshot replayed';
@@ -7,4 +19,4 @@ export const state = (v) => {
   if (v.phase === 'replayed' && v.replayed !== v.value) return 'History replayed with different state';
   return v.phase === 'restored' ? 'Snapshot restored' : 'History replayed';
 };
-export const step = (action, _from, to) => action === 'Attempt' ? (to.phase === 'rejected' ? 'reject snapshot' : 'restore snapshot') : ({ Replay: 'replay history', Wait: 'wait' })[action] ?? action;
+export const step = (action: Action, _from: State, to: State) => action === 'Attempt' ? (to.phase === 'rejected' ? 'reject snapshot' : 'restore snapshot') : ({ Replay: 'replay history', Wait: 'wait' })[action] ?? action;

@@ -20,6 +20,7 @@ import {
 	infisicalSecretRef,
 	oidcAuth,
 	ownerAuthFromEnv,
+	type ParsedInfisicalBinding,
 } from "@hobo/secrets-infisical";
 import type { SecretHolder, SecretStoreOption } from "@hobo/ui-connect";
 import {
@@ -54,6 +55,7 @@ import {
 	parseOnePasswordVaultId,
 	SettingParseError,
 } from "./parsed-values.js";
+import { loadBitwardenSdk, loadOnePasswordSdk } from "./store-sdk-plugins.js";
 
 // The third-party secret stores a provider connection deposits into.
 // Where a store is (its coordinates: ids, a region) is non-secret and comes
@@ -95,6 +97,9 @@ export interface OpenedSecretStore {
 		prepareReadOnly: () => Promise<PreparedStoreWrite<P, T>>,
 		write: (prepared: P) => Promise<T>,
 	) => Promise<T>;
+	readonly readInfisicalFolder?: (
+		binding: ParsedInfisicalBinding,
+	) => Promise<Readonly<Record<string, string>>>;
 	readonly agentVault?: OwnerAgentVault;
 }
 
@@ -184,7 +189,7 @@ type Sdk = typeof import("@1password/sdk");
 type SdkClient = {
 	readonly items: Pick<
 		Awaited<ReturnType<Sdk["createClient"]>>["items"],
-		"list" | "get" | "create" | "put"
+		"list" | "get" | "create" | "put" | "delete"
 	>;
 };
 type SdkItem = Awaited<ReturnType<SdkClient["items"]["get"]>>;
@@ -233,6 +238,7 @@ export function sdkPort(sdk: Sdk, client: SdkClient): OnePasswordSdkClient {
 	return {
 		items: {
 			list: (vaultId) => client.items.list(vaultId),
+			delete: (vaultId, itemId) => client.items.delete(vaultId, itemId),
 			get: async (vaultId, itemId) =>
 				toPort(await client.items.get(vaultId, itemId)),
 			create: async (params) =>
@@ -320,7 +326,7 @@ async function onePasswordSdkClient(
 	authMode: "service-account" | "desktop-app",
 	loadSdk?: () => Promise<Sdk>,
 ): Promise<OnePasswordSdkClient> {
-	const sdk = await (loadSdk ?? (() => import("@1password/sdk")))();
+	const sdk = await (loadSdk ?? loadOnePasswordSdk)();
 	const auth =
 		authMode === "desktop-app"
 			? new sdk.DesktopAuth(coordinates.OP_ACCOUNT ?? "")
@@ -369,7 +375,7 @@ async function bitwardenSdkClient(
 	const token = signIn.reveal("BWS_ACCESS_TOKEN");
 	if (token === undefined || token === "")
 		throw new Error("no Bitwarden access token in this run's vault");
-	const sdk = await import("@bitwarden/sdk-napi");
+	const sdk = await loadBitwardenSdk();
 	const client = new sdk.BitwardenClient({
 		...bitwardenServer(coordinates),
 		userAgent: "HoBo",
@@ -492,6 +498,12 @@ export async function openSecretStore(
 							? readOnlySecretsPort(createInfisicalSecretsPort({ client }))
 							: createInfisicalSecretsPort({ client }),
 						reference: (name) => infisicalSecretRef(binding, name),
+						async readInfisicalFolder(target) {
+							const entries = await client.forBinding(target).listSecrets();
+							return Object.fromEntries(
+								entries.map((entry) => [entry.secretKey, entry.value]),
+							);
+						},
 						agentVault: {
 							api: client.agentVault(),
 							siteUrl: binding.siteUrl,

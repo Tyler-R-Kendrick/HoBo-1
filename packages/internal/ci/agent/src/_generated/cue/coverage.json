@@ -1,0 +1,329 @@
+{
+  "supported": 23,
+  "total": 30,
+  "definitions": [
+    {
+      "name": "Agent",
+      "file": "agent.cue",
+      "line": 6,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:67:2",
+          "via": "#AgentConfig"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:177:2",
+          "via": "#AgentEvent"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:178:2",
+          "via": "#AgentEvent"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:179:2",
+          "via": "#AgentEvent"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:180:2",
+          "via": "#AgentEvent"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:98:2",
+          "via": "#PairVerdict"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "agent.cue:156:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:159:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:160:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:39:30",
+          "via": "#ResolutionPolicy"
+        },
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:133:24",
+          "via": "#ResolvedFile"
+        }
+      ]
+    },
+    {
+      "name": "Sha",
+      "file": "agent.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Digest",
+      "file": "agent.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Repository",
+      "file": "agent.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Number",
+      "file": "agent.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "Path",
+      "file": "agent.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "CredentialRef",
+      "file": "agent.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "AgentEngine",
+      "file": "agent.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "QueuePolicy",
+      "file": "agent.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "ResolutionPolicy",
+      "file": "agent.cue",
+      "line": 34,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:39:30"
+        }
+      ]
+    },
+    {
+      "name": "AgentBudget",
+      "file": "agent.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "CommitPolicy",
+      "file": "agent.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "AgentConfig",
+      "file": "agent.cue",
+      "line": 59,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:67:2"
+        },
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:39:30",
+          "via": "#ResolutionPolicy"
+        }
+      ]
+    },
+    {
+      "name": "QueueEntry",
+      "file": "agent.cue",
+      "line": 70,
+      "supported": true
+    },
+    {
+      "name": "QueueSnapshot",
+      "file": "agent.cue",
+      "line": 84,
+      "supported": true
+    },
+    {
+      "name": "PairVerdict",
+      "file": "agent.cue",
+      "line": 93,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:98:2"
+        }
+      ]
+    },
+    {
+      "name": "PlanBatch",
+      "file": "agent.cue",
+      "line": 101,
+      "supported": true
+    },
+    {
+      "name": "PlanResolution",
+      "file": "agent.cue",
+      "line": 103,
+      "supported": true
+    },
+    {
+      "name": "QueuePlan",
+      "file": "agent.cue",
+      "line": 109,
+      "supported": true
+    },
+    {
+      "name": "TokenUsage",
+      "file": "agent.cue",
+      "line": 120,
+      "supported": true
+    },
+    {
+      "name": "RecordedRegion",
+      "file": "agent.cue",
+      "line": 125,
+      "supported": true
+    },
+    {
+      "name": "ResolvedFile",
+      "file": "agent.cue",
+      "line": 130,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:133:24"
+        }
+      ]
+    },
+    {
+      "name": "Resolution",
+      "file": "agent.cue",
+      "line": 138,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "agent.cue:156:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:159:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:160:2"
+        },
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:133:24",
+          "via": "#ResolvedFile"
+        }
+      ]
+    },
+    {
+      "name": "AgentEvent",
+      "file": "agent.cue",
+      "line": 167,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:177:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:178:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:179:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:180:2"
+        },
+        {
+          "construct": "comprehension:multi-clause",
+          "at": "agent.cue:156:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:159:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "agent.cue:160:2",
+          "via": "#Resolution"
+        },
+        {
+          "construct": "float-kind",
+          "at": "agent.cue:133:24",
+          "via": "#ResolvedFile"
+        }
+      ]
+    },
+    {
+      "name": "ReviewLine",
+      "file": "agent.cue",
+      "line": 186,
+      "supported": true
+    },
+    {
+      "name": "ReviewFile",
+      "file": "agent.cue",
+      "line": 190,
+      "supported": true
+    },
+    {
+      "name": "ReviewEvidence",
+      "file": "agent.cue",
+      "line": 194,
+      "supported": true
+    },
+    {
+      "name": "ReviewText",
+      "file": "agent.cue",
+      "line": 202,
+      "supported": true
+    },
+    {
+      "name": "ReviewCandidate",
+      "file": "agent.cue",
+      "line": 203,
+      "supported": true
+    },
+    {
+      "name": "ReviewAnswer",
+      "file": "agent.cue",
+      "line": 215,
+      "supported": true
+    }
+  ]
+}

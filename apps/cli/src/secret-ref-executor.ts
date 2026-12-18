@@ -5,7 +5,7 @@ import {
 	type IacProgram,
 	type IacProvider,
 } from "@hobo/control-plane";
-import type { EventStore } from "@hobo/core";
+import type { EventStore } from "@hobo-labs/core";
 
 import { planFromStream } from "./resolver-iac-provider.js";
 
@@ -62,24 +62,24 @@ type PlannedNode = Readonly<{
  */
 export function secretRefJunctions(
 	deploymentId: string,
-	secret: string,
+	secretName: string,
 	nodes: readonly PlannedNode[],
 ): readonly {
 	readonly name: string;
 	readonly members: readonly { readonly providerId: string }[];
 }[] {
-	const node = nodes.find((candidate) => candidate.name === secret);
+	const node = nodes.find((candidate) => candidate.name === secretName);
 	if (node === undefined || !node.provider.startsWith(PREFIX)) return [];
 	const store = yardProviderOf(node.provider);
 	const readers = [
 		...new Set(
 			nodes
-				.filter((candidate) => candidate.deps.includes(secret))
+				.filter((candidate) => candidate.deps.includes(secretName))
 				.map((candidate) => yardProviderOf(candidate.provider)),
 		),
 	].sort();
 	return readers.map((provider) => ({
-		name: namePart(`${deploymentId}-${secret}-${provider}`),
+		name: namePart(`${deploymentId}-${secretName}-${provider}`),
 		members: [provider, store].sort().map((providerId) => ({ providerId })),
 	}));
 }

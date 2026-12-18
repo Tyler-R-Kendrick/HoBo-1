@@ -18,10 +18,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KEPT_STORE_SIGN_INS } from "../src/owner-channel.js";
 import {
+	OwnerSelectionInvalidError,
 	OwnerSignInCacheUnavailableError,
 	type OwnerSignInEntries,
 	ownerSignInCache,
 } from "../src/owner-sign-in-cache.js";
+import {
+	deriveOwnerSignInCacheKey,
+	scopeForOwnerProject,
+} from "../src/owner-sign-in-cache-scope.js";
 
 const SECRET = "synthetic-infisical-token";
 const OTHER_SECRET = "synthetic-bw-client-secret";
@@ -211,6 +216,31 @@ describe("owner sign-in cache", () => {
 		expect(cache.unseal()).toEqual({ BITWARDEN_ORG_KEY: value });
 	});
 
+	it("refuses other empty directories, metadata links, worktree pointers and bare repositories before writing", () => {
+		const cache = ownerSignInCache({
+			scope: "ci\u0000synthetic-project",
+			sealingKey: sealingKey(7),
+		});
+		for (const kind of ["empty", "link", "pointer", "bare"]) {
+			const root = join(home, kind);
+			mkdirSync(root);
+			const marker = join(root, ".git");
+			if (kind === "empty") mkdirSync(marker, { mode: 0o555 });
+			if (kind === "link") symlinkSync(join(root, "missing"), marker);
+			if (kind === "pointer") writeFileSync(marker, "gitdir: ../repository");
+			if (kind === "bare") {
+				writeFileSync(join(root, "HEAD"), "ref: refs/heads/main\n");
+				mkdirSync(join(root, "objects"));
+				mkdirSync(join(root, "refs"));
+			}
+			const target = join(root, "state");
+			vi.stubEnv("XDG_STATE_HOME", target);
+			expect(() => cache.seal({ INFISICAL_TOKEN: SECRET })).toThrow(
+				OwnerSignInCacheUnavailableError,
+			);
+			expect(existsSync(target)).toBe(false);
+		}
+	});
 	it("refuses a symlink, a loose directory, and a state directory inside git", () => {
 		const scope = "ci\u0000synthetic-project";
 		const cache = ownerSignInCache({ scope, sealingKey: sealingKey(8) });
@@ -246,5 +276,156 @@ describe("owner sign-in cache", () => {
 			}),
 		).toThrow(OwnerSignInCacheUnavailableError);
 		expect(existsSync(join(repo, "state"))).toBe(false);
+	});
+});
+
+describe("owner-approved store selection", () => {
+	const scope = "ci-device:project";
+	const settings = {
+		HOBO_SECRET_STORE: "infisical",
+		INFISICAL_PROJECT_ID: "private-project",
+	};
+	const entries = { INFISICAL_TOKEN: SECRET };
+	it("restores the choice and sign-in together, only in the matching scope and generation", () => {
+		const open = () => ownerSignInCache({ scope, sealingKey: sealingKey(5) });
+		open().sealSelection(entries, settings);
+		expect(open().unsealSelection()).toEqual({ entries, settings });
+		expect(open().unseal()).toBeUndefined();
+		expect(
+			ownerSignInCache({ scope, sealingKey: sealingKey(6) }).unsealSelection(),
+		).toBeUndefined();
+		expect(
+			ownerSignInCache({
+				scope: "cd-device:project",
+				sealingKey: sealingKey(5),
+			}).unsealSelection(),
+		).toBeUndefined();
+		const raw = readFileSync(cacheFile(scope), "utf8");
+		for (const value of [
+			SECRET,
+			"private-project",
+			"infisical",
+			"INFISICAL_TOKEN",
+		])
+			expect(raw).not.toContain(value);
+		open().clear();
+		expect(open().unsealSelection()).toBeUndefined();
+	});
+	it("rejects mixed providers, extra fields and incomplete sign-ins before replacing the saved selection", () => {
+		const cache = ownerSignInCache({ scope, sealingKey: sealingKey(5) });
+		cache.sealSelection(entries, settings);
+		expect(() =>
+			cache.sealSelection(entries, { ...settings, OTHER: "hidden" }),
+		).toThrow();
+		expect(() =>
+			cache.sealSelection(
+				{ ...entries, BWS_ACCESS_TOKEN: OTHER_SECRET },
+				settings,
+			),
+		).toThrow();
+		expect(() =>
+			cache.sealSelection(
+				{},
+				{ HOBO_SECRET_STORE: "bitwarden", BWS_SERVER: "us" },
+			),
+		).toThrow();
+		expect(cache.unsealSelection()).toEqual({ entries, settings });
+		cache.seal(entries);
+		expect(cache.unsealSelection()).toBeUndefined();
+	});
+	it("restores the selected provider and its own reconnect data", () => {
+		const cache = ownerSignInCache({ scope, sealingKey: sealingKey(5) });
+		cache.sealSelection(
+			{ BWS_ACCESS_TOKEN: SECRET },
+			{
+				HOBO_SECRET_STORE: "bitwarden",
+				BWS_SERVER: "us",
+				BWS_ORGANIZATION_ID: "test",
+				BWS_PROJECT_ID: "test",
+			},
+		);
+		expect(cache.unsealSelection()?.entries).toEqual({
+			BWS_ACCESS_TOKEN: SECRET,
+		});
+		cache.sealSelection(
+			{ OP_SERVICE_ACCOUNT_TOKEN: OTHER_SECRET },
+			{ HOBO_SECRET_STORE: "1password", OP_VAULT_ID: "vault" },
+		);
+		expect(cache.unsealSelection()?.entries).toEqual({
+			OP_SERVICE_ACCOUNT_TOKEN: OTHER_SECRET,
+		});
+	});
+
+	it("keeps missing, rejected, and inaccessible selections distinct in strict mode", () => {
+		const open = (key: number) =>
+			ownerSignInCache({ scope, sealingKey: sealingKey(key) });
+		const cache = open(5);
+		const read = () => cache.unsealSelection({ strict: true });
+		expect(read()).toBeUndefined();
+		cache.sealSelection(entries, settings);
+		expect(read()).toEqual({ entries, settings });
+		expect(() => open(6).unsealSelection({ strict: true })).toThrow(
+			OwnerSelectionInvalidError,
+		);
+		expect(read()).toEqual({ entries, settings });
+		cache.seal(entries);
+		expect(read).toThrow(OwnerSelectionInvalidError);
+		const file = cacheFile(scope);
+		writeFileSync(file, SECRET);
+		expect(read).toThrow(
+			expect.objectContaining({
+				code: "HOBO_OWNER_SELECTION_INVALID",
+				message: "The saved owner selection could not be verified.",
+			}),
+		);
+		expect(cache.unsealSelection()).toBeUndefined();
+		cache.clear();
+		expect(read()).toBeUndefined();
+		cache.sealSelection(entries, settings);
+		chmodSync(file, 0o640);
+		expect(read).toThrow(OwnerSelectionInvalidError);
+		chmodSync(join(state, "hobo", "owner-write-guards"), 0o755);
+		expect(read).toThrow(OwnerSignInCacheUnavailableError);
+	});
+	it("rejects scope identifiers that collapse to the same UTF-8 bytes", () => {
+		const project = "synthetic-project\ud800";
+		const ambiguous = `ci\u0000${project}`;
+		expect(() => scopeForOwnerProject("ci", project)).toThrow(TypeError);
+		expect(() => deriveOwnerSignInCacheKey(ambiguous)).toThrow(TypeError);
+		expect(() =>
+			ownerSignInCache({ scope: ambiguous, sealingKey: sealingKey(5) }),
+		).toThrow(TypeError);
+		expect(existsSync(state)).toBe(false);
+	});
+	it("rejects ambiguous Bitwarden modes without replacing an existing selection", () => {
+		const cache = ownerSignInCache({ scope, sealingKey: sealingKey(5) });
+		cache.sealSelection(entries, settings);
+		const vault = {
+			BW_CLIENTID: SECRET,
+			BW_CLIENTSECRET: OTHER_SECRET,
+			BITWARDEN_ORG_KEY: SECRET,
+		};
+		const manager = { BWS_ACCESS_TOKEN: OTHER_SECRET };
+		const bitwarden = { HOBO_SECRET_STORE: "bitwarden", BWS_SERVER: "us" };
+		for (const mode of ["vault", "secrets-manager"]) {
+			expect(() =>
+				cache.sealSelection(
+					{ ...vault, ...manager },
+					{ ...bitwarden, BITWARDEN_STORAGE: mode },
+				),
+			).toThrow(TypeError);
+		}
+		expect(() =>
+			cache.sealSelection(manager, {
+				...bitwarden,
+				BITWARDEN_STORAGE: "unknown",
+			}),
+		).toThrow(TypeError);
+		expect(cache.unsealSelection({ strict: true })).toEqual({
+			entries,
+			settings,
+		});
+		cache.sealSelection(vault, { ...bitwarden, BITWARDEN_STORAGE: "vault" });
+		expect(cache.unsealSelection({ strict: true })?.entries).toEqual(vault);
 	});
 });

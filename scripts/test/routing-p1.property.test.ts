@@ -14,14 +14,6 @@ const config = readFileSync(
 	"utf8",
 );
 const limits = routeSettings(readRunnerRouting(config)).limits;
-const workflow = readFileSync(
-	new URL("../../.github/workflows/hobo-ci.yml", import.meta.url),
-	"utf8",
-);
-const action = readFileSync(
-	new URL("../../.github/actions/route-runner/action.yml", import.meta.url),
-	"utf8",
-);
 
 describe("routing modes and queue read failures", () => {
 	it("rejects unsupported routing modes rather than interpreting them as auto", () => {
@@ -63,11 +55,5 @@ describe("routing modes and queue read failures", () => {
 			}),
 			{ numRuns: 60 },
 		);
-	});
-
-	it("does not accept or silently normalize the obsolete route input", () => {
-		assert.doesNotMatch(workflow, /inputs\.route\s*[!=]=\s*['"]boat['"]/u);
-		assert.doesNotMatch(action, /route=auto/u);
-		assert.match(action, /INVALID/u);
 	});
 });

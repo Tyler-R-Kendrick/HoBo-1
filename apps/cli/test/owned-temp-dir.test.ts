@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const TSX_LOADER = createRequire(import.meta.url).resolve("tsx");
+const TSX_LOADER = createRequire(import.meta.url).resolve(
+	"@hobo/testing-contract-harness/ts-source-loader",
+);
 const FIXTURE = fileURLToPath(
 	new URL("./fixtures/owned-temp-dir.mts", import.meta.url),
 );
@@ -34,7 +36,14 @@ function run(mode: string, signal?: NodeJS.Signals): Promise<Ended> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(
 			process.execPath,
-			["--import", TSX_LOADER, FIXTURE, mode, ready],
+			[
+				"--experimental-transform-types",
+				"--import",
+				TSX_LOADER,
+				FIXTURE,
+				mode,
+				ready,
+			],
 			{
 				env: {
 					PATH: process.env.PATH ?? "",

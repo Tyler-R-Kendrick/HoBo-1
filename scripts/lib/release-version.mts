@@ -143,6 +143,7 @@ export const FULL_RELEASE_IMAGE_IDS = [
 	"hobo-codegen",
 	"hobo-cli",
 	"hobo-mcp",
+	"hobo-wasm-toolchain",
 	"hobo-ci-serve",
 	"hobo-site",
 ] as const;
@@ -154,7 +155,7 @@ export function releaseImageIdsForTrain(
 		case "sdk":
 			return ["hobo-sdk"];
 		case "cli":
-			return ["hobo-cli", "hobo-mcp"];
+			return ["hobo-cli", "hobo-mcp", "hobo-wasm-toolchain"];
 		default:
 			return FULL_RELEASE_IMAGE_IDS;
 	}

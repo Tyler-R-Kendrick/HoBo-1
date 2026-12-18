@@ -1,4 +1,4 @@
-import type { TrustedVault } from "@hobo/core";
+import type { TrustedVault } from "@hobo-labs/core";
 
 import { ensureBitwardenSignIn } from "./bitwarden-sign-in.js";
 import {
@@ -106,6 +106,9 @@ export async function signInOwnerStore(
 			...(owner.infisicalFolder !== undefined
 				? { folder: owner.infisicalFolder }
 				: undefined),
+			...(deps.retrySleep !== undefined
+				? { sleep: deps.retrySleep }
+				: undefined),
 		});
 		if (access.kind === "refused") return refusedWith(access);
 		if (access.token !== undefined) vault.put("INFISICAL_TOKEN", access.token);
@@ -135,7 +138,7 @@ export async function signInOwnerStore(
 		!plainEnv.OP_CONNECT_HOST
 	) {
 		const saved = await locator.read();
-		const vaultId = plainEnv.OP_VAULT_ID ?? saved.OP_VAULT_ID;
+		const vaultId = plainEnv.OP_VAULT_ID || saved.OP_VAULT_ID;
 		if (
 			vaultId !== undefined &&
 			vaultId !== "" &&

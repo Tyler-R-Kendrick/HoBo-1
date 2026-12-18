@@ -1,0 +1,96 @@
+{
+	"consumer": {
+		"name": "@hobo/core sqlite-provider port (hobo.core.sqlite-provider/v1)"
+	},
+	"provider": {
+		"name": "@hobo/data-wasm-sqlite (the official SQLite WebAssembly build)"
+	},
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		},
+		"note": "What a core package relies on when it opens a database through openSqlite instead of importing node:sqlite. Interactions run in order on one connection opened with readBigInts, to a named database in wasm memory or OPFS. Integers are written as {\"bigint\": \"<decimal>\"} because JSON cannot carry 64-bit integers; blobs are hex."
+	},
+	"interactions": [
+		{
+			"description": "exec runs several statements: WAL journal, a STRICT table and a trigger",
+			"providerState": "an empty database file opened with readBigInts",
+			"request": {
+				"operation": "exec",
+				"sql": "PRAGMA journal_mode = WAL; CREATE TABLE events (stream TEXT NOT NULL, version INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (stream, version)) STRICT; CREATE TABLE heads (stream TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT; CREATE TRIGGER head_follows AFTER INSERT ON events BEGIN INSERT INTO heads VALUES (new.stream, new.version) ON CONFLICT (stream) DO UPDATE SET version = excluded.version; END;"
+			},
+			"response": {
+				"rows": []
+			}
+		},
+		{
+			"description": "run binds a 64-bit integer and a blob and reports one change",
+			"providerState": "the events table exists",
+			"request": {
+				"operation": "run",
+				"sql": "INSERT INTO events (stream, version, body) VALUES (?, ?, ?)",
+				"params": ["s", { "bigint": "4611686018427387905" }, { "hex": "00ff80" }]
+			},
+			"response": {
+				"changes": 1
+			}
+		},
+		{
+			"description": "get returns the row with the integer as a bigint and the blob as bytes; the trigger has moved the head",
+			"providerState": "one event was appended",
+			"request": {
+				"operation": "get",
+				"sql": "SELECT e.version AS version, e.body AS body, h.version AS head FROM events e JOIN heads h USING (stream) WHERE e.stream = ?",
+				"params": ["s"]
+			},
+			"response": {
+				"rows": [
+					{
+						"version": { "bigint": "4611686018427387905" },
+						"body": { "hex": "00ff80" },
+						"head": { "bigint": "4611686018427387905" }
+					}
+				]
+			}
+		},
+		{
+			"description": "a STRICT column rejects a value of the wrong type",
+			"providerState": "the events table exists",
+			"request": {
+				"operation": "run",
+				"sql": "INSERT INTO events (stream, version, body) VALUES (?, ?, ?)",
+				"params": ["s", "not-a-number", { "hex": "00" }]
+			},
+			"response": {
+				"error": "cannot store TEXT value in INTEGER column"
+			}
+		},
+		{
+			"description": "all evaluates JSON and window functions",
+			"providerState": "the database is open",
+			"request": {
+				"operation": "all",
+				"sql": "SELECT json_extract('{\"a\":[1,2,3]}', '$.a[1]') AS picked, sum(x) OVER (ORDER BY x) AS running FROM (SELECT 1 AS x UNION ALL SELECT 2)",
+				"params": []
+			},
+			"response": {
+				"rows": [
+					{ "picked": { "bigint": "2" }, "running": { "bigint": "1" } },
+					{ "picked": { "bigint": "2" }, "running": { "bigint": "3" } }
+				]
+			}
+		},
+		{
+			"description": "BEGIN IMMEDIATE from a second connection is refused as busy while the first holds the write lock",
+			"providerState": "a second connection with a 20 ms busy timeout is open on the same file and the first connection has run BEGIN IMMEDIATE",
+			"request": {
+				"operation": "exec",
+				"connection": "second",
+				"sql": "BEGIN IMMEDIATE"
+			},
+			"response": {
+				"error": "database is locked"
+			}
+		}
+	]
+}

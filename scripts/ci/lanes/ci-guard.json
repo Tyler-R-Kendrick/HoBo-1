@@ -1,0 +1,23 @@
+{
+  "id": "ci-guard",
+  "name": "CI fabric contract guard",
+  "from": ".github/workflows/verification.yml#verify",
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": false,
+  "seconds": 10,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": false,
+    "tools_all": true
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "Inspect the actual workflow definitions and verify the CI fabric contract on demand.",
+  "jobs": [
+    "ci-guard"
+  ]
+}

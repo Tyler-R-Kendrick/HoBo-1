@@ -31,7 +31,12 @@ export const publisher = create(TrustedPublisherRecordSchema, {
 	name: "gitlab-billing-release",
 	issuer: GITLAB_ISSUER,
 	audience: "hobo.cd",
-	requiredClaims: { project_path: PROJECT, ref: "main", ref_protected: "true", ref_type: "branch" },
+	requiredClaims: {
+		project_path: PROJECT,
+		ref: "main",
+		ref_protected: "true",
+		ref_type: "branch",
+	},
 	bindles: [BINDLE],
 });
 
@@ -134,4 +139,9 @@ export const pipeline = create(PipelineRecordSchema, {
 	],
 });
 
-export const delivery = { sources: [source], publishers: [publisher], windows: [quarterEnd], pipelines: [pipeline] };
+export const delivery = {
+	sources: [source],
+	publishers: [publisher],
+	windows: [quarterEnd],
+	pipelines: [pipeline],
+};

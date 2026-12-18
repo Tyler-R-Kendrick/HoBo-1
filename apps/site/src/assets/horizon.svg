@@ -1,0 +1,458 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<g id="ridge-shape-0">
+<path d="M-273 2Q-249-12-197-41L-150-88L-142-83L-108-104L-17-219Q-9-230 0-220L41-175L53-171L85-128L99-133L152-63L183-56L251 3Z" fill="var(--bg)" stroke-width="4"/>
+<path d="M-8-223L-32-158L-16-170L-63-81L-45-92L-106-22L120 0L74-41L89-35L27-117L40-115L10-160L22-155Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M-139-81L-116-91L-55-157L-73-122L-62-129L-105-85L-124-69ZM95-131L111-86L102-94L149-44L133-52L174-15L145-27L78-115ZM-148-85L-140-63L-185-28Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M-67-154L-17-219Q-8-228-2-218L42-174L53-170L79-133L34-154L37-139L1-166L-13-149L-10-173L-40-143L-38-160Z" fill="var(--bg)" stroke-width="3.6"/>
+<path d="M-17-202L-30-180M8-117L37-80M-86-78L-113-55M-145-41L-159-32M63-124L81-105M-46-77L-65-55M-67-65L-83-48" fill="none" stroke-width="2"/>
+<path d="M-9-151L-21-115L-8-125L-20-92L6-137L-6-131Z" fill="var(--bg)" stroke-width="0"/>
+</g>
+<g id="ridge-shape-1">
+<path d="M-3 0 -3-13Q-13-9-25-10Q-15-18-12-26L-22-22Q-12-34-10-44L-17-40Q-6-56 0-84Q3-63 14-46L7-49Q9-41 20-29L10-33Q16-21 25-17Q21-14 14-16L24-10Q11-8 3-13L4 0Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M-4-42 -1-55 -9-39ZM-11-20 -5-30 -7-22Z" fill="var(--bg)" stroke-width="0"/>
+</g>
+<g id="ridge-shape-2">
+<path d="M-19-2Q-4 1-27-18Q-9-16-5-5Q-12-25-3-39Q-3-24 2-9Q6-23 26-25Q14-20 10-6L25-10Q20-4 14-1Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g id="ridge-shape-3">
+<path d="M-10 3Q-6-10 7-5L14 3Z" fill="var(--bg)" stroke-width="2.6"/>
+<path d="M-10 4L-17 4" fill="none" stroke-width="2"/>
+</g>
+<g id="ridge-shape-4">
+<path d="M-27 2L-20-13L2-19L20 1Z" fill="var(--bg)" stroke-width="3"/>
+<path d="M-18-10L-4-15M27-3L36-13L48-4" fill="none" stroke-width="2"/>
+</g>
+<g id="ridge-shape-5">
+<path d="M-4 0L-5-93L28-97L17-34L3-28L3 0Z" fill="var(--bg)" stroke-width="5"/>
+<path d="M5-94L3-27M4-83L23-85M4-66L21-68M4-50L18-52" fill="none" stroke-width="3"/>
+</g>
+<g id="ridge-sky" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(260 307) scale(-0.91 0.91)">
+<use href="#ridge-shape-0"/>
+</g>
+<g transform="translate(632 299) scale(0.6 0.6)">
+<use href="#ridge-shape-0"/>
+</g>
+<g transform="translate(1094 299) scale(-1.18 1.18)">
+<use href="#ridge-shape-0"/>
+</g>
+<g transform="translate(1375 309) scale(0.82 0.82)">
+<use href="#ridge-shape-0"/>
+</g>
+<g transform="translate(843 312) scale(0.86 0.86)">
+<use href="#ridge-shape-0"/>
+</g>
+<path d="M0 288C114 257 198 296 281 271Q475 190 650 271T1020 257Q1210 193 1439 268Q1513 298 1600 288V315H0Z" fill="var(--bg)" stroke-width="3"/>
+<path d="M0 289C105 258 199 299 287 268Q184 317 101 292L81 297Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M1095 256Q1205 225 1291 244M476 240Q554 231 634 270" fill="none" stroke-width="2"/>
+</g>
+<g id="ridge-hills" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(10.013 128) rotate(2.859) scale(0.831)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(37.013 126) rotate(5) scale(0.549)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(123.186 128) rotate(2.841) scale(1.394)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(150.186 126) rotate(5) scale(0.920)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(209.153 128) rotate(1.958) scale(1.382)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(236.153 126) rotate(5) scale(0.912)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(265.896 128) rotate(-1.928) scale(1.244)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(292.896 126) rotate(5) scale(0.821)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(336.783 128) rotate(-2.657) scale(0.862)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(363.783 126) rotate(5) scale(0.569)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(443.708 128) rotate(-1.791) scale(0.986)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(470.708 126) rotate(5) scale(0.651)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(524.802 128) rotate(-3.182) scale(1.266)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(551.802 126) rotate(5) scale(0.835)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(583.307 128) rotate(-2.965) scale(0.525)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(610.307 126) rotate(5) scale(0.347)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(685.714 128) rotate(1.394) scale(1.095)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(712.714 126) rotate(5) scale(0.723)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(771.427 128) rotate(1.242) scale(0.410)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(798.427 126) rotate(5) scale(0.271)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(832.926 128) rotate(1.324) scale(0.653)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(859.926 126) rotate(5) scale(0.431)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(938.842 128) rotate(-0.797) scale(0.564)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(965.842 126) rotate(5) scale(0.372)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1019.527 128) rotate(0.428) scale(0.356)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1046.527 126) rotate(5) scale(0.235)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1102.155 128) rotate(-2.008) scale(0.501)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1129.155 126) rotate(5) scale(0.330)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1169.163 128) rotate(0.986) scale(1.449)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1196.163 126) rotate(5) scale(0.957)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1264.205 128) rotate(-2.089) scale(1.461)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1291.205 126) rotate(5) scale(0.964)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1313.244 128) rotate(-1.016) scale(1.456)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1340.244 126) rotate(5) scale(0.961)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1410.480 128) rotate(-2.102) scale(1.276)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1437.480 126) rotate(5) scale(0.842)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1497.195 128) rotate(2.630) scale(1.373)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(1524.195 126) rotate(5) scale(0.907)">
+<use href="#ridge-shape-1"/>
+</g>
+<path d="M0 132Q69 110 138 128Q178 94 242 114Q327 151 404 116T556 118Q639 145 711 126Q808 89 878 122T1034 113Q1130 87 1231 126Q1253 137 1294 127Q1349 104 1417 121T1600 132V170H0Z" fill="var(--bg)" stroke-width="3.5"/>
+<path d="M0 150Q120 99 277 144Q362 155 504 126Q556 115 617 144C714 166 836 111 971 133Q1090 150 1200 129Q1334 112 1432 133T1600 150V170H0Z" fill="var(--ink)" stroke-width="0"/>
+<g transform="translate(35 149) scale(0.949)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(147 149) scale(0.570)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(259 149) scale(0.718)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(371 149) scale(0.435)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(483 149) scale(0.864)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(595 149) scale(0.491)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(707 149) scale(0.428)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(819 149) scale(0.696)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(931 149) scale(0.552)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1043 149) scale(1.027)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1155 149) scale(0.888)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1267 149) scale(0.988)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1379 149) scale(0.387)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1491 149) scale(0.751)">
+<use href="#ridge-shape-2"/>
+</g>
+</g>
+<g id="ridge-meadow" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<path d="M-5 27C105 17 163 36 301 26S505 33 690 25S918 39 1112 26S1370 18 1474 27Q1521 33 1605 27V130H-5Z" fill="var(--bg)" stroke-width="4"/>
+<g transform="translate(0 45) scale(0.968)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(46 74) scale(0.984)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(80 69) scale(0.875)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(117 71) scale(0.387)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(158 78) scale(1.033)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(192 51) scale(0.670)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(230 67) scale(0.769)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(260 75) scale(0.538)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(304 60) scale(1.094)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(337 60) scale(1.016)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(372 47) scale(0.483)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(414 73) scale(0.908)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(446 77) scale(0.747)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(490 55) scale(0.394)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(518 70) scale(0.490)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(566 45) scale(0.946)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(601 65) scale(0.651)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(639 77) scale(1.001)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(671 84) scale(0.559)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(709 44) scale(0.558)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(750 51) scale(1.027)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(780 52) scale(0.870)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(818 80) scale(0.488)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(863 42) scale(0.923)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(900 55) scale(0.817)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(926 76) scale(0.892)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(963 66) scale(0.891)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1008 78) scale(0.486)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1047 84) scale(0.932)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1075 83) scale(1.107)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1117 64) scale(1.085)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1156 80) scale(0.876)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(1187 59) scale(0.768)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1226 41) scale(0.556)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1264 68) scale(0.582)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1305 55) scale(0.954)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1342 80) scale(0.804)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1374 82) scale(0.427)">
+<use href="#ridge-shape-3"/>
+</g>
+<g transform="translate(1415 61) scale(0.833)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1449 66) scale(0.383)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1491 76) scale(0.475)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1521 60) scale(0.604)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(1562 82) scale(0.942)">
+<path d="M-10 0Q0-2 14 0M21 0h4" fill="none" stroke-width="2.2"/>
+</g>
+<g transform="translate(54 29) scale(0.461)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(185 29) scale(0.874)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(316 29) scale(0.496)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(447 29) scale(0.445)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(578 29) scale(0.816)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(709 29) scale(0.839)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(840 29) scale(0.895)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(971 29) scale(0.922)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1102 29) scale(0.912)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1233 29) scale(0.769)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1364 29) scale(0.744)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1495 29) scale(0.856)">
+<use href="#ridge-shape-2"/>
+</g>
+<path d="M0 98Q170 88 308 101T647 98T1016 101T1349 96Q1465 89 1600 98V128H0Z" fill="var(--ink)" stroke-width="0"/>
+<g transform="translate(22 105) scale(0.742)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(101 105) scale(0.305)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(180 105) scale(0.280)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(259 105) scale(0.357)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(338 105) scale(0.337)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(417 105) scale(0.793)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(496 105) scale(0.674)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(575 105) scale(0.760)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(654 105) scale(0.576)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(733 105) scale(0.325)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(812 105) scale(0.981)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(891 105) scale(0.908)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(970 105) scale(0.894)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1049 105) scale(0.467)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1128 105) scale(1.045)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1207 105) scale(0.937)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1286 105) scale(0.411)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1365 105) scale(0.723)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1444 105) scale(0.565)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(1523 105) scale(0.579)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(38 98)">
+<use href="#ridge-shape-4"/>
+</g>
+<g transform="translate(326 98)">
+<use href="#ridge-shape-4"/>
+</g>
+<g transform="translate(614 98)">
+<use href="#ridge-shape-4"/>
+</g>
+<g transform="translate(902 98)">
+<use href="#ridge-shape-4"/>
+</g>
+<g transform="translate(1190 98)">
+<use href="#ridge-shape-4"/>
+</g>
+<g transform="translate(1478 98)">
+<use href="#ridge-shape-4"/>
+</g>
+</g>
+</defs>
+</svg>

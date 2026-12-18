@@ -1,0 +1,32 @@
+{
+	"name": "@hobo/cloud-digitalocean",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "pnpm run build",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/aws-sigv4": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/redaction": "workspace:*"
+	},
+	"description": "HoBo DigitalOcean CloudProvider: App Platform/Droplets/Managed Databases/Spaces/Load Balancers behind the agnostic ports."
+}

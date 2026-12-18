@@ -20,6 +20,7 @@ import {
 	SandboxPricingSchema,
 } from "@hobo/ci-core";
 import type { GithubAppTransport } from "@hobo/ci-gh-actions";
+import { constantTimeEqual } from "@hobo/core/constant-time";
 import {
 	createMemoryRedisExecutor,
 	createRedisEphemeralState,
@@ -455,7 +456,7 @@ export async function openStatelessRelay(
 				throw new Error("proxy meter unavailable");
 			const leaseId = name.slice("hobo-proxy-".length);
 			// The VM holds the lease's derived token; it answers only to it.
-			if (token !== relay.store.sandboxProxyToken(leaseId))
+			if (!constantTimeEqual(token, relay.store.sandboxProxyToken(leaseId)))
 				throw new Error("proxy meter refused");
 			sandbox.meterReads += 1;
 			return {

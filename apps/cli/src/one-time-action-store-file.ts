@@ -28,7 +28,7 @@ import {
 	type RedeemOneTimeActionInput,
 } from "@hobo/claims";
 
-import { CLAIM_ACTION_KEY, ownerKeys } from "./owner-keys.js";
+import { CLAIM_ACTION_KEY, ownerKeys } from "./owner-key-vault.js";
 
 // A one-time action that only exists in memory is a claim ceremony that cannot
 // survive the process that started it — and the ceremony is, by definition,
@@ -237,8 +237,16 @@ export function createFileOneTimeActionStore(
 					"this one-time action is not redeemable",
 				);
 			};
+			const redeemedRecord = (file: string): SealedRecord =>
+				JSON.parse(readFileSync(file, "utf8"));
+			const boundTo = (record: SealedRecord) =>
+				constantTimeEquals(record.tenantId, input.tenantId) &&
+				constantTimeEquals(record.projectId, input.projectId) &&
+				constantTimeEquals(record.sessionId, input.sessionId) &&
+				constantTimeEquals(record.audience, input.audience);
 			if (!existsSync(path)) {
-				if (existsSync(`${path}${REDEEMED_SUFFIX}`)) {
+				const redeemed = `${path}${REDEEMED_SUFFIX}`;
+				if (existsSync(redeemed) && boundTo(redeemedRecord(redeemed))) {
 					auditLog.push({ id: input.id, outcome: "replayed", at: input.now });
 					throw new ClaimError(
 						"ONE_TIME_ACTION_REPLAYED",
@@ -249,6 +257,7 @@ export function createFileOneTimeActionStore(
 			}
 			// SAFETY: assertion required at this I/O or test boundary.
 			const record = JSON.parse(readFileSync(path, "utf8")) as SealedRecord;
+			if (!boundTo(record)) throw deny();
 			if (record.expiresAt <= input.now) {
 				rmSync(path, { force: true });
 				auditLog.push({ id: input.id, outcome: "expired", at: input.now });
@@ -256,14 +265,6 @@ export function createFileOneTimeActionStore(
 					"ONE_TIME_ACTION_EXPIRED",
 					"this one-time action expired; request a fresh claim action",
 				);
-			}
-			if (
-				!constantTimeEquals(record.tenantId, input.tenantId) ||
-				!constantTimeEquals(record.projectId, input.projectId) ||
-				!constantTimeEquals(record.sessionId, input.sessionId) ||
-				!constantTimeEquals(record.audience, input.audience)
-			) {
-				throw deny();
 			}
 
 			// A missing or changed key must not consume a still-recoverable action.

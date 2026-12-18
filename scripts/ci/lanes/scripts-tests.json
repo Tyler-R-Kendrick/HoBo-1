@@ -1,0 +1,23 @@
+{
+  "id": "scripts-tests",
+  "name": "Scripts tests",
+  "from": ".github/workflows/verification.yml#verify",
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "seconds": 215,
+  "needs": {
+    "install": true,
+    "browser": true,
+    "java": false,
+    "docker": false,
+    "tools_all": true
+  },
+  "privileged": null,
+  "timeout_minutes": 40,
+  "notes": "Manually run scripts, developer-environment, and CI harness test suites.",
+  "jobs": [
+    "scripts-tests"
+  ]
+}

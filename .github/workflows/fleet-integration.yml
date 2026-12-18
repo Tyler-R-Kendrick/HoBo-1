@@ -18,9 +18,15 @@ env:
   IROH_RELAY_VERSION: "1.4.1"
 
 jobs:
+  relay-fleet-verify:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+
   fleet-verify:
     name: Fleet outcomes (fleet:verify)
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-fleet-verify]
+    if: ${{ !cancelled() && needs.relay-fleet-verify.result == 'success' }}
+    runs-on: ${{ needs.relay-fleet-verify.outputs.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,7 +65,7 @@ jobs:
           cache="${RUNNER_TEMP}/hobo-sandbox"
           probe() {
             set +e
-            report=$(node --import tsx packages/fleet/agent/src/cli/sandbox-provision.ts --cache "$cache" --probe)
+            report=$(node --import ./scripts/lib/ts-loader.mts packages/internal/fleet/agent/src/cli/sandbox-provision.ts --cache "$cache" --probe)
             code=$?
             set -e
             echo "$report"
@@ -99,9 +105,15 @@ jobs:
           path: fleet-verification.json
           if-no-files-found: warn
 
+  relay-fleet-integration-tests:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+
   fleet-integration-tests:
     name: Fleet integration tests
-    runs-on: ${{ contains(fromJSON('["push","workflow_dispatch","merge_group","workflow_run"]'), github.event_name) && 'hobo-trunk' || 'hobo' }}
+    needs: [relay-fleet-integration-tests]
+    if: ${{ !cancelled() && needs.relay-fleet-integration-tests.result == 'success' }}
+    runs-on: ${{ needs.relay-fleet-integration-tests.outputs.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -139,7 +151,7 @@ jobs:
           cache="${RUNNER_TEMP}/hobo-sandbox"
           probe() {
             set +e
-            report=$(node --import tsx packages/fleet/agent/src/cli/sandbox-provision.ts --cache "$cache" --probe)
+            report=$(node --import ./scripts/lib/ts-loader.mts packages/internal/fleet/agent/src/cli/sandbox-provision.ts --cache "$cache" --probe)
             code=$?
             set -e
             echo "$report"
@@ -172,7 +184,7 @@ jobs:
       - name: Every fleet integration test
         run: |
           set -euo pipefail
-          mapfile -t tests < <(git ls-files 'packages/fleet/core*/**/*.integration.test.ts' 'packages/providers/ci/gh-actions/test/fleet-*.integration.test.ts' 'packages/providers/runtime/connectivity/**/*.integration.test.ts')
+          mapfile -t tests < <(git ls-files 'packages/internal/fleet/core*/**/*.integration.test.ts' 'packages/internal/providers/ci/gh-actions/test/fleet-*.integration.test.ts' 'packages/internal/providers/runtime/connectivity/**/*.integration.test.ts')
           if [ "${#tests[@]}" -eq 0 ]; then
             echo "no fleet integration tests yet"
             exit 0

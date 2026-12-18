@@ -23,20 +23,24 @@ type ResourceSpec = {
 function definition(
 	resources: Readonly<Record<string, ResourceSpec>>,
 ): BindleDefinition {
-	const records: Record<string, BindleResourceRecord> = {};
-	for (const [name, spec] of Object.entries(resources)) {
-		records[name] = {
-			kind: spec.kind,
-			name,
-			stableId: `${spec.kind}:${name}`,
-			declaredAllow: [],
-			annotations: (spec.annotations ?? []).map((annotation) => ({
-				provider: "test",
-				...annotation,
-			})),
-			dependsOn: [],
-		};
-	}
+	const records = Object.fromEntries(
+		Object.entries(resources).map(
+			([name, spec]): [string, BindleResourceRecord] => [
+				name,
+				{
+					kind: spec.kind,
+					name,
+					stableId: `${spec.kind}:${name}`,
+					declaredAllow: [],
+					annotations: (spec.annotations ?? []).map((annotation) => ({
+						provider: "test",
+						...annotation,
+					})),
+					dependsOn: [],
+				},
+			],
+		),
+	);
 	return {
 		name: "app",
 		resources: records,

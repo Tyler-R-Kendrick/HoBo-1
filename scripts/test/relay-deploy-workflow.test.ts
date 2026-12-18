@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { lintActionsRepository } from "../checks/lint-actions.ts";
+import {
+	lintActionsRepository,
+	relayIf,
+	relayRunsOn,
+} from "../checks/lint-actions.ts";
 import { verifyEnvironmentProtection } from "../ci/relay-deploy-environment.mts";
 import { relayInputDirs, touchesRelay } from "../ci/relay-inputs.mts";
 
@@ -44,12 +48,12 @@ describe("the relay's inputs", () => {
 	it("takes the relay and every workspace package it is built from as its inputs", () => {
 		for (const dir of [
 			"apps/relay",
-			"packages/ci/core",
-			"packages/providers/ci/gh-actions",
-			"packages/core/kernel",
-			"packages/providers/secrets/infisical",
-			"packages/core/yards",
-			"packages/core/camps",
+			"packages/internal/ci/core",
+			"packages/internal/providers/ci/gh-actions",
+			"packages/internal/core/kernel",
+			"packages/internal/providers/secrets/infisical",
+			"packages/internal/core/yards",
+			"packages/internal/core/camps",
 		])
 			assert.ok(inputDirs.includes(dir), `${dir} is not a relay input`);
 		assert.ok(!inputDirs.includes("site"));
@@ -58,7 +62,7 @@ describe("the relay's inputs", () => {
 	it("recognises a change to the relay or a package it uses, and only that", () => {
 		assert.equal(touchesRelay(["apps/relay/deploy/yard.ts"], inputDirs), true);
 		assert.equal(
-			touchesRelay(["packages/core/kernel/src/index.ts"], inputDirs),
+			touchesRelay(["packages/internal/core/kernel/src/index.ts"], inputDirs),
 			true,
 		);
 		assert.equal(
@@ -81,6 +85,7 @@ describe("the relay's inputs", () => {
 				join(
 					root,
 					"packages",
+					"internal",
 					"providers",
 					"ci",
 					"vercel",
@@ -136,6 +141,7 @@ describe("relay GitHub environment protection", () => {
 		const result = await verifyEnvironmentProtection(
 			"hobo-ci-deploy",
 			fake.send,
+			"",
 		);
 		assert.equal(result.ok, true, result.detail);
 		assert.deepEqual(fake.paths, [
@@ -180,6 +186,7 @@ describe("relay GitHub environment protection", () => {
 			const result = await verifyEnvironmentProtection(
 				"hobo-ci-app-credentials",
 				fake.send,
+				"",
 			);
 			assert.equal(result.ok, false, result.detail);
 		}
@@ -188,10 +195,11 @@ describe("relay GitHub environment protection", () => {
 			async () => {
 				throw new Error("offline");
 			},
+			"",
 		);
 		assert.equal(unavailable.ok, false);
 		assert.equal(
-			(await verifyEnvironmentProtection("other", github(null).send)).ok,
+			(await verifyEnvironmentProtection("other", github(null).send, "")).ok,
 			false,
 		);
 	});
@@ -212,7 +220,11 @@ describe("the relay deploy workflow", () => {
 		const jobs = [...workflow.matchAll(/^ {2}([a-z-]+):\n {4}name:/gmu)].map(
 			(match) => match[1],
 		);
-		assert.deepEqual(jobs, ["route", "app-credentials"]);
+		assert.deepEqual(jobs, ["app-credentials"]);
+		assert.deepEqual(
+			[...workflow.matchAll(/^ {2}([a-z-]+):\n/gmu)].map((match) => match[1]),
+			["relay-app-credentials", "app-credentials"],
+		);
 		assert.doesNotMatch(
 			workflow,
 			/hobo\.js ci deploy|ci secret-store verify[^\n]*--identity reader|environment: hobo-ci-deploy\n|relay-deploy-gate|relay-deploy-verify/u,
@@ -254,20 +266,28 @@ describe("the relay deploy workflow", () => {
 		assert.doesNotMatch(workflow, /INFISICAL_|VERCEL_TEAM_ID/u);
 	});
 
-	it("routes the app-credentials job like hobo-ci.yml, so a busy fleet does not hold it", () => {
-		assert.match(workflow, /^ {2}route:\n/mu);
-		assert.match(workflow, /uses: \$\/\.github\/actions\/route-runner/u);
-		assert.match(workflow, / {4}needs: route\n/u);
+	it("runs the app-credentials job on the runner its relay job chose", () => {
+		assert.doesNotMatch(workflow, /^ {2}route:\n/mu);
+		assert.doesNotMatch(workflow, /route-runner/u);
 		assert.match(
 			workflow,
-			/runs-on: \$\{\{ needs\.route\.outputs\.runner \}\}/u,
+			/^ {2}relay-app-credentials:\n(?: {4}.*\n)*? {4}uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@[0-9a-f]{40}(?: # v\d+\.\d+\.\d+)?\n/mu,
+		);
+		assert.match(workflow, / {4}needs: \[relay-app-credentials\]\n/u);
+		assert.ok(
+			workflow.includes(`    if: ${relayIf("relay-app-credentials")}\n`),
+		);
+		assert.ok(
+			workflow.includes(
+				`    runs-on: ${relayRunsOn("relay-app-credentials")}\n`,
+			),
 		);
 	});
 
 	it("verifies actual protection and the writer's identity scope before the deposit", () => {
 		assert.match(
 			workflow,
-			/\n  app-credentials:\n(?:.*\n)*?    environment: hobo-ci-app-credentials\n/u,
+			/\n {2}app-credentials:\n(?:.*\n)*? {4}environment: hobo-ci-app-credentials\n/u,
 		);
 		const writerEnvironment = step("Verify the protected writer environment");
 		assert.match(writerEnvironment, /relay-deploy-environment\.mts/u);
@@ -288,7 +308,7 @@ describe("the relay deploy workflow", () => {
 	it("deposits the GitHub App's credentials from a required reusable-workflow secret, masked first", () => {
 		assert.match(
 			workflow,
-			/ {2}app-credentials:\n[\s\S]*?if: [^\n]*github\.event_name == 'workflow_call'$/mu,
+			/^ {2}relay-app-credentials:\n {4}if: [^\n]*github\.event_name == 'workflow_call'$/mu,
 		);
 		assert.match(appCredentialsWorkflow, /^on:\n {2}workflow_dispatch:/mu);
 		assert.match(

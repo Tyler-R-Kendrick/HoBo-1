@@ -1,8 +1,5 @@
 import { STANDARD_RECIPE_TERMS } from "@hobo/cloud-defaults/deployment-recipes";
-import {
-	type RecipeTerms,
-	readRecipeTerms,
-} from "@hobo/manifest-recipes";
+import { type RecipeTerms, readRecipeTerms } from "@hobo/manifest-recipes";
 
 const recipes = STANDARD_RECIPE_TERMS.map(readRecipeTerms);
 
@@ -62,7 +59,9 @@ export function termsFor(recipe: RecipeTerms): RecipeTerm {
 		displayName: recipe.displayName,
 		description: recipe.description,
 		providerIds: unique(recipe.yards.map((yard) => yard.providerId)),
-		primitives: unique(recipe.placements.map((placement) => placement.primitive)),
+		primitives: unique(
+			recipe.placements.map((placement) => placement.primitive),
+		),
 		claimActionCount: recipe.placements.reduce(
 			(total, placement) => total + placement.claim.actionCount,
 			0,
@@ -74,8 +73,12 @@ export function termsFor(recipe: RecipeTerms): RecipeTerm {
 		realtime: recipe.delivers.realtime,
 		credentialCustody: recipe.delivers.credentialCustody,
 		bootstrapFunding: recipe.delivers.bootstrap,
-		bootstrapClasses: unique(recipe.yards.map((yard) => yard.lease.bootstrapClass)),
-		cleanupPolicies: unique(recipe.yards.map((yard) => yard.lease.cleanupPolicy)),
+		bootstrapClasses: unique(
+			recipe.yards.map((yard) => yard.lease.bootstrapClass),
+		),
+		cleanupPolicies: unique(
+			recipe.yards.map((yard) => yard.lease.cleanupPolicy),
+		),
 		sponsoredCostCapMinorUnits: recipe.bootstrap.sponsoredCostCapMinorUnits,
 		sourceDisclosure: recipe.bootstrap.sourceDisclosure,
 		requiredConsents: [...recipe.bootstrap.requiredConsents],

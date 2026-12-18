@@ -1,0 +1,35 @@
+{
+	"name": "@hobo/data-events",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/data-cqrs": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/runtime-local": "workspace:*"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts",
+		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer"
+	}
+}

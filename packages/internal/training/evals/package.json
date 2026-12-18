@@ -1,0 +1,27 @@
+{
+	"name": "@hobo/training-evals",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"@hobo/contracts": "workspace:*"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts"
+	},
+	"description": "HoBo evals engine (design PLAN-23): schema-versioned rubric declarations with weighted boolean/scale/golden-match criteria, deterministic frozen scoring reports mirroring the @hobo/testing-conformance suite/report vocabulary, and promotion-gate verdicts shaped as Gatekeeper precomputed dimensions ({ok, reasons}) so evals feeds gatekeeping as a machine-readable reason gate value. Evaluators are ports; no model hosting."
+}

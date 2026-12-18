@@ -12,14 +12,19 @@ import {
 } from "../ci/dependent-tests.mts";
 
 const workflow = readFileSync(
-	join(import.meta.dirname, "..", "..", ".github/workflows/hobo-ci.yml"),
+	join(
+		import.meta.dirname,
+		"..",
+		"..",
+		"scripts/test/fixtures/legacy-hobo-fabric.yml",
+	),
 	"utf8",
 );
 
 describe("main workspace affected-only", () => {
 	it("runs repo-wide workspace tests only when the gate widens", () => {
 		assert.deepEqual(
-			mainGateScope(["packages/core/kernel/src/x.ts"]).mode,
+			mainGateScope(["packages/internal/core/kernel/src/x.ts"]).mode,
 			"affected",
 		);
 		assert.deepEqual(mainGateScope(["pnpm-lock.yaml"]).mode, "repo-wide");
@@ -42,10 +47,23 @@ describe("main workspace affected-only", () => {
 		}
 	});
 
+	it("keeps a private redaction test and its readers out of unrelated CLI suites", () => {
+		const repo = readRepo();
+		const path = "tools/redaction-test-harness/test/linear-time.test.ts";
+		const selected = planDependentTests([path], repo);
+		assert.equal(selected.mode, "scoped");
+		if (selected.mode !== "scoped") return;
+		assert.deepEqual(selected.subsets.get("tools/redaction-test-harness"), [
+			"test/linear-time.test.ts",
+		]);
+		assert.ok(selected.subsets.has("packages/internal/testing/conformance"));
+		assert.ok(!planUnits(selected, repo.workspaces).includes("apps/cli"));
+	});
+
 	it("intersects a fat planner closure with turbo affected directories", () => {
 		const repo = readRepo();
 		const fat = planDependentTests(
-			["tools/redaction-test-harness/test/linear-time.test.ts"],
+			["tools/redaction-test-harness/src/index.ts"],
 			repo,
 		);
 		assert.equal(fat.mode, "scoped");
@@ -66,12 +84,12 @@ describe("main workspace affected-only", () => {
 
 	it("plans one package and turbo dependents for a single-package test edit", () => {
 		const repo = readRepo();
-		const path = "packages/ci/agent/test/daemon-config.test.ts";
+		const path = "packages/internal/ci/agent/test/daemon-config.test.ts";
 		const raw = planDependentTests([path], repo);
 		assert.equal(raw.mode, "scoped");
 		if (raw.mode !== "scoped") return;
-		assert.ok(raw.full.includes("packages/ci/agent"));
-		const affected = new Set(["packages/ci/agent", "apps/cli"]);
+		assert.ok(raw.full.includes("packages/internal/ci/agent"));
+		const affected = new Set(["packages/internal/ci/agent", "apps/cli"]);
 		const aligned = intersectScopedPlanWithTurboAffected(
 			raw,
 			affected,
@@ -79,7 +97,7 @@ describe("main workspace affected-only", () => {
 		);
 		assert.deepEqual(
 			[...planUnits(aligned, repo.workspaces)].sort(),
-			["packages/ci/agent", "apps/cli"].sort(),
+			["packages/internal/ci/agent", "apps/cli"].sort(),
 		);
 	});
 
@@ -112,13 +130,16 @@ describe("main workspace affected-only", () => {
 		const mainStart = workflow.indexOf("  main-gate:", planStart);
 		const plan = workflow.slice(planStart, mainStart);
 		assert.match(plan, /plan-main-workspace-shards\.mts/u);
-		assert.match(plan, /needs: \[route, ci-runner-image\]/u);
+		assert.match(
+			plan,
+			/needs: \[relay-main-gate-plan, route, ci-runner-image\]/u,
+		);
 		assert.match(plan, /name: Promote verified deps image/u);
 		assert.doesNotMatch(plan, /pnpm-install\.mts/u);
 		assert.match(plan, /HOBO_TURBO_INVOKER: mise/u);
 	});
 
-	it("wires TURBO_SCM_BASE and HOBO_TURBO_USE_AFFECTED on main workspace shards", () => {
+	it("wires TURBO_SCM_BASE and HOBO_TURBO_USE_AFFECTED on main workspace tests", () => {
 		const start = workflow.indexOf("  main_workspace_tests:");
 		const finish = workflow.indexOf("  main_gate_finish:", start);
 		const block = workflow.slice(start, finish);

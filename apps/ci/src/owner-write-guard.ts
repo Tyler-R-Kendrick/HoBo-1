@@ -15,8 +15,10 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { constantTimeEqual } from "@hobo/core/constant-time";
+import { openSqlite, type SqliteConnection } from "@hobo-labs/core/sqlite";
 import { z } from "zod";
+import { adoptOwnerSignInCache } from "./owner-sign-in-cache-scope.js";
 import { OwnerStoreOperationUncertainError } from "./owner-store-errors.js";
 
 const UNAVAILABLE =
@@ -34,8 +36,8 @@ export class OwnerWriteGuardUnavailableError extends Error {
 export interface OwnerWriteGuardPlatform {
 	readonly noFollow: number | undefined;
 	readonly sync: (fd: number) => void;
-	readonly commitCleanup?: (database: DatabaseSync) => void;
-	readonly commitStart?: (database: DatabaseSync) => void;
+	readonly commitCleanup?: (database: SqliteConnection) => void;
+	readonly commitStart?: (database: SqliteConnection) => void;
 }
 
 interface OwnerPreparationSnapshot {
@@ -218,11 +220,44 @@ function syncAncestors(
 	}
 }
 
+function adoptInitialSignIn(
+	database: SqliteConnection,
+	scope: string,
+	file: string,
+): void {
+	if (
+		!existsSync(file.replace(/\.sqlite$/u, ".seal-key")) ||
+		hasUncertainMarker(file)
+	)
+		return;
+	begin(database);
+	if (selection(database)) {
+		rollback(database);
+		return;
+	}
+	initialize(database);
+	const initial = selection(database);
+	if (!initial) throw new OwnerWriteGuardUnavailableError();
+	database.exec("COMMIT");
+	begin(database);
+	if (
+		selection(database)?.generation === initial.generation &&
+		settingsRevision(database) === 0 &&
+		operationRevision(database) === 0 &&
+		nonce(database) === undefined &&
+		!hasUncertainMarker(file)
+	)
+		adoptOwnerSignInCache(scope, initial.generation);
+	database.exec("COMMIT");
+}
+
 function openGuard(
+	scope: string,
 	file: string,
 	platform: OwnerWriteGuardPlatform,
-): DatabaseSync {
+): SqliteConnection {
 	try {
+		let created = false;
 		try {
 			const handle = openSync(
 				file,
@@ -233,6 +268,7 @@ function openGuard(
 				0o600,
 			);
 			closeSync(handle);
+			created = true;
 		} catch (error) {
 			if (
 				!(error instanceof Error && "code" in error && error.code === "EEXIST")
@@ -253,9 +289,10 @@ function openGuard(
 			closeSync(handle);
 		}
 		syncAncestors(path.dirname(file), platform);
-		const database = new DatabaseSync(file);
+		const database = openSqlite(file);
 		try {
 			database.exec("PRAGMA busy_timeout = 0; PRAGMA synchronous = EXTRA");
+			if (created) adoptInitialSignIn(database, scope, file);
 		} catch (error) {
 			database.close();
 			throw error;
@@ -266,7 +303,7 @@ function openGuard(
 	}
 }
 
-function begin(database: DatabaseSync): void {
+function begin(database: SqliteConnection): void {
 	try {
 		database.exec("BEGIN IMMEDIATE");
 	} catch (error) {
@@ -280,7 +317,7 @@ function begin(database: DatabaseSync): void {
 	}
 }
 
-async function beginCleanup(database: DatabaseSync): Promise<void> {
+async function beginCleanup(database: SqliteConnection): Promise<void> {
 	for (let attempt = 0; ; attempt++) {
 		try {
 			begin(database);
@@ -293,7 +330,7 @@ async function beginCleanup(database: DatabaseSync): Promise<void> {
 	}
 }
 
-function initialize(database: DatabaseSync): void {
+function initialize(database: SqliteConnection): void {
 	database.exec(
 		"CREATE TABLE IF NOT EXISTS owner_write_guard (id INTEGER PRIMARY KEY CHECK (id = 1), nonce TEXT NOT NULL)",
 	);
@@ -324,7 +361,7 @@ function initialize(database: DatabaseSync): void {
 }
 
 function selection(
-	database: DatabaseSync,
+	database: SqliteConnection,
 ): { generation: string; requiresChoice: boolean } | undefined {
 	const table = database
 		.prepare(
@@ -346,7 +383,7 @@ function selection(
 	};
 }
 
-function nonce(database: DatabaseSync): string | undefined {
+function nonce(database: SqliteConnection): string | undefined {
 	const row = database
 		.prepare("SELECT nonce FROM owner_write_guard WHERE id = 1")
 		.get();
@@ -356,7 +393,7 @@ function nonce(database: DatabaseSync): string | undefined {
 	return parsed.data.nonce;
 }
 
-function settingsRevision(database: DatabaseSync): number | undefined {
+function settingsRevision(database: SqliteConnection): number | undefined {
 	const table = database
 		.prepare(
 			"SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'owner_settings_revision'",
@@ -372,7 +409,7 @@ function settingsRevision(database: DatabaseSync): number | undefined {
 	return parsed.data.revision;
 }
 
-function incrementSettingsRevision(database: DatabaseSync): number {
+function incrementSettingsRevision(database: SqliteConnection): number {
 	const result = database
 		.prepare(
 			"UPDATE owner_settings_revision SET revision = revision + 1 WHERE id = 1 AND revision < ?",
@@ -384,7 +421,7 @@ function incrementSettingsRevision(database: DatabaseSync): number {
 	return next;
 }
 
-function operationRevision(database: DatabaseSync): number {
+function operationRevision(database: SqliteConnection): number {
 	const row = database
 		.prepare("SELECT revision FROM owner_operation_revision WHERE id = 1")
 		.get();
@@ -393,7 +430,7 @@ function operationRevision(database: DatabaseSync): number {
 	return parsed.data.revision;
 }
 
-function incrementOperationRevision(database: DatabaseSync): void {
+function incrementOperationRevision(database: SqliteConnection): void {
 	const result = database
 		.prepare(
 			"UPDATE owner_operation_revision SET revision = revision + 1 WHERE id = 1 AND revision < ?",
@@ -402,7 +439,7 @@ function incrementOperationRevision(database: DatabaseSync): void {
 	if (result.changes !== 1) throw new OwnerWriteGuardUnavailableError();
 }
 
-function rollback(database: DatabaseSync): void {
+function rollback(database: SqliteConnection): void {
 	try {
 		database.exec("ROLLBACK");
 	} catch {}
@@ -473,7 +510,7 @@ function persistUncertainMarker(
 }
 
 async function clearOwnNonce(
-	database: DatabaseSync,
+	database: SqliteConnection,
 	file: string,
 	own: string,
 	uncertain: () => boolean,
@@ -514,7 +551,7 @@ export function ownerWriteGuard(
 	const file = () => guardFile(scope, cwd);
 	return {
 		currentSelection(): { generation: string; requiresChoice: boolean } {
-			const database = openGuard(file(), platform);
+			const database = openGuard(scope, file(), platform);
 			try {
 				let selected = selection(database);
 				if (selected === undefined) {
@@ -536,7 +573,7 @@ export function ownerWriteGuard(
 		},
 		changeGeneration(expected: string): string {
 			const selected = file();
-			const database = openGuard(selected, platform);
+			const database = openGuard(scope, selected, platform);
 			try {
 				begin(database);
 				initialize(database);
@@ -566,7 +603,7 @@ export function ownerWriteGuard(
 			}
 		},
 		currentSettingsRevision(): number {
-			const database = openGuard(file(), platform);
+			const database = openGuard(scope, file(), platform);
 			try {
 				let current = settingsRevision(database);
 				if (current === undefined) {
@@ -588,7 +625,7 @@ export function ownerWriteGuard(
 		},
 		currentPreparationSnapshot(expected: string): OwnerPreparationSnapshot {
 			const selected = file();
-			const database = openGuard(selected, platform);
+			const database = openGuard(scope, selected, platform);
 			try {
 				begin(database);
 				initialize(database);
@@ -615,7 +652,7 @@ export function ownerWriteGuard(
 		},
 		advanceSettingsRevision(expected: string, ownerNonce?: string): number {
 			const selected = file();
-			const database = openGuard(selected, platform);
+			const database = openGuard(scope, selected, platform);
 			try {
 				begin(database);
 				initialize(database);
@@ -624,8 +661,9 @@ export function ownerWriteGuard(
 				const active = nonce(database);
 				if (
 					hasUncertainMarker(selected) ||
-					(active !== undefined && active !== ownerNonce) ||
-					(ownerNonce !== undefined && active !== ownerNonce)
+					!(active === undefined
+						? ownerNonce === undefined
+						: ownerNonce !== undefined && constantTimeEqual(active, ownerNonce))
 				)
 					throw new OwnerStoreOperationUncertainError();
 				const next = incrementSettingsRevision(database);
@@ -648,7 +686,7 @@ export function ownerWriteGuard(
 			if (hasUncertainMarker(selected))
 				throw new OwnerStoreOperationUncertainError();
 			if (!existsSync(selected)) return;
-			const database = openGuard(selected, platform);
+			const database = openGuard(scope, selected, platform);
 			try {
 				if (nonce(database) !== undefined)
 					throw new OwnerStoreOperationUncertainError();
@@ -671,7 +709,7 @@ export function ownerWriteGuard(
 			expectedSnapshot?: OwnerPreparationSnapshot,
 		): Promise<T> {
 			const selected = file();
-			const database = openGuard(selected, platform);
+			const database = openGuard(scope, selected, platform);
 			const own = randomUUID();
 			let writeFailed = false;
 			try {

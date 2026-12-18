@@ -1,0 +1,9 @@
+{
+	"name": "@hobo/effect-tsgo",
+	"license": "MIT",
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"@effect/tsgo": "^0.78.0"
+	}
+}

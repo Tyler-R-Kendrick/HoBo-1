@@ -1,0 +1,108 @@
+{
+	"consumer": {
+		"name": "HoBo project console"
+	},
+	"provider": {
+		"name": "@hobo/ui-control-api"
+	},
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	},
+	"interactions": [
+		{
+			"description": "read project health",
+			"providerState": "authorized gallery operator with two revisions and four failed requests",
+			"request": {
+				"method": "GET",
+				"path": "/v1/projects/gallery"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"project": "gallery",
+					"environment": "prod",
+					"seq": 5,
+					"revision": "v2",
+					"partial": false
+				}
+			}
+		},
+		{
+			"description": "replay the previous revision",
+			"providerState": "authorized gallery operator with two revisions and four failed requests",
+			"request": {
+				"method": "GET",
+				"path": "/v1/projects/gallery/revisions/v1"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"seq": 1,
+					"revision": "v1"
+				}
+			}
+		},
+		{
+			"description": "read bounded failures",
+			"providerState": "authorized gallery operator with two revisions and four failed requests",
+			"request": {
+				"method": "GET",
+				"path": "/v1/projects/gallery/revisions/v2/services/web"
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"cursor": 4,
+					"failures": 4,
+					"total": 4,
+					"alerts": [
+						{
+							"service": "web",
+							"status": "failed"
+						}
+					]
+				}
+			}
+		},
+		{
+			"description": "resume at the latest cursor",
+			"providerState": "authorized gallery operator with two revisions and four failed requests",
+			"request": {
+				"method": "GET",
+				"path": "/v1/projects/gallery/revisions/v2/services/web",
+				"query": {
+					"after": [
+						"4"
+					]
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store"
+				},
+				"body": {
+					"cursor": 4,
+					"failures": 0,
+					"total": 0,
+					"events": []
+				}
+			}
+		}
+	]
+}

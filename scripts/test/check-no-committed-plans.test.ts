@@ -51,7 +51,9 @@ describe("plans:guard", () => {
 		const read = () => {
 			throw new Error("read");
 		};
-		expect(planReason("packages/ci/core/src/policy.ts", read)).toBeUndefined();
+		expect(
+			planReason("packages/internal/ci/core/src/policy.ts", read),
+		).toBeUndefined();
 		expect(planReason("packages/x/plans/a.ts", read)).toBeUndefined();
 	});
 

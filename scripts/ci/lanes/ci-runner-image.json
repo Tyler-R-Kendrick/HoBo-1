@@ -1,0 +1,39 @@
+{
+  "id": "ci-runner-image",
+  "name": "CI runner image (mise oci)",
+  "from": ".github/workflows/verification.yml#verify",
+  "events": [
+    "workflow_dispatch"
+  ],
+  "paths": [
+    "mise.toml",
+    "mise.lock",
+    "packages/internal/providers/ci/gh-actions/deploy/ci-runner/**",
+    "scripts/lib/ci-runner-contract.mts",
+    "scripts/ci/runner-preflight.mts",
+    "scripts/test/ci-runner-image-contract.test.ts"
+  ],
+  "turbo": true,
+  "seconds": 60,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": true,
+    "tools_all": true,
+    "github_token": true
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "read"
+    },
+    "secrets": [
+      "GITHUB_TOKEN"
+    ],
+    "environment": null,
+    "reason": "pulls the runner image from GHCR for manual validation"
+  },
+  "timeout_minutes": 20,
+  "notes": "Manually materializes or builds the CI runner image without publishing it. The separate CI deps image publisher handles image publication."
+}

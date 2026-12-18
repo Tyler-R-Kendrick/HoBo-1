@@ -1,0 +1,45 @@
+{
+	"name": "@hobo/data-wasm-sqlite",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo SQLite provider plugin over the official SQLite WebAssembly build: the @hobo/core/sqlite provider port in browsers, workers and any JavaScript runtime, with durable OPFS storage in a dedicated browser worker.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./install": {
+			"types": "./dist/install.d.ts",
+			"default": "./dist/install.js"
+		}
+	},
+	"sideEffects": [
+		"./dist/install.js"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@sqlite.org/sqlite-wasm": "3.54.1-build1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"esbuild": "0.28.2",
+		"playwright": "^1.62.1",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run test/ contracts/",
+		"test:unit": "vitest run test/ contracts/"
+	}
+}

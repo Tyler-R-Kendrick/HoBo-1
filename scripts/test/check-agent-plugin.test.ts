@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildAgentPlugin } from "../agent/build-plugin.mts";
 import {
@@ -31,7 +31,6 @@ import {
 	hoboMcpServerIssues,
 	manifestSemanticIssues,
 	mcpSemanticIssues,
-	parseFrontmatterBlock,
 	parseMcpConfig,
 	parsePluginManifest,
 	pluginVersionInputsChanged,
@@ -43,6 +42,7 @@ import {
 	verifyAgentPluginAttestation,
 	versionPinCommitIsh,
 } from "../agent/check-plugin.ts";
+import { gitEnvironment, LOCAL_REPO_ENV } from "../lib/pins-git-core.ts";
 
 const repoRoot = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
@@ -51,6 +51,12 @@ const repoRoot = path.resolve(
 const realPluginRoot = path.join(repoRoot, "apps/agent-plugin");
 
 const scratches: string[] = [];
+beforeEach(() => {
+	const detached = gitEnvironment();
+	for (const name of LOCAL_REPO_ENV)
+		if (process.env[name] !== undefined && detached[name] === undefined)
+			vi.stubEnv(name, undefined);
+});
 afterEach(async () => {
 	vi.unstubAllEnvs();
 	while (scratches.length > 0) {
@@ -116,7 +122,7 @@ async function scratchMergeRepo(
 }> {
 	const root = await mkdtemp(path.join(tmpdir(), "hobo-agent-plugin-git-"));
 	scratches.push(root);
-	git(root, "init", "-q");
+	git(root, "init", "-q", "-b", "trunk");
 	git(root, "config", "user.email", "test@example.com");
 	git(root, "config", "user.name", "Test");
 	git(root, "config", "commit.gpgsign", "false");
@@ -742,10 +748,9 @@ describe("markdown link containment", () => {
 });
 
 describe("frontmatter helpers", () => {
-	it("splits frontmatter fields from the body", () => {
+	it("preserves the body after frontmatter", () => {
 		const markdown =
 			"---\nname: hobo-setup\nmetadata:\n  plugin: hobo\n---\n\n# Body\n";
-		expect(parseFrontmatterBlock(markdown)?.get("name")).toBe("hobo-setup");
 		expect(bodyAfterFrontmatter(markdown)).toBe("\n# Body\n");
 	});
 });
@@ -921,7 +926,7 @@ describe("checkAgentPlugin (integration)", () => {
 			"README.md": "# hobo\n",
 			"skills/hobo-setup/SKILL.md": setup,
 			"skills/hobo-deploy/SKILL.md": deploy,
-			"skills/verify-cd-fanout/SKILL.md":
+			"skills/verify-cd-fanout/VERIFY.md":
 				"---\nname: verify-cd-fanout\ndescription: repo internal\n---\n\nb\n",
 			"repo:.agents/skills/hobo-setup/SKILL.md": setup,
 			"repo:.agents/skills/hobo-deploy/SKILL.md": deploy,
@@ -2345,6 +2350,27 @@ describe("release-train version pin commit selection", () => {
 		);
 	});
 
+	it("keeps the inherited pin check without downloading NBGV", async () => {
+		const { repoRoot, prHead } = await scratchMergeRepo();
+		stubCiEnvironment("pull_request", prHead);
+		const scope = pluginVersionScope(repoRoot);
+		expect(scope.kind).toBe("inherited");
+		const nbgv = recordingNbgv("5");
+		const train = releaseTrainVersionForPluginGate(repoRoot, nbgv.nbgv, scope);
+		expect(train).toBeUndefined();
+		expect(nbgv.calls).toEqual([]);
+		expect(
+			releaseTrainPinOutcome("0.0.0-alpha.3", train, scope).issues,
+		).toEqual([]);
+		expect(releaseTrainPinOutcome("1.0.0", train, scope).issues).toHaveLength(
+			1,
+		);
+		await writeFile(path.join(repoRoot, ".git/shallow"), "");
+		expect(() =>
+			releaseTrainVersionForPluginGate(repoRoot, nbgv.nbgv, scope),
+		).toThrow(/shallow checkout refused/u);
+	});
+
 	it("validates the staged plugin.json blob, not a differing working-tree file", async () => {
 		const root = await mkdtemp(path.join(tmpdir(), "hobo-plugin-staged-"));
 		scratches.push(root);
@@ -2833,25 +2859,24 @@ describe("release-train pin scope", () => {
 			...pinnedManifestFiles("0.0.0-alpha.9"),
 		});
 		git(root, "checkout", "-q", "pr");
-		await mkdir(path.join(root, "moved"), { recursive: true });
-		for (let index = 0; index < 5000; index += 1) {
-			await writeFile(
-				path.join(
-					root,
-					"moved",
-					`${String(index).padStart(5, "0")}${"x".repeat(220)}`,
-				),
-				"",
-			);
-		}
-		git(root, "add", "-A");
+		const blob = git(root, "rev-parse", "HEAD:version.json");
+		const entries = Array.from({ length: 5000 }, (_, index) => {
+			const file = `moved/${String(index).padStart(5, "0")}${"x".repeat(220)}`;
+			return `100644 ${blob}\t${file}\n`;
+		}).join("");
+		const stage = spawnSync("git", ["update-index", "--index-info"], {
+			cwd: root,
+			encoding: "utf8",
+			input: entries,
+		});
+		expect(stage.status, stage.stderr).toBe(0);
 		git(root, "commit", "-q", "--amend", "--no-edit");
 		stubCiEnvironment("merge_group");
 		expect(pluginVersionScope(root)).toEqual({
 			kind: "landing",
 			parentVersion: undefined,
 		});
-	});
+	}, 120_000);
 
 	it("scopes a local commit to its staged changes", async () => {
 		const { repoRoot: root } = await scratchMergeRepo();

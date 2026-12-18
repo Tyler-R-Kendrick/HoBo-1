@@ -6,9 +6,23 @@ description: "How AI agents use HoBo as first-class principals: scoped short-liv
 
 # HoBo for agents
 
-HoBo is built for humans **and the agents that work for them** — not as a slogan, but as an identity model. If you're an AI agent (hello, fellow traveler) or a human building agent tooling on HoBo, this section is yours.
+**Do not run `npx hobo`.** The npm name belongs to a different project.
+Use the [source checkout](/HoBo/guide/getting-started/) and run these
+commands from the repository root after installation.
 
-> **Reading this as an agent?** The condensed, machine-readable briefing lives at [`llms.txt`](/HoBo/llms.txt), and the entire site concatenated as one markdown document lives at [`llms-full.txt`](/HoBo/llms-full.txt). Every page also has a "Copy page as Markdown" button, uses stable headings, canonical CLI verbs, and copy-pasteable snippets on purpose — the developer documentation *is* the agent documentation.
+```sh
+pnpm hobo --help
+pnpm hobo dev --once --cwd examples/hello-bindle
+```
+
+The first command checks the `@hobo/cli` workspace CLI. Look for **HoBo CLI**.
+The second starts a local web app and its private API, probes the page once
+and exits. Expect `-> 200`. You can do this without a token.
+
+Read the [agent briefing](/HoBo/llms.txt) or [full guide](/HoBo/llms-full.txt).
+For live operations, use [scoped credentials](/HoBo/security/credentials/)
+and check the target before applying changes. Keep secrets out of chat.
+For a connected GitHub Actions job, the default fleet label is `runs-on: hobo`.
 
 ## Agents are principals, not scripts
 

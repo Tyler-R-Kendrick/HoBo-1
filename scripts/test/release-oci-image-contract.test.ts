@@ -1,20 +1,24 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+	evaluateImageConfig,
+	expectedConfig,
+	loadReleaseOciManifest,
+	releaseOciLabelVersion,
+} from "../lib/release-oci-contract.mts";
 import { releaseImageCandidateRef } from "../release/build-release-oci-image.mts";
 import {
 	assertNpmScopeMapAllowlist,
 	loadNpmScopeMap,
 	mapPackageName,
 } from "../release/npm-publish-scope.mts";
+
 import {
-	type DockerInspectConfig,
-	evaluateImageConfig,
-	expectedConfig,
-	loadReleaseOciManifest,
-	releaseOciLabelVersion,
-} from "../lib/release-oci-contract.mts";
+	dockerInspectConfig,
+	dockerRunVersion,
+	LIVE_DOCKER_TEST_TIMEOUT_MS,
+} from "../release/verify-release-oci-image.mts";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -83,6 +87,16 @@ describe("release OCI image contract (manifest)", () => {
 		});
 	}
 
+	it("inherits the verified CLI application and runtime layers for MCP", () => {
+		const image = manifest.images.find((entry) => entry.id === "hobo-mcp");
+		if (!image) throw new Error("missing hobo-mcp contract");
+		const dockerfile = readFileSync(join(root, image.dockerfile), "utf8");
+		expect(dockerfile.match(/^FROM .+$/gmu)).toEqual([
+			"FROM ${HOBO_CLI_CANDIDATE}",
+		]);
+		expect(dockerfile).not.toMatch(/^(?:COPY|ADD|RUN)\b/mu);
+	});
+
 	it("server images declare health checks and ports", () => {
 		const servers = manifest.images.filter((i) => i.expose?.length);
 		for (const image of servers) {
@@ -91,31 +105,6 @@ describe("release OCI image contract (manifest)", () => {
 		}
 	});
 });
-
-function dockerInspectConfig(tag: string): DockerInspectConfig {
-	const result = spawnSync(
-		"docker",
-		["inspect", "--format", "{{json .Config}}", tag],
-		{ encoding: "utf8" },
-	);
-	if (result.status !== 0) {
-		throw new Error(result.stderr || "docker inspect failed");
-	}
-	const raw: unknown = JSON.parse(result.stdout);
-	return raw as DockerInspectConfig;
-}
-
-function dockerRunVersion(tag: string, probe: string[]) {
-	const result = spawnSync(
-		"docker",
-		["run", "--rm", "--entrypoint", "", tag, ...probe],
-		{ encoding: "utf8" },
-	);
-	return {
-		ok: result.status === 0,
-		out: `${result.stdout}${result.stderr}`,
-	} as const;
-}
 
 describe("release OCI image contract (live docker)", () => {
 	const live = process.env.HOBO_RELEASE_OCI_CONTRACT === "live";
@@ -137,29 +126,37 @@ describe("release OCI image contract (live docker)", () => {
 
 	for (const image of manifest.images) {
 		const selected = live && liveIds.includes(image.id);
-		it.runIf(selected)(`${image.id} evaluates built image config`, () => {
-			const expected = expectedConfig(
-				manifest,
-				image,
-				revision,
-				liveLabelVersion(),
-			);
-			const config = dockerInspectConfig(releaseImageCandidateRef(image.id));
-			const checks = evaluateImageConfig(expected, config);
-			const failed = checks.filter((check) => !check.ok);
-			expect(
-				failed,
-				failed.map((failure) => failure.detail).join("; "),
-			).toEqual([]);
-		});
+		it.runIf(selected)(
+			`${image.id} evaluates built image config`,
+			() => {
+				const expected = expectedConfig(
+					manifest,
+					image,
+					revision,
+					liveLabelVersion(),
+				);
+				const config = dockerInspectConfig(releaseImageCandidateRef(image.id));
+				const checks = evaluateImageConfig(expected, config);
+				const failed = checks.filter((check) => !check.ok);
+				expect(
+					failed,
+					failed.map((failure) => failure.detail).join("; "),
+				).toEqual([]);
+			},
+			LIVE_DOCKER_TEST_TIMEOUT_MS,
+		);
 
-		it.runIf(selected)(`${image.id} runs its version probe as non-root`, () => {
-			if (!image.versionProbe?.length) return;
-			const run = dockerRunVersion(
-				releaseImageCandidateRef(image.id),
-				image.versionProbe,
-			);
-			expect(run.ok, run.out).toBe(true);
-		});
+		it.runIf(selected)(
+			`${image.id} runs its version probe as non-root`,
+			() => {
+				if (!image.versionProbe?.length) return;
+				const run = dockerRunVersion(
+					releaseImageCandidateRef(image.id),
+					image.versionProbe,
+				);
+				expect(run.ok, run.out).toBe(true);
+			},
+			LIVE_DOCKER_TEST_TIMEOUT_MS,
+		);
 	}
 });

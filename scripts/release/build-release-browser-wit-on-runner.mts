@@ -36,7 +36,7 @@ function assertComponentizeProof(repoRoot: string): void {
 		);
 		process.exit(1);
 	}
-	let proof;
+	let proof: ReturnType<typeof parseBrowserWitComponentizeProof>;
 	try {
 		proof = parseBrowserWitComponentizeProof(readFileSync(proofPath, "utf8"));
 	} catch (error) {

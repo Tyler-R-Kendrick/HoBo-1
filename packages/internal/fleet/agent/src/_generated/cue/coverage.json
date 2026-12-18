@@ -1,0 +1,48 @@
+{
+  "supported": 7,
+  "total": 7,
+  "definitions": [
+    {
+      "name": "FleetAgentConfig",
+      "file": "fleet_agent.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "FleetAgent",
+      "file": "fleet_agent.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "WorkerRelease",
+      "file": "worker_release.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "WorkerRecoveryPoint",
+      "file": "worker_release.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "WorkerComponent",
+      "file": "worker_release.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "WorkerInventory",
+      "file": "worker_release.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "WorkerProvenance",
+      "file": "worker_release.cue",
+      "line": 34,
+      "supported": true
+    }
+  ]
+}

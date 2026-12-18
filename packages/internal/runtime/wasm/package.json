@@ -1,0 +1,36 @@
+{
+	"name": "@hobo/runtime-wasm",
+	"version": "0.0.1",
+	"description": "Camp component host: Wasmtime OS-process sandboxes for private WASM components (kind: wasm).",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist",
+		"wit"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bytecodealliance/jco": "1.43.0",
+		"@hobo/core": "workspace:*",
+		"esbuild": "0.28.2"
+	},
+	"devDependencies": {
+		"@types/node": ">=24.0.0"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts"
+	},
+	"license": "MIT"
+}

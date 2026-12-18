@@ -1,10 +1,13 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { leavePackageSuiteToWorkspaceTests } from "../../../../scripts/lib/package-suite.mts";
+
+leavePackageSuiteToWorkspaceTests("BUDGET_ROUTER_VERIFY_PACKAGE_ROOT");
 
 const root =
 	process.env.BUDGET_ROUTER_VERIFY_PACKAGE_ROOT ??
-	path.resolve("packages/economics/dispatcher");
+	path.resolve("packages/internal/economics/dispatcher");
 const config = fileURLToPath(
 	new URL("../models/vitest.config.mts", import.meta.url),
 );
@@ -35,7 +38,7 @@ const modelResult = spawnSync(
 		"run",
 		"test/dispatch-routing-domain.test.ts",
 		"--root",
-		path.resolve("packages/providers/iac/alchemy"),
+		path.resolve("packages/internal/providers/iac/alchemy"),
 		"--config",
 		config,
 		"--maxWorkers=1",

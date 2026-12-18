@@ -7,11 +7,11 @@
  * Realizes OpenSaaS Bindle `db` port on Examples Temporary yards when OCI
  * postgres cannot run under zero-key hosts.
  */
-import { type JsonObject } from "../src/lib/json-inspect.js";
-import { randomBytes } from "node:crypto";
 
-export const NEON_CLAIMABLE_API =
-	"https://neon.new/api/v1/database" as const;
+import { randomBytes } from "node:crypto";
+import type { JsonObject } from "../src/lib/json-inspect.js";
+
+export const NEON_CLAIMABLE_API = "https://neon.new/api/v1/database" as const;
 
 export type NeonClaimablePostgres = {
 	readonly ok: true;
@@ -104,14 +104,22 @@ export async function provisionNeonClaimablePostgres(
 			: Object.prototype.toString.call(body.databaseUrl) === "[object String]"
 				? body.databaseUrl
 				: "";
-	const claimUrl = Object.prototype.toString.call(body.claim_url) === "[object String]" ? body.claim_url : "";
+	const claimUrl =
+		Object.prototype.toString.call(body.claim_url) === "[object String]"
+			? body.claim_url
+			: "";
 	const expiresAt =
 		Object.prototype.toString.call(body.expires_at) === "[object String]"
 			? body.expires_at
 			: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
 	const neonProjectId =
-		Object.prototype.toString.call(body.neon_project_id) === "[object String]" ? body.neon_project_id : "";
-	const status = Object.prototype.toString.call(body.status) === "[object String]" ? body.status : "UNKNOWN";
+		Object.prototype.toString.call(body.neon_project_id) === "[object String]"
+			? body.neon_project_id
+			: "";
+	const status =
+		Object.prototype.toString.call(body.status) === "[object String]"
+			? body.status
+			: "UNKNOWN";
 
 	if (!databaseUrl.startsWith("postgres")) {
 		throw new NeonClaimablePostgresError(

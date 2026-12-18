@@ -34,7 +34,11 @@ describe("build-agent-plugin CI posture", { timeout: 300_000 }, () => {
 	it("refuses a bundle when CI is active without GITHUB_ACTIONS", () => {
 		const build = spawnSync(
 			process.execPath,
-			["--import", "tsx", "scripts/agent/build-plugin.mts"],
+			[
+				"--import",
+				"./scripts/lib/ts-loader.mts",
+				"scripts/agent/build-plugin.mts",
+			],
 			{
 				cwd: repoRoot,
 				encoding: "utf8",
@@ -82,6 +86,13 @@ describe("build-agent-plugin CI posture", { timeout: 300_000 }, () => {
 				head,
 			),
 		).toBeUndefined();
+		expect(
+			agentPluginBuildAttestationIssue(
+				{ ...trustedMain, GITHUB_JOB: "main-gate" },
+				"b".repeat(40),
+				true,
+			),
+		).toMatch(/does not match the checked-out commit/u);
 		expect(
 			agentPluginBuildAttestationIssue(
 				{ ...trustedMain, GITHUB_JOB: "agent-plugin-provenance" },
@@ -139,6 +150,12 @@ describe("build-agent-plugin CI posture", { timeout: 300_000 }, () => {
 			expect(agentPluginBuildAttestationIssue(build, "b".repeat(40))).toMatch(
 				/does not match the checked-out commit/u,
 			);
+			expect(
+				agentPluginBuildAttestationIssue(build, "b".repeat(40), true),
+			).toBeUndefined();
+			expect(
+				agentPluginBuildAttestationIssue(build, "b".repeat(40), false),
+			).toMatch(/does not match the checked-out commit/u);
 			for (const changes of [
 				{ GITHUB_REPOSITORY: "attacker/fork" },
 				{ GITHUB_SERVER_URL: "https://github.com.evil" },

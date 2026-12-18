@@ -26,12 +26,12 @@ export function buildBrowserStationGuestSource(
 	const descriptors = Object.fromEntries(
 		examples.map(({ id, runtime }) => [id, runtime]),
 	);
-	const handlerEntries = examples
-		.filter((example) => (example.handlersSource ?? "").trim().length > 0)
-		.map((example) => {
-			const body = example.handlersSource!.trim().replace(/;?\s*$/u, "");
-			return `  ${JSON.stringify(example.id)}: (${body})`;
-		});
+	const handlerEntries = examples.flatMap((example) => {
+		const handlers = (example.handlersSource ?? "").trim();
+		if (handlers.length === 0) return [];
+		const body = handlers.replace(/;?\s*$/u, "");
+		return [`  ${JSON.stringify(example.id)}: (${body})`];
+	});
 	const exampleHandlers = `{\n${handlerEntries.join(",\n")}\n}`;
 
 	return `
@@ -153,6 +153,8 @@ export function invoke(request) {
 `.trimStart();
 }
 
-function safeJson(value: BrowserRuntimeDescriptor | Record<string, BrowserRuntimeDescriptor>): string {
+function safeJson(
+	value: BrowserRuntimeDescriptor | Record<string, BrowserRuntimeDescriptor>,
+): string {
 	return JSON.stringify(value).replaceAll("<", "\\u003c");
 }

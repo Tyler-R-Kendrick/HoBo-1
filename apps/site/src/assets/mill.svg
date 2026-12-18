@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" class="art" viewBox="0 0 320 280" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(59 247) rotate(0) scale(1)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(252 245) rotate(0) scale(1.22)">
+<use href="#ridge-shape-1"/>
+</g>
+<path d="M10 247Q83 237 114 244Q205 228 274 244L311 247Q308 263 197 260L59 264Z" fill="var(--ink)" stroke-width="3"/>
+<path d="M26 270H90M126 268L173 267M227 271L274 270" fill="none" stroke-width="3"/>
+<path d="M94 247L125 106H201L227 247Z" fill="var(--bg)" stroke-width="6"/>
+<path d="M112 121Q120 83 161 69Q204 87 212 122Z" fill="var(--ink)" stroke-width="4"/>
+<path d="M190 123L219 244L200 240L183 122ZM138 246V216Q154 188 170 216L172 247Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M125 137L155 133M111 230L128 229M167 182L183 181M178 187H190M111 204L124 205" fill="none" stroke-width="3"/>
+<g class="vanes">
+<g transform="translate(162 108) rotate(25)">
+<use href="#ridge-shape-5"/>
+</g>
+<g transform="translate(162 108) rotate(115)">
+<use href="#ridge-shape-5"/>
+</g>
+<g transform="translate(162 108) rotate(205)">
+<use href="#ridge-shape-5"/>
+</g>
+<g transform="translate(162 108) rotate(295)">
+<use href="#ridge-shape-5"/>
+</g>
+<circle cx="162" cy="108" r="13" fill="var(--bg)" stroke-width="5"/>
+<circle cx="162" cy="108" r="6" fill="var(--ink)" stroke-width="0"/>
+</g>
+<g transform="translate(80 246) scale(0.8)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(236 248) scale(0.63)">
+<use href="#ridge-shape-2"/>
+</g>
+</svg>

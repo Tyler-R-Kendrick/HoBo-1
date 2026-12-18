@@ -17,7 +17,7 @@ const root = path.resolve(
 function runHarness(script: string, args: string[]) {
 	const result = spawnSync(
 		process.execPath,
-		["--import", "tsx", path.join(root, script), ...args],
+		[path.join(root, script), ...args],
 		{ cwd: root, encoding: "utf8" },
 	);
 	if (result.error) throw result.error;

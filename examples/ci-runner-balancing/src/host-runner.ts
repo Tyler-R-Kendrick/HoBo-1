@@ -28,7 +28,8 @@ export function pickRunnerAsset(
 ): RunnerAsset | undefined {
 	const os =
 		platform === "linux" ? "linux" : platform === "darwin" ? "osx" : undefined;
-	const architecture = arch === "x64" ? "x64" : arch === "arm64" ? "arm64" : undefined;
+	const architecture =
+		arch === "x64" ? "x64" : arch === "arm64" ? "arm64" : undefined;
 	if (os === undefined || architecture === undefined) return undefined;
 	return assets.find(
 		(asset) => asset.os === os && asset.architecture === architecture,
@@ -37,7 +38,6 @@ export function pickRunnerAsset(
 
 export interface RunnerConfig {
 	repoUrl: string;
-	token: string;
 	name: string;
 	labels: readonly string[];
 }
@@ -50,13 +50,21 @@ export function runnerConfigArgs(config: RunnerConfig): string[] {
 		"--disableupdate",
 		"--url",
 		config.repoUrl,
-		"--token",
-		config.token,
 		"--name",
 		config.name,
 		"--labels",
 		config.labels.join(","),
 	];
+}
+
+export interface RunnerConfigEnvironment {
+	readonly ACTIONS_RUNNER_INPUT_TOKEN: string;
+}
+
+export function runnerConfigEnvironment(
+	registrationToken: string,
+): RunnerConfigEnvironment {
+	return { ACTIONS_RUNNER_INPUT_TOKEN: registrationToken };
 }
 
 export interface DrainState {

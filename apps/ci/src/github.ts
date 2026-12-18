@@ -5,7 +5,6 @@ import {
 	verifyConvertedGithubApp,
 	verifyStoredGithubApp,
 } from "@hobo/ci-gh-actions";
-import type { TrustedVault } from "@hobo/core";
 import {
 	DEFAULT_SECRET_STORES,
 	GITHUB_APP_FORM_ORIGIN,
@@ -17,6 +16,7 @@ import type {
 	FlowTransition,
 	SecretStoreOption,
 } from "@hobo/ui-connect";
+import type { TrustedVault } from "@hobo-labs/core";
 import { z } from "zod";
 
 import {
@@ -309,8 +309,10 @@ export function createGithubConnectFlow(
 				return { step: current };
 			const code = query.get("code");
 			const returned = query.get("state");
-			if (code === null || returned === null || !sameState(returned, state))
-				return failed("GitHub's answer did not match this connection.", [
+			if (returned === null || !sameState(returned, state))
+				return { step: current };
+			if (code === null)
+				return failed("GitHub did not complete this connection.", [
 					"Run hobo ci up again; no App credentials were stored.",
 				]);
 			state = undefined;

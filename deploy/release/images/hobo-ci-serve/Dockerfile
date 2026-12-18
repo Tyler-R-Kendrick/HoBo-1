@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.19
 # CI relay — runtime-only mise toolchain image with a staged application.
-ARG HOBO_TOOLCHAIN_IMAGE=hobo-ci-worker:local
+ARG HOBO_TOOLCHAIN_IMAGE=hobo-runtime:local
 ARG HOBO_RELEASE_VERSION=dev
 ARG HOBO_RELEASE_REVISION=local
 
 FROM ${HOBO_TOOLCHAIN_IMAGE}
+ENV NODE_COMPILE_CACHE=/app/.node-compile-cache NODE_COMPILE_CACHE_PORTABLE=1
 ENV NODE_ENV=production \
     HOBO_CI_HOST=0.0.0.0 \
     HOBO_CI_PORT=8787 \

@@ -1,0 +1,169 @@
+{
+  "supported": 23,
+  "total": 25,
+  "definitions": [
+    {
+      "name": "AdoProject",
+      "file": "project.cue",
+      "line": 9,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "project.cue:15:21"
+        }
+      ]
+    },
+    {
+      "name": "Project",
+      "file": "project.cue",
+      "line": 21,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "pattern-label",
+          "at": "project.cue:15:21",
+          "via": "#AdoProject"
+        }
+      ]
+    },
+    {
+      "name": "Demand",
+      "file": "project.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "EnvironmentName",
+      "file": "project.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "Argument",
+      "file": "project.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "AdoArtifactRecord",
+      "file": "project.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "AdoRunReport",
+      "file": "project.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "AdoLiveTarget",
+      "file": "project.cue",
+      "line": 42,
+      "supported": true
+    },
+    {
+      "name": "AdoLiveResult",
+      "file": "project.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "AdoRemotePool",
+      "file": "project.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "AdoRemotePools",
+      "file": "project.cue",
+      "line": 54,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteRun",
+      "file": "project.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteQueue",
+      "file": "project.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteBuild",
+      "file": "project.cue",
+      "line": 57,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteTimelineRecord",
+      "file": "project.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteTimeline",
+      "file": "project.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteArtifactResource",
+      "file": "project.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteArtifact",
+      "file": "project.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteArtifacts",
+      "file": "project.cue",
+      "line": 62,
+      "supported": true
+    },
+    {
+      "name": "AdoYamlPool",
+      "file": "project.cue",
+      "line": 63,
+      "supported": true
+    },
+    {
+      "name": "AdoYamlJob",
+      "file": "project.cue",
+      "line": 64,
+      "supported": true
+    },
+    {
+      "name": "AdoYaml",
+      "file": "project.cue",
+      "line": 65,
+      "supported": true
+    },
+    {
+      "name": "AdoYamlStage",
+      "file": "project.cue",
+      "line": 66,
+      "supported": true
+    },
+    {
+      "name": "AdoRemoteDefinition",
+      "file": "project.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "AdoYamlStep",
+      "file": "project.cue",
+      "line": 70,
+      "supported": true
+    }
+  ]
+}

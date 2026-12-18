@@ -224,8 +224,8 @@ export function findFeature(
 	featureId: string,
 	root = repoRoot(),
 	opts?: {
-		preferredProjectId?: string;
-		selection?: ProjectSelection;
+		preferredProjectId?: string | undefined;
+		selection?: ProjectSelection | undefined;
 	},
 ): FeatureLocation | null {
 	const scopes = scopesForSelection(opts?.selection, root);

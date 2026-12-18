@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import {
 	CiRelayClientError,
 	type createCiRelayClient,
@@ -96,9 +97,7 @@ export async function runGithubCeremony(input: {
 	now?: (() => number) | undefined;
 }): Promise<CommandResult> {
 	const send = input.fetch ?? fetch;
-	const sleep =
-		input.sleep ??
-		((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = input.sleep ?? ((ms: number) => delay(ms));
 	const now = input.now ?? Date.now;
 	const open = input.openBrowser ?? openBrowser;
 	const show = (url: string, message: string) => {

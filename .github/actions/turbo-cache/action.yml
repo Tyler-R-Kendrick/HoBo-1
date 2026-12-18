@@ -2,7 +2,7 @@ name: HoBo Turbo cache
 description: >-
   Turbo remote cache when configured: Vercel's, or the fleet's own cache server
   when committed `turboCache.api` in .hobo/ci.json names one
-  (packages/providers/ci/gh-actions/deploy/turbo-cache), which every box, ARC pod and
+  (packages/internal/providers/ci/gh-actions/deploy/turbo-cache), which every box, ARC pod and
   GitHub-hosted runner then shares. With `turboCache.auth: oidc` a job with
   `id-token: write` signs in with a GitHub OIDC token for that address instead
   of the turbo-token input. The address is read from the checkout
@@ -44,6 +44,10 @@ inputs:
     description: First restore the newest whole-workspace build cache a push to main saved (cache-name main-build)
     required: false
     default: "false"
+  main-build-platform:
+    description: Require this exact platform and lockfile for the main build before the normal job archives
+    required: false
+    default: ""
   cache-name:
     description: Name the saved cache under instead of the job id
     required: false
@@ -54,6 +58,10 @@ inputs:
     default: ""
   cache-api:
     description: Optional HTTPS remote cache base URL fallback when .hobo/ci.json does not specify one
+    required: false
+    default: ""
+  archive-platform:
+    description: Separate Actions archives by platform and require the toolchain and lockfile key
     required: false
     default: ""
 runs:
@@ -160,44 +168,46 @@ runs:
     # prefer this job's own last save, then the newest save of any job. PR
     # saves are scoped to the PR ref; only push-to-main saves reach every PR.
     - name: Restore main build Turbo cache
+      id: main-build
       if: inputs.mode == 'restore' && inputs.main-build == 'true' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+        key: turbo-${{ inputs.main-build-platform || inputs.archive-platform || runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-
-          turbo-${{ runner.os }}-main-build-
+          turbo-${{ inputs.main-build-platform || inputs.archive-platform || runner.os }}-main-build-${{ hashFiles('pnpm-lock.yaml') }}-
+          ${{ inputs.main-build-platform == '' && inputs.archive-platform == '' && format('turbo-{0}-main-build-', runner.os) || '' }}
     - name: Restore same-run prerequisite Turbo cache
       id: shared-prerequisite
       if: inputs.mode == 'restore' && inputs.shared-run == 'true' && inputs.preferred-job != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ inputs.preferred-job }}-
+        key: turbo-${{ inputs.archive-platform || runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ inputs.preferred-job }}-
         restore-keys: |
-          turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          turbo-${{ inputs.archive-platform || runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-
     - name: Restore prerequisite Turbo cache
       id: prerequisite
-      if: inputs.mode == 'restore' && inputs.shared-run != 'true' && inputs.preferred-job != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
+      if: inputs.mode == 'restore' && inputs.shared-run != 'true' && (inputs.main-build-platform == '' || steps.main-build.outputs.cache-matched-key == '') && inputs.preferred-job != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+        key: turbo-${{ inputs.archive-platform || runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-
-          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-
-          turbo-${{ runner.os }}-${{ inputs.preferred-job }}-
+          turbo-${{ inputs.archive-platform || runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-
+          turbo-${{ inputs.archive-platform || runner.os }}-${{ inputs.preferred-job }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          ${{ inputs.archive-platform == '' && format('turbo-{0}-{1}-', runner.os, inputs.preferred-job) || '' }}
     - name: Restore Turbo local cache fallback
-      if: inputs.mode == 'restore' && env.HOBO_TURBO_CACHE_SHARED != '1' && steps.shared-prerequisite.outputs.cache-hit != 'true' && steps.prerequisite.outputs.cache-hit != 'true'
+      if: inputs.mode == 'restore' && env.HOBO_TURBO_CACHE_SHARED != '1' && (inputs.main-build-platform == '' || steps.main-build.outputs.cache-matched-key == '') && steps.shared-prerequisite.outputs.cache-hit != 'true' && steps.prerequisite.outputs.cache-matched-key == ''
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+        key: turbo-${{ inputs.archive-platform || runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
-          turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
-          turbo-${{ runner.os }}-${{ github.job }}-
-          turbo-${{ runner.os }}-
+          turbo-${{ inputs.archive-platform || runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-
+          turbo-${{ inputs.archive-platform || runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          ${{ inputs.archive-platform == '' && format('turbo-{0}-{1}-', runner.os, github.job) || '' }}
+          ${{ inputs.archive-platform == '' && format('turbo-{0}-', runner.os) || '' }}
     # Inside a composite action a bare `if:` still implies the job's success(),
     # so the save step needs always() or it skips exactly when the job failed.
     # The caller runs scripts/ci/turbo-cache-prune.mts first and skips this
@@ -207,13 +217,13 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.job }}-${{ strategy.job-index }}
+        key: turbo-${{ inputs.archive-platform || runner.os }}-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.job }}-${{ strategy.job-index }}
     - name: Save Turbo local cache fallback
       if: always() && inputs.mode == 'save' && inputs.shared-run != 'true' && env.TURBO_TOKEN == '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ inputs.cache-name || github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+        key: turbo-${{ inputs.archive-platform || runner.os }}-${{ inputs.cache-name || github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
     - name: Sync Turbo delta across cache providers
       if: always() && inputs.mode == 'save' && env.TURBO_TOKEN != '' && env.TURBO_API != '' && env.HOBO_TURBO_CACHE_SHARED != '1'
       continue-on-error: true

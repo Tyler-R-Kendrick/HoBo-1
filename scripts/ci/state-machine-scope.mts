@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 import process from "node:process";
 import { readStdin } from "../lib/read-stdin.mts";
@@ -12,9 +12,13 @@ import {
 	packageName,
 	type Tree,
 	type Workspace,
+	workspaceDistSource,
 } from "./job-scope.mts";
 
 export type StateMachineScope = Readonly<{ needed: boolean; reason: string }>;
+
+export type StateMachineSelection = StateMachineScope &
+	Readonly<{ skills: "all" | readonly string[] }>;
 
 export type SkillTree = Tree &
 	Readonly<{
@@ -26,7 +30,6 @@ export const SKILLS_DIR = ".agents/skills";
 export const SKILL_PREFIX = /^\.agents\/skills\/verify-[^/]+\//;
 
 export const BUILT_PACKAGES: readonly string[] = [
-	"@hobo/cli",
 	"@hobo/economics-dispatcher",
 	"@hobo/ci-core",
 	"@hobo/cd-core",
@@ -37,11 +40,16 @@ export const BUILT_PACKAGES: readonly string[] = [
 
 export const DRIVERS: readonly string[] = [
 	"scripts/checks/all-state-machines.sh",
+	"scripts/checks/formal-skill-seconds.tsv",
 	"scripts/checks/state-machine.sh",
+	"scripts/lib/ensure-formal-build.mts",
+	"scripts/ci/lanes/state-machine-verification.sh",
+	"scripts/ci/prefetch-formal-verification-tools.mts",
 	"scripts/ci/state-machine-scope.mts",
 	"scripts/ci/deps-layer.mts",
 	"scripts/ci/pnpm-install.mts",
 	"scripts/dev/ensure-ts-autocode-links.mts",
+	"scripts/lib/model-check.mts",
 ];
 
 export const WORKFLOW_INPUTS: readonly RegExp[] = [
@@ -67,7 +75,8 @@ export const ROOT_INPUTS: readonly RegExp[] = [
 ];
 
 const MENTIONED_PATH =
-	/(?:^|[^\w.@-])((?:packages|scripts|src|tools|external|examples|vendor)\/[\w.@/{},*-]*)/g;
+	/(?:^|[^\w.@-])((?:apps|packages|scripts|src|tools|external|examples|vendor)\/[\w.@/{},*-]*)/g;
+const FILE_GLOB = /^(?:[\w.@-]+\/)+[\w.@-]+\*[-\w.@]+$/u;
 const MENTIONED_ROOT_FILE = /["'`]([\w-][\w.-]*\.[\w]+)["'`]/g;
 const SHELL = /\.(?:sh|bash)$/;
 const MENTIONED_PACKAGE = /@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*/g;
@@ -75,20 +84,24 @@ const MENTIONED_PACKAGE = /@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*/g;
 export type Reached = Readonly<{
 	files: ReadonlySet<string>;
 	dirs: ReadonlySet<string>;
+	globs: ReadonlySet<string>;
 	packages: ReadonlySet<string>;
 }>;
 
-export type StateMachineSkillPlan = Readonly<{
-	needed: boolean;
-	skills: readonly string[];
-	shards: readonly number[];
-	reason: string;
-}>;
+export function skillNames(tree: SkillTree): readonly string[] {
+	return [
+		...new Set(
+			tree
+				.list(SKILLS_DIR)
+				.filter((path) => SKILL_PREFIX.test(path))
+				.map((path) => path.split("/")[2] ?? ""),
+		),
+	].sort();
+}
 
-function collectReach(
-	seedFiles: readonly string[],
-	seedBuiltPackages: boolean,
+export function stateMachineReach(
 	tree: SkillTree,
+	skill?: string,
 ): Reached | { unscoped: string } {
 	const byName = new Map(tree.workspaces.map((ws) => [ws.name, ws]));
 	const byDepth = [...tree.workspaces].sort(
@@ -98,6 +111,7 @@ function collectReach(
 		byDepth.find((ws) => path === ws.dir || path.startsWith(`${ws.dir}/`));
 	const files = new Set<string>();
 	const dirs = new Set<string>();
+	const globs = new Set<string>();
 	const packages = new Set<string>();
 	const addPackage = (ws: Workspace) => {
 		if (packages.has(ws.dir)) return;
@@ -107,15 +121,18 @@ function collectReach(
 			if (next) addPackage(next);
 		}
 	};
-	if (seedBuiltPackages) {
-		for (const name of BUILT_PACKAGES) {
-			const ws = byName.get(name);
-			if (!ws)
-				return { unscoped: `built package ${name} is not in the workspace` };
-			addPackage(ws);
-		}
+	for (const name of skill === undefined ? BUILT_PACKAGES : []) {
+		const ws = byName.get(name);
+		if (!ws)
+			return { unscoped: `built package ${name} is not in the workspace` };
+		addPackage(ws);
 	}
-	const queue = [...seedFiles];
+	const skillFiles = tree
+		.list(skill === undefined ? SKILLS_DIR : `${SKILLS_DIR}/${skill}`)
+		.filter((path) => SKILL_PREFIX.test(path));
+	if (skillFiles.length === 0)
+		return { unscoped: `no verification skill under ${SKILLS_DIR}` };
+	const queue = [...(skill === undefined ? DRIVERS : []), ...skillFiles];
 	const seen = new Set<string>();
 	const unresolved: string[] = [];
 	for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
@@ -143,6 +160,13 @@ function collectReach(
 					.replace(/\/+$/u, "");
 				if (base.startsWith("../"))
 					return { unscoped: `${file} imports outside the repository` };
+				const generatedBy = ownerOf(base);
+				if (generatedBy && base.startsWith(`${generatedBy.dir}/dist/`)) {
+					if (!workspaceDistSource(base, generatedBy, tree))
+						return { unscoped: `cannot resolve ${specifier} from ${file}` };
+					addPackage(generatedBy);
+					continue;
+				}
 				const target = candidates(base).find((path) => tree.isFile(path));
 				if (target) queue.push(target);
 				else if (base !== "." && tree.isDir(base)) dirs.add(base);
@@ -155,9 +179,19 @@ function collectReach(
 		}
 		if (!SKILL_PREFIX.test(file) && !SHELL.test(file)) continue;
 		for (const match of source.matchAll(MENTIONED_PATH)) {
-			const mention = (match[1] ?? "")
-				.split(/[{},*]/u)[0]
-				?.replace(/[/.]+$/u, "");
+			const reference = match[1] ?? "";
+			if (FILE_GLOB.test(reference)) {
+				if (!globs.has(reference)) {
+					globs.add(reference);
+					queue.push(
+						...tree
+							.list(posix.dirname(reference))
+							.filter((path) => posix.matchesGlob(path, reference)),
+					);
+				}
+				continue;
+			}
+			const mention = reference.split(/[{},*]/u)[0]?.replace(/[/.]+$/u, "");
 			if (!mention || mention.split("/").includes("..")) continue;
 			const ws = ownerOf(mention);
 			if (ws) {
@@ -179,156 +213,7 @@ function collectReach(
 		);
 		if (!inPackage) dirs.add(existingAncestor(mention, tree));
 	}
-	return { files, dirs, packages };
-}
-
-export function stateMachineReach(
-	tree: SkillTree,
-): Reached | { unscoped: string } {
-	const skillFiles = tree
-		.list(SKILLS_DIR)
-		.filter((path) => SKILL_PREFIX.test(path));
-	if (skillFiles.length === 0)
-		return { unscoped: `no verification skill under ${SKILLS_DIR}` };
-	return collectReach([...DRIVERS, ...skillFiles], true, tree);
-}
-
-function sizeShards(skillCount: number, maxShards: number): number[] {
-	if (skillCount <= 0) return [];
-	const bounded = Math.max(1, maxShards);
-	let count = 1;
-	if (skillCount > 40) count = 4;
-	else if (skillCount > 24) count = 3;
-	else if (skillCount > 12) count = 2;
-	return Array.from({ length: Math.min(bounded, count) }, (_, index) => index);
-}
-
-function skillNameFromPath(path: string): string | undefined {
-	const prefix = `${SKILLS_DIR}/`;
-	if (!path.startsWith(prefix)) return undefined;
-	const name = path.slice(prefix.length).split("/")[0];
-	return name && name.startsWith("verify-") ? name : undefined;
-}
-
-export function stateMachineSkillPlan(
-	changedPaths: readonly string[],
-	tree: SkillTree,
-	maxShards = 4,
-): StateMachineSkillPlan {
-	const allShards = Array.from(
-		{ length: Math.max(1, maxShards) },
-		(_, index) => index,
-	);
-	const changed = changedPaths
-		.map((path) => path.trim())
-		.filter((path) => path !== "");
-	if (changed.length === 0) {
-		return {
-			needed: true,
-			skills: [],
-			shards: allShards,
-			reason: "empty diff (base unresolved?)",
-		};
-	}
-	const input = changed.find((path) =>
-		[
-			...WORKFLOW_INPUTS,
-			...ROOT_INPUTS,
-			...DRIVERS.map(
-				(d) => new RegExp(`^${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
-			),
-		].some((pattern) => pattern.test(path)),
-	);
-	if (input) {
-		return {
-			needed: true,
-			skills: [],
-			shards: allShards,
-			reason: `driver, workflow, pin or root input changed: ${input}`,
-		};
-	}
-	const outside = changed.filter(
-		(path) => !tree.workspaces.some((ws) => path.startsWith(`${ws.dir}/`)),
-	);
-	const lanes = affectedLanes(outside, tree.isFile);
-	if (outside.length > 0 && lanes.mode === "all") {
-		return {
-			needed: true,
-			skills: [],
-			shards: allShards,
-			reason: lanes.reason,
-		};
-	}
-	const allSkillFiles = tree
-		.list(SKILLS_DIR)
-		.filter((path) => SKILL_PREFIX.test(path));
-	if (allSkillFiles.length === 0) {
-		return {
-			needed: true,
-			skills: [],
-			shards: allShards,
-			reason: `no verification skill under ${SKILLS_DIR}`,
-		};
-	}
-	const bySkill = new Map<string, string[]>();
-	for (const file of allSkillFiles) {
-		const name = skillNameFromPath(file);
-		if (!name) continue;
-		const existing = bySkill.get(name);
-		if (existing) existing.push(file);
-		else bySkill.set(name, [file]);
-	}
-	const skillNames = [...bySkill.keys()].sort();
-	const within = (dirs: ReadonlySet<string>, path: string) =>
-		[...dirs].some((dir) => path.startsWith(`${dir}/`));
-
-	const matched: string[] = [];
-	for (const name of skillNames) {
-		const skillDirPrefix = `${SKILLS_DIR}/${name}/`;
-		if (changed.some((path) => path.startsWith(skillDirPrefix))) {
-			matched.push(name);
-			continue;
-		}
-		const files = bySkill.get(name) ?? [];
-		const reached = collectReach(files, false, tree);
-		if ("unscoped" in reached) {
-			return {
-				needed: true,
-				skills: [],
-				shards: allShards,
-				reason: reached.unscoped,
-			};
-		}
-		const hit = changed.some(
-			(path) =>
-				reached.files.has(path) ||
-				within(reached.dirs, path) ||
-				within(reached.packages, path),
-		);
-		if (hit) matched.push(name);
-	}
-	if (matched.length === 0) {
-		return {
-			needed: false,
-			skills: [],
-			shards: [],
-			reason: "no individual verify-* skill reaches changed path(s)",
-		};
-	}
-	if (matched.length === skillNames.length) {
-		return {
-			needed: true,
-			skills: [],
-			shards: allShards,
-			reason: `all ${skillNames.length} verification skill(s) impacted`,
-		};
-	}
-	return {
-		needed: true,
-		skills: matched,
-		shards: sizeShards(matched.length, maxShards),
-		reason: `${matched.length} of ${skillNames.length} verification skill(s) impacted`,
-	};
+	return { files, dirs, globs, packages };
 }
 
 function withoutLeadingComments(source: string): string {
@@ -374,14 +259,7 @@ export function stateMachineScope(
 		return { needed: true, reason: lanes.reason };
 	const reached = stateMachineReach(tree);
 	if ("unscoped" in reached) return { needed: true, reason: reached.unscoped };
-	const within = (dirs: ReadonlySet<string>, path: string) =>
-		[...dirs].some((dir) => path.startsWith(`${dir}/`));
-	const hit = changed.find(
-		(path) =>
-			reached.files.has(path) ||
-			within(reached.dirs, path) ||
-			within(reached.packages, path),
-	);
+	const hit = changed.find((path) => reaches(reached, path));
 	if (hit)
 		return {
 			needed: true,
@@ -389,7 +267,75 @@ export function stateMachineScope(
 		};
 	return {
 		needed: false,
-		reason: `no changed path reaches the verification skills (${reached.packages.size} package(s), ${reached.files.size} file(s), ${reached.dirs.size} directory(ies))`,
+		reason: `no changed path reaches the verification skills (${reached.packages.size} package(s), ${reached.files.size} file(s), ${reached.dirs.size} directory(ies), ${reached.globs.size} file glob(s))`,
+	};
+}
+
+function reaches(reached: Reached, path: string): boolean {
+	const within = (dirs: ReadonlySet<string>) =>
+		[...dirs].some((dir) => path.startsWith(`${dir}/`));
+	return (
+		reached.files.has(path) ||
+		within(reached.dirs) ||
+		within(reached.packages) ||
+		[...reached.globs].some((glob) => posix.matchesGlob(path, glob))
+	);
+}
+
+export function stateMachineSelection(
+	changedPaths: readonly string[],
+	tree: SkillTree,
+): StateMachineSelection {
+	const scope = stateMachineScope(changedPaths, tree);
+	if (!scope.needed) return { ...scope, skills: [] };
+	const all = (reason: string) => ({
+		needed: true,
+		reason,
+		skills: "all" as const,
+	});
+	const changed = changedPaths
+		.map((path) => path.trim())
+		.filter((path) => path !== "");
+	if (changed.length === 0) return all(scope.reason);
+	const shared = changed.find(
+		(path) =>
+			DRIVERS.includes(path) ||
+			[...WORKFLOW_INPUTS, ...ROOT_INPUTS].some((pattern) =>
+				pattern.test(path),
+			),
+	);
+	if (shared) return all(`shared input changed: ${shared}`);
+	const outside = changed.filter(
+		(path) => !tree.workspaces.some((ws) => path.startsWith(`${ws.dir}/`)),
+	);
+	const lanes = affectedLanes(outside, tree.isFile);
+	if (outside.length > 0 && lanes.mode === "all") return all(lanes.reason);
+	const everything = stateMachineReach(tree);
+	if ("unscoped" in everything) return all(everything.unscoped);
+	const skills = skillNames(tree);
+	const perSkill = new Map<string, Reached>();
+	for (const skill of skills) {
+		const reached = stateMachineReach(tree, skill);
+		if ("unscoped" in reached) return all(`${skill}: ${reached.unscoped}`);
+		perSkill.set(skill, reached);
+	}
+	const selected = new Set<string>();
+	for (const path of changed) {
+		if (!SKILL_PREFIX.test(path) && !reaches(everything, path)) continue;
+		const covering = skills.filter(
+			(skill) =>
+				path.startsWith(`${SKILLS_DIR}/${skill}/`) ||
+				reaches(perSkill.get(skill) as Reached, path),
+		);
+		if (covering.length === 0)
+			return all(`no single verification skill accounts for ${path}`);
+		for (const skill of covering) selected.add(skill);
+	}
+	if (selected.size === 0) return all(scope.reason);
+	return {
+		needed: true,
+		reason: `${selected.size} of ${skills.length} verification skills reach the change`,
+		skills: [...selected].sort(),
 	};
 }
 
@@ -420,22 +366,17 @@ export function diskSkillTree(): SkillTree {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const changed = readStdinSyncLines();
-	if (process.argv.includes("--plan")) {
-		const plan = stateMachineSkillPlan(changed, diskSkillTree(), 4);
-		console.error(
-			`state-machine-scope: ${plan.needed ? "verify" : "skip"} (${plan.reason})`,
+	const scope = stateMachineSelection(readStdin().split("\n"), diskSkillTree());
+	console.error(
+		`state-machine-scope: ${scope.needed ? "verify" : "skip"} (${scope.reason})`,
+	);
+	const skillsOut = process.argv
+		.find((arg) => arg.startsWith("--skills-out="))
+		?.slice("--skills-out=".length);
+	if (skillsOut)
+		writeFileSync(
+			skillsOut,
+			`${scope.skills === "all" ? "all" : scope.skills.join(" ")}\n`,
 		);
-		process.stdout.write(`${JSON.stringify(plan)}\n`);
-	} else {
-		const scope = stateMachineScope(changed, diskSkillTree());
-		console.error(
-			`state-machine-scope: ${scope.needed ? "verify" : "skip"} (${scope.reason})`,
-		);
-		process.stdout.write(`${scope.needed}\n`);
-	}
-}
-
-function readStdinSyncLines(): string[] {
-	return readStdin().split("\n");
+	process.stdout.write(`${scope.needed}\n`);
 }

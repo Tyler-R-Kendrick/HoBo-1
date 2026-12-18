@@ -4,7 +4,7 @@ import {
 	type OwnerSettingsStore,
 	StoreOperationUncertainError,
 } from "@hobo/ci";
-import type { CommandRunInput, PrepareInput } from "@hobo/commands";
+import type { CommandRunInput, PrepareInput } from "@hobo/cli-shell";
 import { createTrustedVault } from "@hobo/core";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import { describe, expect, it } from "vitest";

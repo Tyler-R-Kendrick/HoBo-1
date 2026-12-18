@@ -1,0 +1,729 @@
+:where(#trailhead) .art {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+:where(#trailhead) .landmark,
+:where(#trailhead) .etch,
+:where(#trailhead) .weather {
+	position: absolute;
+	pointer-events: none;
+	user-select: none;
+}
+:where(#trailhead) .etch {
+	display: flex;
+	width: 100%;
+}
+:where(#trailhead) .sky {
+	height: min(38%, 21vw);
+	bottom: 13%;
+	left: 30%;
+	mask-image: linear-gradient(90deg, transparent 0 11%, black 26%);
+}
+:where(#trailhead) .hills {
+	height: 19%;
+	bottom: 10.5%;
+}
+:where(#trailhead) .meadow {
+	height: 14.5%;
+	bottom: 0;
+}
+:where(#trailhead) .weather {
+	inset: 0;
+	width: 184%;
+}
+:where(#trailhead) .c3 {
+	left: 62%;
+	width: 7%;
+	height: 10%;
+	top: 5%;
+}
+:where(#trailhead) .c4 {
+	left: 68%;
+	width: 10%;
+	height: 11%;
+	top: 22%;
+}
+:where(#trailhead) .bo {
+	width: min(14.35cqw, 32.6cqh);
+	z-index: 3;
+}
+:where(#trailhead) .stages {
+	inset: 0;
+}
+:where(#trailhead) .stop {
+	position: absolute;
+	bottom: 11%;
+	left: 74%;
+	transform-origin: center bottom;
+	pointer-events: auto;
+}
+:where(#trailhead) .waysign {
+	z-index: 2;
+}
+:where(#trailhead) .destination {
+	width: 26vw;
+	height: 50%;
+	left: 78%;
+}
+
+:where(#trailhead) .vanes {
+	transform-origin: 162px 108px;
+	animation: spin 20s linear infinite;
+}
+:where(#trailhead) .blink {
+	animation: glint 3.6s ease-in-out infinite;
+}
+:where(#trailhead) .cutaway {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	mask-image: linear-gradient(90deg, transparent 43%, black 48%);
+}
+:where(#trailhead) .hills {
+	height: 16%;
+	bottom: 10.6%;
+}
+:where(#trailhead) .bo {
+	width: min(13.8cqw, 31.4cqh);
+}
+:where(#trailhead) .etch svg + svg {
+	margin-left: -1px;
+}
+:where(#trailhead) .etch .art {
+	flex: none;
+	width: auto;
+	height: 100%;
+	overflow: hidden;
+}
+:where(#trailhead) .stop .landmark {
+	inset: 0;
+}
+:where(#trailhead) .stop[inert] {
+	visibility: hidden;
+}
+:where(#trailhead) .stop.waysign {
+	height: min(65cqh, 39vw);
+	aspect-ratio: 330 / 450;
+	container-type: size;
+	left: 75.5%;
+}
+:where(#trailhead) .destination .plank {
+	position: absolute;
+	left: 50%;
+	translate: -50% 0;
+	top: -18%;
+	white-space: nowrap;
+	font-size: clamp(18px, 2.1vw, 37px);
+	rotate: -4deg;
+}
+:where(#trailhead) .cutaway .sky {
+	mask-image: none;
+	left: 32%;
+	height: min(32%, 20vw);
+}
+:where(#trailhead) .stop.waysign {
+	height: min(65cqh, 38vw);
+}
+:where(#trailhead) .stop.waysign button {
+	position: absolute;
+	width: 102%;
+	height: 22.73%;
+	line-height: 1;
+	transition: transform var(--dur-move) var(--ease-boing);
+	transform-origin: center;
+}
+:where(#trailhead) .stop.waysign button span {
+	position: absolute;
+	pointer-events: none;
+	top: 44%;
+	translate: -50% -50%;
+	font:
+		400 12cqw / 1 Chewy,
+		cursive;
+	letter-spacing: 0.01em;
+}
+:where(#trailhead) .stop.waysign [data-go="1"] {
+	top: 16.5%;
+	left: -9%;
+	rotate: -8deg;
+}
+:where(#trailhead) .stop.waysign [data-go="2"] {
+	top: 40%;
+	left: 6%;
+	rotate: 6deg;
+}
+:where(#trailhead) .stop.waysign [data-go="1"] {
+	top: 14.7%;
+}
+:where(#trailhead) .stop.waysign button:hover {
+	transform: rotate(3.8deg) scale(1.045);
+}
+:where(#trailhead) .stop.waysign [data-go="1"] span {
+	left: 54%;
+	font-size: 15cqw;
+}
+:where(#trailhead) .stop.waysign [data-go="2"] span {
+	left: 47%;
+	font-size: 11.8cqw;
+}
+:where(#trailhead) .stop.waysign button:hover span {
+	color: var(--spark);
+}
+#trailhead .copy {
+	top: 40%;
+}
+#trailhead .main {
+	rotate: -1deg;
+}
+#trailhead .main {
+	rotate: 0deg;
+}
+#trailhead .story.initial :is(h1, h2) {
+	rotate: -1.5deg;
+}
+@keyframes billow {
+	50% {
+		transform: translateX(9px) scale(1.035, 0.935);
+	}
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes glint {
+	50% {
+		opacity: 0.45;
+	}
+}
+@media (max-width: 1120px) {
+	:where(#trailhead) header {
+		gap: 2vw;
+	}
+	:where(#trailhead) header nav {
+		gap: 2vw;
+	}
+	:root {
+		--gutter: 4vw;
+	}
+	:where(#trailhead) .copy {
+		left: 5%;
+		width: 45%;
+	}
+	:where(#trailhead) .kicker {
+		letter-spacing: 0.11em;
+	}
+	:where(#trailhead) .actions {
+		gap: 1.65vw;
+	}
+	:where(#trailhead) .link {
+		font-size: 14px;
+	}
+	:where(#trailhead) .tools button {
+		width: 33px;
+	}
+	:where(#trailhead) .stops b {
+		font-size: 12px;
+	}
+	:where(#trailhead) .story p {
+		font-size: 16px;
+	}
+	:where(#trailhead) .actions .main {
+		font-size: 17px;
+		padding: 13px 20px;
+	}
+	:where(#trailhead) #brand {
+		font-size: 32px;
+	}
+	:where(#trailhead) #chooser {
+		font-size: 16px;
+		padding-inline: 16px;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		font-size: 16px;
+	}
+}
+@media (max-width: 960px) {
+	:where(#trailhead) header nav {
+		display: none;
+	}
+	:where(#trailhead) .scroll {
+		font-size: 10px;
+	}
+	:where(#trailhead) .arrows {
+		gap: 7px;
+	}
+	:where(#trailhead) .result {
+		font-size: 11px;
+		gap: 0.48em;
+	}
+	:where(#trailhead) .scroll i,
+	:where(#trailhead) .scroll > svg {
+		display: none;
+	}
+	:where(#trailhead) .stops span {
+		width: 1.82em;
+		height: 1.82em;
+	}
+	:where(#trailhead) .arrows button {
+		height: 35px;
+		font-size: 16px;
+	}
+	:where(#trailhead) .actions .main {
+		font-size: 16px;
+	}
+	:where(#trailhead) #mobile {
+		display: flex;
+		width: 31px;
+		font-size: 20px;
+	}
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 700px) {
+	:where(#trailhead) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(7.8cqw, 15.5cqh));
+		margin-block: 2.4cqh;
+	}
+	:root {
+		--head: 58px;
+		--foot: 56px;
+	}
+	:where(#trailhead) .actions {
+		margin-top: 2.8cqh;
+	}
+	:where(#trailhead) .result {
+		margin-top: 1.9cqh;
+	}
+	:where(#trailhead) .story p {
+		font-size: clamp(14px, 3cqh, 18px);
+		line-height: 1.43;
+	}
+	:where(#trailhead) .actions .main {
+		font-size: 17px;
+		padding: 12px 21px;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(6.5cqw, 12.4cqh));
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		font-size: clamp(14px, 3cqh, 18px);
+		line-height: 1.43;
+	}
+}
+@media (max-aspect-ratio: 1 / 1), (max-width: 760px) and (min-height: 540px) {
+	:where(#trailhead) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(15cqw, 11.8cqh));
+		margin-block: 1.9cqh;
+	}
+	:root {
+		--head: clamp(52px, 7.8vh, 68px);
+		--foot: clamp(54px, 8.5vh, 85px);
+		--gutter: 5%;
+	}
+	:where(#trailhead) .tools {
+		gap: 3px;
+	}
+	:where(#trailhead) .copy {
+		width: 92%;
+		top: 26%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		text-align: center;
+	}
+	:where(#trailhead) .cutaway {
+		mask: none;
+	}
+	:where(#trailhead) .hills {
+		height: 11%;
+		bottom: 10%;
+	}
+	:where(#trailhead) .meadow {
+		height: 13%;
+		bottom: 1.5%;
+		background: var(--ink);
+	}
+	:where(#trailhead) .meadow {
+		background: none;
+	}
+	:where(#trailhead) .bo {
+		width: min(29vw, 22.5cqh);
+	}
+	:where(#trailhead) .destination {
+		width: 45vw;
+		height: min(30cqh, 40vw);
+		left: 71%;
+	}
+	:where(#trailhead) .kicker,
+	:where(#trailhead) .actions,
+	:where(#trailhead) .result {
+		justify-content: center;
+	}
+	:where(#trailhead) .kicker {
+		font-size: clamp(10px, min(2.8vw, 1.95cqh), 14px);
+		letter-spacing: 0.117em;
+		gap: 0.65em;
+	}
+	:where(#trailhead) .actions {
+		margin-top: 2.65cqh;
+		gap: 5vw;
+	}
+	:where(#trailhead) .result {
+		font-size: clamp(11px, 3.05vw, 15px);
+		margin-top: 1.75cqh;
+	}
+	:where(#trailhead) .scroll {
+		font-size: 11px;
+		gap: 0;
+		min-width: 34px;
+	}
+	:where(#trailhead) .arrows {
+		gap: 8px;
+	}
+	:where(#trailhead) .tools button {
+		width: clamp(34px, 9.5vw, 46px);
+		font-size: 17px;
+	}
+	:where(#trailhead) .meadow:before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 14%;
+		background: var(--ink);
+		z-index: -1;
+	}
+	:where(#trailhead) .meadow svg {
+		overflow: visible;
+	}
+	:where(#trailhead) .story p {
+		font-size: clamp(14px, min(4.15cqw, 2.85cqh), 20px);
+		margin: auto;
+		max-width: 24em;
+		text-wrap: balance;
+		line-height: 1.39;
+	}
+	:where(#trailhead) .stops b,
+	:where(#trailhead) .scroll span,
+	:where(#trailhead) .scroll > svg {
+		display: none;
+	}
+	:where(#trailhead) .scroll i {
+		display: block;
+	}
+	:where(#trailhead) footer .stops {
+		left: 44%;
+	}
+	:where(#trailhead) .stops span {
+		font-size: clamp(14px, 3.6vw, 19px);
+		width: 2.05em;
+		height: 2.05em;
+	}
+	:where(#trailhead) .arrows button {
+		height: clamp(33px, 8.4vw, 45px);
+		font-size: 16px;
+	}
+	:where(#trailhead) .scroll i svg {
+		display: block;
+	}
+	:where(#trailhead) .scroll i svg {
+		height: 26px;
+		width: 26px;
+	}
+	:where(#trailhead) .stops button + button {
+		margin-left: 5vw;
+	}
+	:where(#trailhead) .stops button + button:before {
+		width: 3vw;
+		right: calc(100% + 1vw);
+	}
+	:where(#trailhead) .cutaway .sky {
+		left: 0;
+		height: 22%;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: min(39cqh, 70vw);
+		left: 71%;
+		bottom: 10.4%;
+	}
+	:where(#trailhead) .destination .plank {
+		font-size: clamp(16px, 4.4vw, 24px);
+		padding: 11px 16px;
+		top: -17%;
+	}
+	:where(#trailhead) .kicker .rule {
+		display: none;
+	}
+	:where(#trailhead) .actions .main {
+		padding: 13px 17px;
+		font-size: clamp(16px, 4.15vw, 21px);
+		gap: 0.4em;
+	}
+	:where(#trailhead) .actions .link {
+		font-size: clamp(14px, 3.75vw, 18px);
+		gap: 0.35em;
+	}
+	:where(#trailhead) #chooser {
+		display: none;
+	}
+	:where(#trailhead) #mobile {
+		width: clamp(34px, 9.5vw, 46px);
+		font-size: 17px;
+	}
+	:where(#trailhead) #brand {
+		font-size: clamp(27px, 7.8vw, 39px);
+	}
+	:where(#trailhead) #words {
+		width: 100%;
+	}
+	#trailhead .copy {
+		width: 92%;
+		top: 26%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		text-align: center;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(13cqw, 9.1cqh));
+		margin-block: 1.5cqh;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .actions {
+		margin-top: 2cqh;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		font-size: clamp(14px, min(4.15cqw, 2.85cqh), 20px);
+		margin: auto;
+		max-width: 24em;
+		text-wrap: balance;
+		line-height: 1.39;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		font-size: clamp(14px, min(3.9cqw, 2.53cqh), 19px);
+	}
+	:where(#trailhead) #brand #logo {
+		height: 1.28em;
+	}
+}
+@media (max-width: 380px) and (orientation: portrait) {
+	:where(#trailhead) .actions {
+		gap: 3.6vw;
+	}
+	:where(#trailhead) .stops span {
+		font-size: 13px;
+	}
+	:where(#trailhead) .arrows button {
+		height: 30px;
+	}
+	:where(#trailhead) .actions .main {
+		padding-inline: 15px;
+		font-size: 15px;
+	}
+	:where(#trailhead) .actions .link {
+		font-size: 13px;
+	}
+}
+@media (max-height: 710px) and (orientation: portrait) {
+	:root {
+		--foot: 50px;
+		--head: 49px;
+	}
+	:where(#trailhead) .copy {
+		top: 27.7%;
+	}
+	:where(#trailhead) .kicker {
+		font-size: 10px;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: 34cqh;
+	}
+	:where(#trailhead) .actions .main {
+		padding-block: 11px;
+	}
+	#trailhead .copy {
+		top: 27.7%;
+	}
+}
+@media (max-height: 540px) and (orientation: landscape) {
+	:where(#trailhead) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * 11cqh);
+		margin-block: 1.5cqh;
+	}
+	:where(#trailhead) footer {
+		justify-content: end;
+	}
+	:root {
+		--head: 41px;
+		--foot: 40px;
+	}
+	:where(#trailhead) .kicker,
+	:where(#trailhead) .scroll {
+		display: none;
+	}
+	:where(#trailhead) .actions {
+		margin-top: 2cqh;
+	}
+	:where(#trailhead) .result {
+		display: none;
+	}
+	:where(#trailhead) .tools button {
+		height: 34px;
+	}
+	:where(#trailhead) .story p {
+		font-size: clamp(12px, 2.8cqh, 15px);
+		line-height: 1.25;
+	}
+	:where(#trailhead) footer .stops {
+		left: 42%;
+	}
+	:where(#trailhead) .stops span,
+	:where(#trailhead) .arrows button {
+		width: 26px;
+		height: 26px;
+		font-size: 13px;
+	}
+	:where(#trailhead) .stops button {
+		min-height: 30px;
+	}
+	:where(#trailhead) .actions .link {
+		display: none;
+	}
+	:where(#trailhead) .actions .main {
+		padding: 8px 19px;
+		font-size: 14px;
+	}
+	:where(#trailhead) #chooser {
+		display: none;
+	}
+	:where(#trailhead) #mobile {
+		height: 34px;
+	}
+	:where(#trailhead) #brand {
+		font-size: 24px;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) :is(h1, h2) {
+		font-size: calc(var(--title-scale) * 11cqh);
+		margin-block: 1.5cqh;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .story p {
+		font-size: clamp(12px, 2.8cqh, 15px);
+		line-height: 1.25;
+	}
+}
+@media (max-height: 445px) and (orientation: landscape) {
+	:where(#trailhead) .copy {
+		top: 41%;
+	}
+	:where(#trailhead) .story :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(4.6vw, 11cqh));
+	}
+	:where(#trailhead) .story :is(h1, h2) em {
+		display: inline;
+	}
+	#trailhead .copy {
+		top: 41%;
+	}
+}
+@media (max-aspect-ratio: 1 / 1), (max-width: 760px) and (min-height: 540px) {
+	:where(#trailhead) .meadow {
+		bottom: 0;
+		height: 14%;
+	}
+	:where(#trailhead) .hills {
+		bottom: 10.75%;
+	}
+	:where(#trailhead) .bo {
+		width: min(28vw, 21cqh);
+	}
+	:where(#trailhead) .meadow:before {
+		display: none;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: min(37.5cqh, 65vw);
+		left: 70%;
+	}
+	:where(#trailhead) .destination .plank {
+		top: -13%;
+	}
+}
+@media (max-height: 710px) and (orientation: portrait) {
+	:where(#trailhead) .destination {
+		height: 26cqh;
+	}
+	:where(#trailhead) .copy {
+		top: 27.2%;
+	}
+	:where(#trailhead) .stop.waysign {
+		height: 32.5cqh;
+	}
+	:where(#trailhead) .destination .plank {
+		top: -13%;
+	}
+	#trailhead .copy {
+		top: 27.2%;
+	}
+	:where(#trailhead) #scene:not([data-step="0"]) .kicker {
+		display: none;
+	}
+}
+@media (max-height: 600px) and (orientation: portrait) {
+	:where(#trailhead) #scene:not([data-step="0"]) .result {
+		font-size: 10px;
+	}
+}
+@media (max-width: 600px) and (orientation: landscape) {
+	:where(#trailhead) .stops b {
+		display: none;
+	}
+	:where(#trailhead) .main svg {
+		display: none;
+	}
+}
+@media (min-aspect-ratio: 1 / 1) and (min-width: 761px) {
+	:where(#trailhead) .cutaway {
+		mask: none;
+	}
+	:where(#trailhead) .copy {
+		left: min(9vw, max(7.6%, (100% - 1380px) / 2));
+	}
+	:where(#trailhead) .cutaway .sky {
+		left: 50%;
+		bottom: 12%;
+		height: min(34%, 19vw);
+	}
+	#trailhead .copy {
+		top: 39.7%;
+	}
+	#trailhead #scene[data-step="0"] :is(h1, h2) {
+		line-height: 1.035;
+		font-size: calc(var(--title-scale) * min(7.92cqw, 15.8cqh));
+	}
+	#trailhead #scene:not([data-step="0"]) .copy {
+		top: 40%;
+	}
+}
+@media (min-width: 1680px) {
+	#trailhead .copy {
+		width: 37.5%;
+		left: 8.2%;
+	}
+}
+@media (min-aspect-ratio: 12 / 5) {
+	:where(#trailhead) .cutaway .sky {
+		height: 32%;
+	}
+	:where(#trailhead) .etch .art {
+		min-width: 76vw;
+		flex-shrink: 0;
+	}
+}
+@media (min-width: 761px) and (max-width: 1120px) and (orientation: landscape) {
+	#trailhead .copy {
+		left: 5%;
+	}
+}
+@media (orientation: landscape) and (max-height: 445px) {
+	#trailhead #scene[data-step="0"] :is(h1, h2) {
+		font-size: calc(var(--title-scale) * min(4.6vw, 11cqh));
+	}
+}

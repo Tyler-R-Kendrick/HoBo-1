@@ -1,0 +1,43 @@
+{
+	"name": "@hobo/economics-backend-routing",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo cost-based choosing for one-active fleets: billing periods and usage units, and the budget policies that keep, switch or fail over a database fleet (decideFleet) and route a loss-tolerant fleet by free, prepaid and pay-as-you-go preference with hysteresis (routeFleetByBudget). The assignment register and member health live in @hobo/fleet-core.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./network": {
+			"types": "./dist/network.d.ts",
+			"default": "./dist/network.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/fleet-core": "workspace:*",
+		"@hobo/economics-routing": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/data-kv": "workspace:*",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../vitest.config.ts test/"
+	}
+}

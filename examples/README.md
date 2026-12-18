@@ -1,26 +1,40 @@
-# HoBo reference examples
+# HoBo examples
 
-Atomic copyable patterns live in [`packages/core/patterns`](../packages/core/patterns/README.md) (`@hobo/patterns`, ADR-0153). `examples/*` stay full apps — they are not the catalog.
+Run commands from the repository root after [installing HoBo](../README.md#quickstart).
+Start with a page you can open in a browser or pick a test that exercises
+one part of the system. For smaller snippets, see [reusable patterns](../packages/internal/core/patterns/README.md).
 
-`examples/*` are HoBo's reference example apps: runnable, production-grade
-packages that make the product story inspectable without becoming a hidden
-implementation lane (scope and proof modes:
-[example apps scope](https://linear.app/quickdeploy-ai/document/example-apps-scope-and-acceptance-archived-ca6e70d1cfb9)). Examples are
-tests — they double as CI fixtures
-— and every example is a production package under the architecture guard:
-protobuf + CUE in `data-models/`, generated runtime types in
-`src/_generated/`, executable PACTs in `contracts/`, parse-don't-validate
-derived types, and event-driven CQRS shape.
+## Run an app
 
-| Example | What it proves | Local run |
-|---|---|---|
-| [`hello-bindle/`](./hello-bindle/README.md) | Minimal Bindle: private API + public web via mesh. Consumes shared [`@hobo/bindles-hono`](../packages/providers/bindles/hono/README.md); `src/api.ts` is bundled to wasm for the `wasm` component host. | **`pnpm hobo up --cwd examples/hello-bindle` / `pnpm hobo dev --cwd examples/hello-bindle --serve`** (the root `pnpm hobo` script builds the CLI on first use). Also `pnpm --filter @hobo/example-hello-bindle test`. |
-| [`firecrawl-research/`](./firecrawl-research/README.md) | External developer-service wiring with `b.connector(firecrawl)`: connector metadata from `@hobo/agents-firecrawl`, the official Firecrawl SDK as a separate app dependency, and Station-issued Connection tokens that can resolve personal/team/organization-authorized access. | Tests-first; live connector needs a Station-issued token. |
-| [`multi-cloud-shop/`](./multi-cloud-shop/README.md) | A shop (storefront, API, kv store, orders queue) as one unchanged Bindle. Provider pins belong on a Yard, never the Bindle. | **`hobo plan` / `hobo up`** on the local Yard (kv + queue ports). Tests: `pnpm --filter @hobo/example-multi-cloud-shop test`. |
-| [`durable-agent/`](./durable-agent/README.md) | A durable, tool-invoking agent on `@hobo/runtime-core`'s authoring surface (`agent()` + `createWorkflowEngine()`). | **Tests only** — no `src/bindle.ts`, so `hobo up` is the wrong verb. `pnpm --filter @hobo/example-durable-agent test`. |
-| [`self-host-yard/`](./self-host-yard/README.md) | Operating your own Yard: the whole control plane composed in-process with a SQLite event log. | In-process `yard.cli.run(["plan"\|"up"\|"down"])` from tests / `src/yard.ts`. |
-| [`ci-runner-balancing/`](./ci-runner-balancing/README.md) | A credit-aware CI runner dispatcher balancing GitHub-hosted, self-hosted, and third-party Actions runner providers by usage/budget then billable cost — free credits before realtime billing (ADR-0071 `maximize-credits`). Dogfooded by this repo's own CI. | Tests / CI fixture. |
-| [`try-site/`](./try-site/README.md) | Browser catalog for the GitHub Pages Home Station console. | Pages runs **browser-wit** apps (hello-world / todo-api) fully in-page — the WIT runtime ships with the deploy. Same apps deploy by CLI: `pnpm hobo up --cwd examples/try-site/apps/hello-world`. OpenSaaS / Swaghaus ship via `pnpm --filter @hobo/site run examples:bridge` + `?bridge=http://127.0.0.1:8787`. |
+- [**Hello, Bo**](hello-bindle/README.md) — follow a greeting from a public
+  web page to a private API. Run `pnpm hobo dev --serve --cwd examples/hello-bindle`
+  and open `/?name=Bo` on the printed URL.
+- [**Multi-cloud shop**](multi-cloud-shop/README.md) — see how a storefront,
+  API, key-value store and queue fit in one Bindle.
+- [**Browser examples**](try-site/README.md) — explore the hello-world and
+  to-do apps in the Examples console.
+- [**Route checkout by budget**](try-site/README.md#route-checkout-by-budget)
+  — with Docker running, try the [three-request demo](../README.md#quickstart)
+  and see why the final request stops at the gateway.
+
+## Compare deployment recipes
+
+Use the [checkout, SQL API and leaderboard walkthroughs](try-site/README.md#compare-developer-recipes)
+to inspect routing, resource ownership and portability without a provider
+account. The checkout fixture runs requests through the gateway. The SQL API
+and leaderboard fixtures compile their deployment offers for review.
+
+## Explore through tests
+
+| Example | What to look for |
+| --- | --- |
+| [Durable agent](durable-agent/README.md) | A workflow invokes tools. This example has no standalone Bindle. |
+| [Self-hosted Yard](self-host-yard/README.md) | The control plane runs in-process with a SQLite event log. |
+| [Runner balancing](ci-runner-balancing/README.md) | The dispatcher compares available credits and billable cost. |
+| [Research connector](firecrawl-research/README.md) | See how an app declares an external service. Live calls need a Station-issued connection token. |
+
+For example, run the agent tests with `pnpm --filter @hobo/example-durable-agent test`.
+Each example’s README explains its requirements and what the tests cover.
 
 ## GitHub Pages try catalog
 

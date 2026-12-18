@@ -23,7 +23,7 @@ offline probes (`pnpm run doctor`, setup `--help`, skill mirrors, local MCP laun
 | **Agent skills** | [agent-skills.md](agent-skills.md) | Skill trees, progressive disclosure, dual mirrors |
 | **Harness CLIs** | [harness-clis.md](harness-clis.md) | Host CLIs, setup script, doctor, agent:check, sdlc --finish |
 | **Model routing** | [model-routing.md](model-routing.md) | Which model/backend for which task; cost/latency/quality tradeoffs |
-| **Token optimization** | [token-optimization.md](token-optimization.md) | caveman, headroom, RTK, progressive disclosure, context tax |
+| **Token optimization** | [token-optimization.md](token-optimization.md) | headroom, RTK, progressive disclosure, context tax |
 | **Instruction files** | [agents-md.md](agents-md.md) | Structure of AGENTS.md / CLAUDE.md / nested rules (detail for specs) |
 | **Host agents & config** | [agents-config.md](agents-config.md) | Claude/Cursor/Codex/Grok/Copilot wiring, subagents |
 | **Hooks & plugins** | [hooks-plugins.md](hooks-plugins.md) | SessionStart, RTK hooks, Superpowers, always-on rules |
@@ -46,7 +46,7 @@ offline probes (`pnpm run doctor`, setup `--help`, skill mirrors, local MCP laun
 | Agent table + rules | `AGENTS.md`, `CLAUDE.md` |
 | Setup | `scripts/agent/setup-tools.sh --help` |
 | Doctor (incl. agent-tooling) | `pnpm run doctor` |
-| MCP launchers | `scripts/agent-mcp-{serena,headroom,gbrain}.sh` |
+| MCP launchers | `scripts/agent/mcp-{serena,headroom,gbrain}.sh` |
 | Skill mirrors | `pnpm run skills:mirror-check` |
 | Design tokens / UI | `site/src/styles/global.css`, `pnpm run design:lint` |
 

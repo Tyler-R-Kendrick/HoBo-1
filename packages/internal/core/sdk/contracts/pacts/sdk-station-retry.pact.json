@@ -1,0 +1,136 @@
+{
+  "consumer": {
+    "name": "hobo-operators-retry"
+  },
+  "provider": {
+    "name": "hobo-control-plane-release"
+  },
+  "messages": [
+    {
+      "description": "A station retry proceeds from an interrupted private probe to a fully published plan",
+      "contents": {
+        "before": {
+          "attempt": "release:north:demo:local:retry",
+          "sequence": 6,
+          "publicationRecorded": false,
+          "cleanupRecorded": false,
+          "resources": [
+            {
+              "id": "database",
+              "state": "probed"
+            },
+            {
+              "id": "store_files",
+              "state": "probed"
+            },
+            {
+              "id": "web",
+              "state": "pending"
+            },
+            {
+              "id": "worker",
+              "state": "unstarted"
+            }
+          ]
+        },
+        "after": {
+          "attempt": "release:north:demo:local:retry",
+          "sequence": 10,
+          "publicationRecorded": true,
+          "cleanupRecorded": false,
+          "resources": [
+            {
+              "id": "database",
+              "state": "probed"
+            },
+            {
+              "id": "store_files",
+              "state": "probed"
+            },
+            {
+              "id": "web",
+              "state": "probed"
+            },
+            {
+              "id": "worker",
+              "state": "probed"
+            }
+          ]
+        },
+        "planHash": "sha256:5cbf3a5e4839143bb5c346b7420ab1ecbddaf244b32b07215325fd58aa74258d",
+        "decisions": [
+          {
+            "resource": "database",
+            "winner": "self.database",
+            "providerId": "self",
+            "catalogContentHash": "sha256:local",
+            "ranking": [
+              {
+                "definitionId": "yard-database",
+                "providerId": "self",
+                "specificity": 1,
+                "priority": 1
+              }
+            ],
+            "port": "database"
+          },
+          {
+            "resource": "store_files",
+            "winner": "self.volume",
+            "providerId": "self",
+            "catalogContentHash": "sha256:local",
+            "ranking": [
+              {
+                "definitionId": "yard-volume",
+                "providerId": "self",
+                "specificity": 1,
+                "priority": 1
+              }
+            ],
+            "port": "volume"
+          },
+          {
+            "resource": "web",
+            "winner": "self.web",
+            "providerId": "self",
+            "catalogContentHash": "sha256:local",
+            "ranking": [
+              {
+                "definitionId": "yard-web",
+                "providerId": "self",
+                "specificity": 1,
+                "priority": 1
+              }
+            ],
+            "port": "web"
+          },
+          {
+            "resource": "worker",
+            "winner": "self.worker",
+            "providerId": "self",
+            "catalogContentHash": "sha256:local",
+            "ranking": [
+              {
+                "definitionId": "yard-worker",
+                "providerId": "self",
+                "specificity": 1,
+                "priority": 1
+              }
+            ],
+            "port": "worker"
+          }
+        ],
+        "route": {
+          "attempt": "release:north:demo:local:retry",
+          "service": "web",
+          "target": 80
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  }
+}

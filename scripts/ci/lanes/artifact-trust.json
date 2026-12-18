@@ -1,0 +1,27 @@
+{
+  "id": "artifact-trust",
+  "name": "artifact signing and install verification",
+  "from": [
+    ".github/workflows/hobo-ci.yml#artifact-trust",
+    ".github/workflows/hobo-ci.yml#relay-artifact-trust"
+  ],
+  "events": [
+    "pull_request",
+    "merge_group"
+  ],
+  "turbo": true,
+  "seconds": 10,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "Runs the signing and tamper-refusal contract when the pull request or merge group affects it; verified evidence may satisfy a matching tree.",
+  "jobs": [
+    "artifact-trust"
+  ]
+}

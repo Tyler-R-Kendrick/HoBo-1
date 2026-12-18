@@ -40,7 +40,7 @@ for (const c of checks) {
 }
 const failed = checks.filter((c) => !c.ok);
 if (failed.length > 0) {
-	console.error("\n" + formatContractFailure(checks));
+	console.error(`\n${formatContractFailure(checks)}`);
 	process.exit(1);
 }
 console.log("CI runner preflight passed.");

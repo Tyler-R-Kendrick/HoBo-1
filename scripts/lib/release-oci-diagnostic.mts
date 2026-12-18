@@ -4,6 +4,11 @@ export function ociRegistryFailure(message: string): string | undefined {
 			message,
 		);
 	if (status) return `oci operation=${status[1]} http=${status[2]}`;
+	const untargeted =
+		/^(read blob upload status|upload chunk|close upload|upload blob) answered HTTP ([1-5][0-9]{2})(?: \([A-Z_, ]{1,256}\))?$/u.exec(
+			message,
+		);
+	if (untargeted) return `oci operation=${untargeted[1]} http=${untargeted[2]}`;
 	const upload =
 		/^start blob upload answered HTTP ([1-5][0-9]{2})(?: \([A-Z_, ]{1,256}\))?$/u.exec(
 			message,

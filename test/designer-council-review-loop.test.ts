@@ -14,7 +14,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, test } from "vitest";
 
-import { type JsonValue } from "../scripts/lib/inspectable.ts";
+import type { JsonValue } from "../scripts/lib/inspectable.ts";
 
 function isJsonRecord(
 	value: JsonValue,
@@ -606,14 +606,14 @@ describe("OptimizeXP review-loop designer council integration", () => {
 		git(root, "commit", "-m", "base");
 		const baseSha = git(root, "rev-parse", "HEAD");
 		git(root, "update-ref", "refs/remotes/origin/main", baseSha);
-		mkdirSync(path.join(root, "packages/core/commands/src"), {
+		mkdirSync(path.join(root, "packages/internal/core/commands/src"), {
 			recursive: true,
 		});
 		writeFileSync(
-			path.join(root, "packages/core/commands/src/help.ts"),
+			path.join(root, "packages/internal/core/commands/src/help.ts"),
 			"export const help = 'help';\n",
 		);
-		git(root, "add", "packages/core/commands/src/help.ts");
+		git(root, "add", "packages/internal/core/commands/src/help.ts");
 		git(root, "commit", "-m", "feature");
 		const headSha = git(root, "rev-parse", "HEAD");
 		initRun(root);

@@ -1,0 +1,37 @@
+package hobo:job@0.1.0;
+
+/// stability: experimental
+interface job {
+  record submit-request {
+    attempt-id: string,
+    payload: list<u8>,
+  }
+
+  record accepted {
+    attempt-id: string,
+    receipt: string,
+  }
+
+  enum rejection {
+    invalid-argument,
+    unauthorized,
+    capacity,
+    unavailable,
+  }
+
+  variant submit-outcome {
+    accepted(accepted),
+    rejected(rejection),
+    unknown(string),
+  }
+
+  submit: async func(request: submit-request) -> submit-outcome;
+}
+
+world job-guest {
+  import job;
+}
+
+world job-provider {
+  export job;
+}

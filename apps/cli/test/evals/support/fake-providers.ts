@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { cdStoreCoordinatesText } from "@hobo/cd";
 
 import { z } from "zod";
 
@@ -36,46 +37,41 @@ function parseVercelProjectCreate(body: string): VercelProjectCreate {
 	}
 }
 
-const stagedBuild = z.object({
-	meta: z.record(z.string(), z.string()),
-	bundled: z.boolean(),
-});
-
-export type StagedBuild = z.infer<typeof stagedBuild>;
-
-export function readStagedBuilds(file: string): readonly StagedBuild[] {
-	if (!existsSync(file)) return [];
-	return readFileSync(file, "utf8")
-		.split("\n")
-		.filter((line) => line !== "")
-		.map((line) => stagedBuild.parse(JSON.parse(line)));
-}
-
-export type FakeVercelCli = Readonly<{ cli: string; staged: string }>;
-
-export function fakeVercelCli(dir: string, bundleFile: string): FakeVercelCli {
-	const staged = path.join(dir, "staged.jsonl");
-	const cli = path.join(dir, "vercel");
-	writeFileSync(
-		cli,
-		[
-			"#!/usr/bin/env node",
-			'const { appendFileSync, existsSync, writeFileSync } = require("node:fs");',
-			"const args = process.argv.slice(2);",
-			`const staged = ${JSON.stringify(staged)};`,
-			`const bundle = ${JSON.stringify(bundleFile)};`,
-			'if (args[0] === "build") writeFileSync(staged + ".bundled", String(existsSync(bundle)));',
-			'if (args[0] === "deploy") {',
-			"\tconst meta = {};",
-			'\targs.forEach((arg, i) => { if (arg === "--meta") { const [k, ...v] = args[i + 1].split("="); meta[k] = v.join("="); } });',
-			'\tconst bundled = existsSync(staged + ".bundled") && require("node:fs").readFileSync(staged + ".bundled", "utf8") === "true";',
-			'\tappendFileSync(staged, JSON.stringify({ meta, bundled }) + "\\n");',
-			"}",
-			"",
-		].join("\n"),
-	);
+export function stagedCdFixture(config: string) {
+	const cli = path.join(config, "vercel");
+	writeFileSync(cli, '#!/bin/sh\n: > "$0.called"\nexit 1\n');
 	chmodSync(cli, 0o755);
-	return { cli, staged };
+	const sha = "a".repeat(40);
+	const bindingDigest = createHash("sha256")
+		.update(
+			cdStoreCoordinatesText({
+				siteUrl: "https://app.infisical.com",
+				projectId: "proj-1",
+				environment: "prod",
+				secretPath: "/hobo-cd",
+				identityId: "00000000-0000-4000-8000-0000000000cd",
+			}),
+		)
+		.digest("hex");
+
+	return {
+		cli,
+		vercel: fakeVercel({ sha, bindingDigest }),
+		args: [
+			"up",
+			"--hand-off",
+			"--staged-team",
+			"team_owner",
+			"--staged-project",
+			"prj_hobo-cd",
+			"--staged-deployment",
+			"dpl_staged0",
+			"--staged-sha",
+			sha,
+			"--from",
+			"none",
+		],
+	};
 }
 
 function parseVercelEnvCreate(body: string): Omit<VercelProjectEnv, "id"> {
@@ -92,7 +88,7 @@ function parseVercelEnvCreate(body: string): Omit<VercelProjectEnv, "id"> {
 	}
 }
 
-export function fakeVercel(stagedFile?: string) {
+export function fakeVercel(staged?: { sha: string; bindingDigest: string }) {
 	const calls: string[] = [];
 	const promoted: string[] = [];
 	let production: string | undefined;
@@ -103,6 +99,7 @@ export function fakeVercel(stagedFile?: string) {
 	const tokens = new Set<string>();
 	const deployments: string[] = [];
 	const projects = new Map<string, VercelProjectEnv[]>();
+	if (staged) projects.set("hobo-cd", []);
 	const handle: ProviderHandler = async (request, response) => {
 		const url = new URL(request.url ?? "/", "https://api.vercel.com");
 		const method = request.method ?? "GET";
@@ -134,7 +131,7 @@ export function fakeVercel(stagedFile?: string) {
 			if (grant.denied) return json(response, 400, { error: "access_denied" });
 			if (!grant.approved)
 				return json(response, 400, { error: "authorization_pending" });
-			const token = `vercel-${randomUUID()}`;
+			const token = "vercel-explorer-token";
 			tokens.add(token);
 			return json(response, 200, { access_token: token, token_type: "Bearer" });
 		}
@@ -192,19 +189,28 @@ export function fakeVercel(stagedFile?: string) {
 						error: { code: "not_found", message: "Project not found" },
 					});
 		}
+		if (
+			staged &&
+			method === "GET" &&
+			url.pathname === "/v13/deployments/dpl_staged0"
+		) {
+			return json(response, 200, {
+				id: "dpl_staged0",
+				url: "hobo-cd-staged0.vercel.app",
+				readyState: "READY",
+				projectId: "prj_hobo-cd",
+				team: { id: "team_owner" },
+				target: "production",
+				meta: {
+					hoboSha: staged.sha,
+					hoboFreight: `hobo-cd-${staged.sha}`,
+					hoboCdBindingSha256: staged.bindingDigest,
+				},
+			});
+		}
 		if (method === "GET" && url.pathname === "/v6/deployments")
 			return json(response, 200, {
-				deployments: (stagedFile === undefined
-					? []
-					: readStagedBuilds(stagedFile)
-				).map((build, index) => ({
-					uid: `dpl_staged${index}`,
-					url: `hobo-cd-staged${index}.vercel.app`,
-					readyState: "READY",
-					target: "production",
-					created: 1_794_600_000_000 + index,
-					meta: build.meta,
-				})),
+				deployments: [],
 			});
 		const promote = /^\/v10\/projects\/[^/]+\/promote\/([^/]+)$/u.exec(
 			url.pathname,

@@ -20,13 +20,13 @@ import {
 
 for (const name of GIT_LOCATION_VARIABLES) delete process.env[name];
 
-const CORE = "packages/core/kernel";
-const BASE_LIB = "packages/core/fixture-base";
-const STORE = "packages/data/fixture-store";
-const APP = "packages/ui/fixture-app";
-const EDGE = "packages/runtime/fixture-edge";
-const BOTH = "packages/ui/fixture-both";
-const TOOL = "packages/ci/fixture-tool";
+const CORE = "packages/internal/core/kernel";
+const BASE_LIB = "packages/internal/core/fixture-base";
+const STORE = "packages/internal/data/fixture-store";
+const APP = "packages/internal/ui/fixture-app";
+const EDGE = "packages/internal/runtime/fixture-edge";
+const BOTH = "packages/internal/ui/fixture-both";
+const TOOL = "packages/internal/ci/fixture-tool";
 
 type DependencyFixture = Readonly<Record<string, readonly string[]>>;
 
@@ -356,7 +356,7 @@ describe("the merge-group classifier's full re-run", () => {
 
 	it("re-runs everything when the group's own change is workspace-wide", () => {
 		assertFull(
-			classify(["packages/core/fixture-gone/src/a.ts"], []),
+			classify(["packages/internal/core/fixture-gone/src/a.ts"], []),
 			"workspace-wide-group",
 		);
 		assertFull(classify([], []), "workspace-wide-group");
@@ -372,7 +372,7 @@ describe("the workspace graph and the git entry point", () => {
 		};
 		write(
 			"pnpm-workspace.yaml",
-			'packages:\n  - "site"\n  - "packages/core/*"\n  - "packages/data/*"\n  - "packages/ci/*"\n',
+			'packages:\n  - "site"\n  - "packages/internal/core/*"\n  - "packages/internal/data/*"\n  - "packages/internal/ci/*"\n',
 		);
 		write("package.json", '{"name":"root","private":true}\n');
 		write(

@@ -19,7 +19,7 @@ function parseTimeoutMs(): number {
 	return Math.floor(n);
 }
 
-async function main(): Promise<void> {
+export async function prepareNbgvToolchain(): Promise<void> {
 	const timeoutMs = parseTimeoutMs();
 	console.log(
 		`nbgv-toolchain: preparing (timeout ${timeoutMs} ms; skip install when dotnet already resolves)`,
@@ -32,5 +32,5 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	await main();
+	await prepareNbgvToolchain();
 }

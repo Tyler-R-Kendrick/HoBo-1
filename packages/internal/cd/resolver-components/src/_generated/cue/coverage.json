@@ -1,0 +1,96 @@
+{
+  "supported": 15,
+  "total": 15,
+  "definitions": [
+    {
+      "name": "Digest",
+      "file": "resolver_components.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "Host",
+      "file": "resolver_components.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "EgressHostRecord",
+      "file": "resolver_components.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "CredentialBindingRecord",
+      "file": "resolver_components.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "ComponentLimitsRecord",
+      "file": "resolver_components.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "ResourceClassRecord",
+      "file": "resolver_components.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "ReconcilerModeRecord",
+      "file": "resolver_components.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "ResolverComponentManifestRecord",
+      "file": "resolver_components.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "ResolverDescriptionRecord",
+      "file": "resolver_components.cue",
+      "line": 53,
+      "supported": true
+    },
+    {
+      "name": "EgressDenialCode",
+      "file": "resolver_components.cue",
+      "line": 59,
+      "supported": true
+    },
+    {
+      "name": "EgressDenialRecord",
+      "file": "resolver_components.cue",
+      "line": 61,
+      "supported": true
+    },
+    {
+      "name": "InvocationOutcome",
+      "file": "resolver_components.cue",
+      "line": 67,
+      "supported": true
+    },
+    {
+      "name": "ComponentInvocationRecord",
+      "file": "resolver_components.cue",
+      "line": 69,
+      "supported": true
+    },
+    {
+      "name": "ConformanceCheckRecord",
+      "file": "resolver_components.cue",
+      "line": 82,
+      "supported": true
+    },
+    {
+      "name": "ConformanceReportRecord",
+      "file": "resolver_components.cue",
+      "line": 88,
+      "supported": true
+    }
+  ]
+}

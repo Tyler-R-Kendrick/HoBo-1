@@ -7,7 +7,7 @@ import ts from "typescript";
 
 const root = join(import.meta.dirname, "../..");
 const GROUNDING = join(root, "external/ts-autocode/packages/grounding/src");
-const RUNTIME = join(root, "packages/runtime/core");
+const RUNTIME = join(root, "packages/internal/runtime/core");
 const GRANULAR = join(RUNTIME, "src/training/granular.ts");
 
 interface Drift {
@@ -371,7 +371,7 @@ function runtimeOptions(): ts.CompilerOptions {
 			},
 		},
 	);
-	assert.ok(parsed, "packages/runtime/core/tsconfig.json parses");
+	assert.ok(parsed, "packages/internal/runtime/core/tsconfig.json parses");
 	const {
 		rootDir: _rootDir,
 		outDir: _outDir,

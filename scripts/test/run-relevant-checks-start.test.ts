@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const runner = join(root, "scripts/dev/run-relevant-checks.ts");
-const tsx = import.meta.resolve("tsx");
 
 const scratch: string[] = [];
 after(() => {
@@ -82,11 +81,11 @@ function write(dir: string, file: string, text: string) {
 }
 
 function runChecks(cwd: string, ...flags: string[]) {
-	return spawnSync(
-		process.execPath,
-		["--import", tsx, runner, "--staged", ...flags],
-		{ cwd, encoding: "utf8", env },
-	);
+	return spawnSync(process.execPath, [runner, "--staged", ...flags], {
+		cwd,
+		encoding: "utf8",
+		env,
+	});
 }
 
 describe("agent:check when a check cannot start", () => {
@@ -110,15 +109,14 @@ describe("agent:check when a check cannot start", () => {
 		write(repo, "package.json", "{}\n");
 		git(repo, ["add", "."]);
 		git(repo, ["commit", "--quiet", "--no-verify", "-m", "fixture"]);
-		write(repo, "packages/demo/foo/package.json", '{ "name": "foo" }\n');
-		write(repo, "packages/demo/foo/src/a.ts", "export const a = 1;\n");
+		write(repo, "scripts/a.ts", "export const a = 1;\n");
 		git(repo, ["add", "."]);
 		const explained = runChecks(repo, "--explain");
 		assert.equal(explained.status, 0, explained.stderr);
 		const names = [...explained.stdout.matchAll(/^- pnpm run (\S+)/gmu)].map(
 			(match) => match[1] ?? "",
 		);
-		assert.match(explained.stdout, /^- pnpm exec turbo run test/mu);
+		assert.match(explained.stdout, /^- pnpm exec turbo run typecheck:root/mu);
 		const scripts = Object.fromEntries(names.map((name) => [name, "true"]));
 		write(repo, "package.json", JSON.stringify({ scripts }));
 		mkdirSync(join(repo, "scripts", "dev"), { recursive: true });
@@ -130,7 +128,7 @@ describe("agent:check when a check cannot start", () => {
 		assert.equal(result.status, 1, result.stdout + result.stderr);
 		assert.match(
 			result.stderr,
-			/fail {2}pnpm exec turbo run test .*node_modules\/\.bin\/turbo is not installed/u,
+			/fail {2}pnpm exec turbo run typecheck:root .*node_modules\/\.bin\/turbo is not installed/u,
 		);
 		assert.doesNotMatch(result.stderr, /^\s+at /mu);
 	});

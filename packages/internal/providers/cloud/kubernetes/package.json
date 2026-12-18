@@ -1,0 +1,36 @@
+{
+	"name": "@hobo/cloud-kubernetes",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"test:deep": "vitest run --config vitest.deep.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/redaction": "workspace:*",
+		"yaml": "2.9.0"
+	},
+	"devDependencies": {
+		"@hobo/redaction-test-harness": "workspace:*"
+	},
+	"description": "HoBo Kubernetes (local simulation) CloudProvider — equivalence + temporary/agent Environment Station contract."
+}

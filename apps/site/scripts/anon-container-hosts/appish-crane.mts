@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
 import {
-	AnonContainerHostError,
 	type AnonContainerDeployInput,
+	AnonContainerHostError,
 	type AnonContainerHostResult,
 } from "./types.mts";
 
@@ -74,13 +74,7 @@ export async function provisionAppishCrane(
 	const crane = input.craneBin ?? process.env.HOBO_CRANE_BIN?.trim() ?? "crane";
 	const copy = await run(
 		crane,
-		[
-			"copy",
-			"--platform",
-			"linux/amd64",
-			input.sourceImage,
-			dest,
-		],
+		["copy", "--platform", "linux/amd64", input.sourceImage, dest],
 		APPISH_TIMEOUT_MS,
 	);
 	if (copy.code !== 0) {

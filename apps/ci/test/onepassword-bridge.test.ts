@@ -76,6 +76,9 @@ function sdkFixture(changeOnSecondRead = false, duplicatePassword = false) {
 			create: async () => {
 				throw new Error("unexpected create");
 			},
+			delete: async () => {
+				throw new Error("unexpected delete");
+			},
 			put: async (item) => {
 				writes.push(structuredClone(item));
 				current = { ...item, version: item.version + 1 };
@@ -87,39 +90,39 @@ function sdkFixture(changeOnSecondRead = false, duplicatePassword = false) {
 }
 
 describe("1Password SDK bridge", () => {
-	it.each([
-		"ci",
-		"cd",
-	] as const)("opens the %s owner store using a privately held service account", async (family) => {
-		const fx = sdkFixture();
-		const vault = createTrustedVault();
-		const validate = vi.fn(async () => true);
-		vault.put("OP_SERVICE_ACCOUNT_TOKEN", TOKEN);
-		const owner = await ownerStore(family, vault, {
-			locator: {
-				read: async () => ({
-					HOBO_SECRET_STORE: "1password",
-					OP_VAULT_ID: VAULT,
-					OP_SERVICE_ACCOUNT_EXPIRES_AT: EXPIRES_AT,
-				}),
-				write: async () => undefined,
-			},
-			validateOnePasswordServiceAccount: validate,
-			now: () => NOW,
-			onePasswordClient: async (_coordinates, holder) => {
-				expect(holder.reveal("OP_SERVICE_ACCOUNT_TOKEN")).toBe(TOKEN);
-				return fx.client;
-			},
-		});
-		expect(owner.missing).toEqual([]);
-		expect(validate).toHaveBeenCalledWith(TOKEN, VAULT);
-		expect(await owner.opened?.port.access(NAME)).toMatchObject({
-			status: "ok",
-			material: "original-value",
-		});
-		expect(JSON.stringify(owner)).not.toContain(TOKEN);
-		vault.clear();
-	});
+	it.each(["ci", "cd"] as const)(
+		"opens the %s owner store using a privately held service account",
+		async (family) => {
+			const fx = sdkFixture();
+			const vault = createTrustedVault();
+			const validate = vi.fn(async () => true);
+			vault.put("OP_SERVICE_ACCOUNT_TOKEN", TOKEN);
+			const owner = await ownerStore(family, vault, {
+				locator: {
+					read: async () => ({
+						HOBO_SECRET_STORE: "1password",
+						OP_VAULT_ID: VAULT,
+						OP_SERVICE_ACCOUNT_EXPIRES_AT: EXPIRES_AT,
+					}),
+					write: async () => undefined,
+				},
+				validateOnePasswordServiceAccount: validate,
+				now: () => NOW,
+				onePasswordClient: async (_coordinates, holder) => {
+					expect(holder.reveal("OP_SERVICE_ACCOUNT_TOKEN")).toBe(TOKEN);
+					return fx.client;
+				},
+			});
+			expect(owner.missing).toEqual([]);
+			expect(validate).toHaveBeenCalledWith(TOKEN, VAULT);
+			expect(await owner.opened?.port.access(NAME)).toMatchObject({
+				status: "ok",
+				material: "original-value",
+			});
+			expect(JSON.stringify(owner)).not.toContain(TOKEN);
+			vault.clear();
+		},
+	);
 
 	it("does not treat an empty service-account credential as a sign-in", async () => {
 		const vault = createTrustedVault();
@@ -221,38 +224,41 @@ describe("1Password SDK bridge", () => {
 			valid: "throw",
 			validated: true,
 		},
-	])("refuses $name before opening the SDK client when a desktop account is also configured", async (entry) => {
-		const signIn = createTrustedVault();
-		signIn.put("OP_SERVICE_ACCOUNT_TOKEN", entry.token);
-		const validate = vi.fn(async () => {
-			if (entry.valid === "throw")
-				throw new Error("private validation failure");
-			return entry.valid;
-		});
-		const client = vi.fn(async () => sdkFixture().client);
-		const opened = await openSecretStore(
-			"1password",
-			{
-				OP_VAULT_ID: VAULT,
-				OP_ACCOUNT: "owner@example.test",
-				...(entry.expiresAt !== undefined
-					? { OP_SERVICE_ACCOUNT_EXPIRES_AT: entry.expiresAt }
-					: undefined),
-			},
-			signIn,
-			{
-				validateOnePasswordServiceAccount: validate,
-				now: () => NOW,
-				onePasswordClient: client,
-			},
-		);
-		expect(opened.ok).toBe(false);
-		expect(JSON.stringify(opened)).not.toContain(entry.token);
-		expect(client).not.toHaveBeenCalled();
-		if (entry.validated) expect(validate).toHaveBeenCalledWith(TOKEN, VAULT);
-		else expect(validate).not.toHaveBeenCalled();
-		signIn.clear();
-	});
+	])(
+		"refuses $name before opening the SDK client when a desktop account is also configured",
+		async (entry) => {
+			const signIn = createTrustedVault();
+			signIn.put("OP_SERVICE_ACCOUNT_TOKEN", entry.token);
+			const validate = vi.fn(async () => {
+				if (entry.valid === "throw")
+					throw new Error("private validation failure");
+				return entry.valid;
+			});
+			const client = vi.fn(async () => sdkFixture().client);
+			const opened = await openSecretStore(
+				"1password",
+				{
+					OP_VAULT_ID: VAULT,
+					OP_ACCOUNT: "owner@example.test",
+					...(entry.expiresAt !== undefined
+						? { OP_SERVICE_ACCOUNT_EXPIRES_AT: entry.expiresAt }
+						: undefined),
+				},
+				signIn,
+				{
+					validateOnePasswordServiceAccount: validate,
+					now: () => NOW,
+					onePasswordClient: client,
+				},
+			);
+			expect(opened.ok).toBe(false);
+			expect(JSON.stringify(opened)).not.toContain(entry.token);
+			expect(client).not.toHaveBeenCalled();
+			if (entry.validated) expect(validate).toHaveBeenCalledWith(TOKEN, VAULT);
+			else expect(validate).not.toHaveBeenCalled();
+			signIn.clear();
+		},
+	);
 
 	it("updates an existing secret while preserving the full SDK item", async () => {
 		const fx = sdkFixture();

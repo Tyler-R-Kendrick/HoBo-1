@@ -22,40 +22,28 @@
  *     already had the right shape would fail on a fresh CI image, and nobody
  *     would know until it did.
  *
- * Setting the variable here fixes all three at once, and — unlike fixing each
- * call site — cannot be forgotten by the next test somebody writes. A test that
- * wants its own directory still passes one explicitly; this only decides where
- * an *unset* home points.
- *
- * `HOBO_HOME` is deliberately left alone when the runner already set one, so a
- * developer debugging against a specific home keeps it.
- *
  * Each file gets a home of its own inside the run's root, which the global
  * setup `test/setup/hobo-test-homes.ts` makes and removes when the run ends.
- * The variable is never unset: a write that outlives its file (a timer, a
- * child, a module that read the home when it loaded) still lands in a
- * directory that exists, inside that root. A home already inside the root is
- * the previous file's in this worker (`isolate: false`) and is replaced; one
- * outside it is the runner's and is kept. Under a config without that global
- * setup, an unset home gets one throwaway directory per worker, as before,
- * and nothing removes it.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative } from "node:path";
-import { HOMES_ROOT_ENV } from "./hobo-test-homes.js";
+import { join } from "node:path";
+import {
+	DELIBERATE_HOME_ENV,
+	HOMES_ROOT_ENV,
+	WORKER_HOME_ENV,
+} from "./hobo-test-homes.js";
 
 const root = process.env[HOMES_ROOT_ENV];
-const current = process.env.HOBO_HOME;
+const deliberate = process.env[DELIBERATE_HOME_ENV]?.trim();
 
-/** Whether `dir` is inside the run's root. */
-function inRoot(dir: string, homes: string): boolean {
-	const path = relative(homes, dir);
-	return path !== "" && !path.startsWith("..") && !isAbsolute(path);
+function throwawayHome(): string {
+	if (root) return mkdtempSync(join(root, "home-"));
+	const made =
+		process.env[WORKER_HOME_ENV] ??
+		mkdtempSync(join(tmpdir(), "hobo-test-home-"));
+	process.env[WORKER_HOME_ENV] = made;
+	return made;
 }
 
-if (root && (!current || inRoot(current, root))) {
-	process.env.HOBO_HOME = mkdtempSync(join(root, "home-"));
-} else if (!current) {
-	process.env.HOBO_HOME = mkdtempSync(join(tmpdir(), "hobo-test-home-"));
-}
+process.env.HOBO_HOME = deliberate || throwawayHome();

@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "vitest";
 import {
+	IROH_RELAY_VERSION,
+	irohRelayAsset,
 	parseServiceImageId,
 	SERVICE_IMAGE_IDS,
 	SERVICE_IMAGES,
@@ -36,13 +38,17 @@ const L23_IMAGES = [
 describe("the release workflow's fleet service images", () => {
 	const block = job("release-service-images");
 
-	it("builds one leg per image L23 defines, one at a time", () => {
+	it("builds one independently named image and journal per runner", () => {
 		assert.deepEqual([...SERVICE_IMAGE_IDS], [...L23_IMAGES]);
 		assert.match(
 			block,
 			/ {8}image_id: \[hobo-fleet-authority, hobo-fleet-witness, hobo-fleet-relay\]\n/u,
 		);
-		assert.match(block, /max-parallel: 1/u);
+		assert.match(block, /max-parallel: 3/u);
+		assert.match(
+			block,
+			/name: hobo-service-freight-\$\{\{ matrix\.image_id \}\}/u,
+		);
 		assert.match(block, /fail-fast: false/u);
 	});
 
@@ -127,8 +133,10 @@ describe("the release workflow's fleet service images", () => {
 	});
 
 	it("runs for the full train only, after the release images built, and never on always()", () => {
+		const relay = job("relay-release-service-images");
 		const condition =
-			/^ {4}if: >-\n([\s\S]*?)\n {4}needs:/mu.exec(block)?.[1] ?? "";
+			/^ {4}if: >-\n([\s\S]*?)\n {4}permissions: \{\}/mu.exec(relay)?.[1] ?? "";
+		assert.notEqual(condition, "");
 		assert.match(condition, /^\s*!cancelled\(\) &&/u);
 		assert.doesNotMatch(condition, /\balways\(\)/u);
 		assert.match(
@@ -139,16 +147,29 @@ describe("the release workflow's fleet service images", () => {
 			condition,
 			/needs\.release-oci-build-cli\.result == 'success'/u,
 		);
-		assert.match(
-			condition,
-			/needs\.release-oci-build-mcp\.result == 'success'/u,
+		assert.ok(
+			condition.includes(
+				"(needs.release-qualify.result == 'success' || github.event_name != 'schedule')",
+			),
 		);
 		assert.match(condition, /needs\.release-hobo-cli\.result == 'success'/u);
 		assert.match(condition, /!startsWith\(github\.ref, 'refs\/tags\/sdk-v'\)/u);
 		assert.match(condition, /!startsWith\(github\.ref, 'refs\/tags\/cli-v'\)/u);
 		assert.match(
+			relay,
+			/ {4}needs: \[release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify\]\n/u,
+		);
+		assert.match(
 			block,
-			/ {4}needs: \[release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-oci-build-mcp, release-hobo-cli\]\n/u,
+			/ {4}needs: \[relay-release-service-images, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify\]\n/u,
+		);
+		assert.match(
+			block,
+			/ {4}if: \$\{\{ !cancelled\(\) && needs\.relay-release-service-images\.result == 'success' \}\}\n/u,
+		);
+		assert.match(
+			block,
+			/ {4}runs-on: \$\{\{ needs\.relay-release-service-images\.outputs\.runner \}\}\n/u,
 		);
 		assert.equal(shipsServiceImages("v0.1.0"), true);
 		assert.equal(shipsServiceImages("v0.0.0-alpha.12"), true);
@@ -168,7 +189,7 @@ describe("the release workflow's fleet service images", () => {
 
 	it("stages the authority's package for the authority and the witness, and nothing for the relay", () => {
 		const pkg: { name: string; bin: Record<string, string> } = JSON.parse(
-			read("packages/fleet/authority/package.json"),
+			read("packages/internal/fleet/authority/package.json"),
 		);
 		for (const id of ["hobo-fleet-authority", "hobo-fleet-witness"] as const) {
 			const stage = SERVICE_IMAGES[id].stage;
@@ -182,6 +203,38 @@ describe("the release workflow's fleet service images", () => {
 			);
 		}
 		assert.equal(SERVICE_IMAGES["hobo-fleet-relay"].stage, undefined);
+	});
+
+	it("stages the relay binary from the same pinned iroh release as fleet integration", () => {
+		const integration = read(".github/workflows/fleet-integration.yml");
+		assert.match(
+			integration,
+			new RegExp(
+				`IROH_RELAY_VERSION: "?${IROH_RELAY_VERSION.replaceAll(".", "\\.")}"?`,
+				"u",
+			),
+		);
+		for (const [arch, target] of [
+			["x64", "x86_64-unknown-linux-musl"],
+			["arm64", "aarch64-unknown-linux-musl"],
+		] as const) {
+			const asset = irohRelayAsset(arch);
+			assert.ok(asset.url.endsWith(`-${target}.tar.gz`), arch);
+			assert.ok(
+				integration.includes(`target=${target}; sum=${asset.sha256}`),
+				arch,
+			);
+		}
+		assert.throws(
+			() => irohRelayAsset("ia32"),
+			/no pinned iroh relay for ia32/u,
+		);
+		const dockerfile = read(serviceImageDockerfile("hobo-fleet-relay"));
+		assert.match(
+			dockerfile,
+			/^COPY iroh-relay \/usr\/local\/bin\/iroh-relay$/mu,
+		);
+		assert.doesNotMatch(dockerfile, /curl|RUN case/u);
 	});
 
 	it("publishes nothing on a train that does not ship them, and refuses an unknown image", () => {

@@ -1,6 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { toJson } from "@bufbuild/protobuf";
 import {
@@ -10,7 +8,6 @@ import {
 	type MachineSharing,
 	removeMachine,
 } from "@hobo/ci-core";
-import { SqliteMachineRegistry } from "@hobo/ci-core/runner-order/machine-registry-sqlite";
 import {
 	type AdoptableRunner,
 	adoptRunner,
@@ -27,6 +24,7 @@ import {
 	LOCAL_MACHINE_ACCOUNT,
 	localMachineRegistryPath,
 	type OpenedMachineRegistry,
+	openLocalRegistry,
 } from "./ci-machine.js";
 import { defaultInstallationToken } from "./ci-machine-connect.js";
 
@@ -79,19 +77,6 @@ function formatRunner(runner: AdoptableRunner): string {
 		? `adopted (${runner.adoptedLabel})`
 		: "not adopted";
 	return `${runner.id}  ${runner.name}  ${runner.scope}:${runner.registeredOn}  ${runner.os}  ${runner.status}${runner.busy ? "/busy" : ""}  ${adopted}`;
-}
-
-async function openLocalRegistry(
-	context: CiCommandContext,
-): Promise<OpenedMachineRegistry> {
-	const path = localMachineRegistryPath(context.env);
-	mkdirSync(dirname(path), { recursive: true });
-	const db = new DatabaseSync(path);
-	return {
-		registry: new SqliteMachineRegistry(db),
-		where: path,
-		close: () => db.close(),
-	};
 }
 
 function createGithubAppAdoptionClient(

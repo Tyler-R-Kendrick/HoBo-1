@@ -132,9 +132,11 @@ function fixture(): string {
 			},
 		}),
 	);
-	// What the gates need first: tsx, which generated:guard loads.
-	mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
-	writeFileSync(join(repo, "node_modules", "tsx", "package.json"), "{}");
+	mkdirSync(join(repo, "node_modules", "oxc-transform"), { recursive: true });
+	writeFileSync(
+		join(repo, "node_modules", "oxc-transform", "package.json"),
+		"{}",
+	);
 	return repo;
 }
 
@@ -247,8 +249,6 @@ describe(".githooks/pre-commit", () => {
 	});
 
 	it("says in one line how to install when dependencies are missing", () => {
-		// No node_modules at all, or one an install never filled (empty, or
-		// without tsx): either way the first gate would die in a stack trace.
 		for (const install of ["absent", "empty"]) {
 			const repo = fixture();
 			rmSync(join(repo, "node_modules"), { recursive: true });

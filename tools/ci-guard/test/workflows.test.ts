@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { loadWorkflowFiles } from "../src/workflows.js";
+import { loadLaneFiles, loadWorkflowFiles } from "../src/workflows.js";
 
 async function workflowDir(files: Record<string, string>) {
 	const dir = await mkdtemp(path.join(tmpdir(), "hobo-workflows-"));
@@ -75,5 +75,25 @@ describe("loadWorkflowFiles", () => {
 		await expect(
 			loadWorkflowFiles(path.join(dir, "does-not-exist")),
 		).rejects.toThrow();
+	});
+});
+
+describe("loadLaneFiles", () => {
+	it("returns each lane script and definition under the lanes/ prefix", async () => {
+		const dir = await workflowDir({
+			"b.sh": "b",
+			"a.json": "{}",
+			"a.scope.sh": "s",
+			"README.md": "no",
+		});
+		await mkdir(path.join(dir, "lib"));
+		const files = await loadLaneFiles(dir);
+		expect(files.map((f) => f.name)).toEqual([
+			"lanes/a.json",
+			"lanes/a.scope.sh",
+			"lanes/b.sh",
+		]);
+		expect(files[0]?.path).toBe(path.join(dir, "a.json"));
+		expect(files[0]?.content).toBe("{}");
 	});
 });

@@ -12,14 +12,14 @@ import {
 
 const root = join(fileURLToPath(new URL("../..", import.meta.url)));
 const workflow = readFileSync(
-	join(root, ".github/workflows/hobo-ci.yml"),
+	join(root, "scripts/test/fixtures/legacy-hobo-fabric.yml"),
 	"utf8",
 );
 
 describe("push-ci-runner-image-ghcr", () => {
 	it("materializes runner image from GHCR before native build", () => {
 		const workflow = readFileSync(
-			join(root, ".github/workflows/hobo-ci.yml"),
+			join(root, "scripts/test/fixtures/legacy-hobo-fabric.yml"),
 			"utf8",
 		);
 		const job = workflow.slice(

@@ -1,0 +1,278 @@
+{
+  "consumer": {
+    "name": "workload-estimator"
+  },
+  "provider": {
+    "name": "economics-calculator"
+  },
+  "interactions": [
+    {
+      "description": "Cloud commitment, percentile billing, migration, refund and true-up",
+      "request": {
+        "method": "POST",
+        "path": "/optimize",
+        "body": {
+          "currency": "USD",
+          "measurements": [
+            {
+              "id": "egress",
+              "source": "egress",
+              "aggregation": "sum"
+            },
+            {
+              "id": "p95",
+              "source": "p95",
+              "aggregation": "percentile",
+              "seconds": 21,
+              "percentileBps": 9500
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "normal",
+              "frames": [
+                {
+                  "at": 0,
+                  "samples": [
+                    {
+                      "name": "egress",
+                      "value": "3"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "5"
+                    }
+                  ]
+                },
+                {
+                  "at": 20,
+                  "samples": [
+                    {
+                      "name": "egress",
+                      "value": "4"
+                    },
+                    {
+                      "name": "p95",
+                      "value": "500"
+                    }
+                  ]
+                }
+              ],
+              "probabilityBps": 10000
+            }
+          ],
+          "plans": [
+            {
+              "id": "cloud",
+              "decisions": [
+                {
+                  "mode": "all",
+                  "rules": [
+                    {
+                      "id": "reserve",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "annual",
+                          "value": {
+                            "quantity": "12"
+                          }
+                        },
+                        {
+                          "kind": "credit",
+                          "account": "pool",
+                          "value": {
+                            "quantity": "5"
+                          }
+                        }
+                      ],
+                      "limit": 1
+                    },
+                    {
+                      "id": "egress",
+                      "postings": [
+                        {
+                          "kind": "set",
+                          "account": "covered",
+                          "value": {
+                            "quantity": "meter:egress",
+                            "maximum": "balance:pool"
+                          }
+                        },
+                        {
+                          "kind": "debit",
+                          "account": "pool",
+                          "value": {
+                            "quantity": "var:covered"
+                          }
+                        },
+                        {
+                          "kind": "charge",
+                          "account": "egress",
+                          "value": {
+                            "quantity": "meter:egress",
+                            "price": "1",
+                            "deduct": "var:covered"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "network",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "bandwidth",
+                          "value": {
+                            "quantity": "meter:p95",
+                            "price": "0.1"
+                          }
+                        }
+                      ],
+                      "starts": 20
+                    },
+                    {
+                      "id": "transfer",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "migration",
+                          "value": {
+                            "quantity": "3"
+                          }
+                        },
+                        {
+                          "kind": "charge",
+                          "account": "exit",
+                          "value": {
+                            "quantity": "2"
+                          }
+                        },
+                        {
+                          "kind": "refund",
+                          "account": "annual",
+                          "value": {
+                            "quantity": "paid:annual",
+                            "price": "0.25"
+                          }
+                        }
+                      ],
+                      "starts": 20,
+                      "limit": 1
+                    },
+                    {
+                      "id": "true-up",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "minimum",
+                          "value": {
+                            "quantity": "25",
+                            "deduct": "total",
+                            "minimum": "0"
+                          }
+                        }
+                      ],
+                      "starts": 20,
+                      "limit": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "objective": "expected",
+          "limit": 1000
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "optimal",
+          "choice": {
+            "plan": "cloud",
+            "risk": {
+              "expected": "25",
+              "worst": "25",
+              "percentile": "25",
+              "tail": "25",
+              "breachBps": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

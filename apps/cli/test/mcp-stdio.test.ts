@@ -6,6 +6,7 @@ import { CANONICAL_VERBS } from "@hobo/commands";
 import { first } from "@hobo/core/total-access";
 import { createHoboMcpServer } from "@hobo/mcp";
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createComposedHoboCli } from "../src/cli.js";
 import { isJsonObject, parseJsonValue } from "../src/json.js";
 import {
@@ -54,6 +55,19 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 		expect(result.instructions).toBeUndefined();
 	});
 
+	it.each(["null", "1", '"x"', "[]"])(
+		"answers the JSON value %s with an invalid-request error",
+		async (raw) => {
+			await expect(
+				handleMcpMessage(createServer(), localOperatorAuth({}), raw),
+			).resolves.toEqual({
+				jsonrpc: "2.0",
+				id: null,
+				error: { code: -32600, message: "Invalid request" },
+			});
+		},
+	);
+
 	it("tools/list has exact parity with CANONICAL_VERBS", async () => {
 		const response = await handleMcpMessage(
 			createServer(),
@@ -65,6 +79,40 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 		expect(result.tools.map((tool) => tool.name)).toEqual(
 			CANONICAL_VERBS.map((verb) => verb.name),
 		);
+	});
+
+	const ListedTools = z.object({
+		tools: z.array(
+			z.object({
+				name: z.string(),
+				title: z.string(),
+				annotations: z.object({
+					readOnlyHint: z.boolean(),
+					destructiveHint: z.boolean(),
+				}),
+			}),
+		),
+	});
+
+	it("tools/list annotates each tool from its verb role", async () => {
+		const response = await handleMcpMessage(
+			createServer(),
+			localOperatorAuth({}),
+			JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+		);
+		const result = ListedTools.parse(response?.result);
+		const byName = new Map(result.tools.map((tool) => [tool.name, tool]));
+		expect(byName.get("can-deploy")).toMatchObject({
+			title: "Can deploy",
+			annotations: { readOnlyHint: true, destructiveHint: false },
+		});
+		expect(byName.get("doctor")?.annotations.readOnlyHint).toBe(true);
+		expect(byName.get("up")?.annotations).toMatchObject({
+			readOnlyHint: false,
+			destructiveHint: false,
+		});
+		expect(byName.get("down")?.annotations.destructiveHint).toBe(true);
+		expect(byName.get("erase")?.annotations.destructiveHint).toBe(true);
 	});
 
 	it("tools/call dispatches through the composed registry", async () => {

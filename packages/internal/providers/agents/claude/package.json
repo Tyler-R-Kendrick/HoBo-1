@@ -1,0 +1,29 @@
+{
+	"name": "@hobo/agents-claude",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/agents-acp": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/agents-swe-shared": "workspace:*"
+	},
+	"description": "HoBo SWE agent adapter for Claude over ACP via the vendor's claude-code-acp bridge (Claude Agent SDK): governed SWE-task sessions with brokered vendor auth, sandbox access report, golden-transcript replay lane and cred-gated live lane (HOBO-722)."
+}

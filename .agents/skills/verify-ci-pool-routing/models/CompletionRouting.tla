@@ -81,15 +81,10 @@ Init ==
     /\ free \in [Pools -> 0..1]
     /\ elig \in Eligibles
 
-Next ==
-    \/ \E p \in Pools, h \in {"healthy", "down"} : health' = [health EXCEPT ![p] = h] /\ UNCHANGED <<fresh, start, run, free, elig>>
-    \/ \E p \in Pools, f \in BOOLEAN : fresh' = [fresh EXCEPT ![p] = f] /\ UNCHANGED <<health, start, run, free, elig>>
-    \/ \E p \in Pools, s \in 0..1, r \in 0..2 :
-          start' = [start EXCEPT ![p] = s] /\ run' = [run EXCEPT ![p] = r] /\ UNCHANGED <<health, fresh, free, elig>>
-    \/ \E p \in Pools, n \in 0..1 : free' = [free EXCEPT ![p] = n] /\ UNCHANGED <<health, fresh, start, run, elig>>
-    \/ \E e \in Eligibles : elig' = e /\ UNCHANGED <<health, fresh, start, run, free>>
-
-Spec == Init /\ [][Next]_vars
+\* Init enumerates every combination of inputs to the stateless selector.
+\* Every invariant depends on this input alone. Stutter after each input to
+\* avoid regenerating the already enumerated combinations.
+InvariantCheckNext == UNCHANGED vars
 
 ChosenMinimal ==
     LET cand == SpecCand IN

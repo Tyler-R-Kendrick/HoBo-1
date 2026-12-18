@@ -44,15 +44,21 @@ async function temporary(): Promise<string> {
 
 const quiet = () => undefined;
 
-function memberEnvelope(memberId: string, sequence: number) {
+function memberEnvelope(
+	memberId: string,
+	sequence: number,
+	window = {
+		issuedAt: "2026-11-13T00:00:00.000Z",
+		notAfter: "2026-11-13T02:00:00.000Z",
+	},
+) {
 	const bundle = create(SignedEnvelopeSchema, {
 		payload: toBinary(
 			KeyBundleSchema,
 			create(KeyBundleSchema, {
 				memberId,
 				sequence,
-				issuedAt: "2026-11-13T00:00:00.000Z",
-				notAfter: "2026-11-13T02:00:00.000Z",
+				...window,
 			}),
 		),
 	});
@@ -69,7 +75,13 @@ function memberEnvelope(memberId: string, sequence: number) {
 	});
 }
 
-function authority(requests: string[], options: { refuse?: boolean } = {}) {
+function authority(
+	requests: string[],
+	options: {
+		refuse?: boolean;
+		window?: { issuedAt: string; notAfter: string };
+	} = {},
+) {
 	return async (input: string | URL | Request, init?: RequestInit) => {
 		const url = new URL(String(input));
 		requests.push(`${init?.method ?? "GET"} ${url.pathname}`);
@@ -92,6 +104,7 @@ function authority(requests: string[], options: { refuse?: boolean } = {}) {
 						memberRecord: memberEnvelope(
 							decodeURIComponent(credentials[1] ?? ""),
 							3,
+							options.window,
 						),
 					}),
 				),
@@ -219,6 +232,28 @@ describe("the device runtime", () => {
 		expect(bundle.sequence).toBe(4);
 		expect(Date.parse(bundle.notAfter) - Date.parse(bundle.issuedAt)).toBe(
 			7_200_000,
+		);
+	});
+
+	it("rotates for a day when the held bundle carries no readable window", async () => {
+		const runtime = createFleetRuntime({
+			env: {
+				HOBO_FLEET_HOME: await temporary(),
+				HOBO_FLEET_AUTHORITY_URL: "https://fleet.test",
+			},
+			progress: quiet,
+			fetch: authority([], { window: { issuedAt: "", notAfter: "" } }),
+			log: quiet,
+		});
+		const rotation = await runtime.io.rotationRequest();
+		expect(rotation.ok).toBe(true);
+		if (!rotation.ok) return;
+		const bundle = fromBinary(
+			KeyBundleSchema,
+			rotation.value.request.keyBundle?.payload ?? new Uint8Array(),
+		);
+		expect(Date.parse(bundle.notAfter) - Date.parse(bundle.issuedAt)).toBe(
+			24 * 3_600_000,
 		);
 	});
 

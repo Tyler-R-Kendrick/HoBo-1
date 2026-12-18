@@ -10,4 +10,4 @@ timestamp: 2026-07-30T00:00:00Z
 
 Use the owning UI's CSS tokens and components. Run `pnpm run design:lint` for
 site and connection UI contrast, then run the affected rendered-surface tests.
-Repository rules prohibit design documents and deferred implementation.
+Keep design documents in an authorized external tool. Complete requested implementation work.

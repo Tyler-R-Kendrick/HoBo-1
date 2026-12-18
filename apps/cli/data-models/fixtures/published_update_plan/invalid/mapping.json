@@ -1,0 +1,49 @@
+{
+	"tenant": "north",
+	"accountId": "north",
+	"action": "promote",
+	"current": {
+		"projectId": "00000000-0000-0000-0000-000000000000",
+		"channel": "production",
+		"branchId": "aaaaaaaa-bbbb-cccc-dddd-000000000010",
+		"revision": "rev-10"
+	},
+	"previous": {
+		"projectId": "00000000-0000-0000-0000-000000000000",
+		"branchId": "aaaaaaaa-bbbb-cccc-dddd-000000000010",
+		"groupId": "aaaaaaaa-bbbb-cccc-dddd-000000000011",
+		"headRevision": "r1",
+		"ios": {
+			"updateId": "aaaaaaaa-bbbb-cccc-dddd-000000000012",
+			"runtimeVersion": "2.1.0",
+			"nativeFingerprint": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+			"manifestDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		},
+		"android": {
+			"updateId": "aaaaaaaa-bbbb-cccc-dddd-000000000013",
+			"runtimeVersion": "2.1.0",
+			"nativeFingerprint": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+			"manifestDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		}
+	},
+	"selected": {
+		"projectId": "00000000-0000-0000-0000-000000000000",
+		"branchId": "aaaaaaaa-bbbb-cccc-dddd-000000000020",
+		"groupId": "aaaaaaaa-bbbb-cccc-dddd-000000000021",
+		"headRevision": "r1",
+		"ios": {
+			"updateId": "aaaaaaaa-bbbb-cccc-dddd-000000000022",
+			"runtimeVersion": "",
+			"nativeFingerprint": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+			"manifestDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		},
+		"android": {
+			"updateId": "aaaaaaaa-bbbb-cccc-dddd-000000000023",
+			"runtimeVersion": "2.1.0",
+			"nativeFingerprint": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+			"manifestDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		}
+	},
+	"compatibilityDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+	"signingKeyDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

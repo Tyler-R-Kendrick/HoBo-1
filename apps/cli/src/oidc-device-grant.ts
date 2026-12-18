@@ -14,6 +14,7 @@
  */
 
 import { verifyJwtWithJwks } from "@hobo/identity-core";
+import type { HoboProfileSession } from "./hobo-profile.js";
 import {
 	cloneAsJson,
 	isJsonNumber,
@@ -295,11 +296,18 @@ async function requestDeviceAuthorization(
 		deviceCode,
 		userCode,
 		verificationUri,
-		expiresInSeconds: isJsonNumber(expiresIn) ? expiresIn : 300,
-		intervalSeconds: isJsonNumber(interval)
-			? interval
-			: DEFAULT_POLL_INTERVAL_SECONDS,
+		expiresInSeconds: positiveWholeSeconds(expiresIn) ?? 300,
+		intervalSeconds:
+			positiveWholeSeconds(interval) ?? DEFAULT_POLL_INTERVAL_SECONDS,
 	};
+}
+
+function positiveWholeSeconds(
+	value: JsonValue | undefined,
+): number | undefined {
+	return isJsonNumber(value) && Number.isSafeInteger(value) && value > 0
+		? value
+		: undefined;
 }
 
 async function pollForToken(input: {
@@ -455,4 +463,42 @@ async function postForm(
 		headers: { "content-type": "application/x-www-form-urlencoded" },
 		body: new URLSearchParams(fields).toString(),
 	});
+}
+
+export async function verifyProfileToken(
+	config: OidcIssuerConfig,
+	session: HoboProfileSession,
+	fetchImpl: typeof fetch,
+) {
+	const { token } = session;
+	if (
+		URL.parse(config.issuer)?.protocol !== "https:" ||
+		token.split(".").length !== 3
+	)
+		return false;
+	const bounded: typeof fetch = (url, init) =>
+		fetchImpl(url, {
+			...init,
+			redirect: "error",
+			signal: AbortSignal.timeout(10000),
+		});
+	const metadata = await discover(config, bounded);
+	if (URL.parse(metadata.jwksUri)?.protocol !== "https:") return false;
+	const claims = await verifyToken(config, metadata, token, bounded, Date.now);
+	if (!isJsonString(claims.sub) || !claims.sub || claims.sub === "unknown")
+		return false;
+	const parent = claims.parentPrincipal;
+	const principal = isJsonObject(parent)
+		? parent
+		: {
+				kind: "user",
+				id: claims.sub.includes(":") ? claims.sub : `user:${claims.sub}`,
+			};
+	return (
+		principal.id === session.principal.id &&
+		principal.kind === session.principal.kind &&
+		session.tenant === (claims.tenant ?? "hobo-dev") &&
+		isJsonNumber(claims.exp) &&
+		claims.exp > Date.now() / 1000
+	);
 }

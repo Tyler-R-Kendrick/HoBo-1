@@ -8,8 +8,6 @@
  * ends, and never unsetting `HOBO_HOME`, means such a write lands in a directory
  * that exists, never in the developer's real `~/.hobo`, and is removed with the
  * rest.
- *
- * A `HOBO_HOME` the runner set is left alone, and then no root is made.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +16,11 @@ import { join } from "node:path";
 /** Names the run's root for the setup file; workers inherit it from this process. */
 export const HOMES_ROOT_ENV = "HOBO_TEST_HOMES";
 
-export default function setup(): (() => void) | undefined {
-	if (process.env.HOBO_HOME) return undefined;
+export const DELIBERATE_HOME_ENV = "HOBO_TEST_HOBO_HOME";
+
+export const WORKER_HOME_ENV = "HOBO_TEST_WORKER_HOME";
+
+export default function setup(): () => void {
 	const root = mkdtempSync(join(tmpdir(), "hobo-test-homes-"));
 	process.env[HOMES_ROOT_ENV] = root;
 	return () => {

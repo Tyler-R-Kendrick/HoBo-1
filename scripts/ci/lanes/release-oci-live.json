@@ -1,0 +1,33 @@
+{
+  "id": "release-oci-live",
+  "name": "Verify live OCI image candidates",
+  "from": [
+    ".github/workflows/release-hobo.yml#release-oci-build-tag",
+    ".github/workflows/release-hobo.yml#release-oci-build-cli"
+  ],
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "seconds": 660,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": true,
+    "tools_all": false
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "read"
+    },
+    "secrets": [
+      "GITHUB_TOKEN"
+    ],
+    "reason": "The release candidate contract uses the existing read-only package and repository scope for image and source inputs"
+  },
+  "timeout_minutes": 40,
+  "notes": "Build and inspect all local OCI candidates on demand. Publication verifies the layouts built for the release revision."
+}

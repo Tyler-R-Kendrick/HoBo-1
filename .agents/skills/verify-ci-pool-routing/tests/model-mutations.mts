@@ -5,8 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { bounded, runTlc, tlcJobs } from '../support/tlc.mts';
 
 const models = fileURLToPath(new URL('../models/', import.meta.url));
-const jar = process.env.TLA2TOOLS;
-if (!jar) throw new Error('TLA2TOOLS must name the TLC 1.7.4 jar (scripts/checks/state-machine.sh sets it)');
 
 const MUTATIONS: Record<string, Record<string, readonly string[]>> = {
   MeteredPools: {
@@ -22,6 +20,12 @@ const MUTATIONS: Record<string, Record<string, readonly string[]>> = {
     'unreadable-as-healthy': ['StaleOrUnreadableZero', 'NoAssignmentWithoutEvidence', 'SlotsMatchSpec'],
     'refusals-ignored': ['SlotsMatchSpec', 'UnhealthyZeroCapacity'],
     'no-evidence-admitted': ['NoAssignmentWithoutEvidence', 'SlotsMatchSpec'],
+  },
+  LabelCapture: {
+    'merge-group-asks-capture-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'guard-in-base-route-only': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'pool-registers-box-free-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
+    'preflight-checks-any-label': ['MergeGroupLabelsUncaptured', 'MergeGroupNeverRejected'],
   },
   CompletionRouting: {
     'ignore-run': ['ChosenMinimal'],
@@ -42,10 +46,10 @@ try {
     copyFileSync(path.join(models, `${model}.tla`), path.join(dir, `${model}.tla`));
     const base = readFileSync(path.join(models, `${model}.cfg`), 'utf8');
     writeFileSync(path.join(dir, 'Mutant.cfg'), base.replace('Mutation = "none"', `Mutation = "${mutation}"`));
-    return runTlc(jar, dir, path.join(dir, 'states'), 'Mutant.cfg', `${model}.tla`);
+    return runTlc(dir, path.join(dir, 'states'), 'Mutant.cfg', `${model}.tla`);
   });
   cases.forEach(({ model, mutation, expected }, index) => {
-    const log = logs[index];
+    const log = logs[index] ?? '';
     const violated = log.match(/(?:Invariant|Action property) (\w+) is violated/u)?.[1];
     if (!violated || !expected.includes(violated)) {
       failed = true;

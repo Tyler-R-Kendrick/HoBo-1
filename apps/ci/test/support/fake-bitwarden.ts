@@ -66,6 +66,7 @@ export interface FakeBitwarden {
 		name: string;
 		notes: string;
 		revisionDate: string;
+		creationDate: string;
 		deletedDate: null;
 	}[];
 	/** Requests that went to a host other than the configured server. */
@@ -156,6 +157,7 @@ export function fakeBitwarden(
 		signInBodies: [],
 	};
 	let requestSeen = 0;
+	let ciphersMade = 0;
 	const fetchImpl: typeof fetch = async (input, init) => {
 		const url = new URL(String(input));
 		if (options.vaultwarden) {
@@ -289,26 +291,32 @@ export function fakeBitwarden(
 		let revision = 0;
 		const nextRevision = () =>
 			new Date(
-				Date.parse("2026-11-16T12:00:00Z") +
-					++revision * 1000 +
-					state.ciphers.length,
+				Date.parse("2026-11-16T12:00:00Z") + ++revision * 1000 + ciphersMade,
 			).toISOString();
 		if (url.pathname === "/ciphers/create" && method === "POST") {
 			const body = JSON.parse(String(init?.body));
+			const made = nextRevision();
 			const cipher = {
-				id: `99999999-9999-4999-8999-${String(state.ciphers.length).padStart(12, "0")}`,
+				id: `99999999-9999-4999-8999-${String(ciphersMade++).padStart(12, "0")}`,
 				type: body.cipher.type,
 				organizationId: body.cipher.organizationId,
 				collectionIds: body.collectionIds,
 				name: body.cipher.name,
 				notes: body.cipher.notes,
-				revisionDate: nextRevision(),
+				revisionDate: made,
+				creationDate: made,
 				deletedDate: null,
 			};
 			state.ciphers.push(cipher);
 			return Response.json(cipher);
 		}
 		const cipherPath = /^\/ciphers\/([^/]+)$/u.exec(url.pathname);
+		if (cipherPath !== null && method === "DELETE") {
+			const at = state.ciphers.findIndex((c) => c.id === cipherPath[1]);
+			if (at < 0) return Response.json({}, { status: 404 });
+			state.ciphers.splice(at, 1);
+			return new Response(null, { status: 200 });
+		}
 		if (cipherPath !== null && method === "PUT") {
 			const body = JSON.parse(String(init?.body));
 			const cipher = state.ciphers.find((c) => c.id === cipherPath[1]);

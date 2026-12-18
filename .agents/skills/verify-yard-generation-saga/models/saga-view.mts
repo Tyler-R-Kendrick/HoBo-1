@@ -1,5 +1,12 @@
+type State = {
+  readonly conflictAccepted: boolean;
+  readonly inspectWhilePending: boolean;
+  readonly phase: 'new' | 'running' | 'unknown' | 'checking' | 'ready';
+  readonly providerWork: string;
+};
+type Action = 'Start' | 'RetrySame' | 'RetryConflict' | 'EditInput' | 'Finish' | 'LoseReply' | 'Inspect' | 'FinishInspect' | 'Done';
 export const title = 'Retry Yard generation safely in one process';
-export const state = v => {
+export const state = (v: State) => {
   const label = ({new:'Generation not started', running:'Provider call in progress', unknown:'Provider outcome uncertain', checking:'Checking the existing attempt', ready:'Generation result recorded'})[v.phase];
   const faults = [];
   if (v.inspectWhilePending) faults.push('premature inspection');
@@ -7,7 +14,7 @@ export const state = v => {
   if (v.providerWork === 'changed') faults.push('provider work changed');
   return faults.length ? `${label}: ${faults.join(', ')}` : label;
 };
-export const step = (action, from, to) => ({
+export const step = (action: Action, from: State, to: State) => ({
   Start:'start provider work',
   RetrySame:'reuse the pending operation',
   RetryConflict:to.conflictAccepted ? 'reuse a conflicting plan' : 'refuse a conflicting plan',

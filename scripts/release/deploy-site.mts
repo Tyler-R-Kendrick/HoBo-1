@@ -25,9 +25,6 @@ import {
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const SITE_DIR = join(REPO_ROOT, "apps", "site");
 const DIST_DIR = join(SITE_DIR, "dist");
-const MEDIA_DIR = join(REPO_ROOT, "media");
-const MEDIA_DIST = join(MEDIA_DIR, "dist");
-const MEDIA_SUBPATH = "media";
 const BRANCH = "gh-pages";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -45,10 +42,10 @@ function git(args: readonly string[], cwd = REPO_ROOT): string {
 }
 
 function assertClean(): string {
-	const dirty = git(["status", "--porcelain", "--", "apps/site", "media"]);
+	const dirty = git(["status", "--porcelain", "--", "apps/site"]);
 	if (dirty.length > 0) {
 		throw new Error(
-			`apps/site/ or media/ has uncommitted changes; publish only what is committed so the deploy commit's "@ <sha>" is true:\n${dirty}`,
+			`apps/site/ has uncommitted changes; publish only what is committed so the deploy commit's "@ <sha>" is true:\n${dirty}`,
 		);
 	}
 	return git(["rev-parse", "HEAD"]);
@@ -73,12 +70,6 @@ function build(): void {
 	execFileSync("pnpm", ["run", "build"], { cwd: SITE_DIR, stdio: "inherit" });
 	if (!existsSync(DIST_DIR) || readdirSync(DIST_DIR).length === 0) {
 		throw new Error(`build produced no output at ${DIST_DIR}`);
-	}
-
-	console.log("building media catalogue…");
-	execFileSync("pnpm", ["run", "build"], { cwd: MEDIA_DIR, stdio: "inherit" });
-	if (!existsSync(MEDIA_DIST) || readdirSync(MEDIA_DIST).length === 0) {
-		throw new Error(`media build produced no output at ${MEDIA_DIST}`);
 	}
 
 	if (process.env.HOBO_SKIP_DIST_VERIFY === "1") {
@@ -228,9 +219,6 @@ async function publish(sha: string): Promise<void> {
 	const staging = mkdtempSync(join(tmpdir(), "hobo-pages-"));
 	try {
 		run("cp", ["-a", `${DIST_DIR}/.`, staging]);
-		const mediaTarget = join(staging, MEDIA_SUBPATH);
-		mkdirSync(mediaTarget, { recursive: true });
-		run("cp", ["-a", `${MEDIA_DIST}/.`, mediaTarget]);
 		run("touch", [join(staging, ".nojekyll")], staging);
 
 		if (process.env.HOBO_PAGES_STRIP_WIT === "1") {
@@ -244,14 +232,10 @@ async function publish(sha: string): Promise<void> {
 						"# Browser WIT runtime stripped from this deploy",
 						"",
 						"This deploy ran with HOBO_PAGES_STRIP_WIT=1, so the",
-						"`examples/runtime/` WIT bundle (~25MB wasm) is omitted.",
+						"`examples/runtime/` WIT bundle (~12MB wasm) is omitted.",
 						"",
-						"Examples HTML + `index.json` still ship. Working Pages path:",
-						"`pnpm --filter @hobo/site run examples:bridge` then open",
-						"`/HoBo/examples/?bridge=http://127.0.0.1:8787` (OpenSaaS /",
-						"Swaghaus). Browser-WIT hello-world needs local",
-						"`pnpm --filter @hobo/site run dev` (prebuild runs",
-						"`examples:runtime`).",
+						"Run `pnpm --filter @hobo/site run dev` (after",
+						"`examples:runtime`; `astro build` runs it too).",
 						"",
 					].join("\n"),
 					"utf8",

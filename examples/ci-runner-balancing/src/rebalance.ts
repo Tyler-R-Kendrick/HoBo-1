@@ -107,7 +107,9 @@ export async function runRebalance(
 		});
 	}
 
-	const hardBlocks = [...(await (deps.failureSignals?.() ?? Promise.resolve([])))];
+	const hardBlocks = [
+		...(await (deps.failureSignals?.() ?? Promise.resolve([]))),
+	];
 	const ledger = buildCreditLedgerView({
 		providers: registry.providers,
 		envelopes: registry.envelopes,

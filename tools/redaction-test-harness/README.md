@@ -14,7 +14,7 @@ redactor keeps on purpose, are passed in.
 
 | Export | What |
 |---|---|
-| `@hobo/redaction-test-harness/linear-time` | `measureGrowth`, `assertGrowsLinearly`, `repeatedTo` |
+| `@hobo/redaction-test-harness/linear-time` | `measureGrowth`, `assertGrowsLinearly`, `assertScreensLinearAsync`, `repeatedTo` |
 | `@hobo/redaction-test-harness/linear-sweep` | the growth sweep, `assertPatternSweepLinear`, `assertInputLinear` |
 | `@hobo/redaction-test-harness/redaction-differential` | `assertRevealsNoMore`, `assertFindsNoLess` |
 
@@ -32,6 +32,20 @@ step, or the overall ratio crosses `LINEAR_LOG_SLOPE_LIMIT`,
 once. `NEGATIVE_CONTROL` holds an expected-to-fail operation to small sizes and
 short ladders. The only absolute bound
 is `HANG_BACKSTOP_MS` (20 s) on a single call, an `OperationHangError`.
+`growthBreach` names the first cap a `Growth` breaks (or `undefined` when it
+grew linearly); `grewLinearly` is true exactly when it names none, and a
+`SweepGrowthError` lists that cap beside each offending input, so a failure
+says whether the slope, a doubling step, the overall ratio, or the
+uncalibrated bound tripped.
+
+The full ladder calls an operation about 25 times at sizes up to 1 MB.
+`assertScreensLinearAsync(run, input)` screens first: it times 64 Ki
+(`SCREEN_LENGTH`) and 256 Ki characters three times each (`SCREEN_RUNS`) and
+compares the minimum CPU times. Linear work grows about 4×; quadratic work,
+even one 64 times cheaper per step than a plain double loop, grows past 7×. A
+ratio under `SCREEN_ESCALATE_RATIO` (6) passes; anything else runs
+`assertGrowsLinearlyAsync`, which gives the verdict. Both sizes stay under
+`HANG_BACKSTOP_MS`.
 
 ## The sweep
 
@@ -54,7 +68,7 @@ is `HANG_BACKSTOP_MS` (20 s) on a single call, an `OperationHangError`.
 escapes, the other case under `i`), so a class that holds `ſ` and `K` puts runs
 of them in the sweep without anyone listing them. Each input's call on 2 Ki
 characters is screened against the fastest of 32 reference scans of as many
-characters (`referenceFloor`, cached per process): under 32 times that, the
+characters (`referenceFloor`, cached per scan function while that function lives): under 32 times that, the
 better of three calls, and growing less than 8 times when called on four times
 the length (`screenGrowth`, the better of up to three calls each), it is linear.
 Linear patterns cost up to about 23, quadratic ones 160 or more where the ratio
@@ -66,7 +80,9 @@ reads 0 on the CPU clock; load only ever slows a run, so it cannot lift the
 fastest of many scans, and a slowed call only costs a growth measurement, in
 CPU time (`judgeInput`), and offends only if it grows past the limit when
 measured again with longer runs: a heavily loaded machine can lift one reading
-past it, and quadratic work grows about 16 both times. `assertPatternSweepLinear(pattern, search)` sweeps a
+past it, and quadratic work grows about 16 both times. An input passes when
+either measurement meets every cap (`steadierGrowth`), so one noisy doubling
+step in one reading does not fail it. `assertPatternSweepLinear(pattern, search)` sweeps a
 pattern through a caller's own search, screened against that search with a
 pattern that never matches; `assertInputLinear` screens one fixed input, for a
 fast tier; `ownPatterns(patterns, shared)` and `profilePatterns` pick what a

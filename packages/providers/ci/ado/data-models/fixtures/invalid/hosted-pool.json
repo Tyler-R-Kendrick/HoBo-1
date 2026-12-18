@@ -1,9 +1,0 @@
-{
-  "schemaVersion": "hobo.ci.ado/v1",
-  "pool": "Azure Pipelines",
-  "demands": [
-    "Agent.OS -equals Linux"
-  ],
-  "pipelinePath": "packages/providers/ci/ado/examples/pipeline.json",
-  "artifactPrefix": "hobo"
-}

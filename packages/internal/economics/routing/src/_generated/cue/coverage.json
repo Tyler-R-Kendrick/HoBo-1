@@ -1,0 +1,48 @@
+{
+  "supported": 7,
+  "total": 7,
+  "definitions": [
+    {
+      "name": "Key",
+      "file": "routing.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Micros",
+      "file": "routing.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "Resource",
+      "file": "routing.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Path",
+      "file": "routing.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "Demand",
+      "file": "routing.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "Event",
+      "file": "routing.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "Network",
+      "file": "routing.cue",
+      "line": 50,
+      "supported": true
+    }
+  ]
+}

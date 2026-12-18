@@ -1,0 +1,34 @@
+{
+  "consumer": {
+    "name": "hobo-operators-access"
+  },
+  "provider": {
+    "name": "hobo-core-eventstore"
+  },
+  "messages": [
+    {
+      "description": "An owner issues an exact resource invitation without persisting the purpose",
+      "contents": {
+        "type": "resource.Invited",
+        "data": {
+          "grantId": "ce23d894e18161882028abfa7442840394cb06af9a0d87487dde1cf545086012",
+          "recipient": {
+            "kind": "user",
+            "id": "eve"
+          },
+          "role": "viewer",
+          "actions": [
+            "read"
+          ],
+          "issuedAtMs": 123,
+          "expiresAtMs": 3600000
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  }
+}

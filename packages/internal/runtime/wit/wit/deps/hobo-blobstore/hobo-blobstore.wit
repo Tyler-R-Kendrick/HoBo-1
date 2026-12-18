@@ -1,0 +1,46 @@
+package hobo:blobstore@0.1.0;
+
+interface store {
+  enum denial-code {
+    invalid-argument,
+    forbidden,
+    capacity-exhausted,
+    unavailable,
+  }
+
+  record operation-identity {
+    request-id: string,
+    fingerprint: string,
+  }
+
+  record object {
+    name: string,
+    content-type: string,
+    digest: string,
+    size: u64,
+    body: list<u8>,
+  }
+
+  variant read-outcome {
+    ok(option<object>),
+    denied(denial-code),
+  }
+
+  variant mutation-outcome {
+    ok,
+    denied(denial-code),
+    unknown(option<operation-identity>),
+  }
+
+  read: async func(name: string) -> read-outcome;
+  write: async func(value: object) -> mutation-outcome;
+  delete: async func(name: string) -> mutation-outcome;
+}
+
+world blobstore-guest {
+  import store;
+}
+
+world blobstore-provider {
+  export store;
+}

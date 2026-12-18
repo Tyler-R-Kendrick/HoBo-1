@@ -7,7 +7,9 @@ describe("CD chaos lane", () => {
 	it("every fault keeps its invariants and recovers (never wedged)", async () => {
 		const report = await runCdChaos(refChaosHarness());
 		expect(summary(report)).toBe("");
-		expect(Object.keys(report.assertions)).toHaveLength(CD_CHAOS_FAULTS.length * 2);
+		expect(Object.keys(report.assertions)).toHaveLength(
+			CD_CHAOS_FAULTS.length * 2,
+		);
 	});
 	it.each<[ChaosMutant, string]>([
 		["reapplies-after-crash", "reconciler-killed-mid-converge:invariants"],
@@ -18,6 +20,8 @@ describe("CD chaos lane", () => {
 		["wedges-after-outage", "source-registry-outage:recovers"],
 		["trusts-payload", "source-registry-outage:invariants"],
 	])("catches a system that %s (%s)", async (mutant, assertion) => {
-		expect(failed(await runCdChaos(refChaosHarness(mutant)))).toContain(assertion);
+		expect(failed(await runCdChaos(refChaosHarness(mutant)))).toContain(
+			assertion,
+		);
 	});
 });

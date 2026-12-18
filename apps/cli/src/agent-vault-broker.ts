@@ -5,12 +5,15 @@ import {
 	type LaunchAgentVaultProxy,
 	type OwnerAgentVault,
 } from "@hobo/ci";
-import { createBoundedFetchTransport, type HttpTransport } from "@hobo/core";
 import {
 	type AgentVaultService,
 	type AgentVaultSessionService,
 	InfisicalError,
 } from "@hobo/secrets-infisical";
+import {
+	createBoundedFetchTransport,
+	type HttpTransport,
+} from "@hobo-labs/core";
 
 // public-contract: the name of the Agent Vault proxy HoBo registers and runs in the owner's project.
 export const AGENT_VAULT_PROXY_NAME = "hobo";

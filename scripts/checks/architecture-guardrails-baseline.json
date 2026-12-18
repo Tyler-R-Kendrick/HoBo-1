@@ -1,22 +1,19 @@
 {
 	"missing-parse-derived-type": [
-		"packages/manifest/profiles",
-		"packages/providers/policy/cedar",
-		"packages/ui/control-api",
-		"packages/core/management",
-		"packages/providers/cloud/defaults"
+		"packages/internal/manifest/profiles",
+		"packages/internal/providers/cloud/defaults"
 	],
 	"missing-event-architecture": [
 		"apps/cd",
-		"packages/data/events",
-		"packages/fleet/authority",
-		"packages/fleet/nats",
-		"packages/providers/cloud/railway",
-		"packages/runtime/browser",
-		"packages/core/commands",
-		"packages/core/management",
-		"packages/core/sdk",
-		"packages/runtime/wit"
+		"packages/internal/data/events",
+		"packages/internal/fleet/authority",
+		"packages/internal/fleet/nats",
+		"packages/internal/providers/cloud/railway",
+		"packages/internal/runtime/browser",
+		"packages/internal/core/commands",
+		"packages/internal/core/management",
+		"packages/internal/core/sdk",
+		"packages/internal/runtime/wit"
 	],
 	"missing-pact-contract": [
 		"apps/site"

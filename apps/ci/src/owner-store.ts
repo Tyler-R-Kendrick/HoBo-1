@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { TrustedVault } from "@hobo/core";
 import {
 	type CeremonySetting,
 	type ConfigField,
@@ -14,6 +13,7 @@ import {
 	type SecretHolder,
 	type SettingsStore,
 } from "@hobo/ui-connect";
+import type { TrustedVault } from "@hobo-labs/core";
 import { z } from "zod";
 
 import {
@@ -259,6 +259,7 @@ export interface OwnerStoreDeps extends SecretStoreDeps {
 	) => Promise<SecretStoreOpening>;
 	/** Provision Infisical access (tests inject a fake; the API and CLI otherwise). */
 	readonly infisicalAccess?: typeof provisionInfisicalAccess;
+	readonly retrySleep?: (ms: number) => Promise<void>;
 	/** Provision 1Password access (tests inject a fake; the CLI otherwise). */
 	readonly onePasswordAccess?: typeof provisionOnePasswordAccess;
 	/** How to reach an owner who is not at this machine (a remote dev box). */
@@ -455,8 +456,21 @@ export async function ownerStore(
 					throw error;
 				}
 			});
+		const readFolder = store.readInfisicalFolder;
 		return {
 			...store,
+			...(readFolder
+				? {
+						readInfisicalFolder: async (
+							target: Parameters<typeof readFolder>[0],
+						) => {
+							check();
+							const entries = await readFolder(target);
+							check();
+							return entries;
+						},
+					}
+				: undefined),
 			withWriteLock: write,
 			withPreparedWriteLock: writePrepared,
 			port: {

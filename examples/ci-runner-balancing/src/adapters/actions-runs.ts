@@ -69,11 +69,17 @@ export async function collectFailedJobEvidence(
 			`${repoBase}/actions/runs/${run.id}/jobs?per_page=20`,
 		)) as JobsResponse | undefined;
 		for (const job of jobsBody?.jobs ?? []) {
-			if (job.conclusion !== "failure" || Object.prototype.toString.call(job.id) !== "[object Number]") continue;
+			if (
+				job.conclusion !== "failure" ||
+				Object.prototype.toString.call(job.id) !== "[object Number]"
+			)
+				continue;
 			// SAFETY: assertion to `wait readJson( `${repoBase}/check-runs/${job.id}/annotations`, )) as Array<{ title?: string | null; message?: string | n` is required at this boundary.
 			const annotations = (await readJson(
 				`${repoBase}/check-runs/${job.id}/annotations`,
-			)) as Array<{ title?: string | null; message?: string | null }> | undefined;
+			)) as
+				| Array<{ title?: string | null; message?: string | null }>
+				| undefined;
 			evidence.push({
 				conclusion: "failure",
 				labels: job.labels ?? [],

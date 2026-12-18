@@ -119,10 +119,13 @@ function extractAnchors(markdown: string) {
 	for (const line of markdown.split(/\r?\n/)) {
 		const heading = line.match(/^#{1,6} +(.+?)[ #]*$/);
 		if (!heading) continue;
-		const text = heading[1]!;
+		const text = heading[1];
+		if (text === undefined) continue;
 		const explicit = text.match(/^(.*?) *\{#([^}]+)\}$/);
-		if (explicit) anchors.add(explicit[2]!.toLowerCase());
-		anchors.add(slugifyHeading(explicit ? explicit[1]! : text));
+		const explicitText = explicit?.[1];
+		const explicitId = explicit?.[2];
+		if (explicitId !== undefined) anchors.add(explicitId.toLowerCase());
+		anchors.add(slugifyHeading(explicitText ?? text));
 	}
 
 	return anchors;

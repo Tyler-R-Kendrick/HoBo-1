@@ -1,7 +1,7 @@
 name: HoBo CI deps layer recovery
 description: >-
   Link a mounted deps layer, else materialize the published GHCR hobo-ci-deps
-  image, else install from a warm pnpm store. Fail closed when none are available.
+  image, else use a frozen install on a confirmed cache miss or a warm store.
 inputs:
   token:
     description: >-
@@ -73,21 +73,23 @@ runs:
         inputs.verify-sibling-links == 'true' &&
         (steps.deps-layer.outputs.match == 'true' || steps.deps-layer-ghcr.outputs.match == 'true')
       shell: bash
-      run: node --import tsx scripts/dev/ensure-ts-autocode-links.mts
+      run: node scripts/dev/ensure-ts-autocode-links.mts
     - name: Install dependencies
+      id: install
       if: >-
-        steps.deps-materialize.outputs.install == 'true' &&
+        (steps.deps-materialize.outputs.install == 'true' ||
+        (steps.deps-materialize.outputs.deferred == 'true' && steps.deps-materialize.outputs.reason == 'ghcr-manifest-miss')) &&
         steps.deps-layer-ghcr.outputs.match != 'true'
       shell: bash
       run: >-
         node --experimental-strip-types --no-warnings scripts/ci/pnpm-install.mts
-        --frozen-lockfile --config.confirmModulesPurge=false
-    - name: Require a deps layer or a warm pnpm store
+        --frozen-lockfile --prefer-offline --config.confirmModulesPurge=false
+    - name: Require a verified layer or successful frozen install
       if: >-
         steps.deps-layer.outputs.match != 'true' &&
         steps.deps-layer-ghcr.outputs.match != 'true' &&
-        steps.deps-materialize.outputs.install != 'true'
+        steps.install.outcome != 'success'
       shell: bash
       run: |
-        echo "::error title=hobo-ci-deps-layer-unavailable::published GHCR deps layer missing and no warm pnpm store"
+        echo "::error title=hobo-ci-deps-layer-unavailable::no verified dependency layer or successful frozen install"
         exit 1

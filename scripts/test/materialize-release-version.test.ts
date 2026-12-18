@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseReleaseRef } from "../lib/release-version.mts";
 import {
 	releaseMaterializedEnvLines,
 	shouldTrustGateReleaseVersion,
 } from "../release/materialize-release-version.mts";
-import { parseReleaseRef } from "../lib/release-version.mts";
 
 describe("shouldTrustGateReleaseVersion", () => {
 	it("trusts main-train gate ref under nbgv mode (skip shallow height recompute)", () => {

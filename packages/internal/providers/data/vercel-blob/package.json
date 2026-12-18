@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/data-vercel-blob",
+	"hobo": {
+		"delivery": "refused"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo Vercel Blob binding of the ephemeral-state port: one private blob per key holding a protobuf-JSON record (value, incarnation, revision, expiry), compare-and-set through ETag-conditional writes (ifMatch), putIfAbsent through create-only writes, conditional deletes, increment as a bounded read-and-CAS loop, lazy TTL expiry with a bounded list-and-purge, a meter of Blob's simple and advanced operations, and the BLOB_STORE_ID + Vercel OIDC environment helper.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-kv": "workspace:*",
+		"@vercel/blob": "2.8.2"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../../vitest.config.ts test/"
+	}
+}

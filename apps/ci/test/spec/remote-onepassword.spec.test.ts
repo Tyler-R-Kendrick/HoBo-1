@@ -31,36 +31,36 @@ function provisioner(
 }
 
 describe("remote 1Password owner hand-off", () => {
-	it.each([
-		"ci",
-		"cd",
-	] as const)("connects an existing service account through the %s owner form", async (family) => {
-		const owner = heldOwnerChannel();
-		const machine = provisioner(owner, family);
-		const exposed: string[] = [];
-		const result = await driveRemoteOwner({
-			run: async () => {
-				const access = await machine.start();
-				const lines =
-					access.kind === "ready"
-						? []
-						: [access.code, access.message, ...access.remediation];
-				exposed.push(...lines);
-				return { ready: access.kind === "ready", lines };
-			},
-			hands: {
-				capture: async (name) => {
-					expect(name).toBe(ONE_PASSWORD_SERVICE_ACCOUNT_CAPTURE);
-					owner.deposit(name, TOKEN);
+	it.each(["ci", "cd"] as const)(
+		"connects an existing service account through the %s owner form",
+		async (family) => {
+			const owner = heldOwnerChannel();
+			const machine = provisioner(owner, family);
+			const exposed: string[] = [];
+			const result = await driveRemoteOwner({
+				run: async () => {
+					const access = await machine.start();
+					const lines =
+						access.kind === "ready"
+							? []
+							: [access.code, access.message, ...access.remediation];
+					exposed.push(...lines);
+					return { ready: access.kind === "ready", lines };
 				},
-			},
-		});
-		expect(result).toMatchObject({ kind: "ready", trail: ["capture"] });
-		expect(machine.run).not.toHaveBeenCalled();
-		expect(exposed.join("\n")).not.toContain(TOKEN);
-		expect(exposed.join("\n")).not.toContain(VAULT);
-		expect(owner.holds(ONE_PASSWORD_SERVICE_ACCOUNT_CAPTURE)).toBe(false);
-	});
+				hands: {
+					capture: async (name) => {
+						expect(name).toBe(ONE_PASSWORD_SERVICE_ACCOUNT_CAPTURE);
+						owner.deposit(name, TOKEN);
+					},
+				},
+			});
+			expect(result).toMatchObject({ kind: "ready", trail: ["capture"] });
+			expect(machine.run).not.toHaveBeenCalled();
+			expect(exposed.join("\n")).not.toContain(TOKEN);
+			expect(exposed.join("\n")).not.toContain(VAULT);
+			expect(owner.holds(ONE_PASSWORD_SERVICE_ACCOUNT_CAPTURE)).toBe(false);
+		},
+	);
 
 	it("asks again when the owner channel restarts before the credential is used", async () => {
 		const owner = heldOwnerChannel();

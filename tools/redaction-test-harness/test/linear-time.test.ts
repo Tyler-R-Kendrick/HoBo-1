@@ -14,13 +14,17 @@ import {
 	patternFragments,
 	SEPARATOR_CLASSES,
 	SweepGrowthError,
+	steadierGrowth,
 	sweepInputs,
 } from "../src/linear-sweep.js";
 import {
 	assertGrowsLinearly,
+	assertScreensLinearAsync,
 	type Growth,
 	grewLinearly,
+	growthBreach,
 	HANG_BACKSTOP_MS,
+	holdToBackstop,
 	logLogSlope,
 	MAX_REPEAT,
 	MissingCpuClockError,
@@ -31,6 +35,9 @@ import {
 	NonLinearGrowthError,
 	OperationHangError,
 	repeatedTo,
+	SCREEN_ESCALATE_RATIO,
+	SCREEN_LENGTH,
+	screenGrowthAsync,
 } from "../src/linear-time.js";
 
 // Linear work: read every character once.
@@ -80,6 +87,81 @@ describe("measureGrowth", () => {
 		);
 		expect(grewLinearly({ ...uncalibratedGrowth, calibrated: true }, 30)).toBe(
 			false,
+		);
+	});
+
+	it("names the cap a growth breaks", () => {
+		const linear: Growth = {
+			length: 512,
+			repeat: 1,
+			calibrated: true,
+			smallMs: 20,
+			largeMs: 48,
+			ratio: 2.4,
+			points: [
+				{ length: 512, minMs: 20 },
+				{ length: 1024, minMs: 40 },
+				{ length: 2048, minMs: 48 },
+			],
+			logLogSlope: 1.2,
+		};
+		expect(growthBreach(linear, 20)).toBeUndefined();
+		expect(growthBreach({ ...linear, ratio: 9 }, 20)).toBe(
+			"9.0x overall, at or over 8x",
+		);
+		expect(growthBreach({ ...linear, logLogSlope: 1.7 }, 20)).toBe(
+			"log-log slope 1.70, over 1.55",
+		);
+		expect(
+			growthBreach(
+				{
+					...linear,
+					points: [
+						{ length: 512, minMs: 10 },
+						{ length: 1024, minMs: 40 },
+						{ length: 2048, minMs: 48 },
+					],
+				},
+				20,
+			),
+		).toBe("4.0x on one doubling, at or over 3.25x");
+		expect(
+			growthBreach({ ...linear, calibrated: false, largeMs: 200 }, 20),
+		).toBe(
+			"200.0 ms at the largest size of an operation too cheap to calibrate, at or over 160 ms",
+		);
+	});
+
+	it("passes an input that grew linearly in either of its two measurements", () => {
+		const linear: Growth = {
+			length: 512,
+			repeat: 1,
+			calibrated: true,
+			smallMs: 20,
+			largeMs: 48,
+			ratio: 2.4,
+			points: [
+				{ length: 512, minMs: 20 },
+				{ length: 1024, minMs: 40 },
+				{ length: 2048, minMs: 48 },
+			],
+			logLogSlope: 1.2,
+		};
+		const noisyStep: Growth = {
+			...linear,
+			smallMs: 10,
+			ratio: 2.2,
+			points: [
+				{ length: 512, minMs: 10 },
+				{ length: 1024, minMs: 44 },
+				{ length: 2048, minMs: 22 },
+			],
+		};
+		const quadratic: Growth = { ...linear, ratio: 16, largeMs: 320 };
+		expect(steadierGrowth(noisyStep, linear)).toBe(linear);
+		expect(steadierGrowth(linear, noisyStep)).toBe(linear);
+		expect(steadierGrowth(quadratic, { ...quadratic, ratio: 15 }).ratio).toBe(
+			15,
 		);
 	});
 
@@ -211,16 +293,31 @@ describe("measureGrowth", () => {
 	});
 
 	it("stops at the first run past the backstop", () => {
-		let now = 0;
-		vi.spyOn(performance, "now").mockImplementation(() => {
-			now += HANG_BACKSTOP_MS + 1;
-			return now;
+		let cpu = 0;
+		vi.spyOn(process, "threadCpuUsage").mockImplementation(() => {
+			cpu += (HANG_BACKSTOP_MS + 1) * 1000;
+			return { user: cpu, system: 0 };
 		});
 		const run = vi.fn();
 		expect(() => measureGrowth(run, repeatedTo("a"))).toThrow(
 			OperationHangError,
 		);
 		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it("holds a call's CPU time, not its wall time, to the backstop", () => {
+		expect(() => holdToBackstop(4096, HANG_BACKSTOP_MS)).not.toThrow();
+		expect(() => holdToBackstop(4096, HANG_BACKSTOP_MS + 1)).toThrow(
+			/4096 characters took 20001 ms of CPU/u,
+		);
+		let now = 0;
+		vi.spyOn(performance, "now").mockImplementation(() => {
+			now += HANG_BACKSTOP_MS + 1;
+			return now;
+		});
+		expect(() => measureGrowth(() => {}, repeatedTo("a"))).not.toThrow(
+			OperationHangError,
+		);
 	});
 });
 
@@ -336,5 +433,61 @@ describe("the sweep", () => {
 		}
 		expect(caught).toBeInstanceOf(SweepGrowthError);
 		expect(String(caught)).toContain('"x" repeated (one call ran 25000 ms)');
+	});
+});
+
+describe("assertScreensLinearAsync", () => {
+	function stubbedCpu(cost: (length: number) => number) {
+		let cpu = 0;
+		const lengths: number[] = [];
+		vi.spyOn(process, "threadCpuUsage").mockImplementation(() => ({
+			user: cpu * 1000,
+			system: 0,
+		}));
+		const run = async (text: string): Promise<void> => {
+			lengths.push(text.length);
+			cpu += cost(text.length);
+		};
+		return { run, lengths };
+	}
+
+	it("passes linear work after two sizes, without the full ladder", async () => {
+		const { run, lengths } = stubbedCpu((length) => length / 1024);
+
+		expect(await assertScreensLinearAsync(run, repeatedTo("a"))).toBeCloseTo(4);
+		expect(new Set(lengths)).toEqual(
+			new Set([SCREEN_LENGTH, 4 * SCREEN_LENGTH]),
+		);
+	});
+
+	it("screens a quadratic 64 times cheaper than a double loop past the ratio", async () => {
+		const { run } = stubbedCpu(
+			(length) => length / 1024 + (length / 1024) ** 2 / 64,
+		);
+
+		expect(await screenGrowthAsync(run, repeatedTo("a"))).toBeGreaterThan(
+			SCREEN_ESCALATE_RATIO,
+		);
+	});
+
+	it("hands a suspicious ratio to the full measure, which rejects quadratic work", async () => {
+		const { run, lengths } = stubbedCpu(
+			(length) => (length / 1024) ** 2 / 1024,
+		);
+
+		await expect(
+			assertScreensLinearAsync(run, repeatedTo("a")),
+		).rejects.toThrow(NonLinearGrowthError);
+		expect(lengths.some((length) => length < SCREEN_LENGTH)).toBe(true);
+	});
+
+	it("keeps the minimum of each size, so one slow run does not escalate", async () => {
+		let calls = 0;
+		const { run } = stubbedCpu((length) => {
+			calls++;
+			return calls === 2 ? (length / 1024) * 3 : length / 1024;
+		});
+
+		expect(await screenGrowthAsync(run, repeatedTo("a"))).toBeCloseTo(4);
 	});
 });

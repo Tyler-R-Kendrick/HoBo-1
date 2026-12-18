@@ -1,6 +1,5 @@
 package fuzz
 
-
 #InvariantVerdict: {
 	schema:    "hobo.fuzz.invariant-verdict/v1"
 	invariant: string

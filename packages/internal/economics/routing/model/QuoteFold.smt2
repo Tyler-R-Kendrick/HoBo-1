@@ -1,0 +1,23 @@
+; Errors 1..3 terminate the loop. Error 4 is emitted only by the final parser.
+(declare-const suffix Int)
+(assert (and (<= 0 suffix) (<= suffix 4)))
+(define-fun joinQuote ((a Int)(b Int)) Int
+ (ite (and (> a 0) (< a 4)) a (ite (= b 0) a b)))
+(define-fun prefix () Int (ite (= previousError 0) (ite previousOverflow 4 0) previousError))
+(define-fun item () Int (ite (= immediate 0) (ite (>= micros limit) 4 0) immediate))
+(define-fun batch () Int (joinQuote result suffix))
+(check-sat)
+(push)
+(assert (not (and
+ (= (joinQuote 0 suffix) suffix) (= (joinQuote suffix 0) suffix)
+ (= (joinQuote prefix item) result)
+ (= (joinQuote prefix (joinQuote item suffix)) batch)
+ (= (= batch 0) (and (= prefix 0) (= item 0) (= suffix 0)))
+ (=> (= batch 0) (and bound estimated parsed (>= coefficient 0) (<= scale 6)
+                       (< micros limit) (= represented aligned)))
+ (=> (and (> previousError 0) (< previousError 4)) (= batch previousError))
+ (=> (and (= result 4) (> suffix 0)) (= batch suffix)))))
+(check-sat)
+(pop)
+(push)(assert (and (= prefix 4) (= item 0) (= batch 2)))(check-sat)(pop)
+(push)(assert (and (= batch 0) (> coefficient 0) (= scale 6)))(check-sat)(pop)

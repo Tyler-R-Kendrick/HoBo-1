@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { DeviceClock } from "@hobo/cd";
 import {
 	agentVaultProxyLauncher,
@@ -19,10 +21,13 @@ import {
 	secretStoreLocatorPath,
 	whichOnPath,
 } from "@hobo/ci";
-import { createTrustedVault } from "@hobo/core";
-import { createHoboMcpServer } from "@hobo/mcp";
+import { createHoboMcpServer, type ObservationProjections } from "@hobo/mcp";
 import { fileSettingsStore } from "@hobo/ui-connect";
+import { createTrustedVault } from "@hobo-labs/core";
 import type { AgentVaultProxyDeps } from "./agent-vault-broker.js";
+import type { createBitwardenRelayHost } from "./bitwarden-host.js";
+import type { CdMcpDelegation } from "./cd-mcp-delegation.js";
+import { isStagedCdSelection } from "./cd-staged-selection.js";
 import { ownerSecretStoreBindingStore } from "./ci-secret-store.js";
 import { createComposedHoboCli, ownerForFamily } from "./cli.js";
 import {
@@ -31,11 +36,18 @@ import {
 	reportingCredentialRefusals,
 	wantsOpenSesameRelaunch,
 } from "./credentials-opensesame.js";
+import { defaultHoboHome } from "./hobo-home.js";
+import { readLocalDeployment } from "./local-deployment.js";
+import {
+	createLocalObservationProjections,
+	localMonitoringAuth,
+	type MonitorTarget,
+	monitorTargetOf,
+} from "./local-observations.js";
 import {
 	createMcpOwnerChannel,
 	createOwnerCaptureApp,
 } from "./mcp-owner-channel.js";
-import { createOwnerPages } from "./mcp-owner-page.js";
 import { createRelayLoginTool } from "./mcp-relay-login.js";
 import {
 	createInfisicalCaptureConnector,
@@ -48,11 +60,18 @@ import {
 	serveMcpStdio,
 } from "./mcp-stdio.js";
 import { createStoreChoiceApp } from "./mcp-store-choice.js";
+import {
+	type OperationResolver,
+	operationBinding,
+} from "./operation-binding.js";
 import { removeOwnedDirsOnSignals } from "./owned-temp-dir.js";
+import { reusableAccess } from "./owner-access.js";
+import { OwnerDeviceFailure } from "./owner-device-failure.js";
+import { restoreDeviceStore, saveDeviceStore } from "./owner-device-store.js";
+import { ownerSecretsStatus } from "./owner-secrets-session.js";
 import {
 	createOwnerStoreSessions,
 	type OwnerSignIn,
-	ownerChannelRelayFolder,
 	ownerChannelSignIn,
 	withRelaySession,
 } from "./owner-store-session.js";
@@ -143,19 +162,30 @@ function waitForReadOnlyPreparation<T>(
  * and store choice apps; and the session they share.
  */
 export function composeHoboMcp(options: {
+	readonly operations?: OperationResolver;
 	/** Where the server writes (its notifications go here too). */
 	readonly output: NodeJS.WritableStream;
 	/** Where the capture connector keeps its non-secret state. */
 	readonly projectDir: string;
 	/** The owner is not at this machine (a remote dev box). */
 	readonly remote: boolean;
+	readonly ephemeralOwner?: boolean;
+	readonly bitwardenRelay?: ReturnType<typeof createBitwardenRelayHost>;
 	/** The device grant's clock (evals pass a virtual one). */
 	readonly clock?: DeviceClock;
+	readonly retrySleep?: (ms: number) => Promise<void>;
 	readonly ownerWriteGuardFor?: typeof ownerWriteGuard;
 	readonly ownerSignIn?: OwnerSignIn;
+	readonly ownerAccess?: "reuse" | "separate";
+	readonly delegatedCd?: CdMcpDelegation;
 	readonly agentVault?: AgentVaultProxyDeps;
 	readonly relayLogin?: Partial<RelayLoginDeps> & { readonly waitMs?: number };
+	readonly projections?: ObservationProjections;
 }) {
+	if (options.bitwardenRelay && (options.ephemeralOwner || options.delegatedCd))
+		throw new OwnerDeviceFailure("HOBO_OWNER_SCOPE_REFUSED");
+	const projection = options.bitwardenRelay;
+
 	// The owner's channel: what they hand over through the capture form waits
 	// here, in memory, for the ceremony run through this server.
 	// The session exists once the transport starts; prompts go through it.
@@ -191,6 +221,8 @@ export function composeHoboMcp(options: {
 	};
 	const sessionSettings = new Map<string, Readonly<Record<string, string>>>();
 	const sessionChoices = new Set<string>();
+	const inherited = new Map<string, { source: string; check: () => void }>();
+	const separated = new Set<string>();
 	const generations = new Map<string, number>();
 	const sharedGenerations = new Map<string, string>();
 	const unfencedScopes = new Set<string>();
@@ -212,6 +244,7 @@ export function composeHoboMcp(options: {
 	const uncertainWrites = new Set<string>();
 	const ownSecretChanges = new Map<string, number>();
 	const familyVaults = new Map<string, ReturnType<typeof createTrustedVault>>();
+	const pairedVaults = new WeakSet<ReturnType<typeof createTrustedVault>>();
 	let invalidateStoreSession: (cwd: string, family: "ci" | "cd") => void =
 		() => {};
 	let closed = false;
@@ -302,6 +335,13 @@ export function composeHoboMcp(options: {
 		const assertCurrent = () => {
 			assertGeneration();
 			assertPathCurrent();
+			try {
+				inherited.get(key)?.check();
+			} catch (error) {
+				invalidateStoreSession(project, family);
+				throw error;
+			}
+			assertGeneration();
 			if (uncertainWrites.has(key))
 				throw new OwnerStoreOperationUncertainError();
 			const actual = scopeGeneration(family, project);
@@ -648,6 +688,8 @@ export function composeHoboMcp(options: {
 				}
 				sharedGenerations.set(key, next);
 				selectionRequiredScopes.delete(key);
+				separated.add(key);
+				inherited.delete(key);
 				familyVaults.get(key)?.clear();
 				familyVaults.delete(key);
 				invalidateStoreSession(project, family);
@@ -662,7 +704,9 @@ export function composeHoboMcp(options: {
 				assertCurrent();
 				const values =
 					sessionSettings.get(key) ??
-					(await fileSettingsStore(secretStoreLocatorPath(project)).read());
+					(options.ephemeralOwner
+						? {}
+						: await fileSettingsStore(secretStoreLocatorPath(project)).read());
 				assertCurrent();
 				return selectionRequiredScopes.has(key)
 					? Object.fromEntries(
@@ -680,7 +724,9 @@ export function composeHoboMcp(options: {
 					);
 				const previous =
 					sessionSettings.get(key) ??
-					(await fileSettingsStore(secretStoreLocatorPath(project)).read());
+					(options.ephemeralOwner
+						? {}
+						: await fileSettingsStore(secretStoreLocatorPath(project)).read());
 				assertCurrent();
 				const current = sessionSettings.get(key) ?? previous;
 				if (!sameOwnerSettings(current, values)) {
@@ -708,7 +754,9 @@ export function composeHoboMcp(options: {
 		if (!vault) {
 			const created = scopeRunVault(createTrustedVault());
 			try {
-				const cached = loadOwnerSignInCache(key);
+				const cached = options.ephemeralOwner
+					? undefined
+					: loadOwnerSignInCache(key);
 				if (cached !== undefined) {
 					for (const name of Object.keys(cached)) {
 						const value = cached[name as keyof typeof cached];
@@ -761,7 +809,57 @@ export function composeHoboMcp(options: {
 			);
 		},
 	});
+	const bitwardenProfile = async () => {
+		const project = canonical(options.projectDir);
+		const settings = storeSettingsFor("ci", project);
+		const revision = settings.selectionRevision();
+		const values = await settings.read();
+		settings.assertCurrent();
+		const vault = values.BITWARDEN_STORAGE === "vault";
+		const resource = vault
+			? values.BITWARDEN_COLLECTION_ID
+			: values.BWS_PROJECT_ID;
+		if (
+			revision !== settings.selectionRevision() ||
+			values.HOBO_SECRET_STORE !== "bitwarden" ||
+			!values.BWS_ORGANIZATION_ID ||
+			!resource
+		)
+			throw new OwnerDeviceFailure("HOBO_OWNER_SCOPE_REFUSED");
+		return createHash("sha256")
+			.update(
+				JSON.stringify([
+					revision,
+					values.BWS_SERVER,
+					values.BITWARDEN_SERVER_URL,
+					values.BWS_ORGANIZATION_ID,
+					vault,
+					resource,
+					values.BITWARDEN_DEVICE_ID,
+					pairedVaults.has(vaultForProject("ci", project)),
+				]),
+			)
+			.digest("hex");
+	};
 	const sessions = createOwnerStoreSessions({
+		...(projection
+			? {
+					pinBitwardenDeployment: async (target, id, phase, read) =>
+						projection.pin(
+							target,
+							id,
+							phase,
+							read,
+							projection.persistent && phase !== "revoke"
+								? await bitwardenProfile()
+								: "",
+						),
+					bitwardenBinding: {
+						cwd: options.projectDir,
+						binding: projection.binding,
+					},
+				}
+			: undefined),
 		signIn:
 			options.ownerSignIn ??
 			((input) =>
@@ -771,16 +869,19 @@ export function composeHoboMcp(options: {
 					deps: {
 						runCommand: machineRunner(),
 						which: (bin) => whichOnPath(bin),
+						...(options.retrySleep !== undefined
+							? { retrySleep: options.retrySleep }
+							: undefined),
 					},
 				})(input)),
-		relayFolder: (input) =>
-			ownerChannelRelayFolder({
-				owner: ownerForFamily(owner, "ci", input.cwd) ?? owner,
-				deps: {
-					runCommand: machineRunner(),
-					which: (bin) => whichOnPath(bin),
-				},
-			})(input),
+		useCiStore: (cwd, family) => {
+			if (family === "ci") return true;
+			const ci = scope("ci", cwd);
+			const cd = scope("cd", cwd);
+			return (
+				inherited.get(ci)?.source === cd || inherited.get(cd)?.source === ci
+			);
+		},
 		keptFor: (cwd, family) => vaultForProject(family, canonical(cwd)),
 		assertCurrent: (cwd, family) =>
 			storeSettingsFor(family, cwd).assertCurrent?.(),
@@ -795,31 +896,144 @@ export function composeHoboMcp(options: {
 		},
 	});
 	const establishSession = sessions.establish.bind(sessions);
-	sessions.establish = async (cwd, signIn, family) => {
-		const state = await establishSession(cwd, signIn, family);
-		if (state.status === "established") {
+	sessions.establish = async (cwd, family) => {
+		const state = await establishSession(cwd, family);
+		if (
+			state.status === "established" &&
+			!options.ephemeralOwner &&
+			!inherited.has(scope(family ?? "cd", cwd))
+		) {
 			const scopeFamily = family ?? "cd";
 			const project = canonical(cwd);
-			saveOwnerSignInCache(
-				scopeForProject(scopeFamily, project),
-				vaultForProject(scopeFamily, project),
-			);
+			const vault = vaultForProject(scopeFamily, project);
+			if (!pairedVaults.has(vault))
+				saveOwnerSignInCache(scopeForProject(scopeFamily, project), vault);
 		}
 		return state;
+	};
+	const releaseInherited = (key: string) => {
+		if (!inherited.delete(key)) return;
+		familyVaults.get(key)?.clear();
+		familyVaults.delete(key);
+		sessionSettings.delete(key);
+		sessionChoices.delete(key);
+		selectionControllers.get(key)?.abort();
+		selectionControllers.delete(key);
+		owner.cancelScopeKey(key);
+		generations.set(key, (generations.get(key) ?? 0) + 1);
+	};
+	const openShared = async (cwd: string, family: "ci" | "cd") => {
+		if (options.ownerAccess === "separate" || options.delegatedCd || closed)
+			return;
+		const project = canonical(cwd);
+		const other = family === "ci" ? "cd" : "ci";
+		const key = scopeForProject(family, project);
+		const peer = scopeForProject(other, project);
+		if (
+			separated.has(key) ||
+			inherited.has(peer) ||
+			!sessionChoices.has(peer) ||
+			sessionChoices.has(key) ||
+			selectionRequiredScopes.has(key)
+		)
+			return;
+		const active = sessions.status(project, other);
+		if (!active.established || sessions.status(project, family).established)
+			return;
+		const source = storeSettingsFor(other, cwd, project);
+		const target = storeSettingsFor(family, cwd, project);
+		const revision = source.locatorRevision();
+		const before = target.locatorRevision();
+		const previous = await target.read();
+		if (Object.keys(previous).some(isOwnerStoreSetting)) return;
+		const selected = await source.read();
+		const check = () => {
+			if (
+				source.locatorRevision() !== revision ||
+				!sessions.status(project, other).established
+			)
+				throw new OwnerSelectionChangedError();
+		};
+		check();
+		target.assertCurrent();
+		if (target.locatorRevision() !== before)
+			throw new OwnerSelectionChangedError();
+		if (
+			sessionChoices.has(key) ||
+			selectionRequiredScopes.has(key) ||
+			target.hasPendingWrites() ||
+			source.hasPendingWrites() ||
+			unfencedScopes.has(key) ||
+			unfencedScopes.has(peer)
+		)
+			return;
+		const access = reusableAccess(
+			active.store,
+			selected,
+			vaultForProject(other, project),
+		);
+		if (!access) return;
+		const vault = vaultForProject(family, project);
+		if (vault.names().length) return;
+		const link = { source: peer, check };
+		inherited.set(key, link);
+		let complete = false;
+		try {
+			access.seed(vault);
+			sessionSettings.set(key, { ...previous, ...access.settings });
+			sessionChoices.add(key);
+			const state = await establishSession(project, family);
+			target.assertCurrent();
+			complete = state.status === "established" && inherited.get(key) === link;
+			return state;
+		} finally {
+			if (!complete && inherited.get(key) === link) {
+				invalidateSession?.(project, family);
+				releaseInherited(key);
+			}
+		}
+	};
+	const linking = new Map<string, ReturnType<typeof openShared>>();
+	const reuse = (cwd: string, family: "ci" | "cd") => {
+		const key = scope(family, cwd);
+		const pending = linking.get(key);
+		if (pending) return pending;
+		const task = openShared(cwd, family).finally(() => linking.delete(key));
+		linking.set(key, task);
+		return task;
 	};
 	const invalidateSession = sessions.invalidate?.bind(sessions);
 	sessions.invalidate = (cwd, family) => {
 		invalidateSession?.(cwd, family);
 		const families = family === undefined ? (["ci", "cd"] as const) : [family];
-		for (const scopeFamily of families)
-			clearOwnerSignInCache(scope(scopeFamily, cwd));
+		for (const scopeFamily of families) {
+			const key = scope(scopeFamily, cwd);
+			const other = scopeFamily === "cd" ? "ci" : "cd";
+			const peer = scope(other, cwd);
+			familyVaults.get(key)?.clear();
+			familyVaults.delete(key);
+
+			if (inherited.get(peer)?.source === key) {
+				invalidateSession?.(cwd, other);
+				releaseInherited(peer);
+			}
+			releaseInherited(key);
+		}
+		if (options.ephemeralOwner) return;
+		const errors: unknown[] = [];
+		for (const scopeFamily of families) {
+			try {
+				clearOwnerSignInCache(scope(scopeFamily, cwd));
+			} catch (error) {
+				errors.push(error);
+			}
+		}
+		if (errors.length) throw errors[0];
 	};
 	invalidateStoreSession = (cwd, family) => {
 		sessions.invalidate?.(cwd, family);
 	};
-	const sleep =
-		options.relayLogin?.sleep ??
-		((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = options.relayLogin?.sleep ?? ((ms: number) => delay(ms));
 	const now = options.relayLogin?.now ?? Date.now;
 	const relay = createRelayOwnerSessions({
 		fetch: options.relayLogin?.fetch ?? fetch,
@@ -830,13 +1044,36 @@ export function composeHoboMcp(options: {
 		held: () => relay.held(),
 		now,
 	});
-	const pages = createOwnerPages();
+	const cli = createComposedHoboCli({
+		...(options.delegatedCd ? { delegatedCd: options.delegatedCd } : undefined),
+		ownerChannel: owner,
+		ownerSession: {
+			...ownerSession,
+			status: (cwd, family) => ownerSecretsStatus(ownerSession, cwd, family),
+		},
+		...(options.clock !== undefined ? { clock: options.clock } : undefined),
+		...(options.retrySleep !== undefined
+			? { retrySleep: options.retrySleep }
+			: undefined),
+	});
 	const server = createHoboMcpServer({
-		cli: createComposedHoboCli({
-			ownerChannel: owner,
-			ownerSession,
-			...(options.clock !== undefined ? { clock: options.clock } : undefined),
-		}),
+		isStagedCdSelection,
+		...(options.projections ? { projections: options.projections } : undefined),
+		...(options.operations
+			? { resolveOperations: operationBinding(options.operations) }
+			: undefined),
+		cli,
+		...(cli.delegatedCd
+			? {
+					cd: cli.delegatedCd,
+					clock: now,
+					rateLimit: {
+						capacity: 120,
+						refillTokens: 120,
+						refillIntervalMs: 60000,
+					},
+				}
+			: undefined),
 	});
 	// The secret-capture MCP App (ADR-0179 amendment "Deploy secrets captured
 	// by an MCP App into the secret store"): values the owner types go from
@@ -867,11 +1104,10 @@ export function composeHoboMcp(options: {
 		capture,
 		createStoreChoiceApp({
 			sessions,
-			pages,
+			reuse,
 			locatorFor: (cwd, family) => storeSettingsFor(family, cwd),
 			relayLogin: createRelayLoginTool({
 				relay,
-				pages,
 				sleep,
 				...(options.relayLogin?.waitMs !== undefined
 					? { waitMs: options.relayLogin.waitMs }
@@ -879,8 +1115,120 @@ export function composeHoboMcp(options: {
 			}),
 		}),
 	);
+	if (cli.delegatedCd) session.delegatedCd = true;
 	const ready = capture;
 	return {
+		...(projection
+			? { bitwardenRelay: projection.handle, bitwardenProfile }
+			: undefined),
+		async rememberPairedStore() {
+			if (!options.ephemeralOwner || !options.remote)
+				throw new OwnerDeviceFailure("HOBO_OWNER_SCOPE_REFUSED");
+			const cwd = options.projectDir;
+			const project = canonical(cwd);
+			const settings = storeSettingsFor("ci", cwd, project);
+			const key = scopeForProject("ci", project);
+			if (
+				!sessions.status(cwd, "ci").established ||
+				!sessionChoices.has(key) ||
+				settings.requiresOwnerChoice() ||
+				settings.hasPendingWrites()
+			)
+				throw new OwnerDeviceFailure("HOBO_OWNER_SESSION_CHANGED");
+			const revision = settings.selectionRevision();
+			const current = await settings.read();
+			settings.assertCurrent();
+			if (
+				revision !== settings.selectionRevision() ||
+				!sessions.status(cwd, "ci").established
+			)
+				throw new OwnerDeviceFailure("HOBO_OWNER_SESSION_CHANGED");
+			saveDeviceStore(project, current, vaultForProject("ci", project));
+		},
+		async resumePairedStore() {
+			if (!options.remote || (!options.ephemeralOwner && !projection))
+				throw new OwnerDeviceFailure("HOBO_OWNER_SCOPE_REFUSED");
+			const cwd = options.projectDir;
+			const active = sessions.status(cwd, "ci");
+			if (active.established)
+				return !projection || active.store === "Bitwarden";
+			const project = canonical(cwd);
+			const key = scopeForProject("ci", project);
+			const settings = storeSettingsFor("ci", cwd, project);
+			settings.assertCurrent();
+			const revision = projection ? settings.selectionRevision() : undefined;
+			const configured = projection
+				? await fileSettingsStore(secretStoreLocatorPath(project)).read()
+				: {};
+			settings.assertCurrent();
+			if (
+				(projection && settings.selectionRevision() !== revision) ||
+				sessionChoices.has(key) ||
+				sessionSettings.has(key) ||
+				settings.hasPendingWrites()
+			)
+				return false;
+			if (projection && familyVaults.get(key)?.names().length) return false;
+			const vault = projection
+				? scopeRunVault(createTrustedVault())
+				: vaultForProject("ci", project);
+			let saved: ReturnType<typeof restoreDeviceStore>;
+			try {
+				saved = restoreDeviceStore(project, vault);
+				settings.assertCurrent();
+				if (!saved) return false;
+				if (projection) {
+					if (
+						saved.HOBO_SECRET_STORE !== "bitwarden" ||
+						(Object.keys(configured).some(isOwnerStoreSetting) &&
+							!sameOwnerSettings(configured, saved))
+					)
+						return false;
+					familyVaults.get(key)?.clear();
+					familyVaults.set(key, vault);
+					pairedVaults.add(vault);
+				}
+			} finally {
+				if (projection && familyVaults.get(key) !== vault) vault.clear();
+			}
+			sessionSettings.set(key, saved);
+			selectionRequiredScopes.delete(key);
+			sessionChoices.add(key);
+			const previous = session?.request;
+			let restored = false;
+			if (session) session.request = async () => undefined;
+			try {
+				const result = await sessions.establish(cwd, "ci");
+				settings.assertCurrent();
+				if (result.status === "sign-in-needed") {
+					if (result.code === "HOBO_OWNER_SESSION_CHANGED")
+						throw new OwnerDeviceFailure("HOBO_OWNER_SESSION_CHANGED");
+					throw new OwnerDeviceFailure(
+						result.code === "HOBO_OWNER_STORE_UNAVAILABLE"
+							? "HOBO_OWNER_PROVIDER_UNAVAILABLE"
+							: "HOBO_OWNER_PROVIDER_REJECTED",
+					);
+				}
+				restored =
+					result.status === "established" &&
+					(!projection || result.store === "Bitwarden") &&
+					sessions.status(cwd, "ci").established;
+				return restored;
+			} finally {
+				if (!restored && sessionSettings.get(key) === saved) {
+					sessionChoices.delete(key);
+					sessionSettings.delete(key);
+					selectionRequiredScopes.add(key);
+					if (projection) {
+						invalidateSession?.(project, "ci");
+						if (familyVaults.get(key) === vault) familyVaults.delete(key);
+					}
+					vault.clear();
+				}
+				if (session && previous) session.request = previous;
+				else if (session) delete session.request;
+			}
+		},
 		owner,
 		server,
 		session,
@@ -888,9 +1236,12 @@ export function composeHoboMcp(options: {
 		relay,
 		/** Stop whatever still waits on the owner and close open captures. */
 		async close() {
+			projection?.close();
 			closed = true;
 			sessionSettings.clear();
 			sessionChoices.clear();
+			inherited.clear();
+			separated.clear();
 			generations.clear();
 			sharedGenerations.clear();
 			unfencedScopes.clear();
@@ -912,6 +1263,39 @@ export function composeHoboMcp(options: {
 	};
 }
 
+function processAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return error instanceof Error && "code" in error && error.code === "EPERM";
+	}
+}
+
+function localProjections(target: MonitorTarget): ObservationProjections {
+	return createLocalObservationProjections({
+		projectDir: target.cwd,
+		now: Date.now,
+		deployment: () => readLocalDeployment(target.cwd),
+		alive: processAlive,
+		async promotions() {
+			const { openDefaultCdHost } = await import("./deploy-command.js");
+			const opened = await openDefaultCdHost({
+				simulate: false,
+				cwd: target.cwd,
+				env: process.env,
+				home: defaultHoboHome(process.env),
+			});
+			if (!opened.ok) throw new Error("The CD journal could not be opened");
+			try {
+				return await opened.value.host.cd.promotions.list({ limit: 200 });
+			} finally {
+				await opened.value.close();
+			}
+		},
+	});
+}
+
 // The runnable MCP control surface: the composed
 // hobo CLI (default LOCAL/MOCKED lane; live lanes stay credential-gated by
 // env) exposed over MCP stdio. Every tool call dispatches through the same
@@ -925,18 +1309,29 @@ export async function serveHoboMcp(
 	// The default runtime's throwaway event store is removed on exit; as the
 	// entry point, this process has it removed on a signal too.
 	removeOwnedDirsOnSignals();
+	await import("./typescript-loader.js");
 	// The box's egress (proxy, bypass list, CA), for every fetch in this
 	// process, before anything connects.
 	applyEgressToProcess(process.env);
+	const monitor = monitorTargetOf(process.argv);
 	const composed = composeHoboMcp({
 		output: io.output,
-		projectDir: secretCaptureProjectDir(process.cwd(), process.env),
+		ownerAccess: process.argv.includes("--separate-owner-stores")
+			? "separate"
+			: "reuse",
+		projectDir: secretCaptureProjectDir(
+			monitor?.cwd ?? process.cwd(),
+			process.env,
+		),
 		remote: true,
+		...(monitor ? { projections: localProjections(monitor) } : undefined),
 	});
 	try {
 		await serveMcpStdio({
 			server: composed.server,
-			auth: localOperatorAuth(),
+			auth: monitor
+				? localMonitoringAuth(localOperatorAuth(), monitor)
+				: localOperatorAuth(),
 			input: io.input,
 			output: io.output,
 			session: composed.session,

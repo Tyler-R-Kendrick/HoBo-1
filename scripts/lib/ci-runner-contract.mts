@@ -4,22 +4,19 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 
 export const CI_RUNNER_BASE_DOCKERFILE =
-	"packages/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile";
-export const CI_RUNNER_PLAYWRIGHT_INSTALL_SCRIPT =
-	"packages/providers/ci/gh-actions/deploy/ci-runner/base/install-playwright-headless-shell.sh";
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/base/Dockerfile";
+export const CI_RUNNER_CONTRACT = "scripts/lib/ci-runner-contract.mts";
 export const CI_RUNNER_BUILD_SCRIPT =
-	"packages/providers/ci/gh-actions/deploy/ci-runner/build.sh";
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/build.sh";
 export const CI_RUNNER_SYSTEM_PACKAGES =
-	"packages/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt";
+	"packages/internal/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt";
 export const MISE_TOML = "mise.toml";
 export const MISE_LOCK = "mise.lock";
-export const MISE_PYTHON_TOOL = "python";
-export const MISE_PYTHON_VERSION = "3.12";
 export const JOB_TOOLS_ENV = "HOBO_CI_JOB_TOOLS";
 export const JOB_SCOPED_MISE_TOOLS: readonly string[] = [
 	"betterleaks",
-	MISE_PYTHON_TOOL,
 	"syft",
+	"z3",
 ];
 
 export function requestedJobTools(
@@ -54,7 +51,7 @@ export const CI_RUNNER_IMAGE_VERSION_INPUTS = [
 	MISE_TOML,
 	CI_RUNNER_SYSTEM_PACKAGES,
 	CI_RUNNER_BASE_DOCKERFILE,
-	CI_RUNNER_PLAYWRIGHT_INSTALL_SCRIPT,
+	CI_RUNNER_CONTRACT,
 	CI_RUNNER_BUILD_SCRIPT,
 ] as const;
 
@@ -64,33 +61,21 @@ export const CI_RUNNER_DEBIAN_BOOKWORM_SLIM =
 
 export const CI_RUNNER_TURBO_AUBE_LOCK_DIR = ".mise/locks/turbo/2.11.10";
 
-/**
- * Chromium headless shell baked into the base image. Revision and version must
- * match playwright-core's browsers.json, or Playwright looks for a directory the
- * image does not have; the digests are the release zips base/Dockerfile verifies.
- */
-export const CI_RUNNER_PLAYWRIGHT_CHROMIUM = {
-	browsersPath: "/opt/pw-browsers",
-	revision: "1234",
-	browserVersion: "151.0.7922.34",
-	sha256: {
-		amd64: "3cfc2bd00d1bafcf8a68dc74c9c92bb7150ddc8d26ade948a776316e1cec4f14",
-		arm64: "b03443e1e1a60d06e07b6cdfe650b8c2bfcbb3db497d2b652f73dc6912f4ae15",
-	},
-} as const;
+const PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
 
-/** Executable inside the revision directory, per Playwright's linux-x64 / linux-arm64 layouts. */
-export function playwrightHeadlessShellExecutables(
-	browsersPath: string = CI_RUNNER_PLAYWRIGHT_CHROMIUM.browsersPath,
-): readonly string[] {
-	const dir = join(
-		browsersPath,
-		`chromium_headless_shell-${CI_RUNNER_PLAYWRIGHT_CHROMIUM.revision}`,
-	);
-	return [
-		join(dir, "chrome-headless-shell-linux64", "chrome-headless-shell"),
-		join(dir, "chrome-linux", "headless_shell"),
-	];
+export function ciRunnerPlaywrightVersion(root: string): string {
+	const manifest = JSON.parse(
+		readFileSync(join(root, "package.json"), "utf8"),
+	) as {
+		devDependencies?: { playwright?: string };
+	};
+	const version = manifest.devDependencies?.playwright;
+	if (!version || !/^\d+\.\d+\.\d+$/u.test(version)) {
+		throw new Error(
+			"The runner image requires an exact Playwright version in package.json",
+		);
+	}
+	return version;
 }
 
 const HEADLESS_SHELL_PROBE = "hobo-headless-shell-ok";
@@ -109,6 +94,7 @@ export function ciRunnerImageVersion(root: string): string {
 	);
 	const digest = createHash("sha256")
 		.update(Buffer.concat(parts))
+		.update(ciRunnerPlaywrightVersion(root))
 		.digest("hex");
 	return `v${digest.slice(0, 12)}`;
 }
@@ -134,12 +120,13 @@ export function parseDockerHubDigestRef(imageRef: string): DockerHubDigestRef {
 	const match = imageRef.match(
 		/^([a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)?)(?::[\w][\w.-]*)?@(sha256:[a-f0-9]{64})$/,
 	);
-	if (!match)
+	const name = match?.[1];
+	const digest = match?.[2];
+	if (name === undefined || digest === undefined)
 		throw new Error(`not a digest-pinned Docker Hub ref: ${imageRef}`);
-	const name = match[1]!;
 	return {
 		repository: name.includes("/") ? name : `library/${name}`,
-		digest: match[2]!,
+		digest,
 	};
 }
 
@@ -284,7 +271,10 @@ export function spawnCommand(
 }
 
 function miseToolVersionArgs(tool: string): string[] {
-	return tool === "cue" || tool === "betterleaks" || tool === "syft"
+	return tool === "cue" ||
+		tool === "betterleaks" ||
+		tool === "go" ||
+		tool === "syft"
 		? ["version"]
 		: ["--version"];
 }
@@ -344,8 +334,8 @@ export function parseMiseToolNames(miseToml: string): string[] {
 			continue;
 		}
 		if (!inTools || trimmed.startsWith("#")) continue;
-		const m = trimmed.match(/^([a-zA-Z0-9_-]+)\s*=/);
-		if (m) names.push(m[1]!);
+		const name = trimmed.match(/^([a-zA-Z0-9_-]+)\s*=/)?.[1];
+		if (name !== undefined) names.push(name);
 	}
 	return names;
 }
@@ -534,8 +524,17 @@ const SYSTEM_COMMANDS = {
 	tmux: "tmux",
 } as const satisfies Record<string, string>;
 
+const PINNED_BINARY_COMMANDS = new Set<string>(["sjq"]);
+
 /** Minimum invocations the repo relies on beyond mise.toml (wasmtime tar extract, etc.). */
-export const REQUIRED_COMMANDS = ["xz", "git", "curl", "ps", "docker"] as const;
+export const REQUIRED_COMMANDS = [
+	"xz",
+	"git",
+	"curl",
+	"ps",
+	"docker",
+	"sjq",
+] as const;
 
 export const IMAGE_CONTRACT_COMMANDS = ["skopeo", "tmux"] as const;
 
@@ -546,20 +545,18 @@ export const IMAGE_CONTRACT_COMMANDS = ["skopeo", "tmux"] as const;
  * baked in are not refused; the browser test names the missing path instead.
  */
 function checkHeadlessShell(run: CommandRunner): ContractCheck {
-	const candidates = playwrightHeadlessShellExecutables()
-		.map((path) => `'${path}'`)
-		.join(" ");
+	const shellRoot = `${PLAYWRIGHT_BROWSERS_PATH}/chromium_headless_shell-*`;
 	const probe = run("sh", [
 		"-c",
-		`for exe in ${candidates}; do if [ -x "$exe" ]; then exec "$exe" --no-sandbox --disable-gpu --dump-dom 'data:text/html,<p>${HEADLESS_SHELL_PROBE}</p>'; fi; done; echo "no headless shell under ${CI_RUNNER_PLAYWRIGHT_CHROMIUM.browsersPath}" >&2; exit 1`,
+		`for exe in ${shellRoot}/chrome-headless-shell-linux64/chrome-headless-shell ${shellRoot}/chrome-linux/headless_shell; do if [ -x "$exe" ]; then exec "$exe" --no-sandbox --disable-gpu --dump-dom 'data:text/html,<p>${HEADLESS_SHELL_PROBE}</p>'; fi; done; echo "no headless shell under ${PLAYWRIGHT_BROWSERS_PATH}" >&2; exit 1`,
 	]);
 	const ok = probe.ok && probe.out.includes(HEADLESS_SHELL_PROBE);
 	return {
 		ok,
 		name: "playwright:chromium-headless-shell",
 		detail: ok
-			? `revision ${CI_RUNNER_PLAYWRIGHT_CHROMIUM.revision} renders`
-			: `headless shell ${CI_RUNNER_PLAYWRIGHT_CHROMIUM.revision} did not render (install it via ${CI_RUNNER_BASE_DOCKERFILE}, libraries via ${CI_RUNNER_SYSTEM_PACKAGES}): ${probe.out.split("\n").slice(-3).join(" | ")}`,
+			? "headless shell renders"
+			: `headless shell did not render (install it via ${CI_RUNNER_BASE_DOCKERFILE}, libraries via ${CI_RUNNER_SYSTEM_PACKAGES}): ${probe.out.split("\n").slice(-3).join(" | ")}`,
 	};
 }
 
@@ -594,54 +591,10 @@ export function evaluateCiRunnerContract(
 	}
 
 	const miseToml = readFileSync(join(root, MISE_TOML), "utf8");
-	const miseLock = readFileSync(join(root, MISE_LOCK), "utf8");
 	const configuredTools = parseMiseToolNames(miseToml);
 	const jobTools = jobMiseTools(configuredTools, options.env ?? process.env);
 	for (const tool of jobTools) {
 		checks.push(probeMiseTool(tool, run, root));
-	}
-
-	if (!configuredTools.includes(MISE_PYTHON_TOOL)) {
-		checks.push({
-			ok: false,
-			name: `mise:${MISE_PYTHON_TOOL}`,
-			detail: `${MISE_TOML} must pin ${MISE_PYTHON_TOOL} ${MISE_PYTHON_VERSION}`,
-		});
-	}
-	const lockedPython = lockedMiseToolVersion(miseLock, MISE_PYTHON_TOOL);
-	if (!lockedPython?.startsWith(`${MISE_PYTHON_VERSION}.`)) {
-		checks.push({
-			ok: false,
-			name: `mise.lock:${MISE_PYTHON_TOOL}`,
-			detail: `${MISE_LOCK} must lock ${MISE_PYTHON_TOOL} ${MISE_PYTHON_VERSION}, got ${lockedPython ?? "(missing)"}`,
-		});
-	}
-	const python = jobTools.includes(MISE_PYTHON_TOOL)
-		? runMiseToolVersion(run, root, MISE_PYTHON_TOOL)
-		: undefined;
-	if (python === undefined) {
-		checks.push({
-			ok: true,
-			name: "python-version",
-			detail: `not requested by this job (${JOB_TOOLS_ENV})`,
-		});
-	} else if (python.ok && python.out.includes(`${MISE_PYTHON_VERSION}.`)) {
-		checks.push({
-			ok: true,
-			name: "python-version",
-			detail: python.out.split("\n")[0]!,
-		});
-	} else {
-		checks.push({
-			ok: false,
-			name: "python-version",
-			detail: python.ok
-				? `expected ${MISE_PYTHON_TOOL} ${MISE_PYTHON_VERSION}, got: ${python.out}`
-				: commandFailure(
-						python,
-						commandLine("mise", ["exec", "--", MISE_PYTHON_TOOL, "--version"]),
-					),
-		});
 	}
 
 	const commands = live
@@ -649,30 +602,35 @@ export function evaluateCiRunnerContract(
 		: REQUIRED_COMMANDS;
 	for (const cmd of commands) {
 		const which = run("sh", ["-c", `command -v ${cmd}`]);
-		const packageName = SYSTEM_COMMANDS[cmd];
+		const packageName =
+			cmd in SYSTEM_COMMANDS
+				? SYSTEM_COMMANDS[cmd as keyof typeof SYSTEM_COMMANDS]
+				: undefined;
 		checks.push({
 			ok: which.ok,
 			name: `system:${cmd}`,
 			detail: which.ok
 				? which.out
-				: `missing ${cmd} (install ${packageName} via ${CI_RUNNER_SYSTEM_PACKAGES})`,
+				: PINNED_BINARY_COMMANDS.has(cmd)
+					? `missing ${cmd} (install via .github/actions/install-sjq or rebuild the runner base image)`
+					: `missing ${cmd} (install ${packageName} via ${CI_RUNNER_SYSTEM_PACKAGES})`,
 		});
 	}
 
 	if (live) checks.push(checkHeadlessShell(run));
 
 	const cue = runMiseToolVersion(run, root, "cue");
-	if (cue.ok && !cue.out.includes("0.14.0")) {
+	if (cue.ok && !cue.out.includes("0.18.0")) {
 		checks.push({
 			ok: false,
 			name: "cue-version",
-			detail: `expected cue 0.14.0, got: ${cue.out}`,
+			detail: `expected cue 0.18.0, got: ${cue.out}`,
 		});
 	} else if (cue.ok) {
 		checks.push({
 			ok: true,
 			name: "cue-version",
-			detail: cue.out.split("\n")[0]!,
+			detail: cue.out.split("\n")[0] ?? "",
 		});
 	}
 
@@ -703,7 +661,7 @@ export function formatContractFailure(checks: ContractCheck[]): string {
 		"CI runner image contract failed. Jobs must not run without required tools.",
 		"Rebuild on the box worker (native arch, no cross-build):",
 		`  bash ${CI_RUNNER_BUILD_SCRIPT}`,
-		"See packages/ci/core/RUNNER-QUEUE.md",
+		"See packages/internal/ci/core/RUNNER-QUEUE.md",
 		...lines,
 	].join("\n");
 }

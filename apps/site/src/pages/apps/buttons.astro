@@ -1,0 +1,73 @@
+---
+import "../../styles/trail/appearance.css";
+import Base from "../../layouts/Base.astro";
+import {appDirectory} from "../../lib/examples/directory-source";
+import {href} from "../../lib/url";
+
+const {directory}=await appDirectory();
+const review=new URL(href("/apps/review/"),Astro.site);
+---
+<Base localFont title="Add an app to a README · HoBo" description="Copy an app link pinned to its reviewed version. Visitors can inspect it before they run anything.">
+	<article class="container builder" data-publisher={JSON.stringify(directory)} data-review={review.href}>
+		<a href={href("/apps/")}>← All apps</a>
+		<h1>Add an app to your README</h1>
+		<p>Give visitors a link to a specific version. They’ll see the publisher, source and destination before making a decision.</p>
+		<div class="options">
+			<section>
+				<h2>Choose a request</h2>
+				<label>App<select id="listing">{directory.apps.map(app=><option value={app.id}>{app.title}</option>)}</select></label>
+				<label>Link to<select id="source"><option value="catalog">Directory entry</option><option value="repository">Public GitHub repository</option></select></label>
+				<label>Action<select id="intent">
+					<option value="try">Try in the browser</option>
+					<option value="compare">Review setup</option>
+					<option value="deploy">Review deployment</option>
+				</select></label>
+				<p data-availability></p>
+				<details>
+					<summary>Find a GitHub repository</summary>
+					<p>Check a public project against this directory. This lookup stays in your browser.</p>
+					<label>Owner and repository<input data-repository placeholder="owner/project" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" /></label>
+					<button type="button" data-find>Check directory</button>
+					<p aria-live="polite" data-match></p>
+					<a href={href("/apps/review/")}>How to review an unlisted project</a>
+				</details>
+			</section>
+			<section>
+				<h2>Preview</h2>
+				<a data-preview href={href("/apps/")} hidden><img alt="Review app" /></a>
+				<p>Pinned to <code data-pin></code></p>
+				{["Markdown","HTML"].map(format=>
+					<div data-format={format}>
+						<label>{format}<textarea readonly rows="4" spellcheck="false"></textarea></label>
+						<button type="button">Copy {format}</button>
+					</div>
+				)}
+				<p role="status" aria-live="polite"></p>
+			</section>
+		</div>
+		<noscript>Enable JavaScript to generate a link.</noscript>
+	</article>
+</Base>
+<script>
+	import {connectButtons} from "../../lib/examples/button-controls";
+
+	connectButtons();
+</script>
+<style>
+	.builder{padding-block:clamp(1.5rem,5vw,4rem) 5rem}
+	h1,h2{font-family:var(--font-display);font-weight:400;line-height:1.1}
+	h1{font-size:clamp(2.4rem,6vw,4.4rem);margin:1rem 0}
+	h2{font-size:1.8rem;margin:0 0 1rem}
+	.options{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(2rem,6vw,6rem);margin-top:2rem}
+	section{border-top:3px solid var(--ink);padding-top:1.5rem}
+	p{max-width:65ch;color:var(--text-mute);overflow-wrap:anywhere}
+	summary{cursor:pointer;font-weight:650}
+	label{display:block;font-weight:650;margin-top:1.1rem}
+	select,textarea,input{width:100%;display:block;color:var(--ink);background:var(--bg);padding:.6rem;border:2px solid var(--ink);border-radius:.45rem;margin:.35rem 0;font:400 1rem var(--font-sans);min-height:2.8rem}
+	textarea{font:.87rem/1.6 var(--font-mono);resize:vertical}
+	button{display:block;background:none;cursor:pointer;text-decoration:underline;font-weight:600;border:0;color:var(--ink);min-height:2.65rem;padding:0}
+	[data-preview]{display:inline-block;max-width:100%}
+	[data-preview] img{display:block;max-width:100%;height:auto}
+	[data-preview][hidden]{display:none}
+	@media(max-width:760px){.options{grid-template-columns:minmax(0,1fr)}}
+</style>

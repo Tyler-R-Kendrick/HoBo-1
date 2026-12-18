@@ -23,7 +23,14 @@ export async function resolvePreview2ShimFromComponentizeRoot(
 	];
 	if (repoRoot) {
 		const runtimeRequire = createRequire(
-			path.join(repoRoot, "packages", "runtime", "wasm", "package.json"),
+			path.join(
+				repoRoot,
+				"packages",
+				"internal",
+				"runtime",
+				"wasm",
+				"package.json",
+			),
 		);
 		resolvers.push(() =>
 			runtimeRequire.resolve("@bytecodealliance/preview2-shim"),
@@ -34,9 +41,7 @@ export async function resolvePreview2ShimFromComponentizeRoot(
 		try {
 			entry = resolve();
 			break;
-		} catch {
-			continue;
-		}
+		} catch {}
 	}
 	if (!entry) {
 		return null;

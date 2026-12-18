@@ -1,4 +1,4 @@
 # Changes to the workflow lockfile change which commit of every action CI runs
-# (gh actions-lock; see packages/ci/core/README.md). Code-owner review applies when
+# (gh actions-lock; see packages/internal/ci/core/README.md). Code-owner review applies when
 # the main ruleset requires review from code owners.
 /.github/workflows/actions.lock @Tyler-R-Kendrick

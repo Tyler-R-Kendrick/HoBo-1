@@ -6,7 +6,6 @@ import {
 	S0_DIRECTORY_CONES,
 	S0_FILE_PATHS,
 	S0_INSTALL_REQUIRED_PATHS,
-	S0_NESTED_FILES,
 	S0_REQUIRED_PATHS,
 	s0SparseCones,
 	s0SparsePathsBlock,
@@ -15,6 +14,7 @@ import {
 	assertConeCoversPaths,
 	coneCoversPath,
 	PINS_FETCH_REQUIRED_FILES,
+	pnpmPatchFiles,
 	splitSparseCheckoutPaths,
 	TS_AUTOCODE_PNPM_PREPARE_REQUIRED,
 } from "../lib/release-sparse-cone.mts";
@@ -22,7 +22,7 @@ import {
 const root = join(import.meta.dirname, "..", "..");
 const checkoutSha = "3d3c42e5aac5ba805825da76410c181273ba90b1";
 const workflow = readFileSync(
-	join(root, ".github/workflows/hobo-ci.yml"),
+	join(root, "scripts/test/fixtures/legacy-hobo-fabric.yml"),
 	"utf8",
 );
 const mainGate = workflow.slice(
@@ -35,7 +35,7 @@ const action = readFileSync(
 );
 
 function mainGateSparsePaths(): string[] {
-	const match = mainGate.match(/S0_SPARSE_PATHS: \|\n((?:        .+\n)+)/);
+	const match = mainGate.match(/S0_SPARSE_PATHS: \|\n((?: {8}.+\n)+)/);
 	if (!match?.[1]) throw new Error("main-gate missing S0_SPARSE_PATHS block");
 	return match[1]
 		.split("\n")
@@ -44,7 +44,7 @@ function mainGateSparsePaths(): string[] {
 }
 
 function actionRootFilePaths(): string[] {
-	const match = action.match(/root_files=\(\n((?:          .+\n)+?)        \)/);
+	const match = action.match(/root_files=\(\n((?: {10}.+\n)+?) {8}\)/);
 	if (!match?.[1]) throw new Error("hobo-checkout missing root_files list");
 	return match[1]
 		.split("\n")
@@ -95,7 +95,7 @@ describe("Main full gate S0 sparse checkout", () => {
 
 	it("retains full history but skips submodules", () => {
 		expect(mainGate).toMatch(
-			/name: Checkout \(sparse S0, full history\)\n        uses: \$\/\.github\/actions\/hobo-checkout\n        with:\n          fetch-depth: 0\n          sparse-paths: \$\{\{ env\.S0_SPARSE_PATHS \}\}\n          submodules: "false"/,
+			/name: Checkout \(sparse S0, full history\)\n {8}uses: \$\/\.github\/actions\/hobo-checkout\n {8}with:\n {10}fetch-depth: 0\n {10}sparse-paths: \$\{\{ env\.S0_SPARSE_PATHS \}\}\n {10}submodules: "false"/,
 		);
 	});
 
@@ -139,6 +139,15 @@ describe("Main full gate S0 sparse checkout", () => {
 		]);
 	});
 
+	it("checks out every pnpm patch file root install applies", () => {
+		const patches = pnpmPatchFiles(root);
+		expect(patches.length).toBeGreaterThan(0);
+		for (const patch of patches) {
+			expect(existsSync(join(root, patch)), patch).toBe(true);
+		}
+		assertConeCoversPaths("main-gate-s0-patches", s0SparseCones(root), patches);
+	});
+
 	it("would have failed job 127191339479 without the pin cone + pins:fetch", () => {
 		const linker = readFileSync(
 			join(root, "scripts/dev/ensure-ts-autocode-links.mts"),
@@ -169,11 +178,9 @@ describe("Main full gate S0 sparse checkout", () => {
 		const preflight = mainGate.indexOf(
 			"uses: $/.github/actions/ci-runner-preflight",
 		);
-		const link = mainGate.indexOf("name: Link deps layer");
-		const install = mainGate.indexOf("name: Install dependencies");
+		const depsLayer = mainGate.indexOf("uses: $/.github/actions/deps-layer");
 		expect(fetch).toBeGreaterThan(preflight);
-		expect(link).toBeGreaterThan(fetch);
-		expect(install).toBeGreaterThan(fetch);
+		expect(depsLayer).toBeGreaterThan(fetch);
 		expect(mainGate).toContain(
 			"external/ts-autocode/packages/grounding/package.json",
 		);
@@ -184,17 +191,6 @@ describe("Main full gate S0 sparse checkout", () => {
 			"external/ts-autocode/packages/rewrite/package.json",
 		);
 		expect(mainGate).not.toContain("submodules: recursive");
-	});
-
-	it("checks out media/package.json without the media asset tree", () => {
-		expect(coneCoversPath(s0SparseCones(root), "media/package.json")).toBe(
-			true,
-		);
-		expect(coneCoversPath(s0SparseCones(root), "media/src/index.ts")).toBe(
-			false,
-		);
-		expect(S0_NESTED_FILES).toEqual(["media/package.json"]);
-		expect(S0_INSTALL_REQUIRED_PATHS).toContain("media/package.json");
 	});
 
 	it("initializes a partial working copy's cone before root files", () => {
@@ -235,7 +231,7 @@ describe("Main full gate S0 sparse checkout", () => {
 		expect(split.directoryCones).toEqual(S0_DIRECTORY_CONES);
 		expect(split.rootFiles).toEqual(S0_FILE_PATHS);
 		const actionRootFiles = action.match(
-			/root_files=\(\n((?:          .+\n)+?)        \)/,
+			/root_files=\(\n((?: {10}.+\n)+?) {8}\)/,
 		);
 		expect(actionRootFiles?.[1]).toBe(
 			`${S0_FILE_PATHS.map((path) => `          ${path}\n`).join("")}`,

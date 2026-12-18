@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
-	isRootEffectTsconfigPath,
+	isGlobalEffectInput,
 	listAllEffectTsgoTargets,
 	packageUsesEffect,
 	readChangedFiles,
@@ -41,16 +41,20 @@ describe("check-effect-tsgo target selection", () => {
 
 	it("resolves both top-level and nested workspace package paths", () => {
 		assert.equal(
-			workspaceDirForPath("packages/ci/core/src/index.ts"),
-			"packages/ci/core",
+			workspaceDirForPath("packages/internal/ci/core/src/index.ts"),
+			"packages/internal/ci/core",
 		);
 		assert.equal(
-			workspaceDirForPath("packages/providers/iac/alchemy/src/index.ts"),
-			"packages/providers/iac/alchemy",
+			workspaceDirForPath(
+				"packages/internal/providers/iac/alchemy/src/index.ts",
+			),
+			"packages/internal/providers/iac/alchemy",
 		);
 		assert.equal(
-			workspaceDirForPath("packages/providers/cloud/github/src/index.ts"),
-			"packages/providers/cloud/github",
+			workspaceDirForPath(
+				"packages/internal/providers/cloud/github/src/index.ts",
+			),
+			"packages/internal/providers/cloud/github",
 		);
 		assert.equal(
 			workspaceDirForPath("docs/development/agent-tooling.md"),
@@ -119,11 +123,11 @@ describe("check-effect-tsgo target selection", () => {
 		});
 	});
 
-	it("treats root tsconfig edits as global Effect/Alchemy impact", () => {
-		assert.equal(isRootEffectTsconfigPath("tsconfig.base.json"), true);
-		assert.equal(isRootEffectTsconfigPath("./tsconfig.json"), true);
+	it("checks every Effect and Alchemy package when the compiler or its configuration changes", () => {
+		assert.equal(isGlobalEffectInput("tsconfig.base.json"), true);
+		assert.equal(isGlobalEffectInput("./tsconfig.json"), true);
 		assert.equal(
-			isRootEffectTsconfigPath("packages/ci/core/tsconfig.json"),
+			isGlobalEffectInput("packages/internal/ci/core/tsconfig.json"),
 			false,
 		);
 
@@ -142,6 +146,12 @@ describe("check-effect-tsgo target selection", () => {
 			const fromBase = selectEffectTsgoTargets(root, ["tsconfig.base.json"]);
 			const all = listAllEffectTsgoTargets(root);
 			assert.deepEqual(fromBase, all);
+			for (const input of [
+				"tools/effect-tsgo/package.json",
+				"scripts/checks/effect-tsgo.mts",
+			]) {
+				assert.deepEqual(selectEffectTsgoTargets(root, [input]), all, input);
+			}
 			assert.deepEqual(fromBase, [
 				{
 					packageDir: "packages/ci",
@@ -153,7 +163,14 @@ describe("check-effect-tsgo target selection", () => {
 
 	it("selects and resolves packages of a packages/<family>/<member> layout", () => {
 		withTempWorkspace((root) => {
-			const member = join(root, "packages", "providers", "ci", "vercel");
+			const member = join(
+				root,
+				"packages",
+				"internal",
+				"providers",
+				"ci",
+				"vercel",
+			);
 			const app = join(root, "apps", "cli");
 			for (const [dir, name] of [
 				[member, "@hobo/ci-vercel"],
@@ -168,28 +185,31 @@ describe("check-effect-tsgo target selection", () => {
 			}
 
 			assert.equal(
-				workspaceDirForPath("packages/providers/ci/vercel/src/index.ts", root),
-				"packages/providers/ci/vercel",
+				workspaceDirForPath(
+					"packages/internal/providers/ci/vercel/src/index.ts",
+					root,
+				),
+				"packages/internal/providers/ci/vercel",
 			);
 			assert.equal(
-				workspaceDirForPath("packages/ci/core/README.md", root),
+				workspaceDirForPath("packages/internal/ci/core/README.md", root),
 				undefined,
 			);
 			assert.deepEqual(
 				selectEffectTsgoTargets(root, [
-					"packages/providers/ci/vercel/src/index.ts",
+					"packages/internal/providers/ci/vercel/src/index.ts",
 					"apps/cli/src/main.ts",
 				]).map((target) => target.packageDir),
-				["apps/cli", "packages/providers/ci/vercel"],
+				["apps/cli", "packages/internal/providers/ci/vercel"],
 			);
 			assert.deepEqual(
 				resolveExplicitPackagePaths(root, ["ci-vercel", "vercel", "cli"]),
 				[
-					"packages/providers/ci/vercel",
-					"packages/providers/ci/vercel",
+					"packages/internal/providers/ci/vercel",
+					"packages/internal/providers/ci/vercel",
 					"apps/cli",
 				],
 			);
-		}, 'packages:\n  - "packages/*/*"\n  - "packages/providers/*/*"\n  - "apps/*"\n');
+		}, 'packages:\n  - "packages/internal/*/*"\n  - "packages/internal/providers/*/*"\n  - "apps/*"\n');
 	});
 });

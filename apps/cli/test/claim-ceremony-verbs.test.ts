@@ -234,16 +234,16 @@ describe("the bundle precondition", () => {
 });
 
 describe("item id requirement", () => {
-	it.each([
-		"open",
-		"finalize",
-	] as const)("requires an item id for %s", async (subcommand) => {
-		// "Claim whatever is next" is precisely the implicit selection an
-		// ownership ceremony exists to prevent.
-		const { result } = await ceremony(subcommand, []);
-		expect(result.ok).toBe(false);
-		expect(result.code).toBe("HOBO_CLAIM_USAGE");
-	});
+	it.each(["open", "finalize"] as const)(
+		"requires an item id for %s",
+		async (subcommand) => {
+			// "Claim whatever is next" is precisely the implicit selection an
+			// ownership ceremony exists to prevent.
+			const { result } = await ceremony(subcommand, []);
+			expect(result.ok).toBe(false);
+			expect(result.code).toBe("HOBO_CLAIM_USAGE");
+		},
+	);
 
 	it("shows the usage line with the item placeholder", async () => {
 		const { result } = await ceremony("open", []);

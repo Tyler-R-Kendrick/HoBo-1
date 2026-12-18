@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bindle, collectRequiredRuntimes } from "@hobo/bindles";
 import type { HoboRuntimeHost } from "@hobo/core";
-import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveEmbeddedBindlePlacement } from "../src/broker-runtime.js";
 import { embeddedExecutionYard } from "../src/embedded-execution-yard.js";
@@ -171,10 +170,6 @@ describe("required runtimes + broker hard-fail", () => {
 		};
 		await check(false);
 		await check(true);
-		await fc.assert(fc.asyncProperty(fc.boolean(), check), {
-			seed: 614529,
-			numRuns: 20,
-		});
 	}, 300_000);
 
 	it("refuses requirements changed while runtime readiness is awaited", async () => {

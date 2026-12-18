@@ -4,7 +4,7 @@ import {
 	computeJobMemoryConfig,
 	computeTurboConcurrency,
 	MAIN_WORKSPACE_MEMORY_FLOOR_MB,
-} from "../../packages/providers/ci/gh-actions/src/isolated-worker/job-memory-config.ts";
+} from "../../packages/internal/providers/ci/gh-actions/src/isolated-worker/job-memory-config.ts";
 
 describe("job memory config turbo concurrency", () => {
 	it("keeps one turbo slot without learned peaks at the standard floor", () => {

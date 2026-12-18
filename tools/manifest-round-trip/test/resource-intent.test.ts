@@ -40,13 +40,13 @@ function protoFields(source: string, message: string): readonly string[] {
 }
 
 const INTENT_PROTO = read(
-	"packages/manifest/declaration/data-models/resource_intent.proto",
+	"packages/internal/manifest/declaration/data-models/resource_intent.proto",
 );
 const REQUIREMENT_PROTO = read(
-	"packages/manifest/capability/data-models/capability_requirement.proto",
+	"packages/internal/manifest/capability/data-models/capability_requirement.proto",
 );
 const CANDIDATE_PROTO = read(
-	"packages/manifest/request/data-models/selection_candidate.proto",
+	"packages/internal/manifest/request/data-models/selection_candidate.proto",
 );
 
 describe("the wire contracts, read instead of the TypeScript", () => {
@@ -149,9 +149,11 @@ describe("the projection, performed rather than argued about", () => {
 });
 
 describe("the evaluator has no operand for a relational constraint", () => {
-	const SELECTION = read("packages/manifest/profiles/src/selection.ts");
+	const SELECTION = read(
+		"packages/internal/manifest/profiles/src/selection.ts",
+	);
 	const PLACEMENT = read(
-		"packages/core/control-plane/src/planner/placement.ts",
+		"packages/internal/core/control-plane/src/planner/placement.ts",
 	);
 
 	it("SelectionInput names a catalog and nothing about the rest of the graph", () => {

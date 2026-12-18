@@ -1,0 +1,22 @@
+{
+	"extends": "../../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"types": [
+			"node"
+		]
+	},
+	"include": [
+		"test/rivet-bindle-kv-live.mts",
+		"test/rivet-bindle-bucket-live.mts",
+		"test/rivet-http-kv-live.mts",
+		"test/rivet-http-kv-live.test.ts",
+		"test/rivet-http-kv-sqlite.test.ts",
+		"test/rivet-http-kv.test.ts",
+		"test/rivet-http-queue-live.mts",
+		"test/rivet-http-queue-live.test.ts",
+		"test/rivet-http-queue.test.ts",
+		"test/rivet-multi.test.ts"
+	]
+}

@@ -1,0 +1,11 @@
+{
+	"id": "quick-notes",
+	"visibility": "directory",
+	"title": "Quick notes",
+	"blurb": "Collect short notes and remove individual entries by ID.",
+	"tags": ["notes", "kv"],
+	"needs": ["http", "kv"],
+	"ui": "notes",
+	"entry": "app.ts",
+	"sourcePath": "examples/try-site/apps/quick-notes/app.ts"
+}

@@ -1,0 +1,229 @@
+{
+	"consumer": {
+		"name": "HoBo Claude app"
+	},
+	"provider": {
+		"name": "HoBo dashboard composition"
+	},
+	"interactions": [
+		{
+			"type": "Synchronous/Messages",
+			"description": "Compose a dashboard Claude wrote in OpenUI Lang",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release health\", [health, incidents])\nhealth = Widget(\"health\", \"status\", \"monitoring-health\", \"Service health\", 2)\nincidents = Widget(\"incidents\", \"table\", \"monitoring-incidents\", \"Open incidents\")",
+						"servedTools": [
+							"monitoring-health",
+							"monitoring-incidents"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": true,
+							"dashboard": {
+								"title": "Release health",
+								"widgets": [
+									{
+										"id": "health",
+										"kind": "status",
+										"source": "monitoring-health",
+										"title": "Service health",
+										"span": 2
+									},
+									{
+										"id": "incidents",
+										"kind": "table",
+										"source": "monitoring-incidents",
+										"title": "Open incidents"
+									}
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Refuse a widget whose tool HoBo does not serve to this viewer",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release health\", [health, incidents])\nhealth = Widget(\"health\", \"status\", \"monitoring-health\", \"Service health\", 2)\nincidents = Widget(\"incidents\", \"table\", \"monitoring-incidents\", \"Open incidents\")",
+						"servedTools": [
+							"monitoring-health"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"problems": [
+								"unavailable: monitoring-incidents"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Refuse a component outside the catalog",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release health\", [chart])\nchart = Chart(\"Latency\")",
+						"servedTools": [
+							"monitoring-health"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"problems": [
+								"unknown-component: Unknown component \"Chart\" \u2014 not found in catalog or builtins. Available components: Dashboard, Widget, ToolAction"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Refuse a widget kind the CUE schema does not allow",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release health\", [share])\nshare = Widget(\"share\", \"pie\", \"monitoring-health\", \"Share\")",
+						"servedTools": [
+							"monitoring-health"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"problems": [
+								"type-mismatch: field \"/kind\" expects one of [\"status\", \"count\", \"timeseries\", \"table\", \"log\"] but got \"pie\""
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Compose a dashboard with a confirmed tool action",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release control\", [releases], [drift])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)\ndrift = ToolAction(\"check-drift\", \"Compare the deployed Bindle with its declared state. Nothing is changed.\", \"Check drift\", \"drift\", {camp: \"prod\", verbose: true, limit: 20})",
+						"servedTools": [
+							"monitoring-releases",
+							"drift"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": true,
+							"dashboard": {
+								"title": "Release control",
+								"widgets": [
+									{
+										"id": "releases",
+										"kind": "table",
+										"source": "monitoring-releases",
+										"title": "Deployments",
+										"span": 2
+									}
+								],
+								"actions": [
+									{
+										"id": "check-drift",
+										"summary": "Compare the deployed Bindle with its declared state. Nothing is changed.",
+										"title": "Check drift",
+										"tool": "drift",
+										"input": {
+											"camp": "prod",
+											"verbose": true,
+											"limit": 20
+										}
+									}
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Refuse an action whose tool HoBo does not serve to this viewer",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"program": "root = Dashboard(\"Release control\", [releases], [drift])\nreleases = Widget(\"releases\", \"table\", \"monitoring-releases\", \"Deployments\", 2)\ndrift = ToolAction(\"check-drift\", \"Compare the deployed Bindle with its declared state. Nothing is changed.\", \"Check drift\", \"drift\", {camp: \"prod\", verbose: true, limit: 20})",
+						"servedTools": [
+							"monitoring-releases"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"problems": [
+								"unavailable: drift"
+							]
+						}
+					}
+				}
+			]
+		}
+	]
+}

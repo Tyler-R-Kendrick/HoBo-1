@@ -9,21 +9,22 @@ import {
 } from "../release/npm-publish-scope.mts";
 
 describe("npm-publish-scope", () => {
-	it("maps @hobo/economics-pricing to @hobo-labs/economics-pricing for publish staging", () => {
+	it("maps @hobo/policy to @hobo-labs/engine for publish staging", () => {
 		const map = loadNpmScopeMap();
 		assert.equal(map.publicScope, "@hobo-labs");
-		assert.equal(
-			mapPackageName("@hobo/economics-pricing", map),
-			"@hobo-labs/economics-pricing",
+		assert.throws(
+			() => mapPackageName("@hobo/economics-pricing", map),
+			/no public name/,
 		);
+		assert.equal(mapPackageName("@hobo/policy", map), "@hobo-labs/engine");
 		const staged = applyScopeToManifest(
 			{
-				name: "@hobo/economics-pricing",
+				name: "@hobo/policy",
 				dependencies: {},
 			},
 			map,
 		);
-		assert.equal(staged.name, "@hobo-labs/economics-pricing");
+		assert.equal(staged.name, "@hobo-labs/engine");
 	});
 
 	it("names the source repository npm checks a provenance bundle against", () => {
@@ -43,25 +44,22 @@ describe("npm-publish-scope", () => {
 		);
 	});
 
-	it("preserves workspace import names using npm aliases", () => {
+	it("points dependencies and peers at the matching public version", () => {
 		const map = loadNpmScopeMap();
 		const staged = applyScopeToManifest(
 			{
-				name: "@hobo/commands",
+				name: "@hobo/cli",
 				dependencies: { "@hobo/core": "workspace:*", lodash: "^4.0.0" },
 				peerDependencies: { "@hobo/policy": "workspace:*" },
 			},
 			map,
 			{ version: "0.0.0-alpha.1" },
 		);
-		assert.equal(
-			staged.dependencies?.["@hobo/core"],
-			"npm:@hobo-labs/core@0.0.0-alpha.1",
-		);
+		assert.equal(staged.dependencies?.["@hobo-labs/core"], "0.0.0-alpha.1");
 		assert.equal(staged.dependencies?.lodash, "^4.0.0");
 		assert.equal(
-			staged.peerDependencies?.["@hobo/policy"],
-			"npm:@hobo-labs/policy@0.0.0-alpha.1",
+			staged.peerDependencies?.["@hobo-labs/engine"],
+			"0.0.0-alpha.1",
 		);
 	});
 
@@ -76,7 +74,7 @@ describe("npm-publish-scope", () => {
 				() =>
 					applyScopeToManifest(
 						{
-							name: "@hobo/commands",
+							name: "@hobo/cli",
 							[section]: { "@hobo/private-fixture": "workspace:*" },
 						},
 						map,

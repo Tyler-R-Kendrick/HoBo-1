@@ -5,7 +5,7 @@
 import {
 	evaluateBindingDeliveryGate,
 	isForbiddenSecretEnvKey,
-} from "@hobo/bindles";
+} from "@hobo-labs/sdk";
 
 export type BindingDeliveryDoctorSection = Readonly<{
 	adr: "ADR-0141" | "ADR-0142";

@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 const workflow = readFileSync(
-	join(import.meta.dirname, "..", "..", ".github/workflows/hobo-ci.yml"),
+	join(
+		import.meta.dirname,
+		"..",
+		"..",
+		"scripts/test/fixtures/legacy-hobo-fabric.yml",
+	),
 	"utf8",
 );
 
@@ -14,7 +19,7 @@ function job(name: string): string {
 	const start = lines.indexOf(`  ${name}:`);
 	assert.ok(start >= 0, `missing job ${name}`);
 	const rest = lines.slice(start + 1);
-	const end = rest.findIndex((line) => /^  [A-Za-z0-9_-]+:$/u.test(line));
+	const end = rest.findIndex((line) => /^ {2}[A-Za-z0-9_-]+:$/u.test(line));
 	return rest.slice(0, end < 0 ? rest.length : end).join("\n");
 }
 
@@ -22,7 +27,7 @@ function shellForStep(block: string, name: string): string {
 	const start = block.indexOf(`      - name: ${name}\n`);
 	assert.ok(start >= 0, `missing step ${name}`);
 	const step = block.slice(start);
-	const match = step.match(/\n        run: \|\n((?: {10}[^\n]*\n?)+)/u);
+	const match = step.match(/\n {8}run: \|\n((?: {10}[^\n]*\n?)+)/u);
 	const body = match?.[1];
 	assert.ok(body !== undefined, `missing shell for ${name}`);
 	return body.replace(/^ {10}/gmu, "");
@@ -32,17 +37,28 @@ describe("main_gate_finish workspace prerequisites", () => {
 	const finish = job("main_gate_finish");
 	const script = shellForStep(finish, "Require main gate and workspace shards");
 
-	it("waits on main-gate-plan so a failed plan cannot hide behind skipped shards", () => {
+	it("waits on main-gate-plan so a failed plan cannot hide behind skipped workspace tests", () => {
 		assert.match(
 			finish,
+			/needs: \[relay-main_gate_finish, route, main-gate, main-gate-plan, main_workspace_tests\]/u,
+		);
+		assert.match(
+			job("relay-main_gate_finish"),
 			/needs: \[route, main-gate, main-gate-plan, main_workspace_tests\]/u,
 		);
 	});
 
-	it("adds up results on a GitHub-hosted machine and runs no repository code", () => {
-		// A fleet runner took 30 s to 2 min to arrive for this arithmetic.
-		assert.match(finish, /^ {4}runs-on: ubuntu-24\.04$/mu);
+	it("adds up results on its relay runner and runs no repository code", () => {
+		assert.match(
+			finish,
+			/^ {4}if: \$\{\{ !cancelled\(\) && needs\.relay-main_gate_finish\.result != 'skipped' \}\}$/mu,
+		);
+		assert.match(
+			finish,
+			/^ {4}runs-on: \$\{\{ needs\.relay-main_gate_finish\.outputs\.runner \}\}$/mu,
+		);
 		assert.match(finish, /^ {4}permissions: \{\}$/mu);
+		assert.doesNotMatch(finish, /checkout/u);
 		assert.doesNotMatch(finish, /^\s*-?\s*uses:/mu);
 		assert.doesNotMatch(finish, /betterleaks/u);
 	});

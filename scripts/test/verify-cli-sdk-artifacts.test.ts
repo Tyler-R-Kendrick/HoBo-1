@@ -5,13 +5,15 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { z } from "zod";
+import { distributionNames } from "../release/distributions.mts";
 import { loadNpmScopeMap } from "../release/npm-publish-scope.mts";
-import { SDK_PACKAGES } from "../release/sdk-package-list.mts";
 
 import {
 	assertCompleteSdkManifest,
 	checkDependencyProtocols,
 	packOfflineDependency,
+	registry,
 	verifyCliProvenance,
 	verifyCliSdkArtifacts,
 } from "../release/verify-cli-sdk-artifacts.mts";
@@ -23,15 +25,18 @@ test("rejects missing CLI and unsafe artifact names before installation", async 
 			join(root, "MANIFEST.json"),
 			JSON.stringify({ version: "1.0.0", packages: [] }),
 		);
-		await assert.rejects(verifyCliSdkArtifacts(root, root), /no CLI archive/);
+		await assert.rejects(
+			verifyCliSdkArtifacts(root, root),
+			/ordered SDK allowlist/,
+		);
 		await writeFile(
 			join(root, "MANIFEST.json"),
 			JSON.stringify({
 				version: "1.0.0",
 				packages: [
 					{
-						workspace: "@hobo/commands",
-						public: "@hobo-labs/commands",
+						workspace: "@hobo/bindles",
+						public: "@hobo-labs/sdk",
 						file: "../bad.tgz",
 					},
 				],
@@ -50,21 +55,33 @@ test("rejects archive asset bytes that differ from the source", async () => {
 	const root = await mkdtemp(join(tmpdir(), "hobo-cli-verify-"));
 	try {
 		const workspace = join(root, "workspace");
-		const source = join(workspace, "packages/core/patterns");
+		const source = join(workspace, "packages/internal/core/patterns");
 		const packageDir = join(root, "candidate");
 		const stage = join(root, "stage");
 		for (const name of ["patterns", "atoms", "vocabulary"])
 			await mkdir(join(source, name), { recursive: true });
-		await mkdir(join(packageDir, "patterns"), { recursive: true });
+		await mkdir(
+			join(packageDir, "dist/packages/internal/core/patterns/patterns"),
+			{
+				recursive: true,
+			},
+		);
 		await mkdir(stage);
 		await writeFile(join(source, "patterns", "data.txt"), "original");
-		await writeFile(join(packageDir, "patterns", "data.txt"), "tampered");
+		await writeFile(
+			join(
+				packageDir,
+				"dist/packages/internal/core/patterns/patterns",
+				"data.txt",
+			),
+			"tampered",
+		);
 		await writeFile(
 			join(packageDir, "package.json"),
 			JSON.stringify({
-				name: "@hobo-labs/commands",
+				name: "@hobo-labs/sdk",
 				version: "1.0.0",
-				files: ["patterns", "BUNDLE-PROVENANCE.json"],
+				files: ["dist", "BUNDLE-PROVENANCE.json"],
 			}),
 		);
 		await writeFile(
@@ -97,8 +114,8 @@ test("rejects archive asset bytes that differ from the source", async () => {
 				version: "1.0.0",
 				packages: [
 					{
-						workspace: "@hobo/commands",
-						public: "@hobo-labs/commands",
+						workspace: "@hobo/bindles",
+						public: "@hobo-labs/sdk",
 						file: packed[0].filename,
 					},
 				],
@@ -140,6 +157,248 @@ test("rejects remote dependency transports but accepts registry aliases", () => 
 	);
 });
 
+test("registry close waits for packing after a client disconnects", async () => {
+	let started: () => void = () => {};
+	let release: () => void = () => {};
+	const packing = new Promise<void>((resolve) => {
+		started = resolve;
+	});
+	const finish = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const index = new Map([
+		[
+			"fixture",
+			new Map([
+				[
+					"1.0.0",
+					{ manifest: { name: "fixture", version: "1.0.0" }, root: "/fixture" },
+				],
+			]),
+		],
+	]);
+	const server = await registry(index, "/unused", "/unused", async () => {
+		started();
+		await finish;
+		return Buffer.from("archive");
+	});
+	const controller = new AbortController();
+	const request = fetch(`${server.url}fixture`, { signal: controller.signal });
+	try {
+		await packing;
+		controller.abort();
+		await assert.rejects(request);
+		let closed = false;
+		const closing = server.close().then(() => {
+			closed = true;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 25));
+		assert.equal(closed, false);
+		release();
+		await closing;
+		assert.equal(closed, true);
+	} finally {
+		release();
+	}
+});
+
+test("registry close waits for remaining archives after one pack fails", async () => {
+	let started: () => void = () => {};
+	let release: () => void = () => {};
+	const packing = new Promise<void>((resolve) => {
+		started = resolve;
+	});
+	const finish = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const index = new Map([
+		[
+			"fixture",
+			new Map([
+				[
+					"1.0.0",
+					{ manifest: { name: "fixture", version: "1.0.0" }, root: "/bad" },
+				],
+				[
+					"2.0.0",
+					{ manifest: { name: "fixture", version: "2.0.0" }, root: "/slow" },
+				],
+			]),
+		],
+	]);
+	const server = await registry(index, "/unused", "/unused", async (root) => {
+		if (root === "/bad") {
+			await packing;
+			throw new Error("pack failed");
+		}
+		started();
+		await finish;
+		return Buffer.from("archive");
+	});
+	try {
+		const response = await fetch(`${server.url}fixture`);
+		assert.equal(response.status, 500);
+		let closed = false;
+		const closing = server.close().then(() => {
+			closed = true;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 25));
+		assert.equal(closed, false);
+		release();
+		await closing;
+		assert.equal(closed, true);
+	} finally {
+		release();
+	}
+});
+
+test("registry closes an archive response when packing fails", async () => {
+	const index = new Map([
+		[
+			"fixture",
+			new Map([
+				[
+					"1.0.0",
+					{ manifest: { name: "fixture", version: "1.0.0" }, root: "/bad" },
+				],
+			]),
+		],
+	]);
+	const server = await registry(index, "/unused", "/unused", async () => {
+		throw new Error("pack failed");
+	});
+	try {
+		await assert.rejects(fetch(`${server.url}tar/fixture@1.0.0`));
+	} finally {
+		await server.close();
+	}
+});
+
+test("prepares only required, unambiguous runtime dependencies once and shares the result", async () => {
+	const entry = (name: string, version = "1.0.0") => ({
+		manifest: { name, version },
+		root: name,
+	});
+	const a = entry("a"),
+		b = entry("b");
+	const index: Parameters<typeof registry>[0] = new Map();
+	index.set(
+		"a",
+		new Map([
+			[
+				"1.0.0",
+				{
+					...a,
+					manifest: {
+						...a.manifest,
+						dependencies: { b: "*", optional: "*", multiple: "*" },
+						optionalDependencies: { optional: "*" },
+					},
+				},
+			],
+		]),
+	);
+	index.set(
+		"b",
+		new Map([
+			[
+				"1.0.0",
+				{ ...b, manifest: { ...b.manifest, dependencies: { a: "*" } } },
+			],
+		]),
+	);
+	index.set("optional", new Map([["1.0.0", entry("optional")]]));
+	index.set(
+		"multiple",
+		new Map([
+			["1.0.0", entry("multiple")],
+			["2.0.0", entry("multiple", "2.0.0")],
+		]),
+	);
+	const calls: string[] = [];
+	const server = await registry(
+		index,
+		"/unused",
+		"/unused",
+		async (root) => {
+			calls.push(root);
+			return Buffer.from(root);
+		},
+		["a", "a"],
+	);
+	try {
+		assert.deepEqual(calls, ["a", "b"]);
+		const response = await fetch(`${server.url}tar/b@1.0.0`);
+		assert.equal(await response.text(), "b");
+		assert.deepEqual(calls, ["a", "b"]);
+	} finally {
+		await server.close();
+	}
+});
+
+test("offline registry maps simultaneous versions to the same bytes as isolated npm packs", async () => {
+	const root = await mkdtemp(join(tmpdir(), "hobo-batch-"));
+	const cache = join(root, "cache");
+	try {
+		await mkdir(cache);
+		const name = "@test/fixture";
+		const versions = new Map<
+			string,
+			{ root: string; manifest: { name: string; version: string } }
+		>();
+		for (const version of ["1.0.0", "2.0.0"]) {
+			const source = join(root, version);
+			await mkdir(source);
+			const manifest = { name, version };
+			await writeFile(join(source, "package.json"), JSON.stringify(manifest));
+			await writeFile(join(source, ".env.local"), "excluded");
+			await writeFile(join(source, "index.js"), version);
+			versions.set(version, { root: source, manifest });
+		}
+		const server = await registry(new Map([[name, versions]]), root, cache);
+		try {
+			const response = await fetch(server.url + encodeURIComponent(name));
+			assert.equal(response.status, 200);
+			const metadata = z
+				.object({
+					versions: z.record(
+						z.string(),
+						z.object({
+							dist: z.object({ integrity: z.string(), tarball: z.string() }),
+						}),
+					),
+				})
+				.parse(await response.json());
+			for (const [version, item] of versions) {
+				const dist = metadata.versions[version]?.dist;
+				assert.ok(dist);
+				const bytes = Buffer.from(
+					await (await fetch(dist.tarball)).arrayBuffer(),
+				);
+				assert.deepEqual(
+					bytes,
+					await packOfflineDependency(item.root, root, cache),
+				);
+				assert.equal(
+					dist.integrity,
+					`sha512-${createHash("sha512").update(bytes).digest("base64")}`,
+				);
+				assert.doesNotMatch(
+					execFileSync("tar", ["-tzf", "-"], {
+						input: bytes,
+						encoding: "utf8",
+					}),
+					/[.]env/,
+				);
+			}
+		} finally {
+			await server.close();
+		}
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test("offline dependency packing never runs package lifecycle scripts", async () => {
 	const root = await mkdtemp(join(tmpdir(), "hobo-cli-pack-"));
 	try {
@@ -153,6 +412,7 @@ test("offline dependency packing never runs package lifecycle scripts", async ()
 			join(source, "package.json"),
 			JSON.stringify({
 				name: "unsafe-lifecycle-fixture",
+				devEngines: { packageManager: { name: "pnpm", onFail: "error" } },
 				version: "1.0.0",
 				scripts: {
 					prepare: "node -e \"throw new Error('lifecycle executed')\"",
@@ -170,6 +430,7 @@ test("offline dependency packing never runs package lifecycle scripts", async ()
 			}),
 		);
 		assert.equal(packed.scripts, undefined);
+		assert.equal(packed.devEngines, undefined);
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}
@@ -185,7 +446,7 @@ test("rejects a direct remote dependency in the staged CLI archive", async () =>
 		await writeFile(
 			join(packageDir, "package.json"),
 			JSON.stringify({
-				name: "@hobo-labs/commands",
+				name: "@hobo-labs/sdk",
 				version: "1.0.0",
 				dependencies: { rogue: "https://bad.test/a.tgz" },
 			}),
@@ -210,8 +471,8 @@ test("rejects a direct remote dependency in the staged CLI archive", async () =>
 				version: "1.0.0",
 				packages: [
 					{
-						workspace: "@hobo/commands",
-						public: "@hobo-labs/commands",
+						workspace: "@hobo/bindles",
+						public: "@hobo-labs/sdk",
 						file: packed[0].filename,
 					},
 				],
@@ -228,11 +489,13 @@ test("rejects a direct remote dependency in the staged CLI archive", async () =>
 
 test("requires the complete SDK allowlist and public names before install", () => {
 	const map = loadNpmScopeMap();
-	const packages = SDK_PACKAGES.map((workspace, i) => ({
+	const packages = distributionNames.map((workspace, i) => ({
 		workspace,
 		public: map.packages[workspace] ?? "",
 		file: `package-${i}.tgz`,
 	}));
+	const [first, second] = packages;
+	assert.ok(first && second, "SDK allowlist has at least two packages");
 	assert.doesNotThrow(() =>
 		assertCompleteSdkManifest({ version: "1.0.0", packages }),
 	);
@@ -248,7 +511,7 @@ test("requires the complete SDK allowlist and public names before install", () =
 		() =>
 			assertCompleteSdkManifest({
 				version: "1.0.0",
-				packages: [...packages, packages[0]!],
+				packages: [...packages, first],
 			}),
 		/complete ordered SDK allowlist/,
 	);
@@ -267,7 +530,7 @@ test("requires the complete SDK allowlist and public names before install", () =
 			assertCompleteSdkManifest({
 				version: "1.0.0",
 				packages: packages.map((p, i) =>
-					i === 0 ? { ...p, file: packages[1]!.file } : p,
+					i === 0 ? { ...p, file: second.file } : p,
 				),
 			}),
 		/Duplicate SDK artifact filename/,
@@ -278,7 +541,7 @@ test("rejects changed source, declarations, output, license and unrecorded dist 
 	const root = await mkdtemp(join(tmpdir(), "hobo-cli-provenance-"));
 	const workspace = join(root, "workspace");
 	const sibling = join(workspace, "external/ts-autocode");
-	const packageRoot = join(workspace, "packages/core/commands");
+	const packageRoot = join(workspace, "packages/internal/core/commands");
 	const staged = join(root, "staged");
 	const git = (cwd: string, args: string[]) =>
 		execFileSync("git", ["-C", cwd, ...args], {
@@ -294,7 +557,7 @@ test("rejects changed source, declarations, output, license and unrecorded dist 
 		await writeFile(join(workspace, "LICENSE"), "license");
 		await writeFile(
 			join(packageRoot, "package.json"),
-			JSON.stringify({ name: "@hobo/commands", license: "MIT" }),
+			JSON.stringify({ name: "@hobo/bindles", license: "MIT" }),
 		);
 		await writeFile(join(packageRoot, "input.ts"), "input");
 		await writeFile(
@@ -332,20 +595,22 @@ test("rejects changed source, declarations, output, license and unrecorded dist 
 				tsAutocode: git(sibling, ["rev-parse", "HEAD"]),
 			},
 			packages: {
-				"@hobo/commands": {
-					path: "packages/core/commands",
+				"@hobo/bindles": {
+					path: "packages/internal/core/commands",
 					license: hash("license"),
 				},
 			},
-			sourceHashes: { "packages/core/commands/input.ts": hash("input") },
+			sourceHashes: {
+				"packages/internal/core/commands/input.ts": hash("input"),
+			},
 			declarationPackages: {
-				"@hobo/commands": {
-					path: "packages/core/commands",
+				"@hobo/bindles": {
+					path: "packages/internal/core/commands",
 					license: hash("license"),
 				},
 			},
 			declarationSources: {
-				"packages/core/commands/dist/input.d.ts": hash(
+				"packages/internal/core/commands/dist/input.d.ts": hash(
 					"declare const item: string;",
 				),
 			},
@@ -396,7 +661,7 @@ test("rejects changed source, declarations, output, license and unrecorded dist 
 			verifyCliProvenance(workspace, staged, {
 				...provenance,
 				sourceHashes: {
-					"packages/core/commands/../../LICENSE": hash("license"),
+					"packages/internal/core/commands/../../LICENSE": hash("license"),
 				},
 			}),
 			/Unsafe CLI provenance path/,
@@ -442,7 +707,7 @@ const user = value("--userconfig");
 const global = value("--globalconfig");
 if (!user || !global || user === global || fs.readFileSync(user, "utf8") !== "" || fs.readFileSync(global, "utf8") !== "" || !args.includes("--offline")) process.exit(32);
 fs.writeFileSync(path.join(value("--pack-destination"), "fixture.tgz"), "archive");
-process.stdout.write(JSON.stringify([{ filename: "fixture.tgz" }]));
+process.stdout.write(JSON.stringify([{ id:"fixture@1.0.0",filename: "fixture.tgz" }]));
 `,
 		);
 		await chmod(fakeNpm, 0o755);

@@ -51,6 +51,8 @@ apply mode: patch Actions variables → exec.Succeeded events
   `usage_known: false`; routing continues but no decision pretends to be
   spend-verified. Misdeclared cost facts degrade to declared min-cost ranking
   — declared facts are untrusted ranking input, never billing input.
+  Declared usage reports are read by own property only, so a field named
+  `constructor` or `__proto__` never counts as spend.
 - **The requesting machine is the final backup.** Every track's last rung is
   `hobo-last-resort` — the machine that requested CI, registered on demand as
   an ephemeral self-hosted runner. It ranks after every normal rung
@@ -144,6 +146,9 @@ platform (Linux/macOS), registers **ephemeral** (one job per registration,
 auto-deregisters), serves the `hobo-last-resort` label, and re-registers
 while queued runs remain (`--once` / `--max N` to bound it). GitHub does not
 bill self-hosted minutes, so the last resort also costs $0 in Actions spend.
+It hands `config.sh` each registration token through the runner's
+`ACTIONS_RUNNER_INPUT_TOKEN` environment input, never on its command line,
+so the token stays out of process listings.
 
 **Security posture:** a registered runner executes the repository's workflow
 code on your machine. Use it for your own repository and branches only —

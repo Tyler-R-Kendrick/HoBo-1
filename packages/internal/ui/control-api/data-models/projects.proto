@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package hobo.control_api;
+
+message ProjectRevision {
+  string revision = 1;
+  double seq = 2;
+  double at = 3;
+}
+
+message PastExposure {
+  string revision = 1;
+  string advisory = 2;
+  string node = 3;
+  double at = 4;
+}
+
+message Exposure {
+  string advisory = 1;
+  string status = 2;
+  double observed = 3;
+  string action = 4;
+}
+
+message ServiceHealth {
+  string id = 1;
+  string health = 2;
+  optional double observed = 3;
+  bool affected = 4;
+  string owner = 5;
+  repeated string storage = 6;
+  repeated string routes = 7;
+  repeated string dependencies = 8;
+  repeated Exposure notices = 9;
+  string action = 10;
+}
+
+message ProjectSnapshot {
+  string project = 1;
+  string environment = 2;
+  double seq = 3;
+  bool partial = 4;
+  optional string revision = 5;
+  string release_state = 6;
+  repeated ProjectRevision revisions = 7;
+  repeated PastExposure audit = 8;
+  repeated ServiceHealth services = 9;
+}
+
+message ProjectEvent {
+  double ordinal = 1;
+  double at = 2;
+  string request = 3;
+  string revision = 4;
+  string service = 5;
+  uint32 status = 6;
+  double duration_ms = 7;
+}
+
+message MissingSamples {
+  double from = 1;
+  double to = 2;
+}
+
+message ProjectAlert {
+  string service = 1;
+  string status = 2;
+}
+
+message ProjectWindow {
+  double cursor = 1;
+  bool restarted = 2;
+  repeated MissingSamples gaps = 3;
+  repeated ProjectAlert alerts = 4;
+  uint32 total = 5;
+  uint32 failures = 6;
+  repeated ProjectEvent events = 7;
+}

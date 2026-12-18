@@ -48,7 +48,7 @@ function fakeCueOnPath(body: string): string {
 		[
 			"#!/usr/bin/env node",
 			"const argv = process.argv.slice(2);",
-			'if (argv[0] === "version") { process.stdout.write("cue version v0.14.0\\n"); process.exit(0); }',
+			'if (argv[0] === "version") { process.stdout.write("cue version v0.18.0\\n"); process.exit(0); }',
 			body,
 		].join("\n"),
 		{ mode: 0o755 },
@@ -99,7 +99,7 @@ describe("finding the CUE binary", () => {
 			bin,
 			[
 				"#!/usr/bin/env node",
-				'process.stdout.write("cue version v0.14.0\\n");',
+				'process.stdout.write("cue version v0.18.0\\n");',
 				"process.exit(1);",
 			].join("\n"),
 			{ mode: 0o755 },
@@ -204,6 +204,31 @@ describe("vetting a package's fixtures", () => {
 		expect(result_constraint(await vetCueConstraints(pkg, root))).toBe(
 			"order_line.cue",
 		);
+	});
+
+	it("batches valid records but checks each negative control separately", async () => {
+		const log = join(tempDir(), "calls");
+		fakeCueOnPath(`
+			const files = argv.filter(a => a.endsWith(".json")).map(a => require("node:path").basename(a));
+			require("node:fs").appendFileSync(${JSON.stringify(log)}, files.join(",") + "\\n");
+			process.exit(files.includes("bad.json") ? 1 : 0);
+		`);
+		const { root, pkg } = dataModelPackage({
+			valid: ["b.json", "a.json"],
+			invalid: ["bad.json", "unexpected.json"],
+		});
+		const result = await vetCueConstraints(pkg, root);
+		expect((await readFileStat(log)).content.trim()).toBe(
+			"a.json,b.json\nbad.json\nunexpected.json",
+		);
+		expect(result.violations).toHaveLength(1);
+		expect(result.violations[0]?.message).toContain("unexpected.json");
+	});
+
+	it("does not count a tool crash as a rejected invalid record", async () => {
+		fakeCueOnPath("process.exit(2);");
+		const { root, pkg } = dataModelPackage({ invalid: ["bad.json"] });
+		await expect(vetCueConstraints(pkg, root)).rejects.toThrow("exited 2");
 	});
 
 	it("vets fixtures in sorted order", async () => {

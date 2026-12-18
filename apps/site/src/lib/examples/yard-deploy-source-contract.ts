@@ -18,20 +18,33 @@ export type PoolDeploySourceText = {
 
 export function composePoolDeploySource(input: {
 	readonly provision: readonly { readonly target: { readonly id: string } }[];
-	readonly yards: readonly { readonly targetId:string; readonly moduleSpecifier?:string }[];
+	readonly yards: readonly {
+		readonly targetId: string;
+		readonly moduleSpecifier?: string;
+	}[];
 }): PoolDeploySourceText {
 	const pathLabel = "examples/try-site/station.deploy.ts";
 	const selected = new Set(input.provision.map(({ target }) => target.id));
 	if (selected.size === 0) {
-		return { pathLabel, source: "Select a Yard to see its Station declaration." };
+		return {
+			pathLabel,
+			source: "Select a Yard to see its Station declaration.",
+		};
 	}
-	const modules = new Map(input.yards.map((yard) => [yard.targetId, yard.moduleSpecifier]));
+	const modules = new Map(
+		input.yards.map((yard) => [yard.targetId, yard.moduleSpecifier]),
+	);
 	const imports: string[] = [];
 	const names: string[] = [];
 	for (const id of selected) {
 		const module = modules.get(id);
-		if (!modules.has(id)) throw new Error(`No Yard module registered for ${id}`);
-        if (!module) return { pathLabel, source: `${id} supplies a preview catalog. Select targets with configured deployment modules to generate a Station.` };
+		if (!modules.has(id))
+			throw new Error(`No Yard module registered for ${id}`);
+		if (!module)
+			return {
+				pathLabel,
+				source: `${id} supplies a preview catalog. Select targets with configured deployment modules to generate a Station.`,
+			};
 		const name = `yard${names.length + 1}`;
 		imports.push(`import ${name} from ${JSON.stringify(module)};`);
 		names.push(name);

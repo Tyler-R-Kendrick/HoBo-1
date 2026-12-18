@@ -84,6 +84,7 @@ describe("subcommand routing", () => {
 			"request",
 			"break-glass",
 			"status",
+			"operate",
 		]);
 	});
 });

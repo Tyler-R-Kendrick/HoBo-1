@@ -1,5 +1,12 @@
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -57,11 +64,28 @@ describe("SPEC hobo-mcp cold start", { timeout: 120_000 }, () => {
 				JSON.parse(readFileSync(path.join(root, ".cursor/mcp.json"), "utf8")),
 			);
 		const stateDir = mkdtempSync(path.join(tmpdir(), "hobo-mcp-registration-"));
+		const checkout = path.join(stateDir, "checkout");
+		const launchDirectory = path.join(checkout, "launch-from");
+		mkdirSync(launchDirectory, { recursive: true });
+		const initialized = spawnSync("git", ["init", "-q", checkout], {
+			encoding: "utf8",
+			env: Object.fromEntries(
+				Object.entries(process.env).filter(
+					([name]) => !name.startsWith("GIT_"),
+				),
+			),
+		});
+		expect(initialized.status, initialized.stderr).toBe(0);
+		for (const entry of readdirSync(root)) {
+			if (entry !== ".git") {
+				symlinkSync(path.join(root, entry), path.join(checkout, entry));
+			}
+		}
 		const child = spawn(
 			config.mcpServers.hobo.command,
 			config.mcpServers.hobo.args,
 			{
-				cwd: packageDir,
+				cwd: launchDirectory,
 				stdio: ["pipe", "pipe", "pipe"],
 				env: {
 					PATH: process.env.PATH ?? "",
@@ -133,13 +157,7 @@ describe("SPEC hobo-mcp cold start", { timeout: 120_000 }, () => {
 	it("answers initialize while the full server is still loading, then serves it", async () => {
 		const child = spawn(
 			process.execPath,
-			[
-				"--import",
-				"tsx",
-				"--import",
-				"./test/support/hold-mcp-serve.mjs",
-				"src/bin/hobo-mcp.ts",
-			],
+			["--import", "./test/support/hold-mcp-serve.mjs", "dist/bin/hobo-mcp.js"],
 			{ cwd: packageDir, stdio: ["pipe", "pipe", "pipe"] },
 		);
 		started.push(child);
@@ -216,17 +234,13 @@ describe("SPEC hobo-mcp cold start", { timeout: 120_000 }, () => {
 		// Found in review: initialize was already answered, the full server
 		// refused (a credential refusal), and the process kept reading stdin
 		// with nothing behind it until the host closed it.
-		const child = spawn(
-			process.execPath,
-			["--import", "tsx", "src/bin/hobo-mcp.ts"],
-			{
-				cwd: packageDir,
-				stdio: ["pipe", "pipe", "pipe"],
-				// A proxied run's command: the guard refuses this process's
-				// credentials when the server composes.
-				env: { ...process.env, HOBO_OPENSESAME_CHILD: "1" },
-			},
-		);
+		const child = spawn(process.execPath, ["dist/bin/hobo-mcp.js"], {
+			cwd: packageDir,
+			stdio: ["pipe", "pipe", "pipe"],
+			// A proxied run's command: the guard refuses this process's
+			// credentials when the server composes.
+			env: { ...process.env, HOBO_OPENSESAME_CHILD: "1" },
+		});
 		started.push(child);
 		const exited = new Promise<number | null>((resolve) =>
 			child.once("exit", resolve),

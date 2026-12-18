@@ -1,6 +1,5 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
-
 import type { CredentialResolver } from "@hobo/cd-core";
 import {
 	KEPT_STORE_SIGN_INS,
@@ -14,12 +13,14 @@ import {
 	withoutSecretEnv,
 } from "@hobo/ci";
 import { createGithubAppTransport } from "@hobo/ci-gh-actions";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
+import type { BitwardenBinding } from "@hobo/relay/preflight";
+import { SECRET_STORE_BINDING_ENTRY } from "@hobo/secrets-claim-adapters";
 import {
 	GITHUB_APP_CREDENTIAL_SCHEME,
 	type GithubAppRepository,
 	parseGithubAppInstallationRef,
 } from "@hobo/secrets-locators/github-app";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 import { z } from "zod";
 
 import {
@@ -49,7 +50,26 @@ export type OwnerSessionStatus = Readonly<{
 	relaySession?: Readonly<{ expiresInSeconds: number }>;
 }>;
 
+type BitwardenRead = () => Promise<Readonly<Record<string, string>>>;
+type PinPhase = "stage" | "authorize" | "revoke" | "complete";
+export type PinBitwardenDeployment = (
+	binding: BitwardenBinding,
+	deploymentId: string,
+	phase: PinPhase,
+	read: BitwardenRead,
+) => Promise<void>;
 export interface OwnerStoreEntries {
+	readonly readBitwardenRelay?: BitwardenRead;
+	readonly pinBitwardenDeployment?: (
+		binding: BitwardenBinding,
+		deploymentId: string,
+		phase: PinPhase,
+	) => Promise<void>;
+	readonly inspectRelay?: (
+		binding: import("@hobo/secrets-infisical").ParsedInfisicalBinding,
+		origin: string,
+		proposed?: ReadonlyMap<string, string>,
+	) => Promise<import("@hobo/relay/preflight").RelayConfigGaps>;
 	read(name: string): Promise<string | undefined>;
 	write(name: string, value: string): Promise<void>;
 }
@@ -65,25 +85,8 @@ export function publicReason(message: string): string {
 		.slice(0, 300);
 }
 
-export type OwnerPageSignIn = Readonly<
-	Partial<
-		Record<
-			| "INFISICAL_CLI_SESSION"
-			| "INFISICAL_TOKEN"
-			| "OP_CONNECT_TOKEN"
-			| "BW_CLIENTID"
-			| "BW_CLIENTSECRET",
-			string
-		>
-	>
->;
-
 export interface OwnerStoreSessions {
-	establish(
-		cwd: string,
-		signIn?: OwnerPageSignIn,
-		family?: "ci" | "cd",
-	): Promise<OwnerSessionState>;
+	establish(cwd: string, family?: "ci" | "cd"): Promise<OwnerSessionState>;
 	invalidate?(cwd: string, family?: "ci" | "cd"): void;
 	status(cwd: string, family?: "ci" | "cd"): OwnerSessionStatus;
 	credentials(cwd: string, family?: "ci" | "cd"): CredentialResolver;
@@ -186,48 +189,20 @@ export type OwnerSignIn = (input: {
 	readonly cwd: string;
 	readonly vault: TrustedVault;
 	readonly family?: "ci" | "cd";
-	readonly infisicalSession?: string;
 }) => Promise<OwnerSignInOutcome>;
-
-export function ownerWithPageSession(
-	owner: OwnerChannel,
-	session: string | undefined,
-): OwnerChannel {
-	let copiedSession = session;
-	return {
-		...owner,
-		async openUrl(url, message, name) {
-			if (name === "INFISICAL_CLI_SESSION" && copiedSession !== undefined)
-				return;
-			return owner.openUrl(url, message, name);
-		},
-		async captureSecret(request) {
-			if (
-				request.name === "INFISICAL_CLI_SESSION" &&
-				copiedSession !== undefined
-			) {
-				const value = copiedSession;
-				copiedSession = undefined;
-				return value;
-			}
-			return owner.captureSecret(request);
-		},
-	};
-}
 
 export function ownerChannelSignIn(options: {
 	readonly owner: OwnerChannel;
 	readonly env?: Readonly<Record<string, string | undefined>>;
 	readonly deps?: Omit<OwnerStoreDeps, "env" | "cwd" | "ownerChannel">;
 }): OwnerSignIn {
-	return async ({ cwd, vault, infisicalSession, family = "cd" }) => {
+	return async ({ cwd, vault, family = "cd" }) => {
 		const plainEnv = withoutSecretEnv(options.env ?? process.env);
-		const owner = ownerWithPageSession(options.owner, infisicalSession);
 		const deps: OwnerStoreDeps = {
 			...options.deps,
 			env: plainEnv,
 			cwd,
-			ownerChannel: owner,
+			ownerChannel: options.owner,
 			noBrowser: true,
 		};
 		return signInOwnerStore({
@@ -254,23 +229,6 @@ export type OwnerRelayFolder = (input: {
 	readonly vault: TrustedVault;
 }) => Promise<OpenedSecretStore | undefined>;
 
-export function ownerChannelRelayFolder(options: {
-	readonly owner: OwnerChannel;
-	readonly env?: Readonly<Record<string, string | undefined>>;
-	readonly deps?: Omit<OwnerStoreDeps, "env" | "cwd" | "ownerChannel">;
-}): OwnerRelayFolder {
-	return async ({ cwd, vault }) => {
-		const relay = await ownerStore("ci", vault, {
-			...options.deps,
-			env: withoutSecretEnv(options.env ?? process.env),
-			cwd,
-			ownerChannel: options.owner,
-			noBrowser: true,
-		});
-		return relay.opened;
-	};
-}
-
 async function readMaterial(
 	port: OpenedSecretStore["port"],
 	name: string,
@@ -284,6 +242,7 @@ async function readMaterial(
 }
 
 async function mintInstallationToken(input: {
+	readonly scope: string;
 	readonly ref: string;
 	readonly repository: GithubAppRepository;
 	readonly relay: OpenedSecretStore | undefined;
@@ -296,10 +255,37 @@ async function mintInstallationToken(input: {
 		(await readMaterial(input.relay.port, GITHUB_APP_PRIVATE_KEY_ENTRY));
 	if (!appId || !privateKey)
 		throw new OwnerCredentialUnavailable(input.ref, "github-app-missing");
+	const release = input.scope.startsWith("cd-release-asset:");
+	const scoped = /^cd-release-asset:([1-9][0-9]*):([1-9][0-9]*)$/u.exec(
+		input.scope,
+	);
+	const installationId = Number(scoped?.[1]);
+	const repositoryId = Number(scoped?.[2]);
+	if (
+		release &&
+		(!Number.isSafeInteger(installationId) ||
+			!Number.isSafeInteger(repositoryId))
+	)
+		throw new OwnerCredentialUnavailable(input.ref, "github-app-refused");
+	const send = input.fetch ?? fetch;
 	const app = createGithubAppTransport({
 		appId: appId.trim(),
 		privateKey,
-		...(input.fetch !== undefined ? { fetch: input.fetch } : undefined),
+		fetch: async (url, init) => {
+			if (!release || init?.method !== "POST") return send(url, init);
+			if (
+				String(url) !==
+				`https://api.github.com/app/installations/${installationId}/access_tokens`
+			)
+				throw new OwnerCredentialUnavailable(input.ref, "github-app-refused");
+			return send(url, {
+				...init,
+				body: JSON.stringify({
+					repository_ids: [repositoryId],
+					permissions: { contents: "read" },
+				}),
+			});
+		},
 	});
 	const installation = await app
 		.appRequest(
@@ -315,7 +301,11 @@ async function mintInstallationToken(input: {
 				await installation.json().catch(() => undefined),
 			)
 		: undefined;
-	if (parsed === undefined || !parsed.success)
+	if (
+		parsed === undefined ||
+		!parsed.success ||
+		(release && parsed.data.id !== installationId)
+	)
 		throw new OwnerCredentialUnavailable(input.ref, "github-app-refused");
 	return app.installationToken(parsed.data.id).catch(() => {
 		throw new OwnerCredentialUnavailable(input.ref, "github-app-refused");
@@ -340,7 +330,13 @@ function keepForNextSignIn(
 
 export function createOwnerStoreSessions(options: {
 	readonly signIn: OwnerSignIn;
+	readonly pinBitwardenDeployment?: PinBitwardenDeployment;
+	readonly bitwardenBinding?: Readonly<{
+		cwd: string;
+		binding: BitwardenBinding;
+	}>;
 	readonly relayFolder?: OwnerRelayFolder;
+	readonly useCiStore?: (cwd: string, family: "ci" | "cd") => boolean;
 	readonly fetch?: typeof fetch;
 	readonly kept?: TrustedVault;
 	readonly keptFor?: (cwd: string, family: "ci" | "cd") => TrustedVault;
@@ -359,6 +355,10 @@ export function createOwnerStoreSessions(options: {
 			return absolute;
 		}
 	};
+	const hostProject = options.bitwardenBinding
+		? projectOf(options.bitwardenBinding.cwd)
+		: undefined;
+	const hostBinding = JSON.stringify(options.bitwardenBinding?.binding);
 	const keyOf = (project: string, family: "ci" | "cd") =>
 		`${family}\0${project}`;
 	const drop = (key: string) => {
@@ -391,7 +391,7 @@ export function createOwnerStoreSessions(options: {
 				})
 			: undefined;
 	return {
-		async establish(cwd, signIn, family = "cd") {
+		async establish(cwd, family = "cd") {
 			const project = projectOf(cwd);
 			const key = keyOf(project, family);
 			const revision = revisions.get(key) ?? 0;
@@ -402,15 +402,6 @@ export function createOwnerStoreSessions(options: {
 					store: "Infisical",
 					code: "HOBO_OWNER_SESSION_CLOSED",
 				};
-			for (const name of [
-				"INFISICAL_TOKEN",
-				"OP_CONNECT_TOKEN",
-				"BW_CLIENTID",
-				"BW_CLIENTSECRET",
-			] as const) {
-				const value = signIn?.[name];
-				if (value !== undefined) vault.put(name, value);
-			}
 			const keptVault = () =>
 				options.keptFor?.(project, family) ?? options.kept;
 			try {
@@ -434,9 +425,6 @@ export function createOwnerStoreSessions(options: {
 					cwd: project,
 					vault,
 					family,
-					...(signIn?.INFISICAL_CLI_SESSION === undefined
-						? undefined
-						: { infisicalSession: signIn.INFISICAL_CLI_SESSION }),
 				});
 			} catch (error) {
 				vault.clear();
@@ -550,23 +538,34 @@ export function createOwnerStoreSessions(options: {
 		credentials(cwd, family = "cd") {
 			const project = projectOf(cwd);
 			return {
-				async resolve(ref) {
+				async resolve(ref, scope) {
 					const repository = parseGithubAppInstallationRef(ref);
 					const name = repository === undefined ? entryOf(ref) : undefined;
 					const current = currentFor(project, family);
 					if (current === undefined)
 						throw new OwnerCredentialUnavailable(ref, "no-session");
 					if (repository !== undefined) {
-						const relay = await options
-							.relayFolder?.({ cwd: project, vault: current.vault })
-							.catch(() => undefined);
+						const ci = options.useCiStore?.(project, family)
+							? currentFor(project, "ci")
+							: undefined;
+						if (options.useCiStore && !ci)
+							throw new OwnerCredentialUnavailable(ref, "no-session");
+						const relay = ci
+							? ci.store
+							: await options
+									.relayFolder?.({ cwd: project, vault: current.vault })
+									.catch(() => undefined);
 						const token = await mintInstallationToken({
+							scope,
 							ref,
 							repository,
 							relay,
 							fetch: options.fetch,
 						});
-						if (currentFor(project, family) !== current)
+						if (
+							currentFor(project, family) !== current ||
+							(ci && currentFor(project, "ci") !== ci)
+						)
 							throw new OwnerCredentialUnavailable(ref, "no-session");
 						return { token };
 					}
@@ -591,10 +590,153 @@ export function createOwnerStoreSessions(options: {
 					throw new OwnerCredentialUnavailable(ref, "no-session");
 				return { current, ref };
 			};
+			const pin =
+				family === "ci" && project === hostProject
+					? options.pinBitwardenDeployment
+					: undefined;
+			const readEntry = async (current: Held, name: string) => {
+				if (
+					!pin ||
+					current.store.id !== "bitwarden" ||
+					name !== SECRET_STORE_BINDING_ENTRY
+				)
+					return readMaterial(current.store.port, name);
+				const result = await current.store.port.access(name);
+				const { parseBitwardenBinding } = await import("@hobo/relay/preflight");
+				const expected = parseBitwardenBinding(hostBinding);
+				if (!expected) throw new OwnerCredentialUnavailable(name, "no-session");
+				if (result.status === "denied") {
+					if (result.code === "secret-not-found")
+						return JSON.stringify(expected);
+					throw new OwnerCredentialUnavailable(name, "no-session");
+				}
+				if (!result.material)
+					throw new OwnerCredentialUnavailable(name, "no-session");
+				const saved = parseBitwardenBinding(result.material);
+				if (saved && JSON.stringify(saved) !== JSON.stringify(expected))
+					throw new OwnerCredentialUnavailable(name, "no-session");
+				return result.material;
+			};
+			const readBitwardenRelay = async (expected?: Held) => {
+				const { current, ref } = opened(SECRET_STORE_BINDING_ENTRY);
+				const assertCurrent = () => {
+					if (
+						family !== "ci" ||
+						current.store.id !== "bitwarden" ||
+						(expected && current !== expected) ||
+						currentFor(project, family) !== current
+					)
+						throw new OwnerCredentialUnavailable(ref, "no-session");
+				};
+				assertCurrent();
+				const { RELAY_RUNTIME_CONFIG_KEYS } = await import(
+					"@hobo/relay/preflight"
+				);
+				const values: Record<string, string> = {};
+				const readKey = async (key: string) => {
+					assertCurrent();
+					const result = await current.store.port.access(key);
+					if (result.status === "denied" && result.code === "secret-not-found")
+						return;
+					if (result.status !== "ok" || result.material === undefined)
+						throw new OwnerCredentialUnavailable(ref, "no-session");
+					values[key] = result.material;
+				};
+				const width = 4;
+				for (let i = 0; i < RELAY_RUNTIME_CONFIG_KEYS.length; i += width) {
+					await Promise.all(
+						RELAY_RUNTIME_CONFIG_KEYS.slice(i, i + width).map(readKey),
+					);
+				}
+				assertCurrent();
+				return Object.freeze(values);
+			};
+
 			return {
+				...(pin
+					? {
+							readBitwardenRelay: () => readBitwardenRelay(),
+							pinBitwardenDeployment: async (
+								binding: BitwardenBinding,
+								id: string,
+								phase: PinPhase,
+							) => {
+								if (phase === "revoke") {
+									return pin(binding, id, phase, async () => {
+										throw new OwnerCredentialUnavailable(
+											SECRET_STORE_BINDING_ENTRY,
+											"no-session",
+										);
+									});
+								}
+								const { current, ref } = opened(SECRET_STORE_BINDING_ENTRY);
+								const { parseBitwardenBinding } = await import(
+									"@hobo/relay/preflight"
+								);
+								const check = async () => {
+									if (
+										current.store.id !== "bitwarden" ||
+										currentFor(project, family) !== current
+									)
+										throw new OwnerCredentialUnavailable(ref, "no-session");
+									const text = await readEntry(
+										current,
+										SECRET_STORE_BINDING_ENTRY,
+									);
+									if (
+										!text ||
+										JSON.stringify(parseBitwardenBinding(text)) !==
+											JSON.stringify(binding) ||
+										currentFor(project, family) !== current
+									)
+										throw new OwnerCredentialUnavailable(ref, "no-session");
+								};
+								const load = async () => {
+									await check();
+									const entries = await readBitwardenRelay(current);
+									await check();
+									return entries;
+								};
+								let inFlight: ReturnType<BitwardenRead> | undefined;
+								const read: BitwardenRead = () =>
+									(inFlight ??= load().finally(() => {
+										inFlight = undefined;
+									}));
+								await check();
+								await pin(binding, id, phase, read);
+								try {
+									await check();
+								} catch (error) {
+									if (phase !== "complete")
+										await pin(binding, id, "revoke", read);
+									throw error;
+								}
+							},
+						}
+					: undefined),
+				async inspectRelay(binding, origin, proposed) {
+					const { current, ref } = opened(GITHUB_APP_ID_ENTRY);
+					const read = current.store.readInfisicalFolder;
+					if (family !== "ci" || !read)
+						throw new OwnerCredentialUnavailable(ref, "no-session");
+					const { relayConfigurationGaps } = await import(
+						"@hobo/relay/preflight"
+					);
+					if (currentFor(project, family) !== current)
+						throw new OwnerCredentialUnavailable(ref, "no-session");
+					const entries = await read(binding);
+					if (currentFor(project, family) !== current)
+						throw new OwnerCredentialUnavailable(ref, "no-session");
+					return relayConfigurationGaps(
+						proposed
+							? { ...entries, ...Object.fromEntries(proposed) }
+							: entries,
+						origin,
+					);
+				},
 				async read(name) {
 					const { current, ref } = opened(name);
-					const value = await readMaterial(current.store.port, name);
+					const value = await readEntry(current, name);
 					if (currentFor(project, family) !== current)
 						throw new OwnerCredentialUnavailable(ref, "no-session");
 					return value;

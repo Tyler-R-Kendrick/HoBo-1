@@ -1,0 +1,707 @@
+{
+  "supported": 92,
+  "total": 101,
+  "definitions": [
+    {
+      "name": "Id",
+      "file": "cd_controller.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "Hash",
+      "file": "cd_controller.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "Count",
+      "file": "cd_controller.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "Ref",
+      "file": "cd_controller.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Dependency",
+      "file": "cd_controller.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "Gateway",
+      "file": "cd_controller.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "Baseline",
+      "file": "cd_controller.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "Observation",
+      "file": "cd_controller.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "ControllerTarget",
+      "file": "cd_controller.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "WorkerVersion",
+      "file": "cd_controller.cue",
+      "line": 78,
+      "supported": true
+    },
+    {
+      "name": "WorkerShift",
+      "file": "cd_controller.cue",
+      "line": 84,
+      "supported": true
+    },
+    {
+      "name": "LambdaShift",
+      "file": "cd_controller.cue",
+      "line": 88,
+      "supported": true
+    },
+    {
+      "name": "ClusterImage",
+      "file": "cd_controller.cue",
+      "line": 101,
+      "supported": true
+    },
+    {
+      "name": "SignedNativeProof",
+      "file": "cd_controller.cue",
+      "line": 109,
+      "supported": true
+    },
+    {
+      "name": "Quote",
+      "file": "cd_controller.cue",
+      "line": 122,
+      "supported": true
+    },
+    {
+      "name": "HostedRestore",
+      "file": "cd_controller.cue",
+      "line": 128,
+      "supported": true
+    },
+    {
+      "name": "ManagedRelease",
+      "file": "cd_controller.cue",
+      "line": 132,
+      "supported": true
+    },
+    {
+      "name": "CdController",
+      "file": "cd_controller.cue",
+      "line": 177,
+      "supported": true
+    },
+    {
+      "name": "ReleasePolicy",
+      "file": "cd_controller.cue",
+      "line": 184,
+      "supported": true
+    },
+    {
+      "name": "YardProfile",
+      "file": "cd_controller.cue",
+      "line": 209,
+      "supported": true
+    },
+    {
+      "name": "YardAssignment",
+      "file": "cd_controller.cue",
+      "line": 222,
+      "supported": true
+    },
+    {
+      "name": "YardRecord",
+      "file": "cd_controller.cue",
+      "line": 235,
+      "supported": true
+    },
+    {
+      "name": "CdOperatorName",
+      "file": "cd_operator_host.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CdOperatorDigest",
+      "file": "cd_operator_host.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "CdOperatorRole",
+      "file": "cd_operator_host.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CdOperatorGrant",
+      "file": "cd_operator_host.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "CdOperatorHost",
+      "file": "cd_operator_host.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "CdPrivateOrigin",
+      "file": "cd_production_inputs.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CdInputPath",
+      "file": "cd_production_inputs.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "CdHttpsInput",
+      "file": "cd_production_inputs.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "CdRegistryAccess",
+      "file": "cd_production_inputs.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "CdRegistryBase",
+      "file": "cd_production_inputs.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "CdSourceInstallation",
+      "file": "cd_production_inputs.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "CdNpmInput",
+      "file": "cd_production_inputs.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "CdOciInput",
+      "file": "cd_production_inputs.cue",
+      "line": 37,
+      "supported": true
+    },
+    {
+      "name": "CdSignedInput",
+      "file": "cd_production_inputs.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "CdInputCandidate",
+      "file": "cd_production_inputs.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "CdProductionInputs",
+      "file": "cd_production_inputs.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "CdGitInput",
+      "file": "cd_production_inputs.cue",
+      "line": 83,
+      "supported": true
+    },
+    {
+      "name": "CdGithubInput",
+      "file": "cd_production_inputs.cue",
+      "line": 95,
+      "supported": true
+    },
+    {
+      "name": "CdBucketInput",
+      "file": "cd_production_inputs.cue",
+      "line": 105,
+      "supported": true
+    },
+    {
+      "name": "CdJournalInput",
+      "file": "cd_production_inputs.cue",
+      "line": 116,
+      "supported": true
+    },
+    {
+      "name": "CdTopology",
+      "file": "cd_topology.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "CdTopologyName",
+      "file": "cd_topology.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "CampEnvironmentType",
+      "file": "cd_topology.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "CampManagement",
+      "file": "cd_topology.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "CdTopologyCamp",
+      "file": "cd_topology.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "CdTopologyYardCamp",
+      "file": "cd_topology.cue",
+      "line": 27,
+      "supported": true
+    },
+    {
+      "name": "CdTopologyYard",
+      "file": "cd_topology.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "CdVercelRevision",
+      "file": "cd_vercel_revision.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CiFleetHost",
+      "file": "ci_fleet.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CiFleetStatus",
+      "file": "ci_fleet.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "CiFleetPowerAction",
+      "file": "ci_fleet.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "KubernetesName",
+      "file": "ci_fleet.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "CiFleetCachePatchOperation",
+      "file": "ci_fleet.cue",
+      "line": 28,
+      "supported": true
+    },
+    {
+      "name": "CiFleetCachePrewarm",
+      "file": "ci_fleet.cue",
+      "line": 34,
+      "supported": true
+    },
+    {
+      "name": "CiFleetCacheScaleSet",
+      "file": "ci_fleet.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "CiFleetCaches",
+      "file": "ci_fleet.cue",
+      "line": 49,
+      "supported": true
+    },
+    {
+      "name": "Composition",
+      "file": "composition.cue",
+      "line": 3,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "composition.cue:17:28",
+          "via": "#ComposedRuntimeManifest"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "composition.cue:18:28",
+          "via": "#ComposedRuntimeManifest"
+        }
+      ]
+    },
+    {
+      "name": "CiRepositoryLink",
+      "file": "composition.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ComposedRuntimeManifest",
+      "file": "composition.cue",
+      "line": 11,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "composition.cue:17:28"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "composition.cue:18:28"
+        }
+      ]
+    },
+    {
+      "name": "LocalDeploymentReceipt",
+      "file": "composition.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "LocalDeploymentLaunch",
+      "file": "composition.cue",
+      "line": 41,
+      "supported": true
+    },
+    {
+      "name": "LocalDeploymentLifecycleEvent",
+      "file": "composition.cue",
+      "line": 55,
+      "supported": true
+    },
+    {
+      "name": "HoboConfig",
+      "file": "hobo_config.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HoboRelayOrigin",
+      "file": "hobo_config.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "HoboRelay",
+      "file": "hobo_config.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "HostingCredentialScopeRequest",
+      "file": "hosting_credential_scope.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HostingCredentialScopeBinding",
+      "file": "hosting_credential_scope.cue",
+      "line": 12,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:21:27"
+        }
+      ]
+    },
+    {
+      "name": "HostingCredentialScopeChallenge",
+      "file": "hosting_credential_scope.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "HostingCredentialScopeClaims",
+      "file": "hosting_credential_scope.cue",
+      "line": 30,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:38:23"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:39:23"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:39:37"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:21:27",
+          "via": "#HostingCredentialScopeBinding"
+        }
+      ]
+    },
+    {
+      "name": "HostingCredentialScopeAttestation",
+      "file": "hosting_credential_scope.cue",
+      "line": 42,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:38:23",
+          "via": "#HostingCredentialScopeClaims"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:39:23",
+          "via": "#HostingCredentialScopeClaims"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:39:37",
+          "via": "#HostingCredentialScopeClaims"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:21:27",
+          "via": "#HostingCredentialScopeBinding"
+        }
+      ]
+    },
+    {
+      "name": "HostingCredentialScopeUse",
+      "file": "hosting_credential_scope.cue",
+      "line": 47,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_credential_scope.cue:54:23"
+        }
+      ]
+    },
+    {
+      "name": "HostingFinancialResourceBinding",
+      "file": "hosting_financial_evidence.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "HostingFinancialLifecycleEvidence",
+      "file": "hosting_financial_evidence.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "HostingFinancialLiabilityEvidence",
+      "file": "hosting_financial_evidence.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "HostingFinancialEvidenceClaims",
+      "file": "hosting_financial_evidence.cue",
+      "line": 20,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_financial_evidence.cue:33:27"
+        }
+      ]
+    },
+    {
+      "name": "HostingFinancialEvidenceAttestation",
+      "file": "hosting_financial_evidence.cue",
+      "line": 37,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_financial_evidence.cue:33:27",
+          "via": "#HostingFinancialEvidenceClaims"
+        }
+      ]
+    },
+    {
+      "name": "HostingFinancialEvidenceUse",
+      "file": "hosting_financial_evidence.cue",
+      "line": 41,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "hosting_financial_evidence.cue:33:27",
+          "via": "#HostingFinancialEvidenceClaims"
+        }
+      ]
+    },
+    {
+      "name": "ExpoReleaseDigest",
+      "file": "published_update_plan.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ExpoReleaseName",
+      "file": "published_update_plan.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "ExpoReleaseId",
+      "file": "published_update_plan.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "PublishedUpdatePin",
+      "file": "published_update_plan.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "PublishedUpdateGroup",
+      "file": "published_update_plan.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "PublishedUpdateMapping",
+      "file": "published_update_plan.cue",
+      "line": 23,
+      "supported": true
+    },
+    {
+      "name": "PublishedUpdatePlan",
+      "file": "published_update_plan.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "VercelGitDeployment",
+      "file": "vercel_git_deployment.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "PlainSettingName",
+      "file": "vercel_git_deployment.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "NonSecretSettingName",
+      "file": "vercel_git_deployment.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "NonSecretSettingValue",
+      "file": "vercel_git_deployment.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanSetting",
+      "file": "vercel_git_deployment.cue",
+      "line": 25,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanResource",
+      "file": "vercel_git_deployment.cue",
+      "line": 30,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanGitSource",
+      "file": "vercel_git_deployment.cue",
+      "line": 36,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanRequest",
+      "file": "vercel_git_deployment.cue",
+      "line": 45,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanPlacement",
+      "file": "vercel_git_deployment.cue",
+      "line": 52,
+      "supported": true
+    },
+    {
+      "name": "ProfileId",
+      "file": "vercel_git_deployment.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanBinding",
+      "file": "vercel_git_deployment.cue",
+      "line": 62,
+      "supported": true
+    },
+    {
+      "name": "VercelPlanCliCommand",
+      "file": "vercel_git_deployment.cue",
+      "line": 74,
+      "supported": true
+    },
+    {
+      "name": "VercelGitDeploymentPlan",
+      "file": "vercel_git_deployment.cue",
+      "line": 79,
+      "supported": true
+    },
+    {
+      "name": "LocalContainerAsset",
+      "file": "local_container_approval.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "LocalContainerApproval",
+      "file": "local_container_approval.cue",
+      "line": 8,
+      "supported": true
+    }
+  ]
+}

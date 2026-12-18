@@ -1,0 +1,4 @@
+export const RUNNER_PROTOCOL_SOURCE_COMMIT =
+	"af09a511a0869abf002daef236c66c5b146d683a";
+
+export const RUNNER_PROTOCOL_VERSION = "2.338.0";

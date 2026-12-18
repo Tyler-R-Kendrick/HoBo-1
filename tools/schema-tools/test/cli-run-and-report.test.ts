@@ -43,7 +43,7 @@ function fakeCueOnPath(body = "process.exit(0);"): void {
 		[
 			"#!/usr/bin/env node",
 			"const argv = process.argv.slice(2);",
-			'if (argv[0] === "version") { process.stdout.write("cue version v0.14.0\\n"); process.exit(0); }',
+			'if (argv[0] === "version") { process.stdout.write("cue version v0.18.0\\n"); process.exit(0); }',
 			body,
 		].join("\n"),
 		{ mode: 0o755 },

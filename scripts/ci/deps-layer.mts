@@ -127,6 +127,10 @@ async function collapsePackageNodeModules(): Promise<number> {
 async function linkPayload(): Promise<void> {
 	const layer = await resolveLayerKey();
 	if (!layer) return;
+	if (layer !== (await expectedKey()) || layer !== (await payloadLayerKey())) {
+		console.log("Ignoring a mounted dependency layer with a different key");
+		return;
+	}
 	process.env.HOBO_CI_DEPS_LAYER = layer;
 	const collapsed = await collapsePackageNodeModules();
 	if (collapsed > 0) {
@@ -220,12 +224,14 @@ async function matches(expected: string): Promise<Match> {
 	);
 	if (!workspaceLink.ok) return miss(workspaceLink.reason);
 	if (!workspaceLink.value) return miss("workspace-link");
-	const tsx = await step("tsx-unresolved", () => {
-		createRequire(join(root, "package.json")).resolve("tsx");
-		createRequire(join(root, actionsDir, "package.json")).resolve("tsx");
+	const loader = await step("loader-unresolved", () => {
+		createRequire(join(root, "package.json")).resolve("oxc-transform");
+		createRequire(join(root, actionsDir, "package.json")).resolve(
+			"oxc-transform",
+		);
 	});
-	if (!tsx.ok) return miss(tsx.reason);
-	const executable = spawnSync("pnpm", ["exec", "tsx", "--version"], {
+	if (!loader.ok) return miss(loader.reason);
+	const executable = spawnSync("pnpm", ["exec", "turbo", "--version"], {
 		cwd: root,
 		env: process.env,
 		stdio: "ignore",

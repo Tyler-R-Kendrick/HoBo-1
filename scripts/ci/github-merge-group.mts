@@ -64,12 +64,7 @@ export function currentMergeGroup(input: {
 	identity: MergeGroupIdentity;
 }): boolean {
 	const repository = input.env.GH_REPO?.split("/").slice(-2);
-	if (
-		!repository ||
-		repository.length !== 2 ||
-		!repository[0] ||
-		!repository[1]
-	)
+	if (repository?.length !== 2 || !repository[0] || !repository[1])
 		return false;
 	try {
 		const text = execFileSync(

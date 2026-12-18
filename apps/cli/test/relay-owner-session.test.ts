@@ -498,3 +498,32 @@ describe("HoBo MCP's relay_login", () => {
 		});
 	});
 });
+
+it("rejects ambiguous origins, closes existing resolvers and never borrows a different relay's session", async () => {
+	expect(
+		relayFlagOf(["ci", "--relay", ORIGIN, "--relay=https://other.example"]),
+	).toBe("");
+	const relay = pactRelay();
+	const { deps } = relayDeps(relay);
+	const sessions = createRelayOwnerSessions(deps);
+	const signIn = () =>
+		sessions.begin({
+			origin: parseRelayOrigin(ORIGIN),
+			present: async () => undefined,
+		});
+	const stale = await signIn();
+	sessions.close();
+	await expect(
+		stale.credentials.resolve("github-app://Org/Repo", "s"),
+	).rejects.toMatchObject({ reason: "relay-session-expired" });
+	await signIn();
+	const other = relayCredentialsOnDemand({
+		sessions,
+		origin: parseRelayOrigin("https://other.example"),
+		present: async () => undefined,
+	});
+	await expect(
+		other.resolve("github-app://Org/Repo", "s"),
+	).rejects.toMatchObject({ reason: "relay-sign-in-failed" });
+	expect(sessions.held()).toBeUndefined();
+});

@@ -4,6 +4,22 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { createNodeSqliteDriver } from "@hobo/data-eventstore-sqlite";
 import {
+	createOwnerStoreConfigLayer,
+	HOBO_AUTH_PROVIDER_NAME,
+	Stage,
+} from "@hobo/iac-alchemy/environments";
+import { readCheckpoint } from "@hobo/iac-alchemy/host/checkpoint";
+import {
+	createHoboBetterAuthLayer,
+	createNodeSqliteBetterAuthDatabaseLayer,
+	createSqliteSecondaryStorageLayer,
+	fingerprintSigningSecret,
+	HoboBetterAuth,
+	RuntimeContext,
+	readHoboBetterAuthConfig,
+	runHoboBetterAuthMigrations,
+} from "@hobo/identity-better-auth/alchemy";
+import {
 	AlchemyProfileName,
 	AlchemyStageName,
 	AuthBasePath,
@@ -26,27 +42,12 @@ import {
 	TtlSeconds,
 	VaultAccessDenied,
 	WorkspaceAuthId,
-} from "@hobo/iac-alchemy/domain/identity";
-import {
-	createOwnerStoreConfigLayer,
-	HOBO_AUTH_PROVIDER_NAME,
-	Stage,
-} from "@hobo/iac-alchemy/environments";
+} from "@hobo-labs/platform-sdk/provisioning/alchemy/domain/identity";
 import {
 	createAuthOnboardingSqliteLayer,
 	createSignedAuthSessionMiddlewareLayer,
 	signAuthActorProof,
-} from "@hobo/iac-alchemy/host/identity/sqlite";
-import {
-	createHoboBetterAuthLayer,
-	createNodeSqliteBetterAuthDatabaseLayer,
-	createSqliteSecondaryStorageLayer,
-	fingerprintSigningSecret,
-	HoboBetterAuth,
-	RuntimeContext,
-	readHoboBetterAuthConfig,
-	runHoboBetterAuthMigrations,
-} from "@hobo/identity-better-auth/alchemy";
+} from "@hobo-labs/platform-sdk/provisioning/alchemy/host/identity/sqlite";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -651,17 +652,19 @@ export async function runHoboAlchemySetup(
 					current.signingKeyFingerprint === signingKeyFingerprint
 				) {
 					if (!current.authorizedBoxes.includes(boxId)) {
-						const authReceipt = yield* client.AuthorizeBox(workspaceId, {
+						const authReceipt = yield* client.AuthorizeBox({
+							aggregateId: workspaceId,
 							boxId,
 						});
 						yield* client.WorkspaceOnboardingView.get(workspaceId, {
-							atLeast: authReceipt,
+							atLeast: readCheckpoint(authReceipt),
 						});
 					}
 					return current._tag;
 				}
 				if (current === null || current._tag === "Uninitialized") {
-					yield* client.BeginOnboarding(workspaceId, {
+					yield* client.BeginOnboarding({
+						aggregateId: workspaceId,
 						profileName,
 						stage,
 						vaultProvider,
@@ -669,16 +672,14 @@ export async function runHoboAlchemySetup(
 						initialBoxId: boxId,
 					});
 				}
-				const configured = yield* client.ConfigureBetterAuthIssuer(
-					workspaceId,
-					{
-						issuerOrigin,
-						basePath,
-						storageKind,
-					},
-				);
+				const configured = yield* client.ConfigureBetterAuthIssuer({
+					aggregateId: workspaceId,
+					issuerOrigin,
+					basePath,
+					storageKind,
+				});
 				yield* client.WorkspaceOnboardingView.get(workspaceId, {
-					atLeast: configured,
+					atLeast: readCheckpoint(configured),
 				});
 				const deadline = Date.now() + 5_000;
 				for (;;) {
@@ -833,14 +834,15 @@ export async function runHoboAlchemySetup(
 					existingSession.observedBoxes.includes(boxId) &&
 					(options.now?.() ?? Date.now()) < existingSession.expiresAtMs
 				) {
-					const refreshReceipt = yield* client.RefreshAuthSession(sessionId, {
+					const refreshReceipt = yield* client.RefreshAuthSession({
+						aggregateId: sessionId,
 						boxId,
 						nextHandleDigest: handleDigest,
 						signingKeyFingerprint,
 						ttlSeconds,
 					});
 					const refreshedView = yield* client.ActiveSessionView.get(sessionId, {
-						atLeast: refreshReceipt,
+						atLeast: readCheckpoint(refreshReceipt),
 					});
 					return { sessionId, view: refreshedView };
 				}
@@ -848,7 +850,8 @@ export async function runHoboAlchemySetup(
 					existingSession !== null && existingSession._tag !== "Empty"
 						? AuthSessionId.make(`${sessionId}-${randomUUID().slice(0, 8)}`)
 						: sessionId;
-				const receipt = yield* client.EstablishAuthSession(targetSessionId, {
+				const receipt = yield* client.EstablishAuthSession({
+					aggregateId: targetSessionId,
 					workspaceId,
 					issuerOrigin,
 					handleDigest,
@@ -858,7 +861,7 @@ export async function runHoboAlchemySetup(
 					allowCrossBoxReuse,
 				});
 				const view = yield* client.ActiveSessionView.get(targetSessionId, {
-					atLeast: receipt,
+					atLeast: readCheckpoint(receipt),
 				});
 				return { sessionId: targetSessionId, view };
 			}).pipe(Effect.scoped, Effect.provide(world)),
@@ -1090,19 +1093,21 @@ export async function resumeHoboAlchemySession(
 				}
 				let boxAuthorized = wsView.authorizedBoxes.includes(boxId);
 				if (!boxAuthorized && options.authorizeNewBox === true) {
-					const authReceipt = yield* client.AuthorizeBox(workspaceId, {
+					const authReceipt = yield* client.AuthorizeBox({
+						aggregateId: workspaceId,
 						boxId,
 					});
 					const refreshedWs = yield* client.WorkspaceOnboardingView.get(
 						workspaceId,
-						{ atLeast: authReceipt },
+						{ atLeast: readCheckpoint(authReceipt) },
 					);
 					boxAuthorized =
 						refreshedWs?._tag === "Ready" &&
 						refreshedWs.authorizedBoxes.includes(boxId);
 				}
 				const resumeReceipt = yield* client
-					.ResumeAuthSession(sessionId, {
+					.ResumeAuthSession({
+						aggregateId: sessionId,
 						boxId,
 						signingKeyFingerprint,
 						boxAuthorizedByWorkspace: boxAuthorized,
@@ -1121,7 +1126,7 @@ export async function resumeHoboAlchemySession(
 						}),
 					);
 				const sessionView = yield* client.ActiveSessionView.get(sessionId, {
-					atLeast: resumeReceipt,
+					atLeast: readCheckpoint(resumeReceipt),
 				});
 				if (sessionView === null || sessionView._tag !== "Active") {
 					return yield* Effect.fail(
@@ -1280,8 +1285,13 @@ export async function revokeHoboAlchemySession(
 				const client = yield* AuthOnboardingApi.clientInProcess.pipe(
 					Effect.provide(authSessionClient(ownerProof)),
 				);
-				const receipt = yield* client.RevokeAuthSession(sessionId, { reason });
-				yield* client.ActiveSessionView.get(sessionId, { atLeast: receipt });
+				const receipt = yield* client.RevokeAuthSession({
+					aggregateId: sessionId,
+					reason,
+				});
+				yield* client.ActiveSessionView.get(sessionId, {
+					atLeast: readCheckpoint(receipt),
+				});
 				if (cookieHeader !== null) {
 					const deadline = Date.now() + 2_000;
 					while (!policyRevokeDone && Date.now() < deadline) {

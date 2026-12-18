@@ -1,3 +1,4 @@
+import { isPrivateHost } from "./parsed-values.js";
 import { remoteInfeasible } from "./remote-reach.js";
 
 /**
@@ -41,7 +42,6 @@ const STORE_CHOICE = /^HOBO_C[ID]_STORE_CHOICE$|HOBO_OWNER_STORE_CHOICE/u;
 const DEVICE = /^HOBO_OWNER_DEVICE\b/u;
 const BITWARDEN_APPROVE = /^HOBO_OWNER_BITWARDEN_APPROVE\b/u;
 const PUBLIC_STAND_IN = "https://provider.example";
-const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|\[::1\])$/u;
 
 /** What a remote owner can do next with what the run showed. */
 export function readOwnerTurn(
@@ -105,8 +105,8 @@ export function readOwnerTurn(
 	for (const line of lines) {
 		const capture = CAPTURE.exec(line);
 		if (capture === null) continue;
-		const guide = new URL(capture[2] ?? "");
-		if (guide.protocol !== "https:" || LOOPBACK.test(guide.hostname))
+		const guide = URL.parse(capture[2] ?? "");
+		if (guide?.protocol !== "https:" || isPrivateHost(guide.hostname))
 			return {
 				kind: "dead-end",
 				reason: "A guide page the owner's browser cannot open.",
@@ -119,8 +119,8 @@ export function readOwnerTurn(
 	for (const line of lines) {
 		const signIn = SIGN_IN.exec(line);
 		if (signIn !== null) {
-			const url = new URL(signIn[1] ?? "");
-			if (url.protocol !== "https:" || LOOPBACK.test(url.hostname))
+			const url = URL.parse(signIn[1] ?? "");
+			if (url?.protocol !== "https:" || isPrivateHost(url.hostname))
 				return {
 					kind: "dead-end",
 					reason: "A sign-in link the owner's browser cannot open.",

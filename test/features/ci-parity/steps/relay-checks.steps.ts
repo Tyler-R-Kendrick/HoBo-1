@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { Before, Given, Then, When } from "@cucumber/cucumber";
-import type { GithubTransport } from "../../../../packages/providers/ci/gh-actions/src/github.js";
+import type { GithubTransport } from "../../../../packages/internal/providers/ci/gh-actions/src/github.js";
 import {
 	createRelayAnswerer,
 	RELAY_CONFIG_PATH,
 	type RelayAnswerer,
-} from "../../../../packages/providers/ci/gh-actions/src/relay-answer/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/relay-answer/index.js";
 import {
 	createRelayChecks,
 	GithubRelayCheckSource,
@@ -14,13 +14,13 @@ import {
 	type LintSandbox,
 	type RelayArchiveAccess,
 	type RelayCheckCompleted,
-} from "../../../../packages/providers/ci/gh-actions/src/relay-checks/index.js";
-import { testJitConfig } from "../../../../packages/providers/ci/gh-actions/src/runner-protocol/port.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/relay-checks/index.js";
+import { testJitConfig } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-protocol/port.js";
 import {
 	GithubSimulator,
 	SimulatedRunnerService,
 	simulatorTransport,
-} from "../../../../packages/providers/ci/gh-actions/test/support/github-simulator/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/github-simulator/index.js";
 
 const ACCOUNT = "acct-parity";
 const CHECK_SCENARIOS = "@C01 or @C02";
@@ -162,7 +162,10 @@ Given(
 		ciFile(JSON.stringify({ lint: true }));
 		world.tools = ["actionlint", "shellcheck"];
 		world.steps = [
-			{ uses: `${uses}@v1`, with: new Map([["tools", world.tools.join(", ")]]) },
+			{
+				uses: `${uses}@v1`,
+				with: new Map([["tools", world.tools.join(", ")]]),
+			},
 		];
 	},
 );

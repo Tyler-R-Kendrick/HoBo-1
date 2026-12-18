@@ -66,16 +66,19 @@ describe("owner session control delegation", () => {
 			"GET",
 			{ authorization: "Bearer caller-token" },
 		],
-	])("does not delegate unauthorized or unrelated operation %s %s", async (path, method, headers) => {
-		const resolve = vi.fn(async () => "server-side-token");
-		const delegate = createOwnerControlDelegation({
-			publicOrigin: origin,
-			resolve,
-		});
-		const original = request(path, method, headers);
-		expect(await delegate(original)).toBe(original);
-		expect(resolve).not.toHaveBeenCalled();
-	});
+	])(
+		"does not delegate unauthorized or unrelated operation %s %s",
+		async (path, method, headers) => {
+			const resolve = vi.fn(async () => "server-side-token");
+			const delegate = createOwnerControlDelegation({
+				publicOrigin: origin,
+				resolve,
+			});
+			const original = request(path, method, headers);
+			expect(await delegate(original)).toBe(original);
+			expect(resolve).not.toHaveBeenCalled();
+		},
+	);
 	it("does not delegate an unverified or expired owner session", async () => {
 		const delegate = createOwnerControlDelegation({
 			publicOrigin: origin,

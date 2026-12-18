@@ -226,8 +226,6 @@ describe("scaffoldBareMetalYardConfig", () => {
 	});
 
 	it("produces a document its own parser accepts", () => {
-		// Scaffold and parse are two halves of one contract. A scaffold the
-		// parser rejects would make `yard init` write a file no command can read.
 		const config = scaffoldBareMetalYardConfig({ hoboHome: "/home/x" });
 		expect(parseBareMetalYardConfig(config)).toEqual(config);
 	});
@@ -254,7 +252,7 @@ describe("initBareMetalYard", () => {
 		expect(() => initBareMetalYard({ hoboHome: dir })).toThrow(
 			/already configured/,
 		);
-		expect(() => initBareMetalYard({ hoboHome: dir })).toThrow(/--force/);
+		expect(() => initBareMetalYard({ hoboHome: dir })).toThrow(/hobo doctor/);
 	});
 
 	it("overwrites when forced", () => {
@@ -320,7 +318,7 @@ describe("openBareMetalYard", () => {
 		// and the user reading it needs to know which command creates one.
 		expect(() =>
 			openBareMetalYard({ hoboHome: home(), autoInit: false }),
-		).toThrow(/hobo yard init/);
+		).toThrow(/hobo up/);
 	});
 
 	it("opens the existing Yard's own dataDir rather than a fresh one", () => {

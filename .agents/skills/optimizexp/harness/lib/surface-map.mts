@@ -35,14 +35,14 @@ export type SurfaceMap = {
 	scannedAt: string;
 	productName: string;
 	packageDir: string;
-	coverageScope?: "primary-bin";
-	cliAssessment?: CliAssessment;
+	coverageScope?: "primary-bin" | undefined;
+	cliAssessment?: CliAssessment | undefined;
 	binaries: {
 		name: string;
 		binPath: string;
-		packageName?: string;
+		packageName?: string | undefined;
 	}[];
-	binAssessments?: { name: string; status: "observed-help" | "unverified"; evidence: string }[];
+	binAssessments?: { name: string; status: "observed-help" | "unverified"; evidence: string }[] | undefined;
 	defaultEntry: {
 		command: string;
 		interactive: boolean;
@@ -55,7 +55,7 @@ export type SurfaceMap = {
 		id: string;
 		entry: string;
 		driver: SurfaceDriver;
-		slashCommands?: string[];
+		slashCommands?: string[] | undefined;
 	}[];
 	requiredJourneys: string[];
 	probes: {
@@ -63,10 +63,10 @@ export type SurfaceMap = {
 		exitCode: number | null;
 		stdoutDigest: string;
 		capturedAt: string;
-		notes?: string;
-		binName?: string;
-		kind?: "help";
-		executableDigest?: string;
+		notes?: string | undefined;
+		binName?: string | undefined;
+		kind?: "help" | undefined;
+		executableDigest?: string | undefined;
 	}[];
 };
 
@@ -87,8 +87,8 @@ function executableDigest(file: string): string | null {
 }
 
 export function validateCurrentSurface(map: SurfaceMap, root: string, options?: {
-	confirmedSurfaces?: string[];
-	freshProbe?: boolean;
+	confirmedSurfaces?: string[] | undefined;
+	freshProbe?: boolean | undefined;
 }): string[] {
 	if (map.cliAssessment?.status !== "present" || map.binaries.length === 0) return [];
 	const primary = map.binaries[0]!;

@@ -14,7 +14,7 @@ timestamp: 2026-07-31T00:00:00Z
 |---|---|
 | SessionStart hooks | Superpowers skill load |
 | Tool/shell hooks | RTK compress, git guardrails |
-| Always-on rules | caveman `.cursor/rules`, AGENTS block |
+| Always-on rules | `.cursor/rules`, AGENTS block |
 | Plugins / marketplaces | Superpowers, optional ponytail plugin |
 
 ## Score for
@@ -28,7 +28,6 @@ timestamp: 2026-07-31T00:00:00Z
 
 - `.claude/settings.json` marketplaces + plugins  
 - RTK `rtk init -g` per agent (setup script agent layer)  
-- Caveman default on; disable instructions in AGENTS.md  
 - `git-guardrails-claude-code` skill scripts  
 
 ## Uncertainty smells

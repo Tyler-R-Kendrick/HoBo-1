@@ -1,5 +1,14 @@
+type State = {
+ readonly baseline: number;
+ readonly execution: number;
+ readonly launched: number;
+ readonly phase: string;
+ readonly version: number;
+ readonly workerObservation: number;
+};
+type Action = string;
 export const title = 'Run only the local work placement approved';
-export const state = v => {
+export const state = (v: State) => {
  if (v.phase === 'snapshot') return 'Local deployment is requested';
  if (v.phase === 'review') return v.baseline === 2 ? 'Inputs were unavailable' : 'Project inputs are under review';
  if (v.phase === 'materialize') return 'Approved execution copy is being created';
@@ -12,7 +21,7 @@ export const state = v => {
  if (v.phase === 'started') return v.launched === v.baseline ? 'Approved copied work starts locally' : 'Different work starts locally';
  return 'Changed or unavailable inputs are refused';
 };
-export const step = (action, from, to) => {
+export const step = (action: Action, from: State, to: State) => {
  if (action === 'TakeSnapshot') return to.phase === 'rejected' ? 'refuse unavailable inputs' : 'capture input digest';
  if (action === 'Review') return to.phase === 'rejected' ? 'refuse changed inputs' : 'review the inputs';
  if (action === 'Materialize') return to.phase === 'rejected' ? 'refuse a changed copy source' : 'copy exact input bytes';

@@ -1,7 +1,7 @@
-import { type JsonObject } from "../../src/lib/json-inspect.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { JsonObject } from "../../src/lib/json-inspect.js";
 
 import { provisionClawdship } from "./clawdship.mts";
 import { provisionOpenpouchHttp } from "./openpouch-http.mts";
@@ -79,8 +79,7 @@ CMD ["npm", "start"]
 async function main(): Promise<void> {
 	const which = (process.env.HOBO_ANON_PROBE ?? "all").toLowerCase();
 	const allTargets = ["openpouch", "clawdship", "zerodeploy"] as const;
-	const targets: readonly string[] =
-		which === "all" ? allTargets : [which];
+	const targets: readonly string[] = which === "all" ? allTargets : [which];
 
 	debugLog("H0", "probe start", { targets: [...targets] });
 	const workDir = await stageTinyNode();

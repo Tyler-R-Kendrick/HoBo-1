@@ -21,7 +21,7 @@ if (repository.status !== 0 || !repository.stdout.trim()) {
 	const guards = [
 		{
 			script: "../checks/source-policy.mts",
-			loader: ["--import", import.meta.resolve("tsx")],
+			loader: [],
 			heading:
 				"Source policy requires self-documenting code and completed work.\n",
 			modes: sourceModes,

@@ -55,11 +55,7 @@ export function parseBrowserRuntimeManifest(
 		throw new TypeError("Browser WIT runtime provenance is invalid");
 	}
 	const assets = parseAssets(value.assets, value.entryModule);
-	const assetDigests = parseAssetDigests(
-		value.assetDigests,
-		assets,
-		value.componentDigest,
-	);
+	const assetDigests = parseAssetDigests(value.assetDigests, assets);
 	const toolchain = parseToolchain(value.toolchain);
 	return {
 		schemaVersion: "hobo.browser-wit-runtime/v1",
@@ -88,11 +84,7 @@ function parseAssets(
 		}
 		assets.push(asset);
 	}
-	if (
-		new Set(assets).size !== assets.length ||
-		!assets.includes(entryModule) ||
-		!assets.includes("station.component.wasm")
-	) {
+	if (new Set(assets).size !== assets.length || !assets.includes(entryModule)) {
 		throw new TypeError("Browser WIT runtime assets are invalid");
 	}
 	return assets;
@@ -101,7 +93,6 @@ function parseAssets(
 function parseAssetDigests(
 	value: JsonValue | undefined,
 	assets: readonly string[],
-	componentDigest: `sha256:${string}`,
 ): Sha256DigestMap {
 	if (!isJsonObject(value)) {
 		throw new TypeError("Browser WIT runtime assetDigests are invalid");
@@ -117,15 +108,10 @@ function parseAssetDigests(
 		}
 		assetDigests[asset] = digest;
 	}
-	if (assetDigests["station.component.wasm"] !== componentDigest) {
-		throw new TypeError("Browser WIT runtime assetDigests are invalid");
-	}
 	return assetDigests;
 }
 
-function parseToolchain(
-	value: JsonValue | undefined,
-): BrowserRuntimeToolchain {
+function parseToolchain(value: JsonValue | undefined): BrowserRuntimeToolchain {
 	if (!isJsonObject(value)) {
 		throw new TypeError("Browser WIT runtime toolchain is invalid");
 	}

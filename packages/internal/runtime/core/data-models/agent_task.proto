@@ -1,0 +1,115 @@
+syntax = "proto3";
+package hobo.runtime.agent.v1;
+
+message AgentDefinition {
+  string role = 1;
+  string version = 2;
+  string profile = 3;
+  repeated string capabilities = 4;
+}
+
+message AgentTask {
+  string tenant = 1;
+  string principal = 2;
+  string owner = 3;
+  string trigger = 4;
+  string role = 5;
+  string version = 6;
+  string target = 7;
+  string revision = 8;
+  string policy = 9;
+  string context = 10;
+  double deadline = 11;
+  uint32 max_attempts = 12;
+  uint32 max_tokens = 13;
+}
+
+message AgentEvidence {
+  string tenant = 1;
+  string target = 2;
+  string revision = 3;
+  string digest = 4;
+  string source = 5;
+  double captured_at = 6;
+}
+
+message AgentProposal {
+  string task_digest = 1;
+  string action = 2;
+  string target = 3;
+  string revision = 4;
+  string policy = 5;
+  string evidence_digest = 6;
+  double expires_at = 7;
+  string reversal = 8;
+  string intent_digest = 9;
+}
+
+message AgentDecision {
+  string proposal_digest = 1;
+  string principal = 2;
+  string policy = 3;
+  string decision = 4;
+  double expires_at = 5;
+}
+
+message AgentReceipt {
+  string proposal_digest = 1;
+  string operation_digest = 2;
+  string receipt_digest = 3;
+  double recorded_at = 4;
+}
+
+message AgentAttempt {
+  string task_digest = 1;
+  uint32 attempt = 2;
+  uint32 epoch = 3;
+  string adapter = 4;
+  string model = 5;
+  uint32 input_tokens = 6;
+  uint32 output_tokens = 7;
+}
+
+message AgentCheckpoint {
+  string task_digest = 1;
+  uint32 epoch = 2;
+  uint32 sequence = 3;
+  string state = 4;
+  string event_digest = 5;
+}
+
+message AgentOperation {
+  string state = 1;
+  string operation_digest = 2;
+  string task_digest = 3;
+  string proposal_digest = 4;
+  string evidence_digest = 5;
+  string decision_digest = 6;
+  string policy = 7;
+  uint32 epoch = 8;
+  double lease_until = 9;
+  optional string receipt_digest = 10;
+}
+
+message AgentCapacity {
+  uint32 attempts = 1;
+  uint32 tokens = 2;
+  uint32 context_bytes = 3;
+  uint32 tool_calls = 4;
+  double duration_ms = 5;
+  double spend_micros = 6;
+  uint32 concurrent = 7;
+}
+
+message AgentRoute {
+  string provider = 1;
+  string billing = 2;
+}
+
+message AgentDelivery {
+  string version = 1;
+  string task_digest = 2;
+  string worker = 3;
+  uint32 epoch = 4;
+  double lease_until = 5;
+}

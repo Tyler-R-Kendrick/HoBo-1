@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { connect } from "node:net";
@@ -18,6 +17,7 @@ import {
 	REDIRECT_RECEIVERS,
 	redirectReceiverFrom,
 } from "../../src/index.js";
+import { writeLoopbackCertificate } from "../support/loopback-certificate.js";
 
 // EVAL: a run reads the environment's egress once, before anything connects,
 // and every outbound piece honours it: a proxy the environment requires, the
@@ -43,36 +43,11 @@ function fakeCli(output: string) {
 describe("EVAL egress: proxies are detected and honoured up front", () => {
 	it("trusts the configured CA for both proxy and bypass connections", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "hobo-egress-ca-"));
-		const keyPath = join(dir, "server.key");
-		const certPath = join(dir, "server.pem");
-		execFileSync(
-			"openssl",
-			[
-				"req",
-				"-x509",
-				"-newkey",
-				"rsa:2048",
-				"-nodes",
-				"-days",
-				"1",
-				"-subj",
-				"/CN=localhost",
-				"-addext",
-				"subjectAltName=IP:127.0.0.1",
-				"-keyout",
-				keyPath,
-				"-out",
-				certPath,
-			],
-			{ stdio: "ignore" },
-		);
-		const server = createHttpsServer(
-			{ key: await readFile(keyPath), cert: await readFile(certPath) },
-			(_request, response) => {
-				response.setHeader("connection", "close");
-				response.end("ok");
-			},
-		);
+		const { cert: certPath, tls } = await writeLoopbackCertificate(dir);
+		const server = createHttpsServer(tls, (_request, response) => {
+			response.setHeader("connection", "close");
+			response.end("ok");
+		});
 		await new Promise<void>((resolve) =>
 			server.listen(0, "127.0.0.1", resolve),
 		);

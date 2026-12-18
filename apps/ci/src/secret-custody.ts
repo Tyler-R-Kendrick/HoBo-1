@@ -1,8 +1,8 @@
+import type { TrustedVault } from "@hobo-labs/core";
 import {
 	isForbiddenSecretEnvKey,
 	looksLikeSecretEnvValue,
-} from "@hobo/bindles";
-import type { TrustedVault } from "@hobo/core";
+} from "@hobo-labs/sdk";
 
 import type { Env } from "./secret-stores.js";
 
@@ -96,10 +96,12 @@ export function secretEnvNames(env: Env): readonly string[] {
 
 /** Remove detected secrets; unknown names and opaque values may remain. */
 export function withoutSecretEnv(env: Env): PlainEnv {
-	const kept: PlainEnv = {};
-	for (const [name, value] of Object.entries(env))
-		if (value !== undefined && !isSecretEnv(name, value)) kept[name] = value;
-	return kept;
+	return Object.fromEntries(
+		Object.entries(env).filter(
+			(entry): entry is [string, string] =>
+				entry[1] !== undefined && !isSecretEnv(entry[0], entry[1]),
+		),
+	);
 }
 
 // The platform opener needs desktop/session discovery and ordinary process
@@ -139,17 +141,16 @@ const BROWSER_ENV_NAMES: ReadonlySet<string> = new Set([
 
 /** An allowlisted desktop environment for the browser opener, with no loader hooks. */
 export function browserEnvironment(env: Env): PlainEnv {
-	const kept: PlainEnv = {};
-	for (const [name, value] of Object.entries(env)) {
-		const lookup = process.platform === "win32" ? name.toUpperCase() : name;
-		if (
-			value !== undefined &&
-			BROWSER_ENV_NAMES.has(lookup) &&
-			!isSecretEnv(name, value)
-		)
-			kept[name] = value;
-	}
-	return kept;
+	return Object.fromEntries(
+		Object.entries(env).filter(
+			(entry): entry is [string, string] =>
+				entry[1] !== undefined &&
+				BROWSER_ENV_NAMES.has(
+					process.platform === "win32" ? entry[0].toUpperCase() : entry[0],
+				) &&
+				!isSecretEnv(entry[0], entry[1]),
+		),
+	);
 }
 
 /**

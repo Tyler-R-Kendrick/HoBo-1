@@ -10,10 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import * as z from "zod";
 import { test } from "node:test";
-
-const tsx = resolve("node_modules/.bin/tsx");
+import * as z from "zod";
 
 for (const harness of [".agents", ".claude"]) {
 	const scripts = resolve(`${harness}/skills/optimizexp/harness`);
@@ -95,10 +93,14 @@ for (const harness of [".agents", ".claude"]) {
 				],
 			]) {
 				assert(script);
-				const result = spawnSync(tsx, [join(scripts, script), ...args], {
-					cwd: directory,
-					encoding: "utf8",
-				});
+				const result = spawnSync(
+					process.execPath,
+					[join(scripts, script), ...args],
+					{
+						cwd: directory,
+						encoding: "utf8",
+					},
+				);
 				assert.notEqual(result.status, 0, `${script} ${args.join(" ")}`);
 				assert.equal(existsSync(join(directory, ".optimizexp")), false);
 			}
@@ -115,7 +117,7 @@ for (const harness of [".agents", ".claude"]) {
 			writeFileSync(join(entries, "broken.json"), "{\n");
 			writeFileSync(join(entries, "null.json"), "null\n");
 			const result = spawnSync(
-				tsx,
+				process.execPath,
 				[
 					join(scripts, "../workflows/cross-agent/review-loop.mts"),
 					"--mode",
@@ -179,7 +181,7 @@ for (const harness of [".agents", ".claude"]) {
 			);
 			const validate = () =>
 				spawnSync(
-					tsx,
+					process.execPath,
 					[
 						join(scripts, "generate-feature.mts"),
 						"--mode",
@@ -214,7 +216,7 @@ for (const harness of [".agents", ".claude"]) {
 	test(`${harness} recognizes staged validation as the feature under test`, () => {
 		for (const id of ["agent-check-staged", "narrow-local-validation"]) {
 			const result = spawnSync(
-				tsx,
+				process.execPath,
 				[
 					join(scripts, "generate-feature.mts"),
 					"--mode",
@@ -236,7 +238,7 @@ for (const harness of [".agents", ".claude"]) {
 			mkdirSync(feature, { recursive: true });
 			writeFileSync(join(feature, "feature.json"), '{"id":"example"}\n');
 			const result = spawnSync(
-				tsx,
+				process.execPath,
 				[
 					join(scripts, "doctor.mts"),
 					"repair",
@@ -265,7 +267,7 @@ for (const harness of [".agents", ".claude"]) {
 			);
 			const snapshot = join(directory, "snapshot");
 			const snapshotResult = spawnSync(
-				tsx,
+				process.execPath,
 				[join(scripts, "doctor.mts"), "snapshot", "--out", snapshot, "--json"],
 				{ cwd: directory, encoding: "utf8" },
 			);

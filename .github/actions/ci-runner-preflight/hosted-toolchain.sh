@@ -16,7 +16,7 @@ node_runs_typescript() {
 	"$1" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)'
 }
 
-mise_version_file=packages/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt
+mise_version_file=packages/internal/providers/ci/gh-actions/deploy/ci-runner/mise-version.txt
 if [ -f mise.toml ] && [ -f scripts/lib/mise-path.sh ] && [ -f "${mise_version_file}" ]; then
 	export MISE_EXPERIMENTAL=1
 	export PATH="${HOME}/.local/bin:${PATH}"
@@ -52,14 +52,28 @@ if [ -f mise.toml ] && [ -f scripts/lib/mise-path.sh ] && [ -f "${mise_version_f
 		mise_ensure_on_path
 	fi
 	hobo_mise trust ./mise.toml
-	mise_install_tools_with_retry
+	tool_args=()
+	if [[ "${HOBO_CI_JOB_TOOLS-all}" != all ]] && [ -f scripts/ci/runner-preflight.mts ]; then
+		cache="${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}"
+		for candidate in "$(command -v node || true)" "${cache}"/node/{24,22}.*/*/bin/node; do
+			[ -x "${candidate}" ] || continue
+			node_runs_typescript "${candidate}" || continue
+			requested_tools="$("${candidate}" --no-warnings scripts/ci/runner-preflight.mts --print-job-tools)"
+			if [ -n "${requested_tools}" ]; then
+				mapfile -t tools <<<"${requested_tools}"
+				tool_args=("${tools[@]}")
+			fi
+			break
+		done
+	fi
+	mise_install_tools_with_retry --locked "${tool_args[@]}"
 	if [[ -n "${MISE_INSTALL_PATH:-}" ]]; then
 		mise_bin_dir="${MISE_INSTALL_PATH%/*}"
 		echo "${mise_bin_dir:-/}" >>"${GITHUB_PATH}"
 	else
 		echo "${HOME}/.local/bin" >>"${GITHUB_PATH}"
 	fi
-	hobo_mise bin-paths >>"${GITHUB_PATH}"
+	hobo_mise bin-paths "${tool_args[@]}" >>"${GITHUB_PATH}"
 	echo "hosted toolchain: $(hobo_mise --version), tools from mise.lock"
 	exit 0
 fi

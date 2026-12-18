@@ -1,13 +1,18 @@
 [tools]
 betterleaks = "1.10.1"
-cue = "0.14.0"
+cue = "0.18.0"
+go = "1.26.11"
 nats-server = "2.15.3"
 node = "24"
 pnpm = "10.33.4"
-python = "3.12"
 shellcheck = "0.10.0"
 syft = "1.56.0"
 turbo = "2.11.10"
+z3 = { version = "4.15.4", version_prefix = "z3-", format = "zip", bin_path = "z3_solver-4.15.4.0.data/data/bin", platforms = { linux-x64 = { asset_pattern = "z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" }, linux-arm64 = { asset_pattern = "z3_solver-4.15.4.0-py3-none-manylinux_2_34_aarch64.whl" }, macos-x64 = { asset_pattern = "z3_solver-4.15.4.0-py3-none-macosx_13_0_x86_64.whl" }, macos-arm64 = { asset_pattern = "z3_solver-4.15.4.0-py3-none-macosx_13_0_arm64.whl" }, windows-x64 = { asset_pattern = "z3_solver-4.15.4.0-py3-none-win_amd64.whl" } } }
+
+[tool_alias]
+pnpm = "npm:pnpm"
+z3 = "github:Z3Prover/z3"
 
 [env]
 HOBO_MISE = "1"
@@ -64,7 +69,7 @@ description = "Run @effect/tsgo diagnostics on impacted Effect/Alchemy packages"
 run = "pnpm run typecheck:effect"
 
 [tasks."lint:domain-boundaries"]
-description = "Verify Alchemy Domain isolation, schema hygiene, Domain.verify, and Story BDD tests"
+description = "Verify Alchemy Domain isolation, schema hygiene, per-model layer builds, and Story BDD tests"
 run = "pnpm run lint:domain-boundaries"
 
 [tasks.doctor]

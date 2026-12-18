@@ -1,0 +1,156 @@
+{
+	"consumer": {
+		"name": "HoBo Claude app"
+	},
+	"provider": {
+		"name": "HoBo dashboard binding"
+	},
+	"interactions": [
+		{
+			"type": "Synchronous/Messages",
+			"description": "Bind a dashboard whose every source is a tool HoBo serves",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"dashboard": {
+							"title": "Release health",
+							"widgets": [
+								{
+									"id": "health",
+									"kind": "status",
+									"title": "Service health",
+									"source": "monitoring-health",
+									"span": 2
+								},
+								{
+									"id": "incidents",
+									"kind": "table",
+									"title": "Open incidents",
+									"source": "monitoring-incidents"
+								}
+							]
+						},
+						"servedTools": [
+							"monitoring-health",
+							"monitoring-incidents",
+							"up"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": true
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Name each source HoBo does not serve to this viewer once",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"dashboard": {
+							"title": "Release health",
+							"widgets": [
+								{
+									"id": "health",
+									"kind": "status",
+									"title": "Service health",
+									"source": "monitoring-health"
+								},
+								{
+									"id": "incidents",
+									"kind": "table",
+									"title": "Open incidents",
+									"source": "monitoring-incidents"
+								},
+								{
+									"id": "incident-count",
+									"kind": "count",
+									"title": "Incidents",
+									"source": "monitoring-incidents"
+								}
+							]
+						},
+						"servedTools": [
+							"monitoring-health"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"unavailable": [
+								"monitoring-incidents"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"type": "Synchronous/Messages",
+			"description": "Report an action tool HoBo does not serve",
+			"request": {
+				"contents": {
+					"contentType": "application/json",
+					"encoded": false,
+					"content": {
+						"dashboard": {
+							"title": "Release control",
+							"widgets": [
+								{
+									"id": "releases",
+									"kind": "table",
+									"title": "Deployments",
+									"source": "monitoring-releases"
+								}
+							],
+							"actions": [
+								{
+									"id": "check-drift",
+									"tool": "drift",
+									"title": "Check drift",
+									"summary": "Compare the deployed Bindle with its declared state."
+								}
+							]
+						},
+						"servedTools": [
+							"monitoring-releases"
+						]
+					}
+				}
+			},
+			"response": [
+				{
+					"contents": {
+						"contentType": "application/json",
+						"encoded": false,
+						"content": {
+							"ok": false,
+							"unavailable": [
+								"drift"
+							]
+						}
+					}
+				}
+			]
+		}
+	]
+}

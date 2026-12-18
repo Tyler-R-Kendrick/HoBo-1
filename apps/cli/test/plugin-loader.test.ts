@@ -115,6 +115,21 @@ describe("registerPluginExtensions", () => {
 			),
 		).toThrow(/did not produce a CloudProvider/);
 	});
+
+	it("refuses an export named after an inherited member", () => {
+		const manifest = parsePluginPackageJson({
+			...MANIFEST,
+			hobo: {
+				...MANIFEST.hobo,
+				extensions: [
+					{ point: "hobo.cloud-provider/v1", export: "constructor" },
+				],
+			},
+		});
+		expect(() =>
+			registerPluginExtensions(manifest, {}, { registerInstallable: () => {} }),
+		).toThrow(expect.objectContaining({ code: "HOBO_PLUGIN_EXPORT_MISSING" }));
+	});
 });
 
 describe("loadHoboPlugin", () => {

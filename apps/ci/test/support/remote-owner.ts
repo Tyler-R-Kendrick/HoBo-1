@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, request } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 
-import type { PrepareOutcome } from "@hobo/commands";
+import type { PrepareOutcome } from "@hobo/cli-shell";
 import { createTrustedVault, type TrustedVault } from "@hobo/core";
 import { readOwnerTurn } from "../../src/owner-actions.js";
 import type { OwnerChannel } from "../../src/owner-channel.js";

@@ -1,14 +1,19 @@
 ---
 layout: ../../layouts/Docs.astro
 title: The hobo CLI
-description: "The canonical hobo command surface: lifecycle up/down, local loop, identity, delivery, authoring, governance, and ops verbs — MCP parity with the verb set in verbs.ts."
+description: "Deploy a Bindle with hobo up, check local hosting with hobo doctor, and find the CLI commands available as MCP tools."
 ---
 
 # The `hobo` CLI
 
-The CLI is deliberately small — a hobo carries one stick, not a toolbox. **`up` and `down` are the only lifecycle verbs**: ship, promote, roll back, migrate, and even self-host bootstrap are flags on the same convergence loop, not separate commands. Every documented example on this site sticks to this canonical surface.
+Use **`hobo up`** to deploy a Bindle, select a revision, or roll back. Use **`hobo down`** to tear down the deployment.
 
 ## Lifecycle
+
+Run `hobo up` from the Bindle directory. HoBo sets up local hosting automatically
+when the target is local. Run `hobo doctor` to check the selected target and
+local tools. If you pass `--home` to `hobo up`, use the same path with
+`hobo doctor`.
 
 ```bash
 hobo up
@@ -40,7 +45,7 @@ hobo down --camp pr-123
 | `can-deploy` | read-only | Producer/consumer compatibility matrix. |
 | `inspect` | read-only | Projections and time-travel views (`run`, `deploy`, `topology`, …). |
 | `logs` | read-only | Live-tail Camp streams. |
-| `doctor` | diagnostics | Environment, credential, connectivity, and portability hazards. |
+| `doctor` | diagnostics | Local hosting readiness, deployment target, tools, credentials, connectivity, and portability hazards. |
 | `messaging` | diagnostics | Messaging capability + delivery-guarantee readiness. |
 | `codegen` / `build` / `collect` / `stub` | authoring | Bindings, wasm components, manifest IR, contract-backed stubs. |
 | `drift` | diagnostics | Drift report + governed remediation paths. |
@@ -50,7 +55,6 @@ hobo down --camp pr-123
 | `sandbox` / `test` | test loop | Isolated lanes; out-of-scope boundaries served from contracts. |
 | `attest` / `erase` | governance | Signed evidence exports; crypto-shred with projection rebuild. |
 | `broker` | governance | Conductor resolve / config / matrix (placement plane). |
-| `yard` | control plane | Install and inspect the default bare-metal Yard. |
 | `station` | control plane | Station ops/setup (`init` \| `up` \| `down` \| `status` \| `rails *`) — not lifecycle. |
 | `serve` | control plane | Serve the local control-plane HTTP and SSE API. |
 | `replay` | observability | Session Replay list/get/open/summarize/retention/doctor. |
@@ -68,4 +72,4 @@ Where other tools invent ceremony commands, HoBo folds them into the model:
 
 ## Status
 
-The **canonical verb set** is on the composed `hobo` surface today and maps **1:1** to [`hobo-mcp`](/HoBo/agents/mcp/) tools (parity is contract-tested). Lifecycle is `up` / `down`; `hobo deploy` is **observe-only** delivery status, not the ship verb. The default path is the **local lane**: offline Yard runtime, durable SQLite journal, no cloud account. Live deploy lanes are credential-gated (Cloudflare, Vercel, or live IaC credentials). Some advanced flags (`--to`, `--rollback`, `--seed`) and deeper multi-cloud depth are still maturing — see [the trail map](/HoBo/guide/status/). Global flags that work everywhere: `--json`, `--camp`, `--cwd`, `--verbose`, `-q`, `--help`.
+The **canonical verb set** is on the composed `hobo` surface today and maps **1:1** to [`hobo-mcp`](/HoBo/agents/mcp/) tools (parity is contract-tested). Use `hobo up` to start a deployment and `hobo down` to tear it down. HoBo CD uses `hobo deploy` for delivery actions such as recording Freight, applying pipelines, promoting releases, and rolling back. Use `hobo deploy status` to inspect delivery state. The default path is the **local lane**: offline Yard runtime, durable SQLite journal, no cloud account. Live deploy lanes are credential-gated (Cloudflare, Vercel, or live IaC credentials). Some advanced flags (`--to`, `--rollback`, `--seed`) and deeper multi-cloud depth are still maturing — see [the trail map](/HoBo/guide/status/). Global flags that work everywhere: `--json`, `--camp`, `--cwd`, `--verbose`, `-q`, `--help`.

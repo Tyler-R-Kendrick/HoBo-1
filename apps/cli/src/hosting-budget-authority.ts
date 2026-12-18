@@ -21,7 +21,7 @@ import {
 	HostingQuoteComponentSchema,
 	HostingQuoteSchema,
 	ProviderAccountExposureSchema,
-} from "@hobo/economics-broker";
+} from "@hobo-labs/engine/matching/broker";
 
 const hostingFreeTierKind = "allowance";
 

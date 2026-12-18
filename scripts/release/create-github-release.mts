@@ -35,19 +35,24 @@ import {
 	lstatSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS,
+	PAGES_RELEASE_VERIFICATION_WINDOW_MS,
+} from "../../deploy/release/pages-timing.ts";
 import { camps } from "../../deploy/release/train.delivery.ts";
 import { ociRegistryFailure } from "../lib/release-oci-diagnostic.mts";
 
 // SAFETY: release-contract builds @hobo/cd before plain-node invocation; dist exports match the checked-in TypeScript module.
 const releaseFreightDetail = createRequire(import.meta.url)(
-	"../../packages/providers/cd/release/dist/release-freight-detail.js",
-) as typeof import("../../packages/providers/cd/release/src/release-freight-detail.ts");
+	"../../packages/internal/providers/cd/release/dist/release-freight-detail.js",
+) as typeof import("../../packages/internal/providers/cd/release/src/release-freight-detail.ts");
 
 const {
 	formatReleaseFreightBlockedReason,
@@ -63,9 +68,9 @@ const {
 const repoRoot = join(import.meta.dirname, "..", "..");
 const GITHUB_CREDENTIAL_DIST = join(
 	repoRoot,
-	"packages/providers/secrets/locators/dist/github-app.js",
+	"packages/internal/providers/secrets/locators/dist/github-app.js",
 );
-const CORE_DIST = join(repoRoot, "packages/core/kernel/dist/index.js");
+const CORE_DIST = join(repoRoot, "packages/internal/core/kernel/dist/index.js");
 
 export type ReleaseHttpTransport = (
 	request: Readonly<{
@@ -111,10 +116,19 @@ const HOBO_CD_RUNTIME_DIST = join(
 	"dist",
 	"cd-runtime.js",
 );
-const CD_DIST = join(repoRoot, "packages", "cd", "core", "dist", "index.js");
+const CD_DIST = join(
+	repoRoot,
+	"packages",
+	"internal",
+	"cd",
+	"core",
+	"dist",
+	"index.js",
+);
 const BINDLES_DIST = join(
 	repoRoot,
 	"packages",
+	"internal",
 	"core",
 	"bindles",
 	"dist",
@@ -321,7 +335,14 @@ export function releaseBlockedRealizerMessage(
 	const parts = (reasons ?? []).map((reason) => {
 		const code = reason.code?.trim() || "unknown";
 		const structured = cdReasonStructured(reason);
-		if (structured) return formatReleaseFreightBlockedReason(code, structured);
+		if (structured) {
+			const formatted = formatReleaseFreightBlockedReason(code, structured);
+			const oci =
+				code === "RESOLVER_PROVIDER_REJECTED"
+					? ociRegistryFailure(reason.message ?? "")
+					: undefined;
+			return oci ? `${formatted} (${oci})` : formatted;
+		}
 		if (
 			code === "RESOLVER_PROVIDER_REJECTED" ||
 			code === "RESOLVER_OUTPUT_UNPARSEABLE"
@@ -401,7 +422,7 @@ export const RELEASE_RETRYABLE_BLOCK_CODES: ReadonlySet<string> = new Set([
 export function isRetryableReleaseBlock(
 	at: ReleaseDriveState | undefined,
 ): boolean {
-	if (!at || at.observed !== "RECONCILE_STATUS_BLOCKED") return false;
+	if (at?.observed !== "RECONCILE_STATUS_BLOCKED") return false;
 	if (TERMINAL.has(at.state)) return false;
 	const codes = codesOf(at.observedReasons);
 	return (
@@ -430,7 +451,6 @@ export type ReleaseCd = Readonly<{
 	close(): Promise<void>;
 }>;
 
-// The ArtifactKind numbers of hobo.cd.v1 (packages/cd/data-models/cd.proto).
 const ARTIFACT_KIND = {
 	ARTIFACT_KIND_FUNCTION_BUNDLE: 2,
 	ARTIFACT_KIND_STATIC_ASSETS: 3,
@@ -841,10 +861,10 @@ export async function recordReleaseFreight(
 /** How long and how often a promotion is driven before it reads as blocked. */
 export const RELEASE_DRIVE = Object.freeze({ passes: 150, intervalMs: 2_000 });
 
-export const PAGES_RELEASE_BUILD_MARGIN_MS = 540_000;
-export const PAGES_RELEASE_VERIFICATION_WINDOW_MS = 300_000;
-export const PAGES_RELEASE_VERIFICATION_PROGRESS_MS =
-	PAGES_RELEASE_BUILD_MARGIN_MS + PAGES_RELEASE_VERIFICATION_WINDOW_MS;
+export {
+	PAGES_RELEASE_VERIFICATION_PROGRESS_MS,
+	PAGES_RELEASE_VERIFICATION_WINDOW_MS,
+} from "../../deploy/release/pages-timing.ts";
 export const PAGES_RELEASE_PROMOTION_BUDGET_MS =
 	PAGES_RELEASE_VERIFICATION_PROGRESS_MS +
 	PAGES_RELEASE_VERIFICATION_WINDOW_MS +
@@ -1010,7 +1030,7 @@ export async function promoteReleaseFreight(
 						pass + 1 < drive.passes
 					) {
 						console.error(
-							`release Freight ${input.family} -> ${camp}: reconcile blocked (${settled.codes.join(", ")}), reconciling again (${retryableBlocks}/${RELEASE_RETRYABLE_BLOCK_PASSES})`,
+							`release Freight ${input.family} -> ${camp}: reconcile blocked (${releaseFreightLogFragment(settled.message)}), reconciling again (${retryableBlocks}/${RELEASE_RETRYABLE_BLOCK_PASSES})`,
 						);
 						settled = undefined;
 					}
@@ -1165,6 +1185,46 @@ export async function promoteReleaseStable(
 	return ok;
 }
 
+const STABLE_PROMOTION_WORKERS = 4;
+
+export async function promoteReleaseStableHomes(
+	homes: readonly string[],
+	env: Readonly<Record<string, string | undefined>> = process.env,
+	seams: ReleaseCdSeams = {},
+): Promise<boolean> {
+	const distinctHomes = [...new Set(homes.map((home) => realpathSync(home)))];
+	const sharedStorage = [
+		env.HOBO_CD_SQLITE_PATH,
+		env.HOBO_CD_POSTGRES_URL,
+		env.HOBO_CD_POSTGRES_FLEET,
+		env.HOBO_CD_ARTIFACT_ROOT,
+		env.HOBO_CD_S3_ENDPOINT,
+	].some((value) => value?.trim());
+	const pending = distinctHomes.values();
+	const workers = Math.min(
+		distinctHomes.length,
+		sharedStorage ? 1 : STABLE_PROMOTION_WORKERS,
+	);
+	const outcomes = await Promise.all(
+		Array.from({ length: workers }, async () => {
+			let ok = true;
+			for (const home of pending) {
+				try {
+					ok = (await promoteReleaseStable(home, env, seams)) && ok;
+				} catch (error) {
+					const detail = error instanceof Error ? error.message : String(error);
+					console.error(
+						`::error::stable promotion failed under ${home}: ${detail}`,
+					);
+					ok = false;
+				}
+			}
+			return ok;
+		}),
+	);
+	return outcomes.length > 0 && outcomes.every(Boolean);
+}
+
 // ── The Pages site tree (`hobo.static-site-tree/v1`) ───────────────────────
 
 /** One file of a published tree: its bytes go into the CD artifact store. */
@@ -1242,6 +1302,81 @@ const requestOverHttp: ReleaseApiRequest = async (url, init) => {
 	return { status: response.status, text: await response.text() };
 };
 
+export const RELEASE_BODY_LIMIT = 125_000;
+
+export function releaseTagSeriesPrefix(tag: string): string | undefined {
+	return /^(\D*)\d/u.exec(tag)?.[1];
+}
+
+export function previousSeriesTag(
+	tag: string,
+	tags: readonly string[],
+): string | undefined {
+	const tagPattern = (name: string) => name.replace(/\d+/gu, "#");
+	const numbers = (name: string) =>
+		(name.match(/\d+/gu) ?? []).map((digits) => Number(digits));
+	const before = (a: readonly number[], b: readonly number[]) => {
+		for (let i = 0; i < Math.max(a.length, b.length); i++) {
+			const x = a[i] ?? 0;
+			const y = b[i] ?? 0;
+			if (x !== y) return x < y;
+		}
+		return false;
+	};
+	const own = numbers(tag);
+	if (own.length === 0) return undefined;
+	let best: string | undefined;
+	for (const other of tags) {
+		if (tagPattern(other) !== tagPattern(tag)) continue;
+		const theirs = numbers(other);
+		if (!before(theirs, own)) continue;
+		if (best === undefined || before(numbers(best), theirs)) best = other;
+	}
+	return best;
+}
+
+export function releaseNotesWithinLimit(
+	notes: string,
+	limit = RELEASE_BODY_LIMIT,
+): string {
+	if (notes.length <= limit) return notes;
+	const marker =
+		"_Older changes are left out to fit GitHub's limit on release notes._";
+	const lines = notes.split("\n");
+	let section = "";
+	const changes: number[] = [];
+	for (const [index, line] of lines.entries()) {
+		if (line.startsWith("## ")) section = line;
+		else if (line.startsWith("* ") && section !== "## New Contributors")
+			changes.push(index);
+	}
+	const first = changes[0];
+	if (first !== undefined) {
+		const dropped = new Set<number>();
+		let length = notes.length + marker.length + 1;
+		for (const index of changes) {
+			if (length <= limit) break;
+			dropped.add(index);
+			length -= (lines[index]?.length ?? 0) + 1;
+		}
+		if (length <= limit) {
+			return lines
+				.flatMap((line, index) =>
+					index === first
+						? [marker, ...(dropped.has(index) ? [] : [line])]
+						: dropped.has(index)
+							? []
+							: [line],
+				)
+				.join("\n");
+		}
+	}
+	const head = `${marker}\n\n`;
+	if (head.length >= limit) return marker.slice(0, limit);
+	const tail = notes.slice(notes.length - (limit - head.length));
+	return `${head}${/^[\uDC00-\uDFFF]/u.test(tail) ? tail.slice(1) : tail}`;
+}
+
 export async function ensureGitHubRelease(options: {
 	readonly repository: string;
 	readonly token: string;
@@ -1264,6 +1399,7 @@ export async function ensureGitHubRelease(options: {
 		"x-github-api-version": "2022-11-28",
 	};
 	const base = `${api}/repos/${options.repository}/releases`;
+	const series = releaseTagSeriesPrefix(options.tag);
 	let failure = "";
 	for (let attempt = 1; attempt <= attempts; attempt++) {
 		try {
@@ -1275,6 +1411,44 @@ export async function ensureGitHubRelease(options: {
 			if (found.status !== 404) {
 				failure = `GET release: HTTP ${found.status}`;
 			} else {
+				let previous: string | undefined;
+				if (series !== undefined) {
+					const refs = await request(
+						`${api}/repos/${options.repository}/git/matching-refs/tags/${encodeURIComponent(series)}`,
+						{ method: "GET", headers },
+					);
+					if (refs.status !== 200) {
+						throw new Error(`GET tags: HTTP ${refs.status}`);
+					}
+					const listed: ReadonlyArray<{ readonly ref?: string }> = JSON.parse(
+						refs.text,
+					);
+					previous = previousSeriesTag(
+						options.tag,
+						listed.map((entry) =>
+							(entry.ref ?? "").replace(/^refs\/tags\//u, ""),
+						),
+					);
+				}
+				const notes = await request(`${base}/generate-notes`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						tag_name: options.tag,
+						previous_tag_name: previous,
+					}),
+				});
+				if (notes.status !== 200) {
+					throw new Error(
+						`POST release notes: HTTP ${notes.status} ${notes.text.slice(0, 300)}`,
+					);
+				}
+				let generated: { readonly body?: string };
+				try {
+					generated = JSON.parse(notes.text);
+				} catch {
+					throw new Error("POST release notes: response is not JSON");
+				}
 				const made = await request(base, {
 					method: "POST",
 					headers,
@@ -1282,7 +1456,7 @@ export async function ensureGitHubRelease(options: {
 						tag_name: options.tag,
 						name: options.tag,
 						prerelease: options.prerelease,
-						generate_release_notes: true,
+						body: releaseNotesWithinLimit(generated.body ?? ""),
 					}),
 				});
 				if (made.status === 201) return "created";
@@ -1330,9 +1504,7 @@ async function main(): Promise<void> {
 			);
 			process.exit(2);
 		}
-		let ok = true;
-		for (const home of homes) ok = (await promoteReleaseStable(home)) && ok;
-		if (!ok) process.exit(1);
+		if (!(await promoteReleaseStableHomes(homes))) process.exit(1);
 		return;
 	}
 	const { tag, prerelease } = parseArgs(process.argv);

@@ -1,0 +1,34 @@
+{
+  "id": "dev-cold-loop-gate",
+  "name": "hobo dev cold loop (offline <=60s)",
+  "from": [
+    ".github/workflows/hobo-ci.yml#dev-cold-loop-gate",
+    ".github/workflows/hobo-ci.yml#relay-dev-cold-loop-gate"
+  ],
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "seconds": 55,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": true,
+    "tools_all": false,
+    "github_token": true
+  },
+  "privileged": {
+    "permissions": {
+      "contents": "read",
+      "packages": "read"
+    },
+    "secrets": [
+      "GITHUB_TOKEN"
+    ],
+    "environment": null,
+    "reason": "pulls the content-keyed hobo-ci-worker image from GHCR"
+  },
+  "timeout_minutes": 35,
+  "notes": "Manual developer cold-start exercise. Requires an offline Docker container or an isolated network namespace."
+}

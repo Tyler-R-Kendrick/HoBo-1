@@ -8,8 +8,8 @@ import { nodeTestArguments } from "../scripts/lib/node-test-arguments.ts";
 import { isNodeTestFile } from "../scripts/lib/unit-test-selection.ts";
 
 const categoryGlobs = [
-	"packages/runtime/*/contracts/consumer/*test.ts",
-	"packages/runtime/*/contracts/provider/*test.ts",
+	"packages/internal/runtime/*/contracts/consumer/*test.ts",
+	"packages/internal/runtime/*/contracts/provider/*test.ts",
 ];
 
 function gitLsFiles(globs: string[]): string[] {
@@ -68,7 +68,7 @@ test("run-tests.ts preserves the canonical Vitest execution settings", () => {
 	expect(source).toContain("rootNodeTestFiles");
 	assert.deepEqual(nodeTestArguments(["example.test.ts"], 2), [
 		"--import",
-		"tsx",
+		path.resolve("scripts/lib/ts-loader.mts"),
 		"--test",
 		"--test-concurrency=2",
 		"example.test.ts",

@@ -1,0 +1,23 @@
+{
+	"consumer": {
+		"name": "@hobo/commands"
+	},
+	"provider": {
+		"name": "@hobo/iac-alchemy-contracts"
+	},
+	"interactions": [
+		{
+			"description": "refuses a truncated source digest before verification",
+			"request": {
+				"sourceDigest": "sha256:bad",
+				"environmentDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+				"proofRef": "host:proof"
+			},
+			"response": {
+				"body": {
+					"accepted": false
+				}
+			}
+		}
+	]
+}

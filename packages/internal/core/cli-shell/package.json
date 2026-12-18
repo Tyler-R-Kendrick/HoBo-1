@@ -1,0 +1,37 @@
+{
+	"name": "@hobo/cli-shell",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"description": "Command-line parsing, context, errors and output formatting.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./errors": {
+			"types": "./dist/errors.d.ts",
+			"default": "./dist/errors.js"
+		}
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"typecheck": "tsrs -p tsconfig.type-tests.json"
+	}
+}

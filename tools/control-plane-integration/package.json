@@ -1,0 +1,25 @@
+{
+	"name": "@hobo/control-plane-integration",
+	"version": "0.0.1",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"devDependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/contracts": "workspace:*",
+		"@hobo/control-plane": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-cqrs": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/runtime-local": "workspace:*",
+		"@types/node": "^24.13.2",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
+		"test": "vitest run",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here"
+	}
+}

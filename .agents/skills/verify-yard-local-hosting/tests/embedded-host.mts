@@ -1,12 +1,13 @@
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-const build=spawnSync('pnpm',['exec','turbo','run','build','--filter=@hobo/cli','--concurrency=2'],{stdio:'inherit'});
-if(build.error) throw build.error;
-if(build.status !== 0) process.exit(build.status ?? 1);
+import {leavePackageSuiteToWorkspaceTests} from '../../../../scripts/lib/package-suite.mts';
+import { ensureFormalBuild } from "../../../../scripts/lib/ensure-formal-build.mts";
+leavePackageSuiteToWorkspaceTests('HOBO_YARD_LOCAL_VERIFY_PACKAGE_ROOT');
+ensureFormalBuild("@hobo/cli");
 const root=process.env.HOBO_YARD_LOCAL_VERIFY_PACKAGE_ROOT ?? path.resolve('apps/cli');
 const config=fileURLToPath(new URL('../models/vitest.config.mts',import.meta.url));
 const vitest=path.resolve('node_modules/vitest/vitest.mjs');
-const result=spawnSync(process.execPath,[vitest,'run','test/broker-runtime.test.ts','test/broker-runtime-catalog.test.ts','test/runtime-requirements.test.ts','test/declared-runtime-binding.test.ts','test/local-work-binding.test.ts','--root',root,'--config',config,'--maxWorkers=1','--no-file-parallelism'],{stdio:'inherit'});
+const result=spawnSync(process.execPath,[vitest,'run','test/broker-runtime.test.ts','test/broker-runtime-catalog.test.ts','test/runtime-requirements.test.ts','test/declared-runtime-binding.test.ts','test/local-work-binding.test.ts','test/broker-local-containers.test.ts','--root',root,'--config',config,'--maxWorkers=1','--no-file-parallelism'],{stdio:'inherit'});
 if(result.error) throw result.error;
 if(result.status !== 0) process.exit(result.status ?? 1);

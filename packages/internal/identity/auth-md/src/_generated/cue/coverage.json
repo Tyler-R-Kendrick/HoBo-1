@@ -1,0 +1,204 @@
+{
+  "supported": 21,
+  "total": 23,
+  "definitions": [
+    {
+      "name": "Iso8601",
+      "file": "auth_md.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "HttpsUrl",
+      "file": "auth_md.cue",
+      "line": 10,
+      "supported": true
+    },
+    {
+      "name": "MaterialLocator",
+      "file": "auth_md.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "Scope",
+      "file": "auth_md.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "AgentPrincipalPhaseRecord",
+      "file": "auth_md.cue",
+      "line": 18,
+      "supported": true
+    },
+    {
+      "name": "HumanSessionPhaseRecord",
+      "file": "auth_md.cue",
+      "line": 20,
+      "supported": true
+    },
+    {
+      "name": "InfrastructurePhaseRecord",
+      "file": "auth_md.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "ProtectedResourceMetadataRecord",
+      "file": "auth_md.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "AuthMdDocumentRecord",
+      "file": "auth_md.cue",
+      "line": 33,
+      "supported": true
+    },
+    {
+      "name": "MetadataProseConflictRecord",
+      "file": "auth_md.cue",
+      "line": 40,
+      "supported": true
+    },
+    {
+      "name": "SessionBindingRecord",
+      "file": "auth_md.cue",
+      "line": 48,
+      "supported": true
+    },
+    {
+      "name": "AgentRegistrationRecord",
+      "file": "auth_md.cue",
+      "line": 56,
+      "supported": true
+    },
+    {
+      "name": "AgentPrincipalClaimRefRecord",
+      "file": "auth_md.cue",
+      "line": 68,
+      "supported": true
+    },
+    {
+      "name": "IdentityAssertionRecord",
+      "file": "auth_md.cue",
+      "line": 76,
+      "supported": true
+    },
+    {
+      "name": "KeyRotationRecord",
+      "file": "auth_md.cue",
+      "line": 87,
+      "supported": true
+    },
+    {
+      "name": "AgentPrincipalEventRecord",
+      "file": "auth_md.cue",
+      "line": 95,
+      "supported": true
+    },
+    {
+      "name": "AgentAccessTokenRecord",
+      "file": "auth_md.cue",
+      "line": 104,
+      "supported": true
+    },
+    {
+      "name": "ClaimedAgentPrincipalRecord",
+      "file": "auth_md.cue",
+      "line": 115,
+      "supported": true
+    },
+    {
+      "name": "ClaimInitiationRecord",
+      "file": "auth_md.cue",
+      "line": 127,
+      "supported": true
+    },
+    {
+      "name": "RevokedAgentPrincipalRecord",
+      "file": "auth_md.cue",
+      "line": 137,
+      "supported": true
+    },
+    {
+      "name": "CliAuthMdStateRecord",
+      "file": "auth_md.cue",
+      "line": 139,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "auth_md.cue:140:2"
+        },
+        {
+          "construct": "let",
+          "at": "auth_md.cue:141:2"
+        },
+        {
+          "construct": "let",
+          "at": "auth_md.cue:142:2"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:157:68"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:158:74"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:158:88"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:158:115"
+        }
+      ]
+    },
+    {
+      "name": "StoredCliAuthMdClaimInitiationRecord",
+      "file": "auth_md.cue",
+      "line": 162,
+      "supported": true
+    },
+    {
+      "name": "StoredCliAuthMdStateRecord",
+      "file": "auth_md.cue",
+      "line": 172,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "let",
+          "at": "auth_md.cue:173:2"
+        },
+        {
+          "construct": "let",
+          "at": "auth_md.cue:174:2"
+        },
+        {
+          "construct": "let",
+          "at": "auth_md.cue:175:2"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:190:83"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:191:74"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:191:88"
+        },
+        {
+          "construct": "field-reference",
+          "at": "auth_md.cue:191:115"
+        }
+      ]
+    }
+  ]
+}

@@ -157,19 +157,22 @@ describe("a passed release record", () => {
 		],
 		["another run id", { run_id: "other", report_digest: DIGEST }],
 		["no evidence", {}],
-	])("is refused when evidence-intact names %s than the replay judged", (_label, evidence) => {
-		const issues = issuesOf(
-			releaseRecord({
-				checks: [
-					...RELEASE_CHECKS.slice(0, 2),
-					check("acceptance-evidence-intact", "passed", evidence),
-				],
-			}),
-		);
-		expect(issues).toEqual([
-			"passed release record requires acceptance-evidence-intact to name the replay's run_id and report_digest",
-		]);
-	});
+	])(
+		"is refused when evidence-intact names %s than the replay judged",
+		(_label, evidence) => {
+			const issues = issuesOf(
+				releaseRecord({
+					checks: [
+						...RELEASE_CHECKS.slice(0, 2),
+						check("acceptance-evidence-intact", "passed", evidence),
+					],
+				}),
+			);
+			expect(issues).toEqual([
+				"passed release record requires acceptance-evidence-intact to name the replay's run_id and report_digest",
+			]);
+		},
+	);
 
 	it.each([
 		["model_calls", "3"],
@@ -280,8 +283,8 @@ describe("the not_run status", () => {
 		expect(recordStatusOf(of("passed", "not_run", "skipped"))).toBe("not_run");
 		expect(recordStatusOf(of("not_run", "failed"))).toBe("failed");
 		expect(recordStatusOf(of("passed", "passed"))).toBe("passed");
-		expect(recordStatusOf(of("passed", "skipped"))).toBe("failed");
-		expect(recordStatusOf([])).toBe("passed");
+		expect(recordStatusOf(of("passed", "skipped"))).toBe("not_run");
+		expect(recordStatusOf([])).toBe("failed");
 		expect(runnerExitCodeOf("not_run")).toBe(3);
 		expect(runnerExitCodeOf("failed")).toBe(1);
 		expect(runnerExitCodeOf("passed")).toBe(0);

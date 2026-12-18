@@ -1,0 +1,42 @@
+{
+  "supported": 6,
+  "total": 6,
+  "definitions": [
+    {
+      "name": "SigningSecretRef",
+      "file": "auth_adapter_contract.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "DataProfileId",
+      "file": "auth_adapter_contract.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "BasePath",
+      "file": "auth_adapter_contract.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "SocialProviderId",
+      "file": "auth_adapter_contract.cue",
+      "line": 13,
+      "supported": true
+    },
+    {
+      "name": "ClaimsMappingVersion",
+      "file": "auth_adapter_contract.cue",
+      "line": 15,
+      "supported": true
+    },
+    {
+      "name": "BetterAuthConfigRecord",
+      "file": "auth_adapter_contract.cue",
+      "line": 17,
+      "supported": true
+    }
+  ]
+}

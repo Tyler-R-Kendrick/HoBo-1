@@ -116,6 +116,17 @@ export function readShard(args: string[]): TestShard | undefined {
 	return { index, count };
 }
 
+export function readFilesFrom(args: string[]): ReadonlySet<string> | undefined {
+	const argument = args.find((arg) => arg.startsWith("--files-from="));
+	if (argument === undefined) return undefined;
+	return new Set(
+		readFileSync(argument.slice("--files-from=".length), "utf8")
+			.split(/\r?\n/u)
+			.map((line) => line.trim())
+			.filter(Boolean),
+	);
+}
+
 function shardIndex(value: string, count: number): number {
 	return createHash("sha256").update(value).digest().readUInt32BE(0) % count;
 }

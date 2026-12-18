@@ -325,6 +325,40 @@ describe("hobo ci signals", () => {
 	});
 });
 
+describe("hobo ci signals on malformed GitHub timestamps", () => {
+	const valid = job(start, {
+		id: 11,
+		name: "test",
+		labels: ["hobo"],
+		runner: "hobo-a",
+		conclusion: "success",
+		waitMs: 10_000,
+		runMs: 10 * minute,
+	});
+	it.each([
+		["a job", { ...run(1, start) }, { ...valid, created_at: "garbage" }],
+		["a run", { ...run(1, start), created_at: "garbage" }, valid],
+	])(
+		"refuses %s created at an unreadable time instead of reading it as 1970",
+		async (_, listed, listedJob) => {
+			const result = await insights(
+				"signals",
+				github(
+					new Map([
+						["repos/acme/app", repository],
+						[
+							"repos/acme/app/actions/runs?per_page=50",
+							JSON.stringify({ workflow_runs: [listed] }),
+						],
+						[jobsPath(1), JSON.stringify({ jobs: [listedJob] })],
+					]),
+				),
+			);
+			expect(result.code).toBe("HOBO_CI_GITHUB_FAILED");
+		},
+	);
+});
+
 describe("hobo ci diagnose", () => {
 	const failedRun = run(7, start, { conclusion: "failure" });
 	const log = [
@@ -652,39 +686,42 @@ describe("hobo ci diagnose", () => {
 		expect(result.message).toContain("1000");
 	});
 
-	it.each([
-		"logs",
-		"annotations",
-	] as const)("fails diagnosis when the %s read fails", async (resource) => {
-		const path =
-			resource === "logs"
-				? "repos/acme/app/actions/jobs/71/logs"
-				: "repos/acme/app/check-runs/1071/annotations?per_page=100";
-		const fake = github(
-			new Map<string, Reply>([
-				["repos/acme/app", repository],
-				["repos/acme/app/actions/runs/7", JSON.stringify(failedRun)],
-				[
-					jobsPath(7),
-					JSON.stringify({
-						jobs: [
-							job(start, {
-								id: 71,
-								name: "test",
-								labels: ["hobo"],
-								conclusion: "failure",
-								waitMs: 0,
-								runMs: minute,
-							}),
-						],
-					}),
-				],
-				[path, githubStatus(500)],
-			]),
-		);
-		const result = await insights("diagnose", fake, ["7"]);
-		expect(result).toMatchObject({ ok: false, code: "HOBO_CI_GITHUB_FAILED" });
-	});
+	it.each(["logs", "annotations"] as const)(
+		"fails diagnosis when the %s read fails",
+		async (resource) => {
+			const path =
+				resource === "logs"
+					? "repos/acme/app/actions/jobs/71/logs"
+					: "repos/acme/app/check-runs/1071/annotations?per_page=100";
+			const fake = github(
+				new Map<string, Reply>([
+					["repos/acme/app", repository],
+					["repos/acme/app/actions/runs/7", JSON.stringify(failedRun)],
+					[
+						jobsPath(7),
+						JSON.stringify({
+							jobs: [
+								job(start, {
+									id: 71,
+									name: "test",
+									labels: ["hobo"],
+									conclusion: "failure",
+									waitMs: 0,
+									runMs: minute,
+								}),
+							],
+						}),
+					],
+					[path, githubStatus(500)],
+				]),
+			);
+			const result = await insights("diagnose", fake, ["7"]);
+			expect(result).toMatchObject({
+				ok: false,
+				code: "HOBO_CI_GITHUB_FAILED",
+			});
+		},
+	);
 
 	it("validates the repository before constructing GitHub REST paths", async () => {
 		const fake = github(new Map());
@@ -728,16 +765,15 @@ describe("hobo ci diagnose", () => {
 		expect(green.message).toContain("No job of this run failed or timed out.");
 	});
 
-	it.each([
-		[["7", "8"]],
-		[["latest"]],
-		[["0"]],
-	])("refuses %j as usage", async (args) => {
-		const fake = github(new Map([["repos/acme/app", repository]]));
-		expect((await insights("diagnose", fake, args)).code).toBe(
-			"HOBO_CLI_USAGE",
-		);
-	});
+	it.each([[["7", "8"]], [["latest"]], [["0"]]])(
+		"refuses %j as usage",
+		async (args) => {
+			const fake = github(new Map([["repos/acme/app", repository]]));
+			expect((await insights("diagnose", fake, args)).code).toBe(
+				"HOBO_CLI_USAGE",
+			);
+		},
+	);
 
 	it("reports a run GitHub does not have", async () => {
 		const result = await insights(

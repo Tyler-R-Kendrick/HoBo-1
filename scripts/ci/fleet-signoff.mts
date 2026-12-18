@@ -8,7 +8,7 @@ import {
 	type RunnerTierState,
 	type RunnerVerificationSelection,
 	selectRunnerVerification,
-} from "../../packages/ci/core/src/runner-routing/tiers.ts";
+} from "../../packages/internal/ci/core/src/runner-routing/tiers.ts";
 import { trustedGithubTarget } from "./github-target.mts";
 import {
 	askSlip,

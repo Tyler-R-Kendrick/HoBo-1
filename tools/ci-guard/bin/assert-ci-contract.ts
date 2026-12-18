@@ -8,12 +8,15 @@ import {
 import { parseJsonTree } from "../src/json.js";
 import { parseCiFabricContract } from "../src/parse.js";
 import { assertCiFabricContract } from "../src/validate.js";
-import { loadWorkflowFiles } from "../src/workflows.js";
+import { loadLaneFiles, loadWorkflowFiles } from "../src/workflows.js";
 
 async function main(): Promise<void> {
 	const repoRoot = process.cwd();
 	const workflowsDir = path.join(repoRoot, ".github", "workflows");
-	const workflows = await loadWorkflowFiles(workflowsDir);
+	const workflows = [
+		...(await loadWorkflowFiles(workflowsDir)),
+		...(await loadLaneFiles(path.join(repoRoot, "scripts", "ci", "lanes"))),
+	];
 	const raw = parseJsonTree(JSON.stringify(createHoboCiFabricContract()));
 	const contract = parseCiFabricContract(raw);
 	const report = assertCiFabricContract(contract, workflows);

@@ -8,7 +8,7 @@ import {
 	type ResourceLifecycleObservation,
 	ResourceLifecycleObservationRecordSchema,
 	type ResourceRecordRepository,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
 
 export function createDurableHostingResourceRepository<T>(options: {

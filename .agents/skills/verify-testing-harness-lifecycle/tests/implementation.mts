@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root = process.env.TESTING_LIFECYCLE_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/testing/core');
+import { leavePackageSuiteToWorkspaceTests } from '../../../../scripts/lib/package-suite.mts';
+leavePackageSuiteToWorkspaceTests('TESTING_LIFECYCLE_VERIFY_PACKAGE_ROOT');
+const root = process.env.TESTING_LIFECYCLE_VERIFY_PACKAGE_ROOT ?? path.resolve('packages/internal/testing/core');
 const config = fileURLToPath(new URL('../models/vitest.config.mts', import.meta.url));
 const vitest = path.resolve('node_modules/vitest/vitest.mjs');
 const result = spawnSync(process.execPath, [vitest, 'run', 'test/harness-lifecycle.test.ts', 'test/in-process-cleanup.test.ts', '--root', root, '--config', config, '--maxWorkers=1', '--no-file-parallelism'], { stdio: 'inherit' });

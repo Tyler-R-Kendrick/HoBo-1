@@ -8,39 +8,43 @@ import {
 	NO_ROUTE_FACTS,
 	type RelayJobAnswer,
 	registryMachineCandidates,
-} from "../../../../packages/ci/core/src/index.js";
-import { generateMachineIdentity } from "../../../../packages/ci/core/src/runner-order/machine-identity.js";
-import { InMemoryMachineRegistry } from "../../../../packages/ci/core/src/runner-order/testing.js";
-import { testRelayJobMessage } from "../../../../packages/providers/ci/gh-actions/src/runner-order-testing.js";
+} from "../../../../packages/internal/ci/core/src/index.js";
+import { generateMachineIdentity } from "../../../../packages/internal/ci/core/src/runner-order/machine-identity.js";
+import { InMemoryMachineRegistry } from "../../../../packages/internal/ci/core/src/runner-order/testing.js";
 import {
 	machineRunsOnLabel,
 	registryAdvertSink,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/advert.js";
-import { hostExecutor } from "../../../../packages/providers/ci/gh-actions/src/machine-worker/executor.js";
-import { githubQueueJobSource } from "../../../../packages/providers/ci/gh-actions/src/machine-worker/jobs.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/advert.js";
+import { hostExecutor } from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/executor.js";
+import { githubQueueJobSource } from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/jobs.js";
 import {
 	machineConnectPlan,
 	macosRunnerDownloadFor,
 	pinnedMacosRunnerProgram,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/macos/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/macos/index.js";
 import {
 	type FakeHostProcess,
 	fakeHostProcess,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/testing.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/testing.js";
 import {
 	createMachineWorker,
 	type MachineWorker,
-} from "../../../../packages/providers/ci/gh-actions/src/machine-worker/worker.js";
-import { GithubSimulator } from "../../../../packages/providers/ci/gh-actions/test/support/github-simulator/index.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/src/machine-worker/worker.js";
+import { testRelayJobMessage } from "../../../../packages/internal/providers/ci/gh-actions/src/runner-order-testing.js";
+import { GithubSimulator } from "../../../../packages/internal/providers/ci/gh-actions/test/support/github-simulator/index.js";
 import {
 	type SimulatedRunnerRun,
 	simulatedRunnerProgram,
 	simulatorMachineGithub,
-} from "../../../../packages/providers/ci/gh-actions/test/support/machine-connect-simulator.js";
+} from "../../../../packages/internal/providers/ci/gh-actions/test/support/machine-connect-simulator.js";
 import { FakeParityDriver, PARITY_ACCOUNT } from "./driver.js";
 
 const MACHINE_ID = "m-mac0";
-const OWNER = { accountId: PARITY_ACCOUNT, ownerId: "42", ownerLogin: "octocat" };
+const OWNER = {
+	accountId: PARITY_ACCOUNT,
+	ownerId: "42",
+	ownerLogin: "octocat",
+};
 
 type MacState = {
 	github: GithubSimulator;
@@ -100,7 +104,11 @@ Given("a connected macOS machine", async () => {
 		url: macosRunnerDownloadFor("arm64").url,
 		sha256: createHash("sha256").update(archive).digest("hex"),
 	};
-	const env = { PATH: "/usr/bin:/bin", HOME: "/Users/octocat", GH_TOKEN: "gho_cli" };
+	const env = {
+		PATH: "/usr/bin:/bin",
+		HOME: "/Users/octocat",
+		GH_TOKEN: "gho_cli",
+	};
 	mac.worker = createMachineWorker({
 		profile: {
 			id: MACHINE_ID,

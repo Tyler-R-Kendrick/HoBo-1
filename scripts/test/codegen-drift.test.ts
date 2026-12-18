@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { discoverDataModelPackages } from "../../tools/schema-tools/src/discover.ts";
 import { hashCodegenInputs, runAffectedCodegen } from "../ci/codegen-drift.mts";
+import { listPackageDirs, REPO_ROOT } from "../lib/workspace-packages.mts";
 
 const directories: string[] = [];
 after(() => {
@@ -37,9 +38,15 @@ function workspace(): string {
 			`syntax = "proto3";\npackage ${name};\n`,
 		);
 		write(root, `packages/${name}/src/_generated/model_pb.ts`, `${name}\n`);
+		write(
+			root,
+			`packages/${name}/package.json`,
+			`{"name":"${name}","dependencies":{}}\n`,
+		);
 	}
 	write(root, "buf.gen.yaml", "version: v2\n");
 	write(root, "tools/schema-tools/src/codegen.ts", "export {};\n");
+	write(root, "packages/internal/core/kernel/src/cue.ts", "export {};\n");
 	write(
 		root,
 		"pnpm-lock.yaml",
@@ -47,11 +54,11 @@ function workspace(): string {
   tools/schema-tools:
     dependencies:
       '@bufbuild/buf':
-        specifier: 1.71.0
-        version: 1.71.0
+        specifier: 1.76.0
+        version: 1.76.0
       '@bufbuild/protoc-gen-es':
-        specifier: 2.12.1
-        version: 2.12.1(@bufbuild/protobuf@2.12.1)
+        specifier: 2.17.0
+        version: 2.17.0(@bufbuild/protobuf@2.17.0)
 `,
 	);
 	write(root, "mise.toml", '[tools]\ncue = "0.14.0"\n');
@@ -72,6 +79,27 @@ function packages(root: string) {
 	return { alpha, beta };
 }
 
+it("pins every workspace Protobuf runtime to the shared TypeScript generator", () => {
+	const manifest = (dir: string) =>
+		JSON.parse(readFileSync(join(REPO_ROOT, dir, "package.json"), "utf8"));
+	const plugin = "@bufbuild/protoc-gen-es";
+	const version = manifest("tools/schema-tools").dependencies[plugin];
+	assert.match(version, /^\d+\.\d+\.\d+$/u);
+	for (const dir of [".", ...listPackageDirs()]) {
+		const pkg = manifest(dir);
+		for (const group of [pkg.dependencies, pkg.devDependencies]) {
+			for (const name of [plugin, "@bufbuild/protobuf"]) {
+				if (group?.[name] !== undefined)
+					assert.equal(
+						group[name],
+						version,
+						`${dir} must pin ${name} to ${version}`,
+					);
+			}
+		}
+	}
+});
+
 describe("codegen drift input hashes", () => {
 	it("changes for package and shared generator inputs only", async () => {
 		const root = workspace();
@@ -82,6 +110,7 @@ describe("codegen drift input hashes", () => {
 		for (const path of [
 			"packages/alpha/data-models/model.proto",
 			"packages/alpha/src/_generated/model_pb.ts",
+			"packages/alpha/package.json",
 		]) {
 			const original = readFileSync(join(root, path), "utf8");
 			write(root, path, `${original}// changed\n`);
@@ -97,11 +126,16 @@ describe("codegen drift input hashes", () => {
 				"export {};",
 				"export const x = 1;",
 			],
-			["pnpm-lock.yaml", "version: 1.71.0", "version: 1.71.1"],
+			[
+				"packages/internal/core/kernel/src/cue.ts",
+				"export {};",
+				"export const y = 1;",
+			],
+			["pnpm-lock.yaml", "version: 1.76.0", "version: 1.76.1"],
 			[
 				"pnpm-lock.yaml",
-				"version: 2.12.1(@bufbuild/protobuf@2.12.1)",
-				"version: 2.12.2(@bufbuild/protobuf@2.12.1)",
+				"version: 2.17.0(@bufbuild/protobuf@2.17.0)",
+				"version: 2.17.1(@bufbuild/protobuf@2.17.0)",
 			],
 			["mise.toml", 'cue = "0.14.0"', 'cue = "0.14.1"'],
 			["mise.lock", 'version = "0.14.0"', 'version = "0.14.1"'],

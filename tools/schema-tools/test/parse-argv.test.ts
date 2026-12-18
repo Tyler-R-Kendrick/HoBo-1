@@ -28,7 +28,6 @@ describe("parseCodegenArgv defaults", () => {
 	it("falls back to <repo>/packages for a bare directory without the draft POC", async () => {
 		const root = await makeTempRepo({
 			withBufTemplate: false,
-			withCueCache: false,
 		});
 		try {
 			const invocation = parseCodegenArgv([], root);
@@ -54,11 +53,11 @@ describe("parseCodegenArgv flags", () => {
 
 	it("resolves --filter relative to the repo root", () => {
 		const invocation = parseCodegenArgv(
-			["--filter", "packages/core/kernel"],
+			["--filter", "packages/internal/core/kernel"],
 			REPO_ROOT,
 		);
 		expect(invocation.filter).toBe(
-			join(REPO_ROOT, "packages", "core", "kernel"),
+			join(REPO_ROOT, "packages", "internal", "core", "kernel"),
 		);
 	});
 

@@ -4,6 +4,8 @@ import {
 	agent,
 	CapabilityDeniedError,
 	createWorkflowEngine,
+	workflowName,
+	workflowRunId,
 } from "@hobo/runtime-core";
 import { replayRun } from "@hobo/runtime-core/replay";
 import { describe, expect, it } from "vitest";
@@ -47,11 +49,11 @@ describe("durable-agent", () => {
 
 	it("survives a host crash: resumes from the journal without re-running the tool", async () => {
 		const engine = createWorkflowEngine();
-		const runId = "run-1";
+		const runId = workflowRunId("run-1");
 		let toolCalls = 0;
 		let crashed = false;
 		const flaky = agent<{ orderId: string }, string>({
-			name: "flaky-ops",
+			name: workflowName("flaky-ops"),
 			tools: [
 				{
 					name: "writeOrder",
@@ -106,7 +108,7 @@ describe("durable-agent", () => {
 	it("denies an undeclared broker token with a typed capability denial", async () => {
 		const engine = createWorkflowEngine();
 		const unauthorized = agent<null, unknown>({
-			name: "unauthorized-ops",
+			name: workflowName("unauthorized-ops"),
 			async run(ctx) {
 				return ctx.token({ provider: TOKEN_PROVIDER, scope: TOKEN_SCOPE });
 			},

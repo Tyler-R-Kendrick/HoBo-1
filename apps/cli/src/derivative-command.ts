@@ -8,9 +8,9 @@ import {
 	derivativeUpgradeStarted,
 	derivativeUpgradeSucceeded,
 } from "@hobo/control-plane";
-import type { EventEnvelope, EventInput, PrincipalRef } from "@hobo/core";
-import { must } from "@hobo/core/total-access";
 import { createUpcasterRegistry } from "@hobo/data-cqrs";
+import type { EventEnvelope, EventInput, PrincipalRef } from "@hobo-labs/core";
+import { must } from "@hobo-labs/core/total-access";
 import {
 	cloneAsJson,
 	isJsonObject,
@@ -95,17 +95,17 @@ function parseUpcaster(
 			`derivative.json.upcasters[${index}].fromVersion must be a positive integer`,
 		);
 	}
-	const rename: Record<string, string> = {};
-	if (doc.rename !== undefined) {
-		if (!isJsonObject(doc.rename) || doc.rename === null) {
-			throw new Error(
-				`derivative.json.upcasters[${index}].rename must be an object`,
-			);
-		}
-		for (const [from, to] of Object.entries(doc.rename)) {
-			rename[from] = String(to);
-		}
+	if (
+		doc.rename !== undefined &&
+		(!isJsonObject(doc.rename) || doc.rename === null)
+	) {
+		throw new Error(
+			`derivative.json.upcasters[${index}].rename must be an object`,
+		);
 	}
+	const rename: Record<string, string> = Object.fromEntries(
+		Object.entries(doc.rename ?? {}).map(([from, to]) => [from, String(to)]),
+	);
 	return {
 		name: doc.name,
 		...(isJsonString(doc.event) && doc.event.length > 0
@@ -188,14 +188,9 @@ function canonicalJson(value: JsonValue | undefined): string {
 		return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
 	}
 	if (value && isJsonObject(value)) {
-		// SAFETY: assertion required at this I/O or test boundary.
-		return `{${Object.keys(value as JsonObject)
-			.sort()
-			.map(
-				(key) =>
-					// SAFETY: assertion required at this I/O or test boundary.
-					`${JSON.stringify(key)}:${canonicalJson((value as JsonObject)[key])}`,
-			)
+		return `{${Object.entries(value)
+			.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+			.map(([key, member]) => `${JSON.stringify(key)}:${canonicalJson(member)}`)
 			.join(",")}}`;
 	}
 	return JSON.stringify(value);

@@ -28,16 +28,21 @@ describe("local deployment operation locking", () => {
 	it("recovers immediately after an actual lock owner is killed", async () => {
 		const directory = await mkdtemp(join(tmpdir(), "hobo-deployment-crash-"));
 		const module = new URL("../src/local-state-lock.ts", import.meta.url);
+		const sqliteSetup = new URL(
+			"../../../test/setup/install-sqlite-provider.ts",
+			import.meta.url,
+		);
 		const child = spawn(
 			process.execPath,
 			[
 				"--experimental-strip-types",
 				"--input-type=module",
 				"--eval",
-				`import { acquireLocalStateLock } from ${JSON.stringify(module.href)};
-acquireLocalStateLock(${JSON.stringify(join(directory, "local-deployment-lock.sqlite"))});
+				`import ${JSON.stringify(sqliteSetup.href)};
+import { acquireLocalStateLock } from ${JSON.stringify(module.href)};
+const release = acquireLocalStateLock(${JSON.stringify(join(directory, "local-deployment-lock.sqlite"))});
 process.send({ ready: true });
-setInterval(() => {}, 1000);`,
+setInterval(() => release, 1000);`,
 			],
 			{ stdio: ["ignore", "ignore", "pipe", "ipc"] },
 		);

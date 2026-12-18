@@ -63,6 +63,22 @@ type ListedRun = Readonly<{
 
 export type WorkflowFile = Readonly<{ path: string; text: string }>;
 
+function routesThroughProviderRelay(text: string): boolean {
+	return text.split(/^ {2}[\w-]+:[ \t]*$/mu).some((job) => {
+		if (
+			!/^ {4}uses: relayrunner\/actions\/\.github\/workflows\/relay\.yml@/mu.test(
+				job,
+			)
+		)
+			return false;
+		const inputs = /^ {4}with:([^\n]*(?:\n {6}[^\n]*)*)/mu.exec(job)?.[1];
+		return (
+			inputs === undefined ||
+			!/^\s*(?:\{\s*)?github:\s*['"]?ubuntu-latest['"]?\s*\}?\s*$/u.test(inputs)
+		);
+	});
+}
+
 export function unroutedWorkflows(
 	workflows: readonly WorkflowFile[],
 	labels: readonly string[],
@@ -72,6 +88,7 @@ export function unroutedWorkflows(
 			.filter(
 				({ text }) =>
 					!text.includes(ROUTE_MARKER) &&
+					!routesThroughProviderRelay(text) &&
 					!labels.some((label) => text.includes(label)),
 			)
 			.map(({ path }) => path),
@@ -277,8 +294,7 @@ export async function scanProviderLedger(input: {
 		}
 	};
 	const reopened = new Set(start.openRunIds);
-	let reconciled = false;
-	reconcile: {
+	const reconcile = async (): Promise<boolean> => {
 		for (const [index, id] of start.openRunIds.entries()) {
 			const done = await attempt(async () => {
 				const run = asObject(
@@ -288,7 +304,7 @@ export async function scanProviderLedger(input: {
 			});
 			if (!done.ok) {
 				for (const rest of start.openRunIds.slice(index)) openRunIds.push(rest);
-				break reconcile;
+				return false;
 			}
 			reads += 1;
 		}
@@ -298,7 +314,7 @@ export async function scanProviderLedger(input: {
 					`/repos/${input.repository}/actions/runs?status=${status}&per_page=100`,
 				),
 			);
-			if (!listed.ok) break reconcile;
+			if (!listed.ok) return false;
 			for (const entry of list(asObject(listed.value)?.workflow_runs)) {
 				const run = asObject(entry);
 				const id = whole(run?.id);
@@ -314,14 +330,15 @@ export async function scanProviderLedger(input: {
 				reopened.add(id);
 				if (!(await attempt(() => settle({ id, completed: false }))).ok) {
 					openRunIds.push(id);
-					break reconcile;
+					return false;
 				}
 				reads += 1;
 			}
 		}
-		reconciled = true;
-	}
-	scan: for (
+		return true;
+	};
+	const reconciled = await reconcile();
+	scanWindows: for (
 		let fromMs = start.cursorCreatedAtMs - (start.cursorCreatedAtMs % 1000);
 		fromMs <= input.nowMs && complete;
 		fromMs += SCAN_WINDOW_MS
@@ -355,7 +372,7 @@ export async function scanProviderLedger(input: {
 			if (next >= fresh.length) break;
 			if (reads >= budget || outOfTime()) {
 				complete = false;
-				break scan;
+				break scanWindows;
 			}
 			const batch: ListedRun[] = [];
 			let toRead = 0;
@@ -377,7 +394,7 @@ export async function scanProviderLedger(input: {
 			for (const [index, run] of batch.entries()) {
 				const result = results[index];
 				if (result !== undefined) {
-					if (!result.ok) break scan;
+					if (!result.ok) break scanWindows;
 					apply(run, result.value);
 					reads += 1;
 				}

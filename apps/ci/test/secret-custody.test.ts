@@ -24,13 +24,17 @@ import {
 	withoutSecretEnv,
 } from "../src/secret-custody.js";
 
+const TYPESCRIPT_LOADER = fileURLToPath(
+	new URL("../../../scripts/lib/ts-loader.mts", import.meta.url),
+);
+
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** The lifecycle code that must never read a secret from the environment. */
 const LIFECYCLE_SOURCES = [
 	"apps/ci/src",
 	"apps/cd/src",
-	"packages/ui/connect/src",
+	"packages/internal/ui/connect/src",
 	"apps/cli/src/cd-store.ts",
 	"apps/cli/src/cd-runtime.ts",
 	"apps/cli/src/ci-relay-deploy.ts",
@@ -92,6 +96,17 @@ describe("secret custody", () => {
 		expect(notice).not.toContain("tok-value");
 	});
 
+	it("keeps a __proto__ variable as data", () => {
+		const kept = withoutSecretEnv(
+			JSON.parse('{"__proto__":"x","PATH":"/bin"}'),
+		);
+		expect(Object.entries(kept)).toEqual([
+			["__proto__", "x"],
+			["PATH", "/bin"],
+		]);
+		expect(Object.getPrototypeOf(kept)).toBe(Object.prototype);
+	});
+
 	it.skipIf(process.platform !== "linux")(
 		"opens the browser without inheriting unrecognized credentials or loader settings",
 		async () => {
@@ -109,7 +124,7 @@ describe("secret custody", () => {
 					process.execPath,
 					[
 						"--import",
-						"tsx",
+						TYPESCRIPT_LOADER,
 						"--input-type=module",
 						"-e",
 						'import { openInBrowser } from "./src/prepare.ts"; process.env.NODE_OPTIONS = "--no-warnings"; process.env.LD_PRELOAD = "fake-loader"; process.env.BROWSER = "fake-browser"; openInBrowser("https://example.invalid");',

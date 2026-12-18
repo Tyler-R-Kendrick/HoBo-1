@@ -1,0 +1,99 @@
+name: HoBo Cloudflare Workerd CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/internal/economics/pricing/**"
+      - "packages/internal/providers/cloud/aws-sigv4/**"
+      - "packages/internal/providers/data/object-r2/**"
+      - "packages/internal/economics/broker/**"
+      - "packages/internal/economics/backend-routing/**"
+      - "packages/internal/*/core/**"
+      - "packages/internal/core/**"
+      - "packages/**/package.json"
+      - "apps/*/package.json"
+      - "tools/*/package.json"
+      - "examples/*/package.json"
+      - "external/ts-autocode"
+      - "tools/pins/siblings.json"
+      - "scripts/dev/ensure-ts-autocode-links.mts"
+      - "pnpm-workspace.yaml"
+      - "packages/internal/data/core/**"
+      - "packages/internal/data/sqlite/**"
+      - "packages/internal/runtime/core/**"
+      - "packages/internal/providers/runtime/rivet/**"
+      - "packages/internal/testing/conformance/**"
+      - "packages/internal/runtime/wit/**"
+      - "packages/internal/providers/iac/alchemy/**"
+      - "packages/internal/providers/iac/alchemy-contracts/src/**"
+      - "packages/internal/providers/iac/alchemy-contracts/tsconfig.json"
+      - "packages/internal/providers/cloud/cloudflare-yard/**"
+      - "test/iac-alchemy-core-boundary.test.ts"
+      - "test/iac-alchemy-integration.test.ts"
+      - "test/iac-alchemy-cloudflare-catalog.test.ts"
+      - "packages/internal/providers/iac/alchemy-rivet/**"
+      - "packages/internal/manifest/provider/**"
+      - "packages/internal/data/events/src/pricing-event-contracts.ts"
+      - "packages/internal/data/events/test/pricing-upcaster-gate.test.ts"
+      - "packages/internal/data/events/corpus/golden-replay-baseline.json"
+      - "packages/internal/economics/dispatcher/**"
+      - "packages/internal/providers/cloud/cloudflare/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "turbo.json"
+      - "tsconfig.base.json"
+      - "vitest.config.ts"
+      - "scripts/ci/vitest-max-workers.mts"
+      - ".github/workflows/cloudflare-workerd.yml"
+      - ".github/actions/provider-setup/action.yml"
+      - ".github/actions/provider-cache/action.yml"
+      - "scripts/ci/provider-push.mts"
+      - "scripts/ci/lanes/cloudflare-workerd.sh"
+      - "scripts/ci/lanes/cloudflare-workerd.json"
+      - "!packages/internal/providers/cloud/aws-yard/**"
+      - "!packages/internal/providers/cloud/aws/**"
+      - "!packages/internal/providers/cd/s3/**"
+      - "!packages/**/model/*.tla"
+      - "!packages/**/model/*.cfg"
+      - "!packages/**/model/check-*.mts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hobo-cloudflare-workerd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TURBO_RUN_SUMMARY: "true"
+  HOBO_TURBO_CONCURRENCY: "1"
+  HOBO_TEST_MAX_WORKERS: "1"
+
+jobs:
+  relay-cloudflare-workerd:
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+
+  cloudflare-workerd:
+    name: Cloudflare storage and D1 queue in workerd
+    needs: [relay-cloudflare-workerd]
+    if: ${{ !cancelled() && needs.relay-cloudflare-workerd.result == 'success' }}
+    runs-on: ${{ needs.relay-cloudflare-workerd.outputs.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          submodules: recursive
+          persist-credentials: false
+          clean: false
+      - uses: $/.github/actions/provider-setup
+        id: provider
+      - name: Run Cloudflare storage and D1 queue in workerd
+        if: steps.provider.outputs.skip != 'true'
+        run: bash scripts/ci/lanes/cloudflare-workerd.sh
+      - uses: $/.github/actions/provider-cache
+        if: steps.provider.outputs.skip != 'true' && github.event_name == 'push' && runner.environment == 'github-hosted'
+        continue-on-error: true

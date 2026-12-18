@@ -1,0 +1,506 @@
+{
+	"services": {
+		"ingress": {
+			"image": "node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"user": "1000:1000",
+			"mem_limit": "128m",
+			"pids_limit": 64,
+			"command": [
+				"node",
+				"/app/ingress.mts"
+			],
+			"ports": [
+				"127.0.0.1:4312:4312"
+			],
+			"volumes": [
+				{
+					"type": "bind",
+					"source": "./src/ingress.mts",
+					"target": "/app/ingress.mts",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				}
+			],
+			"networks": [
+				"entry",
+				"loopback"
+			],
+			"depends_on": {
+				"server": {
+					"condition": "service_healthy"
+				}
+			},
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"node",
+					"/app/ingress.mts",
+					"--check"
+				],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 12
+			}
+		},
+		"server": {
+			"image": "nod-server:3ff582d06657b438ef8c2ad2f496290e8f0e4fc5",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"pids_limit": 512,
+			"mem_limit": "2g",
+			"environment": {
+				"NODE_ENV": "production",
+				"NOD_ENVIRONMENT": "production",
+				"NOD_HOST": "0.0.0.0",
+				"PORT": "4312",
+				"NOD_PUBLIC_URL": "http://127.0.0.1:4312",
+				"NOD_DATA_ROOT": "/var/lib/nod",
+				"NOD_AUTH_TOKEN": "${NOD_AUTH_TOKEN}",
+				"NOD_VAULT_KEY": "${NOD_VAULT_KEY}",
+				"DATABASE_URL": "postgresql://nod:${NOD_POSTGRES_PASSWORD}@postgres:5432/nod",
+				"DOCKER_HOST": "tcp://runtime:2375",
+				"BROWSER_CONTAINER": "nod-browser-${COMPOSE_PROJECT_NAME}",
+				"WORKSPACE_CONTAINER": "nod-workspace-${COMPOSE_PROJECT_NAME}",
+				"LLM_PROVIDER": "compatible",
+				"LLM_MODEL": "Qwen3.5-2B",
+				"OPENAI_COMPATIBLE_BASE_URL": "http://model-api:18114/v1",
+				"NOD_PRIVACY_NOTICE_FILE": "/app/owner.md",
+				"NOD_ANALYTICS_ENABLED": "false",
+				"NOD_FEEDBACK_ENABLED": "false",
+				"NOD_ONBOARDING_EMAIL_URL": "",
+				"NOD_TRACES_URL": "",
+				"NOD_TRACES_TOKEN": "",
+				"OTEL_EXPORTER_OTLP_ENDPOINT": ""
+			},
+			"volumes": [
+				{
+					"type": "bind",
+					"source": "./owner.md",
+					"target": "/app/owner.md",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				},
+				{
+					"type": "volume",
+					"source": "server-data",
+					"target": "/var/lib/nod"
+				},
+				{
+					"type": "volume",
+					"source": "workspace-data",
+					"target": "/var/lib/nod/workspaces"
+				}
+			],
+			"tmpfs": [
+				"/tmp:uid=1000,gid=1000,mode=1777,size=256m"
+			],
+			"networks": [
+				"entry",
+				"backend",
+				"control",
+				"models"
+			],
+			"depends_on": {
+				"postgres": {
+					"condition": "service_healthy"
+				},
+				"browser": {
+					"condition": "service_healthy"
+				},
+				"workspace": {
+					"condition": "service_healthy"
+				},
+				"runtime": {
+					"condition": "service_healthy"
+				},
+				"model-api": {
+					"condition": "service_healthy"
+				}
+			},
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"node",
+					"/app/healthcheck.mjs"
+				],
+				"interval": "10s",
+				"timeout": "6s",
+				"retries": 12,
+				"start_period": "60s"
+			}
+		},
+		"postgres": {
+			"image": "postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"environment": {
+				"POSTGRES_USER": "nod",
+				"POSTGRES_PASSWORD": "${NOD_POSTGRES_PASSWORD}",
+				"POSTGRES_DB": "nod"
+			},
+			"volumes": [
+				{
+					"type": "volume",
+					"source": "postgres-data",
+					"target": "/var/lib/postgresql/data"
+				}
+			],
+			"networks": [
+				"backend"
+			],
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"pg_isready",
+					"-U",
+					"nod",
+					"-d",
+					"nod"
+				],
+				"interval": "5s",
+				"timeout": "5s",
+				"retries": 30
+			}
+		},
+		"runtime": {
+			"image": "node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"pids_limit": 64,
+			"mem_limit": "128m",
+			"command": [
+				"node",
+				"/app/docker-proxy.mjs"
+			],
+			"environment": {
+				"BROWSER_CONTAINER": "nod-browser-${COMPOSE_PROJECT_NAME}",
+				"WORKSPACE_CONTAINER": "nod-workspace-${COMPOSE_PROJECT_NAME}"
+			},
+			"volumes": [
+				{
+					"type": "bind",
+					"source": "/var/run/docker.sock",
+					"target": "/var/run/docker.sock",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				},
+				{
+					"type": "bind",
+					"source": "./.assets/docker-proxy.mjs",
+					"target": "/app/docker-proxy.mjs",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				}
+			],
+			"networks": [
+				"control"
+			],
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"node",
+					"-e",
+					"Promise.all([process.env.BROWSER_CONTAINER,process.env.WORKSPACE_CONTAINER].map(name => fetch('http://127.0.0.1:2375/containers/' + name + '/json').then(r => r.json()))).then(states => process.exit(states.every(x => x.State?.Running) ? 0 : 1))"
+				],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 12
+			}
+		},
+		"browser": {
+			"image": "nod-browser:3ff582d06657b438ef8c2ad2f496290e8f0e4fc5",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"container_name": "nod-browser-${COMPOSE_PROJECT_NAME}",
+			"hostname": "nod-browser",
+			"network_mode": "none",
+			"pids_limit": 1024,
+			"mem_limit": "3g",
+			"shm_size": "512m",
+			"volumes": [
+				{
+					"type": "volume",
+					"source": "browser-data",
+					"target": "/data"
+				}
+			],
+			"tmpfs": [
+				"/tmp:size=512m",
+				"/home/node:uid=1000,gid=1000,mode=700,size=256m"
+			],
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"node",
+					"-e",
+					"require(\"node:net\").connect(\"/data/control.sock\").on(\"connect\",()=>process.exit(0)).on(\"error\",()=>process.exit(1))"
+				],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 12
+			}
+		},
+		"workspace": {
+			"image": "nod-workspace:3ff582d06657b438ef8c2ad2f496290e8f0e4fc5",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"container_name": "nod-workspace-${COMPOSE_PROJECT_NAME}",
+			"network_mode": "none",
+			"command": [
+				"sleep",
+				"infinity"
+			],
+			"pids_limit": 512,
+			"mem_limit": "2g",
+			"volumes": [
+				{
+					"type": "volume",
+					"source": "workspace-data",
+					"target": "/workspace"
+				},
+				{
+					"type": "volume",
+					"source": "workspace-tools",
+					"target": "/home/node"
+				}
+			],
+			"tmpfs": [
+				"/tmp:mode=1777,size=512m",
+				"/var/tmp:mode=1777,size=256m"
+			],
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"test",
+					"-w",
+					"/workspace"
+				],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 12
+			}
+		},
+		"model-api": {
+			"image": "node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"user": "1000:1000",
+			"mem_limit": "128m",
+			"pids_limit": 64,
+			"command": [
+				"node",
+				"/app/model-api.mts"
+			],
+			"volumes": [
+				{
+					"type": "bind",
+					"source": "./src/model-api.mts",
+					"target": "/app/model-api.mts",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				}
+			],
+			"networks": [
+				"models",
+				"inference"
+			],
+			"depends_on": {
+				"inference": {
+					"condition": "service_healthy"
+				}
+			},
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"node",
+					"-e",
+					"fetch('http://127.0.0.1:18114/v1/models', {redirect:'manual'}).then(r => process.exit(r.status === 200 ? 0 : 1))"
+				],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 12
+			}
+		},
+		"inference": {
+			"image": "ghcr.io/ggml-org/llama.cpp@sha256:4c7b1ebd19b5c6c39eed1e2205e51fb02553345e7e9d852bb9ebbebf3afead3e",
+			"pull_policy": "never",
+			"restart": "unless-stopped",
+			"init": true,
+			"read_only": true,
+			"cap_drop": [
+				"ALL"
+			],
+			"security_opt": [
+				"no-new-privileges:true"
+			],
+			"user": "1000:1000",
+			"mem_limit": "5g",
+			"pids_limit": 80,
+			"command": [
+				"--model",
+				"/model.gguf",
+				"--alias",
+				"Qwen3.5-2B",
+				"--host",
+				"0.0.0.0",
+				"--port",
+				"18114",
+				"--no-ui",
+				"--no-slots",
+				"--cors-origins",
+				"localhost",
+				"--jinja",
+				"--reasoning",
+				"on",
+				"--reasoning-format",
+				"deepseek",
+				"--reasoning-budget",
+				"768",
+				"--ctx-size",
+				"64000",
+				"--parallel",
+				"1",
+				"--threads",
+				"3",
+				"--threads-batch",
+				"3",
+				"--threads-http",
+				"2",
+				"--cache-ram",
+				"1024",
+				"--ctx-checkpoints",
+				"6",
+				"--flash-attn",
+				"on",
+				"--cache-type-k",
+				"q8_0",
+				"--cache-type-v",
+				"q8_0",
+				"--temp",
+				"0.6",
+				"--seed",
+				"42",
+				"--top-k",
+				"20",
+				"--top-p",
+				"0.95",
+				"--min-p",
+				"0"
+			],
+			"cpus": 3,
+			"volumes": [
+				{
+					"type": "bind",
+					"source": "${MODEL_PATH}",
+					"target": "/model.gguf",
+					"read_only": true,
+					"bind": {
+						"create_host_path": false
+					}
+				}
+			],
+			"networks": [
+				"inference"
+			],
+			"healthcheck": {
+				"test": [
+					"CMD",
+					"curl",
+					"-fsS",
+					"--max-time",
+					"5",
+					"http://127.0.0.1:18114/health"
+				],
+				"interval": "15s",
+				"timeout": "6s",
+				"retries": 8,
+				"start_period": "60s"
+			}
+		}
+	},
+	"networks": {
+		"entry": {
+			"internal": true
+		},
+		"backend": {
+			"internal": true
+		},
+		"control": {
+			"internal": true
+		},
+		"models": {
+			"internal": true
+		},
+		"inference": {
+			"internal": true
+		},
+		"loopback": {}
+	},
+	"volumes": {
+		"postgres-data": {},
+		"server-data": {},
+		"workspace-data": {},
+		"workspace-tools": {},
+		"browser-data": {}
+	}
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+	<title>Choose an app · HoBo study</title>
+	<style>
+		:root { color-scheme: light dark; font: 1rem/1.55 system-ui; }
+		body { margin: auto; max-width: 42rem; padding: 1rem 1.25rem 3rem; }
+		header { border-bottom: 2px solid; padding-bottom: 1rem; }
+		h1, h2, h3 { line-height: 1.2; }
+		nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: 0; list-style: none; }
+		a, summary { display: inline-block; padding-block: .55rem; }
+		a:focus-visible, summary:focus-visible { outline: 3px solid; outline-offset: .2rem; }
+		section { border-bottom: 1px solid; padding-block: 1rem; }
+		details { margin-bottom: .7rem; }
+		dd { margin: 0 0 .8rem; }
+	</style>
+</head>
+<body>
+	<header>
+		<p><strong>Study preview. No accounts, deployments, or charges.</strong></p>
+		<h1>Choose an app</h1>
+		<nav aria-label="Apps">
+			<ul>
+				<li><a href="#greeting">Personal greeting</a></li>
+				<li><a href="#nod">Nod</a></li>
+				<li><a href="#todo">To-do list</a></li>
+			</ul>
+		</nav>
+	</header>
+	<main>
+		<section id="greeting" aria-labelledby="greeting-title">
+			<h2 id="greeting-title">Personal greeting</h2>
+			<p>See a welcome message with your name.</p>
+		</section>
+		<section id="nod" aria-labelledby="nod-title">
+			<h2 id="nod-title">Nod</h2>
+			<p>Ask a personal assistant to draft a message, then change one detail.</p>
+			<details>
+				<summary>Review hosting</summary>
+				<h3>Example offer</h3>
+				<dl>
+					<dt>Server</dt>
+					<dd>$8 per month. An $8 credit covers the first month. After the credit ends the server costs $8 per month.</dd>
+					<dt>Model</dt>
+					<dd>The separate model subscription in this example costs $4 per month and starts immediately.</dd>
+					<dt>Where your messages go</dt>
+					<dd>Your server stores conversations. The model provider receives your prompts and any files you send to the model.</dd>
+				</dl>
+				<details>
+					<summary>Pause or delete</summary>
+					<p>Pausing stops the server but keeps your files. The example retains storage at $1 per month while paused.</p>
+					<p>Deleting the example installation removes its server and storage and ends both charges. Cancel the separate model subscription with the model provider to stop that charge.</p>
+				</details>
+			</details>
+		</section>
+		<section id="todo" aria-labelledby="todo-title">
+			<h2 id="todo-title">To-do list</h2>
+			<p>Make a list and check off a task.</p>
+		</section>
+	</main>
+</body>
+</html>

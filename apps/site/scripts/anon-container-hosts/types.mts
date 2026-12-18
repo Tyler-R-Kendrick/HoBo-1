@@ -5,7 +5,10 @@ export type AnonContainerHostId =
 	| "zerodeploy"
 	| "lakebed-anon";
 
-export type AnonContainerDeployKind = "node-source" | "dockerfile" | "oci-image";
+export type AnonContainerDeployKind =
+	| "node-source"
+	| "dockerfile"
+	| "oci-image";
 
 export type AnonContainerHostResult = {
 	readonly ok: true;
@@ -24,11 +27,7 @@ export class AnonContainerHostError extends Error {
 	readonly host: AnonContainerHostId;
 	readonly status?: number;
 
-	constructor(
-		host: AnonContainerHostId,
-		message: string,
-		status?: number,
-	) {
+	constructor(host: AnonContainerHostId, message: string, status?: number) {
 		super(message);
 		this.name = "AnonContainerHostError";
 		this.host = host;

@@ -42,7 +42,10 @@ function costView(provider: RunnerProviderProfile): CostView {
 	if (!valid) {
 		return {
 			freeUnitsPerMonth: 0,
-			listPriceUsdPerUnit: Math.max(0, Number.isFinite(listPrice) ? listPrice : 0),
+			listPriceUsdPerUnit: Math.max(
+				0,
+				Number.isFinite(listPrice) ? listPrice : 0,
+			),
 			includedMultiplier: 1,
 			degraded: true,
 		};

@@ -1,0 +1,5 @@
+["relay:typecheck"]
+run = "turbo run typecheck --filter=@hobo/relay"
+
+["relay:check"]
+run = "turbo run typecheck test --filter=@hobo/relay"

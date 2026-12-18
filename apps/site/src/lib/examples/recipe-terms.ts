@@ -9,10 +9,7 @@
  * Browser-safe. No Node imports, no recipe compiler in the bundle.
  */
 import artifact from "./recipe-terms.json" with { type: "json" };
-import type {
-	RecipeTerm,
-	RecipeTermsArtifact,
-} from "./recipe-terms-source.js";
+import type { RecipeTerm, RecipeTermsArtifact } from "./recipe-terms-source.js";
 
 export type { RecipePlacementTerm, RecipeTerm } from "./recipe-terms-source.js";
 

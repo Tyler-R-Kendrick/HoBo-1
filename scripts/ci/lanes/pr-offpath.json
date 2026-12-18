@@ -1,0 +1,23 @@
+{
+  "id": "pr-offpath",
+  "name": "Production package build",
+  "from": ".github/workflows/hobo-ci.yml#pr-offpath",
+  "events": [
+    "pull_request"
+  ],
+  "turbo": true,
+  "seconds": 225,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 10,
+  "notes": "The PR impact gate checks the ts-autocode consumer surface and grounding contract when their inputs change. This lane builds the affected production graph, with a whole-workspace build for global inputs or sibling pin changes.",
+  "jobs": [
+    "pr-offpath"
+  ]
+}

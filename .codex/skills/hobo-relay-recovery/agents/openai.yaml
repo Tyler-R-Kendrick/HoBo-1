@@ -1,0 +1,4 @@
+interface:
+  display_name: "Private relay recovery"
+  short_description: "Resume a blocked deployment without another login"
+  default_prompt: "Use $hobo-relay-recovery to verify the CI relay and recover missing settings with existing authority."

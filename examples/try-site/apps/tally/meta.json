@@ -1,0 +1,11 @@
+{
+	"id": "tally",
+	"visibility": "directory",
+	"title": "Tally counter",
+	"blurb": "Count one at a time, correct a miscount or reset the total.",
+	"tags": ["counter", "kv"],
+	"needs": ["http", "kv"],
+	"ui": "counter",
+	"entry": "app.ts",
+	"sourcePath": "examples/try-site/apps/tally/app.ts"
+}

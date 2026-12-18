@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package hobo.rivetcomposition;
+
+message CompositionRun {
+  int32 status = 1;
+  string completion_marker = 2;
+}

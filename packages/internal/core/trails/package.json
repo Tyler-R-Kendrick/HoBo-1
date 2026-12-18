@@ -1,0 +1,41 @@
+{
+	"name": "@hobo/trails",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		"./recovery": {
+			"types": "./dist/recovery/index.d.ts",
+			"default": "./dist/recovery/index.js"
+		},
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/data-core": "workspace:*",
+		"@hobo/identity-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/data-sqlite": "workspace:*",
+		"@hobo/runtime-local": "workspace:*",
+		"@types/node": "^22.15.29",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run"
+	}
+}

@@ -1,0 +1,26 @@
+{
+  "id": "release-integration",
+  "name": "HoBo release integration",
+  "from": [
+    ".github/workflows/release-hobo-pr.yml#release-integration",
+    ".github/workflows/release-hobo-pr.yml#release-integration-gate"
+  ],
+  "events": [
+    "pull_request",
+    "merge_group",
+    "merge_group_reused"
+  ],
+  "turbo": true,
+  "shards": 1,
+  "seconds": 180,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "The planner scopes the release-candidate project from CI_BASE using the lane files, the candidate Vitest config and the test dependency graph. Fabric runs the project once on its validation worker after a shared prerequisite build. The estimate uses the previously measured release integration lane phase excluding workflow setup."
+}

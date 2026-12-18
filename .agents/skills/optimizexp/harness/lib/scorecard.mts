@@ -667,12 +667,12 @@ export function makeScorecard(input: {
 
 export function makeComparison(input: {
 	expectId: string;
-	actId?: string;
+	actId?: string | undefined;
 	expectPrimary: PrimaryScores;
-	actPrimary?: PrimaryScores;
+	actPrimary?: PrimaryScores | undefined;
 	judgedPrimary: PrimaryScores;
 	behaviorMatched: boolean;
-	tolerance?: number;
+	tolerance?: number | undefined;
 }): OutcomeComparison {
 	const tolerance = input.tolerance ?? 0;
 	const scoresWithinTol = scoresWithinTolerance(

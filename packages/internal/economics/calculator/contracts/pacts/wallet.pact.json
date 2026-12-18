@@ -1,0 +1,244 @@
+{
+  "consumer": {
+    "name": "workload-estimator"
+  },
+  "provider": {
+    "name": "economics-calculator"
+  },
+  "interactions": [
+    {
+      "description": "Shared credits, expiry, FX, replenishment, loyalty and virtual asset exchange",
+      "request": {
+        "method": "POST",
+        "path": "/optimize",
+        "body": {
+          "currency": "USD",
+          "measurements": [
+            {
+              "id": "fx",
+              "source": "fx",
+              "aggregation": "latest"
+            },
+            {
+              "id": "jobs",
+              "source": "jobs",
+              "aggregation": "sum"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "normal",
+              "frames": [
+                {
+                  "at": 0,
+                  "samples": [
+                    {
+                      "name": "fx",
+                      "value": "1.1"
+                    },
+                    {
+                      "name": "jobs",
+                      "value": "6"
+                    }
+                  ]
+                },
+                {
+                  "at": 15,
+                  "samples": [
+                    {
+                      "name": "fx",
+                      "value": "1.1"
+                    },
+                    {
+                      "name": "jobs",
+                      "value": "6"
+                    }
+                  ]
+                },
+                {
+                  "at": 30,
+                  "samples": [
+                    {
+                      "name": "fx",
+                      "value": "1.2"
+                    },
+                    {
+                      "name": "jobs",
+                      "value": "6"
+                    }
+                  ]
+                }
+              ],
+              "probabilityBps": 10000
+            }
+          ],
+          "plans": [
+            {
+              "id": "refill",
+              "decisions": [
+                {
+                  "mode": "all",
+                  "rules": [
+                    {
+                      "id": "monthly",
+                      "postings": [
+                        {
+                          "kind": "credit",
+                          "account": "shared",
+                          "value": {
+                            "quantity": "3"
+                          },
+                          "lifetime": 30
+                        }
+                      ],
+                      "cycleSeconds": 30,
+                      "activeSeconds": 1
+                    },
+                    {
+                      "id": "top-up",
+                      "postings": [
+                        {
+                          "kind": "charge",
+                          "account": "packs",
+                          "value": {
+                            "quantity": "10"
+                          },
+                          "currency": "EUR",
+                          "exchange": "meter:fx"
+                        },
+                        {
+                          "kind": "credit",
+                          "account": "gems",
+                          "value": {
+                            "quantity": "2"
+                          }
+                        },
+                        {
+                          "kind": "credit",
+                          "account": "stamp",
+                          "value": {
+                            "quantity": "1"
+                          }
+                        }
+                      ],
+                      "conditions": [
+                        {
+                          "left": "balance:shared",
+                          "relation": "lt",
+                          "right": "meter:jobs"
+                        },
+                        {
+                          "left": "balance:gems",
+                          "relation": "lt",
+                          "right": "1"
+                        }
+                      ],
+                      "limit": 2
+                    },
+                    {
+                      "id": "exchange",
+                      "postings": [
+                        {
+                          "kind": "debit",
+                          "account": "gems",
+                          "value": {
+                            "quantity": "1"
+                          }
+                        },
+                        {
+                          "kind": "credit",
+                          "account": "shared",
+                          "value": {
+                            "quantity": "5"
+                          }
+                        }
+                      ],
+                      "conditions": [
+                        {
+                          "left": "balance:shared",
+                          "relation": "lt",
+                          "right": "meter:jobs"
+                        }
+                      ],
+                      "repeat": 2
+                    },
+                    {
+                      "id": "run",
+                      "postings": [
+                        {
+                          "kind": "debit",
+                          "account": "shared",
+                          "value": {
+                            "quantity": "meter:jobs"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "cashback",
+                      "postings": [
+                        {
+                          "kind": "debit",
+                          "account": "stamp",
+                          "value": {
+                            "quantity": "2"
+                          }
+                        },
+                        {
+                          "kind": "refund",
+                          "account": "packs",
+                          "value": {
+                            "quantity": "2"
+                          }
+                        }
+                      ],
+                      "conditions": [
+                        {
+                          "left": "balance:stamp",
+                          "relation": "ge",
+                          "right": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "balances": [
+                {
+                  "asset": "shared",
+                  "amount": "1",
+                  "expires": 1
+                }
+              ],
+              "closing": [
+                {
+                  "left": "balance:shared",
+                  "relation": "ge",
+                  "right": "1"
+                }
+              ]
+            }
+          ],
+          "objective": "expected",
+          "limit": 1000
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "optimal",
+          "choice": {
+            "plan": "refill",
+            "risk": {
+              "expected": "21",
+              "worst": "21",
+              "percentile": "21",
+              "tail": "21",
+              "breachBps": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

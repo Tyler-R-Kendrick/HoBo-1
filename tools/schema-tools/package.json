@@ -11,20 +11,22 @@
 		"hobo-codegen": "./src/cli.ts"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check .",
-		"test": "vitest run"
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
+		"test": "vitest run --config ../../vitest.config.ts"
 	},
 	"dependencies": {
-		"@bufbuild/buf": "1.71.0",
-		"@bufbuild/protoc-gen-es": "2.12.1"
+		"@bufbuild/buf": "1.76.0",
+		"@bufbuild/protoc-gen-es": "2.17.0",
+		"@hobo/core": "workspace:*",
+		"ajv": "8.20.0",
+		"json-schema-to-typescript": "16.0.0"
 	},
 	"devDependencies": {
-		"@bufbuild/protobuf": "2.12.1",
+		"@bufbuild/protobuf": "2.17.0",
 		"@types/node": "^22.15.3",
-		"tsx": "^4.20.3",
 		"typescript": "^6.0.3",
-		"vitest": "^4.1.9"
+		"vitest": "^5.1.2"
 	}
 }

@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package hobo.core;
+
+message SqliteOpenRequest {
+  string location = 1;
+  bool read_only = 2;
+  int32 timeout_ms = 3;
+  bool read_big_ints = 4;
+}
+
+message SqliteWriteOutcome {
+  int64 changes = 1;
+  int64 last_insert_rowid = 2;
+}
+
+message SqliteProviderDescriptor {
+  string contract_version = 1;
+  string provider_id = 2;
+}

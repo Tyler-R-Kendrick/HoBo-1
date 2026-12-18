@@ -22,31 +22,36 @@
 	},
 	"dependencies": {
 		"@hobo/secrets-infisical": "workspace:*",
-		"@hobo/bindles": "workspace:*",
-		"@hobo/commands": "workspace:*",
 		"@hobo/ui-connect": "workspace:*",
-		"@hobo/core": "workspace:*",
 		"@hobo/data-postgres": "workspace:*",
 		"@hobo/ci": "workspace:*",
-		"@hobo/junctions": "workspace:*",
-		"@hobo/yards": "workspace:*",
 		"zod": "4.3.6",
 		"@hobo/secrets-claim-adapters": "workspace:*",
-		"@hobo/iac-alchemy": "workspace:*",
-		"effect": "4.1.4",
-		"@hobo/cloud-vercel": "workspace:*",
-		"@hobo/yard-vercel": "workspace:*"
+		"@hobo/iac-alchemy-contracts": "workspace:*",
+		"effect": "4.2.1",
+		"@hobo/cli-shell": "workspace:*",
+		"@hobo-labs/engine": "workspace:*",
+		"@hobo-labs/sdk": "workspace:*",
+		"@hobo-labs/core": "workspace:*",
+		"@hobo-labs/platform-sdk": "workspace:*"
 	},
 	"devDependencies": {
 		"@hobo/economics-backend-routing": "workspace:*",
 		"@hobo/identity-core": "workspace:*",
 		"@types/node": "^22.15.29",
-		"vitest": "^4.1.9"
+		"vitest": "^5.1.2",
+		"@hobo/bindles": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-node-sqlite": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/junctions": "workspace:*",
+		"@hobo/yard-vercel": "workspace:*",
+		"@hobo/yards": "workspace:*"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check .",
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
 		"test": "vitest run test/"
 	}

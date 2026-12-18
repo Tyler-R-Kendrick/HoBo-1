@@ -24,7 +24,11 @@ describe("the release gate records only this run's report", () => {
 		async () => {
 			const project = newDir();
 			const runId = earlierRun(project);
-			const run = await runGate(ALL_PASS, ["/bin/true"], project);
+			const run = await runGate(
+				ALL_PASS,
+				[process.execPath, "-e", "0"],
+				project,
+			);
 			const replay = checkOf(run, "acceptance-replay");
 			expect(replay).toMatchObject({ status: "failed", exitCode: 1 });
 			expect(replay.evidence.reason).toBe(

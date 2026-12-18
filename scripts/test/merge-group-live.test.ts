@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-	livenessExitCode,
-	mergeGroupLiveness,
-	mergeGroupBase,
-	mergeGroupRefUrl,
 	type GitHubGet,
 	type GitHubResponse,
+	livenessExitCode,
+	mergeGroupBase,
+	mergeGroupLiveness,
+	mergeGroupRefUrl,
 	STALE_EXIT_CODE,
 } from "../../.github/actions/ci-runner-preflight/merge-group-live.mts";
 

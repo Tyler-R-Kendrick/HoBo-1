@@ -1,38 +1,65 @@
 ---
 layout: ../../layouts/Docs.astro
-title: What is HoBo?
-description: "HoBo is an AI-native meta-cloud with one guiding principle: every app deserves a home, and continuous migration keeps finding it a cheaper one."
+title: Where to run your app
+description: "Try HoBo in a browser, develop locally, rehearse on your server or check managed hosting options. See what runs, what persists and who pays."
 ---
 
-# What is HoBo?
+# Where to run your app
 
-HoBo is an **AI-native meta-cloud** built on one guiding principle: **every app deserves a home — preferably a cheap one.** You describe your app once, HoBo places it on real infrastructure that passes your policies, and then — this is the part nobody else does — **it keeps looking**. When a better-value home opens up, continuous migration moves your app there, without a rewrite, a war room, or a weekend.
+HoBo helps you run an app and decide where to host it. **Start in the browser**
+to see a working example without an account. HoBo is in pre-release.
 
-> **Honest status:** HoBo is **pre-release**, and the core loop already runs: pack a Bindle → `hobo plan` / `hobo up` / `hobo dev` against the default local lane, plus the `hobo-mcp` agent surface — with live deploy lanes credential-gated. See [the trail map](/HoBo/guide/status/) for what runs now.
+- [Try an app in this tab](#try-an-app-in-this-tab) · No install
+- [Develop on my computer](#develop-on-my-computer) · Edit the code
+- [Use my own server](#use-my-own-server) · Rehearse offline
+- [Use managed hosting](#use-managed-hosting) · Check availability
 
-## The pitch
+## Try an app in this tab
 
-*"Write your app once. HoBo finds it the cheapest home that meets your standards — and moves it when somewhere better opens up. Built for humans and the agents that work for them."*
+[Open Examples](/HoBo/examples/) in a browser with JavaScript and WebAssembly.
+In the deployment console, keep **Local only** selected. Choose
+**Deploy stations**, then **Hello World**
+and **Deploy app**. Look for the greeting in **Preview**.
 
-A developer (or an agent) packs the app into a [**Bindle**](/HoBo/primitives/bindles/), runs `hobo up`, and the app lands in a [**Camp**](/HoBo/primitives/camps/) — inferred on the local lane by default, or pinned by topology you author. [**Yards**](/HoBo/primitives/yards/) select providers; camps describe environments. From then on, placement is a *standing decision*, not a historical one.
+The tab runs the app on your device with no cloud bill. Close it to stop
+the app. The browser may remember settings. You won’t get a public URL.
+If WebAssembly is unavailable, try the local tutorial below.
 
-## Why "HoBo"?
+## Develop on my computer
 
-The name is the philosophy. A hobo travels light, works where the work is, and moves on when a town stops being worth the rent:
+[Follow Getting started](/HoBo/guide/getting-started/) with Git, Node.js 24
+and pnpm 10.33.4. You’ll run a web page and its private API on your computer.
+Add `?name=Bo` to the printed address and look for **howdy, Bo**.
+If the port is busy, add `--port 4100` to the command.
 
-- **Travel light.** Everything the app owns fits in its bindle. 
-- **Work anywhere.** Ports and adapters mean any conforming provider is a valid home. 
-- **Move when it's worth it.** Continuous migration re-plans placement for as long as the app lives. 
+There’s no cloud bill. Closing the browser leaves the server running.
+Press **Ctrl+C** in the terminal to stop it. Your files stay on disk.
 
-## Where to go next
+## Use my own server
 
-| Path | Start here |
-|---|---|
-| **Guide** | [Getting started](/HoBo/guide/getting-started/) · [Core concepts](/HoBo/guide/concepts/) · [Trail map](/HoBo/guide/status/) · [CLI intro](/HoBo/guide/cli/) |
-| **Architecture** | [Overview](/HoBo/architecture/) · data / control planes · WASM · air-gap |
-| **Security** | [Identity](/HoBo/security/identity/) · multi-tenant · credentials |
-| **CI/CD** | [Continuous migration](/HoBo/cicd/migration/) · progressive delivery |
-| **Primitives** | Bindle, Camp, Yard, Junction, Station, Trail |
-| **Operations** | Built-in Yard operators (SRE, GitOps, …) |
-| **The Crew** | Custom ACP agents |
-| **Testing / Reference** | Full pattern and lookup manuals |
+On a machine you administer, use the same [source setup](/HoBo/guide/getting-started/)
+and run the [self-host example](https://github.com/Hobo-Labs/HoBo/tree/main/examples/self-host-yard)
+from the repository root.
+
+```sh
+pnpm --filter @hobo/example-self-host-yard test
+```
+
+You pay for the machine. It runs the controller that records deployments
+and simulates the hosting provider. Look for passing tests that reopen a
+local database and recover deployment history. The tests clean up their
+temporary data on exit. They leave no public app or background service.
+Keep the terminal connected until they finish. If you need an always-on
+site, check provider support first.
+
+## Use managed hosting
+
+**HoBo isn’t accepting hosted tenants yet.** [Check the trail map](/HoBo/guide/status/#what-runs-today)
+for supported provider paths. For a live deployment you need a supported
+provider account, permission to deploy and a budget. If any are missing,
+stay local. A successful default `up` uses simulated infrastructure.
+
+For a live run, the controller sends changes to the provider. Verify the
+app at its provider URL. The provider can keep running the app and billing
+your account after you disconnect. To stop charges, remove the deployment
+and check for retained storage and other billable resources in that account.

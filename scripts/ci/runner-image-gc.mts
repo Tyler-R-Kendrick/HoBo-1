@@ -5,7 +5,7 @@ import {
 	selectWorkerImagesForDeletion,
 	selectWorkerImageTagsForDeletion,
 	type WorkerImage,
-} from "../../packages/providers/ci/gh-actions/src/isolated-worker/image-gc.ts";
+} from "../../packages/internal/providers/ci/gh-actions/src/isolated-worker/image-gc.ts";
 import { type JsonValue, runtimeKind } from "../lib/inspectable.ts";
 
 const exec = promisify(execFile);
@@ -28,7 +28,7 @@ function isString(value: JsonValue | undefined): value is string {
 }
 
 function stringField(record: JsonObject, key: string): string {
-	const value = record[key];
+	const value = Object.hasOwn(record, key) ? record[key] : undefined;
 	if (!isString(value)) throw new Error(`invalid docker image ${key}`);
 	return value;
 }

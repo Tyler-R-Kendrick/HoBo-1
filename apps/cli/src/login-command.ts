@@ -1,29 +1,12 @@
-/**
- * Composed `hobo login` — fixture session by default; real OAuth 2.0
- * device-code grant (RFC 8628) when `HOBO_OIDC_ISSUER` is configured; plus
- * optional default broker association persisted under HOBO_HOME.
- *
- * Fail-closed: once an issuer is explicitly configured, any grant failure
- * (discovery, metadata, denial, expiry, verification) is a typed error —
- * never a silent fixture fallback. Without an issuer, the offline fixture
- * lane is unchanged and first-class.
- *
- * SPIRE-shaped seam: this grant authenticates the HUMAN principal only.
- * Node/workload attestation stays behind @hobo/identity's fixture attestor
- * (`createFixtureHostAttestor`) — a production SPIRE agent replaces that
- * fixture behind the same attestor port (node attestation → workload SVIDs);
- * it is a later adapter, deliberately not part of the login grant.
- */
-
 import {
 	type CommandModule,
 	type CommandResult,
-	createLoginCommand as createCliLoginCommand,
+	type CommandRunInput,
 	createFixtureSession,
 	type LoginCommandDeps,
 	type YardSession,
 } from "@hobo/commands";
-import type { PrincipalRef } from "@hobo/core";
+import type { PrincipalRef } from "@hobo-labs/core";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import { resolveBrokerUriFromFlags } from "./broker-target.js";
 import { isJsonObject, isJsonString, type JsonValue } from "./json.js";
@@ -52,6 +35,7 @@ import {
 	runHoboAlchemySetup,
 } from "./alchemy-auth-bootstrap.js";
 import {
+	clearLoginProfile,
 	type HoboAlchemyStorageKind,
 	type HoboAlchemyVaultProvider,
 	upsertLoginProfile,
@@ -64,6 +48,12 @@ import {
 	runDeviceCodeGrant,
 } from "./oidc-device-grant.js";
 import {
+	projectSessionPath,
+	readSessionDocument,
+	writeSessionDocument,
+} from "./profile-files.js";
+import {
+	DEFAULT_RELAY,
 	parseRelayOrigin,
 	RelayLoginError,
 	type RelayOwnerSessions,
@@ -94,6 +84,7 @@ export interface BrokerAwareLoginCommandDeps extends LoginCommandDeps {
 	/** Injected clock (epoch ms). */
 	readonly now?: () => number;
 	readonly relay?: RelayLoginCommandDeps;
+	readonly privateProgress?: (message: string) => void;
 	readonly alchemyAuth?: HoboAlchemyAuthCommandDeps;
 }
 
@@ -102,7 +93,7 @@ function flagString(
 	...names: readonly string[]
 ): string | undefined {
 	for (const name of names) {
-		const candidate = flags[name];
+		const candidate = Object.hasOwn(flags, name) ? flags[name] : undefined;
 		if (isJsonString(candidate) && candidate.length > 0) {
 			return candidate;
 		}
@@ -115,7 +106,7 @@ function flagTrue(
 	...names: readonly string[]
 ): boolean {
 	for (const name of names) {
-		const candidate = flags[name];
+		const candidate = Object.hasOwn(flags, name) ? flags[name] : undefined;
 		if (candidate === true || candidate === "true") {
 			return true;
 		}
@@ -435,20 +426,94 @@ async function runRelayLogin(
 	}
 }
 
+function publicBroker(uri: string | undefined) {
+	if (!uri || !URL.canParse(uri)) return null;
+	const url = new URL(uri);
+	return url.username || url.password || url.search || url.hash ? null : uri;
+}
+
+function logout(
+	deps: BrokerAwareLoginCommandDeps,
+	input: CommandRunInput,
+	home: string,
+): CommandResult {
+	const flags = input.flags;
+	const invalid = Object.entries(flags).some(([key, value]) => {
+		if (value === undefined || value === null || value === false) return false;
+		if (key === "subcommandOptions")
+			return !isJsonObject(value) || Object.keys(value).length > 0;
+		return !["logout", "json", "home", "cwd", "quiet", "verbose"].includes(key);
+	});
+	if (
+		flags.logout !== true ||
+		input.args.length ||
+		invalid ||
+		(flags.home != null && (!isJsonString(flags.home) || !flags.home.trim())) ||
+		deps.relay === "owner-channel"
+	)
+		return {
+			ok: false,
+			status: "error",
+			code: "HOBO_USAGE",
+			message:
+				"Use hobo login --logout locally with only global flags and an optional --home.",
+		};
+	try {
+		deps.relay?.sessions.close();
+		const cleared = clearLoginProfile(
+			home,
+			input.context.projectDir ?? input.context.cwd,
+		);
+		return {
+			ok: true,
+			status: "ok",
+			code: "HOBO_OK",
+			message:
+				"Signed out locally. Revoke the token at its issuer to end external access.",
+			data: {
+				command: "login",
+				authMethod: "logout",
+				profileSessionCleared: cleared,
+			},
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "error",
+			code: "HOBO_LOGOUT_FAILED",
+			message:
+				"Local sign-out was incomplete. Check ownership, permissions and session files. Revoke the token at its issuer.",
+		};
+	}
+}
+
 export function createBrokerAwareLoginCommand(
 	deps: BrokerAwareLoginCommandDeps = {},
 ): CommandModule {
-	const fixtureBase = createCliLoginCommand(deps);
 	return {
 		implemented: true,
 		run: async (input): Promise<CommandResult> => {
-			if (isJsonString(input.flags.relay))
-				return runRelayLogin(deps.relay, input.flags.relay, input.emitProgress);
+			input = {
+				...input,
+				emitProgress: deps.privateProgress ?? input.emitProgress,
+			};
 			const env = deps.env ?? process.env;
 			const hoboHomeFromFlags =
 				isJsonString(input.flags.home) && input.flags.home.length > 0
 					? input.flags.home
 					: defaultHoboHome(env);
+			if (
+				(input.flags.logout !== undefined && input.flags.logout !== false) ||
+				input.args.some(
+					(arg) =>
+						arg === "logout" ||
+						arg === "--logout" ||
+						arg.startsWith("--logout="),
+				)
+			)
+				return logout(deps, input, hoboHomeFromFlags);
+			if (isJsonString(input.flags.relay))
+				return runRelayLogin(deps.relay, input.flags.relay, input.emitProgress);
 			if (flagTrue(input.flags, "setup")) {
 				return runAlchemyAuthLoginLane(
 					deps,
@@ -475,73 +540,76 @@ export function createBrokerAwareLoginCommand(
 			}
 			const oidc = resolveOidcIssuerConfig(env);
 
-			let result: CommandResult;
+			let session: YardSession;
 			let grant: DeviceGrantResult | null = null;
 			if (oidc === null) {
-				// Offline default lane: deterministic fixture session, unchanged.
-				result = await fixtureBase.run(input);
+				if (deps.relay !== undefined)
+					return runRelayLogin(deps.relay, DEFAULT_RELAY, input.emitProgress);
+				session =
+					deps.session ??
+					createFixtureSession({
+						...(deps.tenant !== undefined
+							? { tenant: deps.tenant }
+							: undefined),
+						...(deps.subject !== undefined
+							? { subject: deps.subject }
+							: undefined),
+					});
 			} else {
 				const authenticated = await runConfiguredGrant(deps, oidc, input);
 				if (!authenticated.ok) return authenticated.failure;
 				grant = authenticated.grant;
-				result = await createCliLoginCommand({
-					...deps,
-					session: authenticated.session,
-				}).run(input);
+				session = authenticated.session;
 			}
-			if (!result.ok) return result;
-
-			const hoboHome =
-				isJsonString(input.flags.home) && input.flags.home.length > 0
-					? input.flags.home
-					: defaultHoboHome(env);
+			const hoboHome = hoboHomeFromFlags;
 			const brokerUri = resolveBrokerUriFromFlags({
 				broker: input.flags.broker,
 				brokerUri: input.flags.brokerUri,
 			});
 
-			// SAFETY: assertion required at this I/O or test boundary.
-			const data = (result.data ?? {}) as {
-				principal?: { kind: string; id: string };
-				tenant?: string;
-				token?: string;
-			};
-			const principal = data.principal ?? {
-				kind: "user" as const,
-				id: "user:local-fixture",
-			};
-			const tenant = isJsonString(data.tenant) ? data.tenant : "hobo-dev";
-			const token = isJsonString(data.token)
-				? data.token
-				: createFixtureSession().token;
-
-			const profile = upsertLoginProfile({
-				hoboHome,
-				principal: {
-					// SAFETY: assertion required at this I/O or test boundary.
-					kind: principal.kind as "user" | "agent" | "service" | "system",
-					id: principal.id,
-				},
-				tenant,
-				token,
-				...(brokerUri !== null ? { brokerUri } : undefined),
-			});
-
-			const message =
-				brokerUri !== null
-					? `${result.message}; default broker ${brokerUri}`
-					: result.message;
-
+			const { principal, tenant, token, issuedAt } = session;
+			let profile: ReturnType<typeof upsertLoginProfile>;
+			const sessionFile =
+				deps.persist !== false
+					? projectSessionPath(input.context.projectDir ?? input.context.cwd)
+					: undefined;
+			try {
+				if (sessionFile) readSessionDocument(sessionFile);
+				profile = upsertLoginProfile({
+					hoboHome,
+					principal,
+					tenant,
+					token,
+					...(brokerUri !== null ? { brokerUri } : undefined),
+				});
+				if (sessionFile) writeSessionDocument(sessionFile, session);
+			} catch {
+				return {
+					ok: false,
+					status: "error",
+					code: "HOBO_LOGIN_STORAGE_FAILED",
+					message:
+						"Could not save local sign-in. Check ownership and permissions for the HoBo home and project session.",
+				};
+			}
+			const broker = publicBroker(profile.defaultBrokerUri);
+			const message = `hobo login ok (${principal.id} @ ${tenant})`;
 			return {
 				ok: true,
-				status: result.status ?? "ok",
-				code: result.code ?? "HOBO_OK",
-				message: message ?? "hobo login ok",
+				status: "ok",
+				code: "HOBO_OK",
+				message:
+					brokerUri !== null && broker !== null
+						? `${message}; default broker ${broker}`
+						: message,
 				data: {
-					...data,
+					principal,
+					tenant,
+					issuedAt,
 					command: "login",
 					profilePath: `${hoboHome}/profile.json`,
-					defaultBrokerUri: profile.defaultBrokerUri ?? null,
+					...(sessionFile && !grant && { sessionFile }),
+					defaultBrokerUri: broker,
 					// Dual principal note: agent SVIDs are separate from human login.
 					principalPlane: "identity",
 					...(grant !== null

@@ -40,10 +40,14 @@ describe("parsed settings", () => {
 		expect(parsePublicOrigin("X", "https://[2606:4700:4700::1111]")).toBe(
 			"https://[2606:4700:4700::1111]",
 		);
+		for (const name of ["10.example.com", "localhostery.com", "0.example.net"])
+			expect(parsePublicOrigin("X", `https://${name}`)).toBe(`https://${name}`);
 		for (const bad of [
 			"https://127.0.0.1",
 			"https://10.1.2.3",
 			"https://localhost",
+			"https://app.localhost",
+			"https://100.64.0.1",
 			"https://[::]",
 			"https://[::1]",
 			"https://[::ffff:127.0.0.1]",

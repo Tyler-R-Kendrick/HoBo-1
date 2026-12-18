@@ -21,17 +21,17 @@
 		"@types/node": "^22.15.29",
 		"fast-check": "^4.3.0",
 		"typescript": "^6.0.3",
-		"vitest": "^4.1.9"
+		"vitest": "^5.1.2"
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"lint": "biome check .",
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../scripts/checks/lint.mts --engine=biome --here",
 		"pretest": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test": "vitest run",
+		"test": "vitest run --config vitest.config.ts",
 		"pretest:property": "node --experimental-strip-types ../../scripts/dev/ensure-built.mts",
-		"test:property": "vitest run test/property",
-		"test:fuzz": "vitest run test/harness test/api",
-		"test:fuzz:nightly": "node --import tsx src/nightly-cli.ts"
+		"test:property": "vitest run --config vitest.config.ts test/property",
+		"test:fuzz": "vitest run --config vitest.config.ts test/harness test/api",
+		"test:fuzz:nightly": "node --import ../../scripts/lib/ts-loader.mts src/nightly-cli.ts"
 	}
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import "@hobo-labs/platform-sdk/storage/sqlite/install";
 import { create, fromJsonString } from "@bufbuild/protobuf";
 import {
 	BudgetLedgerSnapshotSchema,
@@ -9,8 +10,8 @@ import {
 	HostingPolicyProofSchema,
 	hostingQuoteDigest,
 	IacTargetLiabilityEvidenceSchema,
-} from "@hobo-labs/economics-broker";
-import { QuoteScenarioSchema } from "@hobo-labs/economics-pricing";
+} from "@hobo-labs/engine/matching/broker";
+import { QuoteScenarioSchema } from "@hobo-labs/engine/pricing";
 
 const now = "2026-01-02T00:00:00Z";
 const end = "2026-01-31T23:59:59Z";
@@ -114,6 +115,7 @@ try {
 	});
 	const assessment = financial.assess(plan);
 	assert.equal(assessment.quote.ok, true);
+	if (!assessment.quote.ok) throw new Error("pricing was not quoted");
 	assert.equal(assessment.admissionPath.kind, "bounded-budget");
 	const coverage = assessment.providerCoverage.providers[0];
 	assert.equal(coverage?.providerId, "sandbox");
@@ -128,12 +130,23 @@ try {
 		evaluation: "not-evaluated",
 		reservation: "not-created",
 	});
-	const admitted = await financial.admit("priced-attempt", plan);
+	const expected = {
+		kind: "priced" as const,
+		targetId: plan.targetId,
+		inventoryHash: assessment.quote.inventoryHash,
+		modelHash: assessment.quote.modelHash,
+		quoteHash: assessment.quote.quote.quoteHash,
+	};
+	const admitted = await financial.admit("priced-attempt", plan, expected);
 	assert.equal(admitted.status, "admitted");
 	assert.equal(admitted.budget?.evaluation, "allowed");
 	assert.equal(admitted.budget?.reservation, "held");
 	assert.equal(authority.read(now).reservedMicros, 1_500_000);
-	const exhausted = await financial.admit("over-budget-attempt", plan);
+	const exhausted = await financial.admit(
+		"over-budget-attempt",
+		plan,
+		expected,
+	);
 	assert.equal(exhausted.status, "denied");
 	assert.equal(exhausted.code, "budget.exhausted");
 	assert.equal(authority.read(now).reservedMicros, 1_500_000);

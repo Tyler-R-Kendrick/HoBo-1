@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -10,37 +9,31 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { lintActionsRepository } from "../checks/lint-actions.ts";
 import { inspectHostingEvidence } from "../ci/hosting-evidence.mts";
 import { relayInputDirs, touchesRelay } from "../ci/relay-inputs.mts";
 
-const credentialFreeBindingText = `${JSON.stringify(
-	{
-		kind: "infisical-cloud-attach",
-		endpoint: "https://app.infisical.com",
-		projectId: "00000000-0000-0000-0000-000000000001",
-		environment: "prod",
-		secretPath: "/hobo-ci-relay",
-		relayIdentityId: "00000000-0000-0000-0000-000000000002",
-		deployIdentityId: "00000000-0000-0000-0000-000000000003",
-		vercelTeamId: "team_synthetic",
-		claimBundleId: "secret-store:hobo-ci-relay:connect-1",
-		claimState: "claimed",
-	},
-	null,
-	"\t",
-)}\n`;
-const bindingText = `${JSON.stringify(
-	{
-		...JSON.parse(credentialFreeBindingText),
-		deployProjectId: "proj-deploy",
-		deployCredentialIdentityId: "deploy-credential-identity",
-		deployOidcSubject:
-			"repo:Hobo-Labs@344805935/HoBo@1274791462:environment:hobo-ci-app-credentials",
-	},
-	null,
-	"\t",
-)}\n`;
+const credentialFreeBinding = {
+	kind: "infisical-cloud-attach",
+	endpoint: "https://app.infisical.com",
+	projectId: "00000000-0000-0000-0000-000000000001",
+	environment: "prod",
+	secretPath: "/hobo-ci-relay",
+	relayIdentityId: "00000000-0000-0000-0000-000000000002",
+	deployIdentityId: "00000000-0000-0000-0000-000000000003",
+	vercelTeamId: "team_synthetic",
+	claimBundleId: "secret-store:hobo-ci-relay:connect-1",
+	claimState: "claimed",
+};
+const credentialFreeBindingText = `${JSON.stringify(credentialFreeBinding, null, "\t")}\n`;
+const binding = {
+	...credentialFreeBinding,
+	deployProjectId: "proj-deploy",
+	deployCredentialIdentityId: "deploy-credential-identity",
+	deployOidcSubject:
+		"repo:Hobo-Labs@344805935/HoBo@1274791462:environment:hobo-ci-app-credentials",
+};
+const bindingText = `${JSON.stringify(binding, null, "\t")}\n`;
 const workflow = readFileSync(".github/workflows/hosting-evidence.yml", "utf8");
 const baseEnv = {
 	GITHUB_ACTIONS: "true",
@@ -97,7 +90,7 @@ function fakeTransport(options: FakeOptions = {}) {
 				200,
 				JSON.stringify({
 					project: {
-						id: JSON.parse(bindingText).projectId,
+						id: binding.projectId,
 						environments: [{ slug: "prod" }, { slug: "dev" }],
 					},
 				}),
@@ -105,10 +98,7 @@ function fakeTransport(options: FakeOptions = {}) {
 		}
 		if (url.pathname === "/api/v2/folders") {
 			assert.equal(method, "GET");
-			assert.equal(
-				url.searchParams.get("projectId"),
-				JSON.parse(bindingText).projectId,
-			);
+			assert.equal(url.searchParams.get("projectId"), binding.projectId);
 			assert.equal(url.searchParams.get("recursive"), "false");
 			if (url.searchParams.get("environment") === "dev")
 				return answer(403, "{}");
@@ -307,7 +297,7 @@ describe("trusted-main hosting evidence", () => {
 			{ claimState: "pending" },
 		]) {
 			const fake = fakeTransport();
-			const foreign = { ...JSON.parse(bindingText), ...change };
+			const foreign = { ...binding, ...change };
 			const result = await inspectHostingEvidence({
 				env: baseEnv,
 				bindingText: JSON.stringify(foreign),
@@ -336,8 +326,9 @@ describe("trusted-main hosting evidence", () => {
 
 	it("refuses a malformed binding", async () => {
 		for (const removed of ["deployProjectId", "deployOidcSubject"]) {
-			const malformed: Record<string, string> = JSON.parse(bindingText);
-			delete malformed[removed];
+			const malformed = Object.fromEntries(
+				Object.entries(binding).filter(([key]) => key !== removed),
+			);
 			const fake = fakeTransport();
 			const result = await inspectHostingEvidence({
 				env: baseEnv,
@@ -362,11 +353,11 @@ describe("trusted-main hosting evidence", () => {
 	});
 
 	it("limits the workflow to manual main runs and does not trigger the relay deploy gate", () => {
-		assert.match(workflow, /on:\n  workflow_dispatch:/u);
-		assert.doesNotMatch(workflow, /\n  (push|pull_request|schedule):/u);
+		assert.match(workflow, /on:\n {2}workflow_dispatch:/u);
+		assert.doesNotMatch(workflow, /\n {2}(push|pull_request|schedule):/u);
 		assert.match(workflow, /github\.ref == 'refs\/heads\/main'/u);
 		assert.match(workflow, /github\.repository == 'Hobo-Labs\/HoBo'/u);
-		assert.match(workflow, /contents: read\n  id-token: write/u);
+		assert.match(workflow, /contents: read\n {2}id-token: write/u);
 		assert.match(workflow, /persist-credentials: false/u);
 		assert.match(
 			workflow,
@@ -392,26 +383,14 @@ describe("trusted-main hosting evidence", () => {
 		);
 	});
 
-	it("the workflow linter rejects a changed hosting observation recipe", () => {
+	it("the workflow linter rejects a changed hosting observation recipe", async () => {
 		const root = mkdtempSync(join(tmpdir(), "hobo-hosting-evidence-lint-"));
 		try {
 			const dir = join(root, ".github", "workflows");
 			mkdirSync(dir, { recursive: true });
 			const file = join(dir, "hosting-evidence.yml");
-			const lint = fileURLToPath(
-				new URL("../checks/lint-actions.ts", import.meta.url),
-			);
-			const check = () =>
-				spawnSync(process.execPath, ["--experimental-strip-types", lint], {
-					cwd: root,
-					encoding: "utf8",
-					env: {
-						...process.env,
-						HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY: "1",
-					},
-				});
 			writeFileSync(file, workflow);
-			assert.equal(check().status, 0);
+			assert.equal((await lintActionsRepository(root)).exitCode, 0);
 			writeFileSync(
 				file,
 				workflow.replace(
@@ -419,8 +398,8 @@ describe("trusted-main hosting evidence", () => {
 					"Changed hosting evidence",
 				),
 			);
-			const altered = check();
-			assert.notEqual(altered.status, 0);
+			const altered = await lintActionsRepository(root);
+			assert.notEqual(altered.exitCode, 0);
 			assert.match(altered.stderr, /differs from its reviewed recipe/u);
 		} finally {
 			rmSync(root, { recursive: true, force: true });

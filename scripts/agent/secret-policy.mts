@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import * as z from "zod";
-import { gitSessionContext, sessionPolicyRefusal } from "./session-policy.mts";
 import {
 	isSecretFile,
 	OWNER_STORE_PATH,
 	storingCommandIn,
 } from "../checks/secret-storage.mts";
+import { gitSessionContext, sessionPolicyRefusal } from "./session-policy.mts";
 
 export type HookFormat = "claude" | "codex" | "cursor" | "copilot" | "gemini";
 

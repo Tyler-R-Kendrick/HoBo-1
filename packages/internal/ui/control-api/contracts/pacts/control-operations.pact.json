@@ -1,0 +1,68 @@
+{
+	"consumer": {
+		"name": "hobo-deployment-console"
+	},
+	"provider": {
+		"name": "@hobo/ui-control-api"
+	},
+	"interactions": [
+		{
+			"description": "An authorized request carries the command unchanged",
+			"request": {
+				"method": "POST",
+				"path": "/v1/operations",
+				"body": {
+					"intent": "diagnose"
+				}
+			},
+			"response": {
+				"status": 200,
+				"body": {
+					"status": "diagnosed",
+					"scope": {
+						"tenant": "tenant",
+						"project": "web",
+						"environment": "prod",
+						"resource": "site"
+					},
+					"fact": {
+						"condition": "health-failed",
+						"revision": "v1",
+						"rollbackRef": "v0",
+						"observedAtMs": 1323,
+						"evidenceRef": "probe-1"
+					},
+					"remedy": {
+						"action": "retry",
+						"next": "Retry the failed revision once and probe it before routing traffic.",
+						"rollback": "Restore the last healthy revision."
+					},
+					"ownerApprovalRequired": true
+				}
+			}
+		},
+		{
+			"description": "An expired approval cannot run",
+			"request": {
+				"method": "POST",
+				"path": "/v1/operations",
+				"body": {
+					"intent": "execute",
+					"operationId": "0000000000000000000000000000000000000000000000000000000000000000"
+				}
+			},
+			"response": {
+				"status": 409,
+				"body": {
+					"status": "refused",
+					"reason": "stale"
+				}
+			}
+		}
+	],
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	}
+}

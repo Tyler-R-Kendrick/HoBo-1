@@ -19,7 +19,9 @@ import {
 import {
 	CHOOSE_SECRET_STORE_TOOL,
 	createStoreChoiceApp,
+	parseStoreChoice,
 	STORE_CHOICE_RESOURCE_URI,
+	StoreChoiceInvalid,
 	SUBMIT_STORE_CHOICE_TOOL,
 } from "../../src/mcp-store-choice.js";
 import type {
@@ -221,56 +223,59 @@ describe("EVAL choose_secret_store: a private owner ceremony", () => {
 	it.each([
 		["no advertised form", {}],
 		["URL elicitation only", { elicitation: { url: {} } }],
-	])("refuses with %s, collecting and saving nothing", async (_label, capabilities) => {
-		const stderr = stderrSpy();
-		const { sessions, establish } = fakeSessions();
-		const client = connect(capabilities, { sessions });
-		try {
-			await client.init();
-			const tools = toolsSchema
-				.parse((await client.rpc("tools/list")).result)
-				.tools.map((tool) => tool.name);
-			expect(tools).toContain(CHOOSE_SECRET_STORE_TOOL);
-			expect(tools).not.toContain(SUBMIT_STORE_CHOICE_TOOL);
-			const choice = toolResult.parse(
-				(
-					await client.answer(
-						client.choose({
-							INFISICAL_PROJECT_ID: PRIVATE,
-							store: "infisical",
-						}),
-					)
-				).result,
-			);
-			expect(choice).toMatchObject({
-				isError: true,
-				structuredContent: {
+	])(
+		"refuses with %s, collecting and saving nothing",
+		async (_label, capabilities) => {
+			const stderr = stderrSpy();
+			const { sessions, establish } = fakeSessions();
+			const client = connect(capabilities, { sessions });
+			try {
+				await client.init();
+				const tools = toolsSchema
+					.parse((await client.rpc("tools/list")).result)
+					.tools.map((tool) => tool.name);
+				expect(tools).toContain(CHOOSE_SECRET_STORE_TOOL);
+				expect(tools).not.toContain(SUBMIT_STORE_CHOICE_TOOL);
+				const choice = toolResult.parse(
+					(
+						await client.answer(
+							client.choose({
+								INFISICAL_PROJECT_ID: PRIVATE,
+								store: "infisical",
+							}),
+						)
+					).result,
+				);
+				expect(choice).toMatchObject({
+					isError: true,
+					structuredContent: {
+						status: "secure-form-unavailable",
+						reason: "no-private-owner-form",
+					},
+				});
+				const submitted = toolResult.parse(
+					(
+						await client.rpc("tools/call", {
+							name: SUBMIT_STORE_CHOICE_TOOL,
+							arguments: { store: "infisical", INFISICAL_PROJECT_ID: PRIVATE },
+						})
+					).result,
+				);
+				expect(submitted.structuredContent).toMatchObject({
 					status: "secure-form-unavailable",
-					reason: "no-private-owner-form",
-				},
-			});
-			const submitted = toolResult.parse(
-				(
-					await client.rpc("tools/call", {
-						name: SUBMIT_STORE_CHOICE_TOOL,
-						arguments: { store: "infisical", INFISICAL_PROJECT_ID: PRIVATE },
-					})
-				).result,
-			);
-			expect(submitted.structuredContent).toMatchObject({
-				status: "secure-form-unavailable",
-			});
-			expect(JSON.stringify(await client.rpc("resources/list"))).not.toContain(
-				STORE_CHOICE_RESOURCE_URI,
-			);
-			expect(client.saved).toEqual({});
-			expect(establish).not.toHaveBeenCalled();
-			expect(client.trace()).not.toContain("elicitation/create");
-			agentVisible(client.trace(), stderr());
-		} finally {
-			await client.close();
-		}
-	});
+				});
+				expect(
+					JSON.stringify(await client.rpc("resources/list")),
+				).not.toContain(STORE_CHOICE_RESOURCE_URI);
+				expect(client.saved).toEqual({});
+				expect(establish).not.toHaveBeenCalled();
+				expect(client.trace()).not.toContain("elicitation/create");
+				agentVisible(client.trace(), stderr());
+			} finally {
+				await client.close();
+			}
+		},
+	);
 
 	it("asks the store alone, then only its own fields, saves them to the owner's locator and establishes the session", async () => {
 		const stderr = stderrSpy();
@@ -320,7 +325,7 @@ describe("EVAL choose_secret_store: a private owner ceremony", () => {
 				"/synthetic/project",
 				"cd",
 			);
-			expect(establish).toHaveBeenCalledWith("/synthetic/project");
+			expect(establish).toHaveBeenCalledWith("/synthetic/project", "cd");
 
 			const reused = toolResult.parse(
 				(await client.answer(client.choose({ cwd: "/synthetic/project" })))
@@ -907,6 +912,7 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		});
 		expect(Object.fromEntries(client.saved)).toEqual({
 			HOBO_SECRET_STORE: "bitwarden",
+			BWS_SERVER: "us",
 		});
 		await client.close();
 	});
@@ -944,7 +950,7 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		await client.close();
 	});
 
-	it("asks Bitwarden only its optional server, and nothing about the other stores", async () => {
+	it("asks Bitwarden only its cloud and optional server, and nothing about the other stores", async () => {
 		const client = connectRelay({ elicitation: {} });
 		await client.init();
 		const pending = client.call("tools/call", {
@@ -960,19 +966,30 @@ describe("EVAL store choice over MCP: a picker the owner can answer", () => {
 		const follow = await client.next((m) => m.method === "elicitation/create");
 		const fields = relayElicitSchema.parse(follow.params);
 		expect(Object.keys(fields.requestedSchema.properties)).toEqual([
+			"BWS_SERVER",
 			"BITWARDEN_SERVER_URL",
 		]);
 		expect(JSON.stringify(fields)).not.toMatch(/Infisical|1Password/u);
 		client.send({
 			jsonrpc: "2.0",
 			id: follow.id ?? null,
-			result: { action: "accept", content: {} },
+			result: { action: "accept", content: { BWS_SERVER: "eu" } },
 		});
 		await client.answer(pending);
 		expect(Object.fromEntries(client.saved)).toEqual({
 			HOBO_SECRET_STORE: "bitwarden",
+			BWS_SERVER: "eu",
 		});
 		await client.close();
+	});
+
+	it("refuses a Bitwarden cloud other than the US or the EU", () => {
+		expect(() =>
+			parseStoreChoice({ store: "bitwarden", BWS_SERVER: "apac" }),
+		).toThrow(StoreChoiceInvalid);
+		expect(parseStoreChoice({ store: "bitwarden" })).toMatchObject({
+			region: "us",
+		});
 	});
 });
 
@@ -1072,72 +1089,78 @@ describe("owner store choice without a verified owner session", () => {
 				},
 			},
 		],
-	])("refuses %s without collecting or saving a choice", async (_label, capabilities) => {
-		const stderr = vi.spyOn(process.stderr, "write");
-		stderr.mockImplementation(() => true);
-		const client = connectUnverified();
-		const marker = "synthetic-private-owner-coordinate";
-		try {
-			await client.rpc("initialize", {
-				protocolVersion: "2025-06-18",
-				capabilities: { ...capabilities, syntheticPrivateField: marker },
-			});
-			const listed = await client.rpc("tools/list");
-			const tools = z
-				.object({ tools: z.array(z.object({ name: z.string() })) })
-				.parse(listed.result).tools;
-			expect(tools.map((tool) => tool.name)).toContain(
-				CHOOSE_SECRET_STORE_TOOL,
-			);
-			const choice = await client.rpc("tools/call", {
-				name: CHOOSE_SECRET_STORE_TOOL,
-				arguments: { family: "cd", INFISICAL_PROJECT_ID: marker },
-			});
-			expect(choice.result).toMatchObject({
-				isError: true,
-				content: [
-					{
-						type: "text",
-						text: "Private owner store selection is not available in this HoBo MCP session. This tool cannot establish an owner store session.",
+	])(
+		"refuses %s without collecting or saving a choice",
+		async (_label, capabilities) => {
+			const stderr = vi.spyOn(process.stderr, "write");
+			stderr.mockImplementation(() => true);
+			const client = connectUnverified();
+			const marker = "synthetic-private-owner-coordinate";
+			try {
+				await client.rpc("initialize", {
+					protocolVersion: "2025-06-18",
+					capabilities: { ...capabilities, syntheticPrivateField: marker },
+				});
+				const listed = await client.rpc("tools/list");
+				const tools = z
+					.object({ tools: z.array(z.object({ name: z.string() })) })
+					.parse(listed.result).tools;
+				expect(tools.map((tool) => tool.name)).toContain(
+					CHOOSE_SECRET_STORE_TOOL,
+				);
+				const choice = await client.rpc("tools/call", {
+					name: CHOOSE_SECRET_STORE_TOOL,
+					arguments: { family: "cd", INFISICAL_PROJECT_ID: marker },
+				});
+				expect(choice.result).toMatchObject({
+					isError: true,
+					content: [
+						{
+							type: "text",
+							text: "Private owner store selection is not available in this HoBo MCP session. This tool cannot establish an owner store session.",
+						},
+					],
+					structuredContent: {
+						status: "secure-form-unavailable",
+						reason: "owner-setup-unavailable",
 					},
-				],
-				structuredContent: {
-					status: "secure-form-unavailable",
-					reason: "owner-setup-unavailable",
-				},
-			});
-			const submitted = await client.rpc("tools/call", {
-				name: SUBMIT_STORE_CHOICE_TOOL,
-				arguments: {
-					family: "ci",
-					store: "infisical",
-					INFISICAL_PROJECT_ID: marker,
-					OP_VAULT_ID: marker,
-					BITWARDEN_SERVER_URL: marker,
-				},
-			});
-			expect(submitted.result).toMatchObject({
-				isError: true,
-				structuredContent: {
-					status: "secure-form-unavailable",
-					reason: "owner-setup-unavailable",
-				},
-			});
-			client.send({
-				jsonrpc: "2.0",
-				id: "hobo-1",
-				result: { action: "accept", content: { INFISICAL_PROJECT_ID: marker } },
-			});
-			await client.rpc("ping");
-			expect(client.saved).toEqual({
-				HOBO_SECRET_STORE: "existing",
-				INFISICAL_PROJECT_ID: "synthetic-existing",
-			});
-			expect(client.trace()).not.toContain("elicitation/create");
-			expect(client.trace()).not.toContain(marker);
-			expect(JSON.stringify(stderr.mock.calls)).not.toContain(marker);
-		} finally {
-			await client.close();
-		}
-	});
+				});
+				const submitted = await client.rpc("tools/call", {
+					name: SUBMIT_STORE_CHOICE_TOOL,
+					arguments: {
+						family: "ci",
+						store: "infisical",
+						INFISICAL_PROJECT_ID: marker,
+						OP_VAULT_ID: marker,
+						BITWARDEN_SERVER_URL: marker,
+					},
+				});
+				expect(submitted.result).toMatchObject({
+					isError: true,
+					structuredContent: {
+						status: "secure-form-unavailable",
+						reason: "owner-setup-unavailable",
+					},
+				});
+				client.send({
+					jsonrpc: "2.0",
+					id: "hobo-1",
+					result: {
+						action: "accept",
+						content: { INFISICAL_PROJECT_ID: marker },
+					},
+				});
+				await client.rpc("ping");
+				expect(client.saved).toEqual({
+					HOBO_SECRET_STORE: "existing",
+					INFISICAL_PROJECT_ID: "synthetic-existing",
+				});
+				expect(client.trace()).not.toContain("elicitation/create");
+				expect(client.trace()).not.toContain(marker);
+				expect(JSON.stringify(stderr.mock.calls)).not.toContain(marker);
+			} finally {
+				await client.close();
+			}
+		},
+	);
 });

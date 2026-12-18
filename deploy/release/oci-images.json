@@ -2,7 +2,6 @@
 	"owner": "hobo-labs",
 	"repositoryPrefix": "ghcr.io/hobo-labs/hobo",
 	"toolchainImageEnv": "HOBO_RELEASE_TOOLCHAIN_IMAGE",
-	"defaultToolchainTag": "hobo-ci-worker:local",
 	"images": [
 		{
 			"id": "hobo-cli",
@@ -34,6 +33,20 @@
 			"versionProbe": ["sh", "-c", "hobo-mcp --help >/dev/null 2>&1 || hobo-mcp 2>&1 | head -1"],
 			"volumes": ["/home/hobo/.hobo"],
 			"envDoc": ["HOBO_HOME — MCP state and config root"]
+		},
+		{
+			"id": "hobo-wasm-toolchain",
+			"name": "hobo-wasm-toolchain",
+			"title": "HoBo wasm-toolchain plugin",
+			"description": "The hobo CLI's plugins: wasm-toolchain (jco, componentize-js, wasm-tools) and the 1Password and Bitwarden secret-store SDKs; copies them into a mounted HOBO_HOME",
+			"dockerfile": "deploy/release/images/hobo-wasm-toolchain/Dockerfile",
+			"workdir": "/plugins",
+			"user": "1000:1000",
+			"entrypoint": ["/bin/sh"],
+			"cmd": ["-c", "mkdir -p \"$HOBO_HOME/plugins\" && for p in /plugins/*; do rm -rf \"$HOBO_HOME/plugins/${p##*/}\" && cp -RP \"$p\" \"$HOBO_HOME/plugins/\" || exit 1; done && ls \"$HOBO_HOME/plugins\""],
+			"versionProbe": ["sh", "-c", "cat /plugins/wasm-toolchain/node_modules/@bytecodealliance/jco/package.json"],
+			"volumes": ["/home/hobo/.hobo"],
+			"envDoc": ["HOBO_HOME — HoBo home the plugin is copied into (mount the hobo-cli volume here)"]
 		},
 		{
 			"id": "hobo-codegen",
@@ -76,11 +89,11 @@
 			"id": "hobo-site",
 			"name": "hobo-site",
 			"title": "HoBo docs PWA",
-			"description": "Static Astro site + preview server for hostable docs/PWA",
+			"description": "Static Astro site served by busybox httpd for hostable docs/PWA",
 			"dockerfile": "deploy/release/images/hobo-site/Dockerfile",
 			"workdir": "/site",
 			"user": "1000:1000",
-			"entrypoint": ["node", "server.mjs"],
+			"entrypoint": ["/bin/sh", "-c", "base=\"${HOBO_SITE_BASE%/}\"; if [ -n \"$base\" ]; then mkdir -p \"/site/dist${base%/*}\" && ln -sfn /site/dist \"/site/dist$base\" || exit 1; fi; exec httpd -f -v -p \"$HOBO_SITE_PORT\" -h /site/dist -c /site/httpd.conf"],
 			"cmd": [],
 			"expose": [4321],
 			"healthcheckPath": "/",

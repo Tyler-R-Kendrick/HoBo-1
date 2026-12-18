@@ -2,11 +2,12 @@
 # HoBo Fleet authority — runtime-only mise toolchain image with the staged
 # @hobo/fleet-authority application. Configuration is a
 # mounted FleetAuthorityConfig JSON file; every key comes from OpenBao.
-ARG HOBO_TOOLCHAIN_IMAGE=hobo-ci-worker:local
+ARG HOBO_TOOLCHAIN_IMAGE=hobo-runtime:local
 ARG HOBO_RELEASE_VERSION=dev
 ARG HOBO_RELEASE_REVISION=local
 
 FROM ${HOBO_TOOLCHAIN_IMAGE}
+ENV NODE_COMPILE_CACHE=/app/.node-compile-cache NODE_COMPILE_CACHE_PORTABLE=1
 ENV NODE_ENV=production
 WORKDIR /app
 USER root

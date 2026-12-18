@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
 	RELAY_CACHE_OFFER_DEFAULTS,
+	RELAY_LIFECYCLE_OFFERS,
 	RELAY_OFFER_CATALOGS,
 } from "../src/_generated-assets/relay-offers.js";
 import { defaultCacheOffers, parseCacheOffers } from "../src/cache-offers.js";
@@ -91,6 +92,8 @@ describe("default cache offers, from the catalog", () => {
 			"offers/vercel-blob.provider.yaml",
 		);
 		expect(blob?.model.evidence.source).toContain("UNVERIFIED");
+		expect(blob?.model.evidence.source).toContain("/regional-pricing/iad1");
+		expect(blob?.model.evidence.observedAt).toBe("2026-12-08");
 		expect(defaults.has("redis")).toBe(false);
 		expect(defaults.get("memory")?.tier).toBe("free");
 	});
@@ -131,7 +134,7 @@ describe("default cache offers, from the catalog", () => {
 				"upstash/redis-free/free@2026.11.11",
 				"aiven/valkey-free/free@2026.11.11",
 				"turso/libsql-free/free@2026.11.11",
-				"vercel-blob/blob-private/pay-as-you-go@2026.11.11",
+				"vercel-blob/blob-private/pay-as-you-go@2026.12.08",
 			],
 		);
 	});
@@ -146,6 +149,40 @@ describe("the lifecycle driver choice", () => {
 				"workflows: not built; available from 2026-11-18",
 			],
 		});
+	});
+
+	it("publishes the iad1 API operation rate without treating deployed usage as rated", () => {
+		const queues = RELAY_LIFECYCLE_OFFERS.find(
+			(offer) => offer.driver === "queues",
+		);
+		expect(queues).toMatchObject({
+			microsPerUnit: null,
+			evidence: { observedAt: "2026-12-08" },
+		});
+		expect(queues?.evidence.source).toContain("/regional-pricing/iad1");
+		const generated = RELAY_OFFER_CATALOGS.find(
+			(entry) => entry.providerId === "vercel-queues",
+		);
+		const catalog = fromJson(PricingCatalogSchema, generated?.catalog ?? {});
+		expect(catalog.rateCards).toEqual([
+			expect.objectContaining({
+				id: "vercel-queues/queues/iad1-reference@2026.12.08",
+				charges: [
+					expect.objectContaining({
+						variant: {
+							case: "usage",
+							value: expect.objectContaining({
+								dimension: "api-operations",
+								price: {
+									case: "perUnit",
+									value: expect.objectContaining({ decimal: "0.0000006" }),
+								},
+							}),
+						},
+					}),
+				],
+			}),
+		]);
 	});
 
 	it("still does not choose Workflows once its pin date passes, until the driver is built", () => {

@@ -22,10 +22,15 @@ workflow to this description.
    full release train only. An `sdk-v` or `cli-v` tag ships none of them:
    the digest list is written empty and nothing is built.
 2. The authority and the witness are staged from `@hobo/fleet-authority`
-   with `pnpm deploy` and `bin/<name>` wrappers. The relay has an empty build
-   context; its Dockerfile fetches the pinned, checksum-verified
-   `iroh-relay` itself. Every Dockerfile takes `HOBO_TOOLCHAIN_IMAGE`,
-   `HOBO_RELEASE_VERSION` and `HOBO_RELEASE_REVISION`.
+   with `pnpm deploy` and `bin/<name>` wrappers. The relay's build context
+   holds only `iroh-relay`: staging downloads the pinned release for the
+   host's architecture and checks it against the same SHA-256 values as
+   `fleet-integration.yml` before the Dockerfile copies it. Every Dockerfile
+   takes `HOBO_TOOLCHAIN_IMAGE`, `HOBO_RELEASE_VERSION` and
+   `HOBO_RELEASE_REVISION`, and all three stay inside the release OCI
+   assembler's subset ([`docs/release/pipelines.md`](../../release/pipelines.md)),
+   so each is assembled without `docker build` on the `hobo-runtime` base
+   (distroless, busybox and Node; authority and witness 326 MB, relay 232 MB).
 3. Each image is exported as an OCI image layout and promoted as release
    Freight through `hobo deploy`, like the train's other images. The
    realizer is the only thing that pushes; the job never runs `docker push`.

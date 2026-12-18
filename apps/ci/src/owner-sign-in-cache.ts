@@ -13,6 +13,7 @@ import {
 	fsyncSync,
 	lstatSync,
 	mkdirSync,
+	opendirSync,
 	openSync,
 	readFileSync,
 	realpathSync,
@@ -22,6 +23,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { toUSVString } from "node:util";
 
 import { z } from "zod";
 
@@ -48,7 +50,13 @@ export interface OwnerSignInCacheOptions {
 	readonly sealingKey: Uint8Array;
 }
 
+type SelectionReadOptions = { readonly strict?: boolean };
+type Selection = Readonly<Record<string, string>>;
 export interface OwnerSignInCache {
+	sealSelection(entries: OwnerSignInEntries, settings: Selection): void;
+	unsealSelection(
+		options?: SelectionReadOptions,
+	): Readonly<{ entries: OwnerSignInEntries; settings: Selection }> | undefined;
 	seal(entries: OwnerSignInEntries): void;
 	unseal(): OwnerSignInEntries | undefined;
 	clear(): void;
@@ -57,6 +65,7 @@ export interface OwnerSignInCache {
 interface OwnerSignInCachePlaintext {
 	readonly v: 1;
 	readonly entries: Readonly<Record<string, string>>;
+	readonly settings?: Selection | undefined;
 }
 
 interface OwnerSignInCacheFile {
@@ -69,17 +78,99 @@ const cacheFileSchema = z.strictObject({
 	v: z.literal(1),
 	sealed: z.string().regex(BASE64URL).min(40).max(MAX_SEALED_LENGTH),
 });
+const selectionSchema = z.discriminatedUnion("HOBO_SECRET_STORE", [
+	z.strictObject({
+		HOBO_SECRET_STORE: z.literal("bitwarden"),
+		BWS_SERVER: z.enum(["us", "eu"]),
+		BITWARDEN_SERVER_URL: secretValue.optional(),
+		BWS_PROJECT_ID: secretValue.optional(),
+		BWS_ORGANIZATION_ID: secretValue.optional(),
+		BITWARDEN_COLLECTION_ID: secretValue.optional(),
+		BITWARDEN_STORAGE: z.enum(["vault", "secrets-manager"]).optional(),
+		BITWARDEN_DEVICE_ID: secretValue.optional(),
+	}),
+	z.strictObject({
+		HOBO_SECRET_STORE: z.literal("infisical"),
+		INFISICAL_PROJECT_ID: secretValue,
+		INFISICAL_ENVIRONMENT: secretValue.optional(),
+		INFISICAL_SECRET_PATH: secretValue.optional(),
+		INFISICAL_SITE_URL: secretValue.optional(),
+	}),
+	z.strictObject({
+		HOBO_SECRET_STORE: z.literal("1password"),
+		OP_VAULT_ID: secretValue,
+		OP_CONNECT_HOST: secretValue.optional(),
+		OP_ACCOUNT: secretValue.optional(),
+		OP_SERVICE_ACCOUNT_EXPIRES_AT: secretValue.optional(),
+	}),
+]);
+const settingsSchema = z
+	.record(z.string(), secretValue)
+	.refine((value) => selectionSchema.safeParse(value).success);
 const plaintextSchema = z.strictObject({
 	v: z.literal(1),
 	entries: z.record(z.string(), secretValue),
+	settings: settingsSchema.optional(),
 });
 
-export class OwnerSignInCacheUnavailableError extends Error {
+function matchesSelection(settings: Selection, entries: OwnerSignInEntries) {
+	const names = Object.keys(entries);
+	switch (settings.HOBO_SECRET_STORE) {
+		case "infisical":
+			return names.length === 1 && !!entries.INFISICAL_TOKEN;
+		case "1password":
+			return (
+				names.length === 1 &&
+				(settings.OP_CONNECT_HOST
+					? !!entries.OP_CONNECT_TOKEN
+					: !!entries.OP_SERVICE_ACCOUNT_TOKEN)
+			);
+		case "bitwarden":
+			return settings.BITWARDEN_STORAGE === "vault"
+				? names.length === 3 &&
+						!!entries.BW_CLIENTID &&
+						!!entries.BW_CLIENTSECRET &&
+						!!entries.BITWARDEN_ORG_KEY
+				: names.length === 1 && !!entries.BWS_ACCESS_TOKEN;
+		default:
+			return false;
+	}
+}
+
+export class OwnerSelectionInvalidError extends Error {
+	readonly code = "HOBO_OWNER_SELECTION_INVALID";
+
 	constructor() {
+		super("The saved owner selection could not be verified.");
+		this.name = "OwnerSelectionInvalidError";
+	}
+}
+
+const transientCacheCode = z.enum([
+	"EAGAIN",
+	"EBUSY",
+	"EINTR",
+	"EMFILE",
+	"ENFILE",
+	"SQLITE_BUSY",
+]);
+
+export class OwnerSignInCacheUnavailableError extends Error {
+	readonly code: z.infer<typeof transientCacheCode> | undefined;
+
+	constructor(failure?: Error) {
 		super(
 			"The owner sign-in cache is unavailable; the sign-in was not stored.",
 		);
 		this.name = "OwnerSignInCacheUnavailableError";
+		if (failure instanceof Error && "code" in failure) {
+			this.code =
+				failure.code === "ERR_SQLITE_ERROR" &&
+				"errcode" in failure &&
+				failure.errcode === 5
+					? "SQLITE_BUSY"
+					: transientCacheCode.safeParse(failure.code).data;
+		}
 	}
 }
 
@@ -108,20 +199,15 @@ function collectEntries(
 }
 
 function plaintextFrom(entries: OwnerSignInEntries): OwnerSignInCachePlaintext {
-	const body: Record<string, string> = {};
-	for (const [name, value] of collectEntries(entries)) body[name] = value;
-	return { v: 1, entries: body };
+	return { v: 1, entries: Object.fromEntries(collectEntries(entries)) };
 }
 
 function entriesFrom(
 	plaintext: OwnerSignInCachePlaintext,
 ): OwnerSignInEntries | undefined {
-	const restored: { -readonly [Name in KeptStoreSignIn]?: string } = {};
-	for (const [name, value] of Object.entries(plaintext.entries)) {
-		if (!isKeptStoreSignIn(name)) return undefined;
-		restored[name] = value;
-	}
-	return Object.freeze(restored);
+	const restored = Object.entries(plaintext.entries);
+	if (!restored.every(([name]) => isKeptStoreSignIn(name))) return undefined;
+	return Object.freeze(Object.fromEntries(restored));
 }
 
 function deriveKey(sealingKey: Uint8Array): Buffer {
@@ -176,7 +262,11 @@ function openSealed(
 	)
 		return undefined;
 	const raw = Buffer.from(sealed, "base64url");
-	if (raw.byteLength <= IV_BYTES + TAG_BYTES) return undefined;
+	if (
+		raw.byteLength <= IV_BYTES + TAG_BYTES ||
+		raw.toString("base64url") !== sealed
+	)
+		return undefined;
 	try {
 		const decipher = createDecipheriv(
 			"aes-256-gcm",
@@ -217,21 +307,63 @@ function ownedByCurrentUser(uid: number): boolean {
 	return current === undefined || uid === current;
 }
 
-function noFollow(): number {
+export function noFollow(): number {
 	const flag = z.number().int().positive().safeParse(constants.O_NOFOLLOW);
 	if (!flag.success) throw new OwnerSignInCacheUnavailableError();
 	return flag.data;
 }
 
-function hasGitMetadata(directory: string): boolean {
+function readOnlyTempMask(directory: string, marker: string): boolean {
+	if (process.platform !== "linux" || directory !== "/tmp") return false;
+	const root = lstatSync(directory);
+	const mask = lstatSync(marker);
+	if (
+		!root.isDirectory() ||
+		(root.uid !== 0 && root.uid !== lstatSync("/").uid) ||
+		(root.mode & 0o7777) !== 0o1777 ||
+		!mask.isDirectory() ||
+		(mask.mode & 0o7777) !== 0o555 ||
+		mask.uid !== process.getuid?.() ||
+		mask.dev === root.dev ||
+		mask.ino !== 1 ||
+		mask.nlink !== 2
+	)
+		return false;
+	const entries = readFileSync("/proc/self/mountinfo", "utf8")
+		.split("\n")
+		.map((line) => line.split(" "))
+		.filter((fields) => fields[4] === marker);
+	const [mount] = entries;
+	if (
+		!mount ||
+		entries.length !== 1 ||
+		mount[3] !== "/" ||
+		mount[mount.indexOf("-") + 1] !== "tmpfs" ||
+		!["ro", "nodev", "nosuid"].every((flag) =>
+			mount[5]?.split(",").includes(flag),
+		)
+	)
+		return false;
+	const contents = opendirSync(marker);
 	try {
-		lstatSync(path.join(directory, ".git"));
-		return true;
-	} catch (error) {
-		if (error instanceof Error && "code" in error && error.code === "ENOENT")
-			return false;
-		throw new OwnerSignInCacheUnavailableError();
+		return contents.readSync() === null;
+	} finally {
+		contents.closeSync();
 	}
+}
+
+function hasGitMetadata(directory: string): boolean {
+	const marker = path.join(directory, ".git");
+	if (
+		lstatSync(marker, { throwIfNoEntry: false }) &&
+		!readOnlyTempMask(directory, marker)
+	)
+		return true;
+	return ["HEAD", "objects", "refs"].every(
+		(name) =>
+			lstatSync(path.join(directory, name), { throwIfNoEntry: false }) !==
+			undefined,
+	);
 }
 
 function assertOutsideGit(start: string): void {
@@ -254,7 +386,9 @@ function nearestExisting(directory: string): string {
 			if (
 				!(error instanceof Error && "code" in error && error.code === "ENOENT")
 			)
-				throw new OwnerSignInCacheUnavailableError();
+				throw new OwnerSignInCacheUnavailableError(
+					error instanceof Error ? error : undefined,
+				);
 		}
 		const parent = path.dirname(current);
 		if (parent === current) return current;
@@ -284,7 +418,7 @@ function assertSafeDirectoryChain(directory: string): void {
 	}
 }
 
-function syncDirectory(directory: string): void {
+export function syncDirectory(directory: string): void {
 	const handle = openSync(directory, constants.O_RDONLY | noFollow());
 	try {
 		fsyncSync(handle);
@@ -295,18 +429,13 @@ function syncDirectory(directory: string): void {
 
 function ensureDirectory(): string {
 	const directory = stateDirectory();
-	const existing = nearestExisting(directory);
-	let resolvedExisting: string;
 	try {
-		resolvedExisting = realpathSync(existing);
-	} catch {
-		throw new OwnerSignInCacheUnavailableError();
-	}
-	assertOutsideGit(resolvedExisting);
-	assertOutsideGit(directory);
-	if (existing === directory && lstatSync(directory).isSymbolicLink())
-		throw new OwnerSignInCacheUnavailableError();
-	try {
+		const existing = nearestExisting(directory);
+		const resolvedExisting = realpathSync(existing);
+		assertOutsideGit(resolvedExisting);
+		assertOutsideGit(directory);
+		if (existing === directory && lstatSync(directory).isSymbolicLink())
+			throw new OwnerSignInCacheUnavailableError();
 		mkdirSync(directory, { recursive: true, mode: 0o700 });
 		const info = lstatSync(directory);
 		if (
@@ -325,7 +454,9 @@ function ensureDirectory(): string {
 		return resolved;
 	} catch (error) {
 		if (error instanceof OwnerSignInCacheUnavailableError) throw error;
-		throw new OwnerSignInCacheUnavailableError();
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	}
 }
 
@@ -346,7 +477,7 @@ function assertReplaceable(file: string): void {
 	}
 }
 
-function writeAll(handle: number, body: Buffer): void {
+export function writeAll(handle: number, body: Buffer): void {
 	let offset = 0;
 	while (offset < body.length) {
 		const wrote = writeSync(handle, body, offset, body.length - offset);
@@ -355,7 +486,7 @@ function writeAll(handle: number, body: Buffer): void {
 	}
 }
 
-function removeQuiet(file: string): void {
+export function removeQuiet(file: string): void {
 	try {
 		unlinkSync(file);
 	} catch (error) {
@@ -403,29 +534,33 @@ function replacePrivateFile(
 	}
 }
 
-function readPrivateFile(file: string): string | undefined {
+function readPrivateFile(file: string): string | null | undefined {
 	let handle: number;
 	try {
-		handle = openSync(file, constants.O_RDONLY | noFollow());
+		handle = openSync(
+			file,
+			constants.O_RDONLY | constants.O_NONBLOCK | noFollow(),
+		);
 	} catch (error) {
-		if (
-			error instanceof Error &&
-			"code" in error &&
-			(error.code === "ENOENT" || error.code === "ELOOP")
-		)
-			return undefined;
-		throw new OwnerSignInCacheUnavailableError();
+		if (error instanceof Error && "code" in error) {
+			if (error.code === "ENOENT") return undefined;
+			if (error.code === "ELOOP") return null;
+		}
+		throw new OwnerSignInCacheUnavailableError(
+			error instanceof Error ? error : undefined,
+		);
 	}
 	try {
 		const info = fstatSync(handle);
 		if (
 			!info.isFile() ||
+			info.nlink !== 1 ||
 			(info.mode & 0o077) !== 0 ||
 			!ownedByCurrentUser(info.uid) ||
 			info.size === 0 ||
 			info.size > MAX_FILE_BYTES
 		)
-			return undefined;
+			return null;
 		return readFileSync(handle, "utf8");
 	} finally {
 		closeSync(handle);
@@ -448,7 +583,8 @@ function requireOptions(
 		.min(1)
 		.max(MAX_SCOPE_LENGTH)
 		.safeParse(options.scope);
-	if (!scope.success) throw new TypeError("owner sign-in cache: invalid scope");
+	if (!scope.success || toUSVString(scope.data) !== scope.data)
+		throw new TypeError("owner sign-in cache: invalid scope");
 	if (
 		!(options.sealingKey instanceof Uint8Array) ||
 		options.sealingKey.byteLength < 32
@@ -466,27 +602,68 @@ export function ownerSignInCache(
 ): OwnerSignInCache {
 	const { scope, sealingKey } = requireOptions(options);
 	const fileName = cacheFileName(scope);
-	return Object.freeze({
-		seal(entries: OwnerSignInEntries): void {
-			const plaintext = plaintextFrom(entries);
-			const directory = ensureDirectory();
-			const sealed = withDerivedKey(sealingKey, (key) =>
-				sealPlaintext(key, scope, plaintext),
-			);
-			const body = Buffer.from(JSON.stringify({ v: 1, sealed }), "utf8");
-			replacePrivateFile(directory, path.join(directory, fileName), body);
-		},
-		unseal(): OwnerSignInEntries | undefined {
-			if (!existsSync(stateDirectory())) return undefined;
+	const write = (plaintext: OwnerSignInCachePlaintext) => {
+		const directory = ensureDirectory();
+		const sealed = withDerivedKey(sealingKey, (key) =>
+			sealPlaintext(key, scope, plaintext),
+		);
+		const body = Buffer.from(JSON.stringify({ v: 1, sealed }), "utf8");
+		if (sealed.length > MAX_SEALED_LENGTH || body.length > MAX_FILE_BYTES)
+			throw new OwnerSignInCacheUnavailableError();
+		replacePrivateFile(directory, path.join(directory, fileName), body);
+	};
+	const read = () => {
+		try {
+			if (!lstatSync(stateDirectory(), { throwIfNoEntry: false })) return;
 			const text = readPrivateFile(path.join(ensureDirectory(), fileName));
-			if (text === undefined) return undefined;
+			if (text === undefined || text === null) return text;
 			const envelope = readEnvelope(text);
-			if (envelope === undefined) return undefined;
-			const plaintext = withDerivedKey(sealingKey, (key) =>
-				openSealed(key, scope, envelope.sealed),
+			if (!envelope) return null;
+			return (
+				withDerivedKey(sealingKey, (key) =>
+					openSealed(key, scope, envelope.sealed),
+				) ?? null
 			);
-			if (plaintext === undefined) return undefined;
-			return entriesFrom(plaintext);
+		} catch (error) {
+			if (error instanceof OwnerSignInCacheUnavailableError) throw error;
+			throw new OwnerSignInCacheUnavailableError(
+				error instanceof Error ? error : undefined,
+			);
+		}
+	};
+	return Object.freeze({
+		seal(entries: OwnerSignInEntries) {
+			write(plaintextFrom(entries));
+		},
+		unseal() {
+			const plaintext = read();
+			return plaintext && !plaintext.settings
+				? entriesFrom(plaintext)
+				: undefined;
+		},
+		sealSelection(entries: OwnerSignInEntries, settings: Selection) {
+			const parsed = settingsSchema.safeParse(settings);
+			const plaintext = plaintextFrom(entries);
+			if (!parsed.success || !matchesSelection(parsed.data, plaintext.entries))
+				throw new TypeError("Invalid store selection.");
+			write({ ...plaintext, settings: parsed.data });
+		},
+		unsealSelection(options?: SelectionReadOptions) {
+			const plaintext = read();
+			if (plaintext === undefined) return;
+			const entries = plaintext && entriesFrom(plaintext);
+			if (
+				!plaintext?.settings ||
+				!entries ||
+				!matchesSelection(plaintext.settings, entries)
+			) {
+				if (options?.strict) throw new OwnerSelectionInvalidError();
+				return;
+			}
+			return Object.freeze({
+				entries,
+				settings: Object.freeze(plaintext.settings),
+			});
 		},
 		clear(): void {
 			if (!existsSync(stateDirectory())) return;

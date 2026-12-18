@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -16,7 +17,7 @@ import { promisify } from "node:util";
 import {
 	TURBO_CACHE_API_PATTERN,
 	TurboCacheSchema,
-} from "../../packages/providers/ci/gh-actions/src/project-schema.ts";
+} from "../../packages/internal/providers/ci/gh-actions/src/project-schema.ts";
 import { testRunner } from "./support/test-runner.ts";
 
 const { afterAll, describe, it } = await testRunner();
@@ -428,21 +429,69 @@ describe("turbo-cache action on the box", () => {
 		assert.doesNotMatch(fallback[1] ?? "", /env\.TURBO_TOKEN/u);
 	});
 
+	it("avoids the unpublished whole-workspace archive on Fabric", () => {
+		const fabric = readFileSync(".github/workflows/hobo-ci.yml", "utf8");
+		assert.ok(!fabric.includes("main-build:"));
+	});
+
+	it("publishes a pricing suite archive only when Turbo produced new entries", () => {
+		const pricing = readFileSync(".github/workflows/pricing-ci.yml", "utf8");
+		assert.ok(pricing.includes('TURBO_RUN_SUMMARY: "true"'));
+		assert.ok(pricing.includes("preferred-job: pricing-${{ matrix.suite }}"));
+		assert.ok(pricing.includes("cache-name: pricing-${{ matrix.suite }}"));
+		assert.match(
+			pricing,
+			/id: turbo-prune[\s\S]*?scripts\/ci\/turbo-cache-prune\.mts\s+- name: Save Turbo cache\s+if: .*steps\.turbo-prune\.outputs\.save == 'true'/u,
+		);
+	});
+
 	it("takes no cache address from a repository variable at any call site", () => {
-		for (const name of [
-			"hobo-ci.yml",
-			"pricing-ci.yml",
-			"release-hobo.yml",
-			"release-hobo-pr.yml",
-			"release-pricing.yml",
-		]) {
-			const workflow = readFileSync(
-				new URL(`../../.github/workflows/${name}`, import.meta.url),
-				"utf8",
+		const workflowDir = new URL("../../.github/workflows/", import.meta.url);
+		const callers = readdirSync(workflowDir)
+			.filter((name) => /\.ya?ml$/u.test(name))
+			.filter((name) =>
+				readFileSync(new URL(name, workflowDir), "utf8").includes(
+					"/.github/actions/turbo-cache",
+				),
 			);
-			const tokens = workflow.split("          turbo-token: ");
-			assert.ok(tokens.length > 1, name);
-			assert.doesNotMatch(workflow, /turbo-api:|HOBO_CI_TURBO_API/u, name);
+		assert.ok(callers.includes("release-hobo.yml"));
+		assert.ok(callers.includes("pricing-ci.yml"));
+		for (const name of callers)
+			assert.doesNotMatch(
+				readFileSync(new URL(name, workflowDir), "utf8"),
+				/turbo-token:|turbo-api:|HOBO_CI_TURBO_API/u,
+				name,
+			);
+		const hoboCi = readFileSync(
+			"scripts/test/fixtures/legacy-hobo-fabric.yml",
+			"utf8",
+		);
+		for (const job of ["lanes", "lanes-privileged"]) {
+			const block =
+				hoboCi
+					.split(`\n  ${job}:\n`)[1]
+					?.split(/\n {2}[A-Za-z0-9_-]+:\n/u)[0] ?? "";
+			assert.match(
+				block,
+				/^ {4}uses: \.\/\.github\/workflows\/lane-bucket\.yml$/mu,
+				job,
+			);
+			assert.doesNotMatch(block, /turbo-token|TURBO_TOKEN/u, job);
 		}
+		assert.ok(callers.includes("lane-bucket.yml"));
+		const laneBucket = readFileSync(
+			new URL("lane-bucket.yml", workflowDir),
+			"utf8",
+		);
+		assert.doesNotMatch(laneBucket, /turbo-token|TURBO_TOKEN/u);
+		const laneDir = new URL("../../scripts/ci/lanes/", import.meta.url);
+		for (const name of readdirSync(laneDir).filter((file) =>
+			file.endsWith(".sh"),
+		))
+			assert.doesNotMatch(
+				readFileSync(new URL(name, laneDir), "utf8"),
+				/turbo-api|HOBO_CI_TURBO_API|TURBO_API=/u,
+				name,
+			);
 	});
 });

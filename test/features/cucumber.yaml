@@ -2,18 +2,20 @@
 default:
   paths:
     - "test/features/fleet/*.feature"
-    - "test/features/ci-parity/*.feature"
     - "test/features/cd-*.feature"
   import:
     - "test/features/steps/**/*.ts"
+  tags: "not @pending and not @met-differently"
+  publishQuiet: true
+
+ci-parity:
+  paths:
+    - "test/features/ci-parity/*.feature"
+  import:
     - "test/features/ci-parity/steps/**/*.ts"
   tags: "not @pending and not @met-differently"
   publishQuiet: true
 
-# Live acceptance, never part of `test:behavior`: the examples-console feature
-# boots `astro dev`, drives chromium, and stamps a real Cloudflare Temporary
-# Accounts station on workers.dev (it refuses a mocked URL). Run it by hand:
-#   node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.yaml --profile live
 live: &live-cloudflare
   paths:
     - "test/features/examples-console-cloudflare-station.feature"

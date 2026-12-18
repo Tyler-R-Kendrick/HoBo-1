@@ -3,7 +3,6 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import * as z from "zod";
 
-export const MAX_OPEN_PULL_REQUESTS_PER_SESSION = 3;
 export const PULL_REQUEST_LEDGER = "hobo-agent/pull-requests.json";
 
 const KILL_COMMANDS = new Set([
@@ -13,7 +12,7 @@ const KILL_COMMANDS = new Set([
 	"taskkill",
 	"stop-process",
 ]);
-const BROAD_PATTERNS = new Set(["node", "tsx", "nodejs"]);
+const BROAD_PATTERNS = new Set(["node", "nodejs"]);
 const OWNER_SUBMISSION_HOLDER =
 	/hobo[-_ ]?mcp|mcp-owner-page|owner[-_ ]page|hobo\.js\s+mcp|bin\/hobo(?:\.[jt]s)?["']?\s+mcp/iu;
 const COMMAND_PREFIXES = new Set([
@@ -133,7 +132,7 @@ export function pullRequestCreation(
 			const endpoint = rest.find((token) => /(?:^|\/)pulls\/?$/u.test(token));
 			if (endpoint === undefined) continue;
 			const method = optionValue(rest, ["-X", "--method"])?.toUpperCase();
-			const fields = rest.filter((token, index) =>
+			const fields = rest.filter((_token, index) =>
 				["-f", "-F", "--field", "--raw-field"].includes(rest[index - 1] ?? ""),
 			);
 			const inline = rest
@@ -157,11 +156,6 @@ export function pullRequestRefusal(
 	if (creation.head === undefined) return undefined;
 	const head = creation.head.replace(/^[^:/]+:/u, "");
 	const workstream = workstreamOf(head);
-	const others = context.ledger
-		.open(workstream)
-		.filter((entry) => entry.head !== head);
-	if (others.length >= MAX_OPEN_PULL_REQUESTS_PER_SESSION)
-		return `Refusing a new pull request for ${head}: this session's branches (${workstream}-*) already have ${others.length} pull requests that have not landed on origin/main (${others.map((entry) => entry.head).join(", ")}). CLAUDE.md: one PR per workstream; land or fold work into the existing pull request instead of opening another, and list the workstreams before starting. The count is kept offline in the git directory's ${PULL_REQUEST_LEDGER}, where an entry clears once its head commit is on origin/main after a fetch; a pull request closed without merging is cleared by removing its entry.`;
 	const commit = context.commitOf(head);
 	context.ledger.record(
 		commit === undefined ? { head, workstream } : { head, workstream, commit },
@@ -490,8 +484,137 @@ export function broadTestSweepIn(
 	return undefined;
 }
 
+const TSX_LOADER =
+	/^(?:--(?:import|loader|require|experimental-loader)=)?tsx(?:\/(?:esm|cjs)(?:\/api)?)?$/u;
+const NODE_LOADER_FLAGS = new Set([
+	"--import",
+	"--loader",
+	"--experimental-loader",
+	"--require",
+	"-r",
+]);
+const PACKAGE_EXECUTORS = new Set(["npx", "pnpx", "bunx"]);
+const PACKAGE_EXEC_VERBS = new Set(["exec", "dlx", "x"]);
+const RUNNER_VALUE_FLAGS = new Set([
+	"--filter",
+	"-f",
+	"-c",
+	"--dir",
+	"--prefix",
+	"--workspace",
+	"-w",
+	"--cwd",
+]);
+
+export type ToolchainBan = "tsx" | "wrangler";
+
+function bannedTool(name: string): ToolchainBan | undefined {
+	if (name === "tsx") return "tsx";
+	if (name === "wrangler") return "wrangler";
+	return undefined;
+}
+
+function nodeLoadsTsx(args: readonly string[]): boolean {
+	return args.some(
+		(token, index) =>
+			(TSX_LOADER.test(token) && token.startsWith("--")) ||
+			(NODE_LOADER_FLAGS.has(token) && TSX_LOADER.test(args[index + 1] ?? "")),
+	);
+}
+
+function executedTool(tokens: readonly string[]): string | undefined {
+	const first = tokens[0]?.split("/").at(-1)?.toLowerCase() ?? "";
+	const args = tokens.slice(1);
+	const firstPositional = (from: readonly string[]) =>
+		from
+			.find((token) => !token.startsWith("-"))
+			?.split("/")
+			.at(-1)
+			?.toLowerCase();
+	if (PACKAGE_EXECUTORS.has(first)) return firstPositional(args);
+	if (PACKAGE_RUNNERS.has(first)) {
+		const verbIndex = args.findIndex(
+			(token, index) =>
+				!token.startsWith("-") &&
+				!RUNNER_VALUE_FLAGS.has(args[index - 1]?.toLowerCase() ?? ""),
+		);
+		const verb = args[verbIndex]?.toLowerCase() ?? "";
+		if (PACKAGE_EXEC_VERBS.has(verb))
+			return firstPositional(args.slice(verbIndex + 1));
+		return undefined;
+	}
+	return first;
+}
+
+function bannedToolIn(statement: string): ToolchainBan | undefined {
+	const tokens = words(statement);
+	if (tokens.some((token) => /^NODE_OPTIONS=.*tsx/u.test(token))) return "tsx";
+	const { rest } = skipCommandWrappers(tokens);
+	if (rest.length === 0) return undefined;
+	const tool = executedTool(rest);
+	if (tool === undefined) return undefined;
+	if ((tool === "node" || tool === "nodejs") && nodeLoadsTsx(rest.slice(1)))
+		return "tsx";
+	return bannedTool(tool);
+}
+
+function withoutHeredocBodies(command: string): string {
+	const lines = command.split("\n");
+	const kept: string[] = [];
+	let delimiter: string | undefined;
+	for (const line of lines) {
+		if (delimiter !== undefined) {
+			if (line.trim() === delimiter) delimiter = undefined;
+			continue;
+		}
+		kept.push(line);
+		delimiter = /<<-?\s*["']?([A-Za-z_][\w-]*)["']?/u.exec(line)?.[1];
+	}
+	return kept.join("\n");
+}
+
+function unquotedStatements(command: string): string[] {
+	const statements: string[] = [];
+	let current = "";
+	let quote: string | undefined;
+	for (let index = 0; index < command.length; index += 1) {
+		const char = command[index] ?? "";
+		if (quote !== undefined) {
+			if (char === quote) quote = undefined;
+			else current += char;
+			continue;
+		}
+		if (char === "'" || char === '"' || char === "`") {
+			quote = char;
+			continue;
+		}
+		if (char === ";" || char === "|" || char === "&" || char === "\n") {
+			statements.push(current);
+			current = "";
+			continue;
+		}
+		current += char;
+	}
+	statements.push(current);
+	return statements;
+}
+
+export function bannedToolchainIn(command: string): ToolchainBan | undefined {
+	for (const statement of unquotedStatements(withoutHeredocBodies(command))) {
+		const banned = bannedToolIn(statement);
+		if (banned !== undefined) return banned;
+	}
+	return undefined;
+}
+
+export const TOOLCHAIN_REFUSALS = {
+	tsx: "Refusing tsx: HoBo never runs TypeScript through tsx. Run it with Node's native type stripping (plain `node <file>.mts` on Node 24, `node --experimental-strip-types` on Node 22, or `node --test scripts/test/<file>.test.ts`) and type-check with tsrs (`pnpm run build` / `typecheck`). If a file needs a transform Node's stripping lacks (enums, parameter properties, `.js` specifiers for `.ts` files), make the file erasable TypeScript instead. See the toolchain rules in AGENTS.md.",
+	wrangler:
+		"Refusing wrangler: HoBo uses Cloudflare's `cf` CLI (cloudflare.config.ts), not the legacy Wrangler CLI. Use the `cf` equivalent; keep Wrangler only where `cf` has no equivalent yet and cite Cloudflare's docs for that case in the change. See the toolchain rules in AGENTS.md.",
+} as const satisfies Readonly<Record<ToolchainBan, string>>;
+
 export function broadTestSweepRefusal(matched: string): string {
-	return `Refusing broad test sweep (${matched}): run only tests related to your changes instead of full unrelated suites. Use pnpm --filter <pkg> exec vitest run <file>, pnpm --filter <pkg> test, pnpm exec turbo run test --filter=./packages/<pkg>, pnpm run test:changed, pnpm run test:affected, node --import tsx --test scripts/test/<file>.test.ts, or pnpm run agent:check -- --staged. If the user explicitly requested a full-repo sweep, prefix the command with HOBO_ALLOW_BROAD_TESTS=1.`;
+	return `Refusing broad test sweep (${matched}): run only tests related to your changes instead of full unrelated suites. Use pnpm --filter <pkg> exec vitest run <file>, pnpm --filter <pkg> test, pnpm exec turbo run test --filter=./packages/<pkg>, pnpm run test:changed, pnpm run test:affected, node --test scripts/test/<file>.test.ts, or pnpm run agent:check -- --staged. If the user explicitly requested a full-repo sweep, prefix the command with HOBO_ALLOW_BROAD_TESTS=1.`;
 }
 
 export function sessionPolicyRefusal(
@@ -506,6 +629,8 @@ export function sessionPolicyRefusal(
 	for (const command of commands) {
 		const broad = broadTestSweepIn(command, env);
 		if (broad !== undefined) return broadTestSweepRefusal(broad);
+		const banned = bannedToolchainIn(command);
+		if (banned !== undefined) return TOOLCHAIN_REFUSALS[banned];
 	}
 	let session: SessionContext | undefined;
 	const lazy = () => {

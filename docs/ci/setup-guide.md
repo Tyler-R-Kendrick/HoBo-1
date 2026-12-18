@@ -9,9 +9,11 @@ tags: [hobo, ci, setup, workflows, guide]
 
 Use this guide when setting up HoBo CI for a GitHub Actions repository from a single prompt or operator session.
 
+For an isolated read-only agent trial, follow [Operate a read-only CI agent pilot](agent-operations.md).
+
 ## Prerequisites
 
-- The `hobo` CLI installed (`hobo --version`).
+- The `hobo` CLI installed (`hobo --help`).
 - A GitHub repository checkout with `.github/workflows/*.yml`.
 - A configured secret store (`choose_secret_store` or `hobo ci connect`); HoBo connects to GitHub exclusively through its own GitHub App and never stores personal tokens or Actions secrets.
 

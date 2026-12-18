@@ -5,11 +5,6 @@ import {
 	awsResolverRegistry,
 } from "@hobo/cloud-aws";
 import {
-	AZURE_CONTAINER_APPS_PRODUCT_ID,
-	type AzureResolverOptions,
-	azureResolverRegistry,
-} from "@hobo/cloud-azure";
-import {
 	type CloudflareResolverOptions,
 	cloudflareResolverRegistry,
 } from "@hobo/cloud-cloudflare";
@@ -23,16 +18,13 @@ import {
 	digitaloceanResolverRegistry,
 } from "@hobo/cloud-digitalocean";
 import {
-	GCP_CLOUD_RUN_JOB_PRODUCT_ID,
-	GCP_CLOUD_RUN_PRODUCT_ID,
-	type GcpResolverOptions,
-	gcpResolverRegistry,
-} from "@hobo/cloud-gcp";
-import {
 	GITHUB_PAGES_SITE_PRODUCT_ID,
 	type GithubPagesResolverOptions,
 	githubResolverRegistry,
+	loadSiteContent,
 	parseGithubApiBinding,
+	parseStaticSiteTree,
+	readSiteBlob,
 } from "@hobo/cloud-github";
 import {
 	HETZNER_CLOUD_SERVER_PRODUCT_ID,
@@ -44,14 +36,9 @@ import {
 	hostingerResolverRegistry,
 } from "@hobo/cloud-hostinger";
 import {
-	type KubernetesResolverOptions,
-	kubernetesResolverRegistry,
-} from "@hobo/cloud-kubernetes";
-import {
 	type LakebedResolverOptions,
 	lakebedResolverRegistry,
 } from "@hobo/cloud-lakebed";
-import { LOCAL_PROVIDER_ID } from "@hobo/cloud-local";
 import {
 	NETLIFY_STATIC_DEPLOY_PRODUCT_ID,
 	type NetlifyResolverOptions,
@@ -82,6 +69,9 @@ import {
 	type VercelResolverOptions,
 	vercelResolverRegistry,
 } from "@hobo/cloud-vercel";
+import { createNeonClaimableResolver } from "@hobo/data-neon";
+import { createPrismaClaimableResolver } from "@hobo/data-prisma-postgres";
+import { createUpstashTemporaryRedisResolver } from "@hobo/data-upstash";
 import {
 	type ClaimableOperationKeyDeriver,
 	type JsonObject as CoreJsonObject,
@@ -92,10 +82,23 @@ import {
 	type ResolveRequest,
 	ResolverError,
 	type ResourceResolver,
-} from "@hobo/core";
-import { createNeonClaimableResolver } from "@hobo/data-neon";
-import { createPrismaClaimableResolver } from "@hobo/data-prisma-postgres";
-import { createUpstashTemporaryRedisResolver } from "@hobo/data-upstash";
+} from "@hobo-labs/core";
+import {
+	AZURE_CONTAINER_APPS_PRODUCT_ID,
+	type AzureResolverOptions,
+	azureResolverRegistry,
+} from "@hobo-labs/platform-sdk/providers/azure";
+import {
+	GCP_CLOUD_RUN_JOB_PRODUCT_ID,
+	GCP_CLOUD_RUN_PRODUCT_ID,
+	type GcpResolverOptions,
+	gcpResolverRegistry,
+} from "@hobo-labs/platform-sdk/providers/gcp";
+import { LOCAL_PROVIDER_ID } from "@hobo-labs/platform-sdk/providers/local";
+import {
+	type KubernetesResolverOptions,
+	kubernetesResolverRegistry,
+} from "@hobo-labs/platform-sdk/runtimes/kubernetes";
 import type { createVerifiedHostingCredentialLease } from "./hosting-credential-scope.js";
 import { isJsonString, type JsonObject, parseJsonObject } from "./json.js";
 import type {
@@ -310,13 +313,7 @@ export type ProviderTrafficCoverage =
 			readonly remediation: string;
 	  };
 
-/**
- * One row of the I14 delivery table: every package under `packages/providers`
- * resolves to a realization path plus a traffic profile, or is refused with a
- * typed reason. Provider-level detail (which products, which offerings are
- * absent) lives in each package's `<NAME>_HOSTING_COVERAGE`.
- */
-// domain-view: catalog-level I14 row; per-provider wire form is HostingCoverage in packages/providers/provider-*/data-models/hosting_coverage.proto (CUE #HostingCoverage).
+// domain-view:
 export type ProviderDeliveryCoverage =
 	| {
 			readonly packageName: string;
@@ -414,7 +411,6 @@ function refused(
 const NOT_A_TARGET =
 	"bind a hosting provider for delivery; this package is wired by its own port";
 
-/** The ADR-0182 I14 table: one row per `packages/providers/*` package. */
 export const PROVIDER_DELIVERY_COVERAGE: readonly ProviderDeliveryCoverage[] =
 	Object.freeze([
 		hosting("aws", "@hobo/cloud-aws", "aws"),
@@ -976,6 +972,7 @@ export function createProductionHostingProviderCatalog(
 				});
 				break;
 			case "digitalocean":
+				if (entry.spacesLease) extras.push(entry.spacesLease);
 				registry = digitaloceanResolverRegistry({
 					...entry.options,
 					resolveCredential: pinnedCredential(entry.lease),
@@ -987,6 +984,7 @@ export function createProductionHostingProviderCatalog(
 			case "hetzner": {
 				const boxPasswords = new Map(entry.storageBoxPasswordLeases);
 				extras.push(...boxPasswords.values());
+				if (entry.objectStorageLease) extras.push(entry.objectStorageLease);
 				registry = hetznerResolverRegistry({
 					...entry.options,
 					resolveCredential: pinnedCredential(entry.lease),
@@ -1080,6 +1078,7 @@ export function createProductionHostingProviderCatalog(
 				break;
 			}
 			case "github": {
+				if (entry.deploymentOidcLease) extras.push(entry.deploymentOidcLease);
 				const githubOptions = {
 					...entry.options,
 					api: Object.freeze({ ...entry.options.api }),
@@ -1186,19 +1185,7 @@ export function createProductionHostingProviderCatalog(
 		);
 		// Keep the primary material snapshot captured above. Secondary credentials
 		// have independent enrollment proofs and must share the approved account.
-		const secondary = [
-			...extras,
-			...(entry.providerId === "digitalocean" && entry.spacesLease
-				? [entry.spacesLease]
-				: []),
-			...(entry.providerId === "hetzner" && entry.objectStorageLease
-				? [entry.objectStorageLease]
-				: []),
-			...(entry.providerId === "github" && entry.deploymentOidcLease
-				? [entry.deploymentOidcLease]
-				: []),
-		];
-		for (const item of secondary)
+		for (const item of extras)
 			if (
 				item.binding.tenantId !== lease.binding.tenantId ||
 				item.binding.providerId !== lease.binding.providerId ||
@@ -1265,7 +1252,7 @@ export function createProductionHostingProviderCatalog(
 					throw new Error("provider scope is not an explicit catalog alias");
 				const normalized = { ...input, providerId: nativeId };
 				await lease.verifyCredentialScope(normalized);
-				for (const item of secondary)
+				for (const item of extras)
 					await item.verifyCredentialScope({
 						...normalized,
 						credentialRef: item.credentialRef,
@@ -1397,6 +1384,9 @@ function externalRegistry(
 
 export const CATALOG_REALIZER_LABELS = Object.freeze({
 	credentialRef: "hobo.cd/credential-ref",
+	netlifyAccountId: "hobo.cd/netlify.account-id",
+	netlifyAccountSlug: "hobo.cd/netlify.account-slug",
+	netlifySiteId: "hobo.cd/netlify.site-id",
 	/** Camp: `npmjs`, `github-packages` or a Verdaccio `https://` origin. */
 	npmRegistry: "hobo.cd/npm.registry",
 	/** Camp: `token` or `oidc-trusted-publishing`. */
@@ -1469,8 +1459,16 @@ export const GHCR_BLOB_REDIRECT_HOSTS = Object.freeze([
 
 export const CATALOG_OCI_MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
 export const CATALOG_OCI_CHUNK_BYTES = 32 * 1024 * 1024;
+export const CATALOG_OCI_GHCR_CHUNK_BYTES = 4 * 1024 * 1024;
+
+export function catalogOciChunkBytes(host: string): number {
+	return host === "ghcr.io"
+		? CATALOG_OCI_GHCR_CHUNK_BYTES
+		: CATALOG_OCI_CHUNK_BYTES;
+}
 
 export const CATALOG_REALIZED_PRODUCTS = Object.freeze({
+	netlify: NETLIFY_STATIC_DEPLOY_PRODUCT_ID,
 	npm: NPM_PACKAGE_VERSION_PRODUCT_ID,
 	"oci-registry": OCI_REGISTRY_IMAGE_PRODUCT_ID,
 	github: GITHUB_PAGES_SITE_PRODUCT_ID,
@@ -1483,6 +1481,7 @@ export function catalogRealizedProvider(
 	provider: string,
 ): CatalogRealizedProviderId | undefined {
 	const ids: readonly CatalogRealizedProviderId[] = [
+		"netlify",
 		"npm",
 		"oci-registry",
 		"github",
@@ -1511,6 +1510,9 @@ export type CatalogCampBinding = Readonly<{
 	registry: HostingResolverRegistry;
 	/** One resolve request per Freight artifact this provider realizes. */
 	requests(freight: CatalogFreight): readonly ResolveRequest[];
+	materialize?(
+		request: ResolveRequest,
+	): Promise<Readonly<{ request: ResolveRequest; expectedDigest: string }>>;
 	/**
 	 * The transport the resolver calls through, given the realizer's
 	 * transport and memory the realizer keeps for this Camp across passes.
@@ -1519,6 +1521,7 @@ export type CatalogCampBinding = Readonly<{
 }>;
 
 export type CatalogCampBindingDeps = Readonly<{
+	mutationJournal?: NetlifyResolverOptions["mutationJournal"];
 	/** The CD artifact store (`ArtifactStore.get`). */
 	artifacts: { get(digest: string): Promise<Uint8Array | undefined> };
 	/** The host CredentialResolver, for exactly the Camp's declared locator. */
@@ -1567,6 +1570,7 @@ function npmRegistryOf(campId: string, value: string): NpmRegistryBinding {
  */
 export function catalogCampBinding(
 	camp: Readonly<{
+		envType?: string;
 		campId: string;
 		provider: string;
 		labels: Readonly<Record<string, string>>;
@@ -1707,7 +1711,8 @@ export function catalogCampBinding(
 					// artifact store, in chunks past CATALOG_OCI_CHUNK_BYTES.
 					transportBodyEncoding: "latin1",
 					maxBlobBytes: CATALOG_OCI_MAX_BLOB_BYTES,
-					chunkBytes: CATALOG_OCI_CHUNK_BYTES,
+					chunkBytes: catalogOciChunkBytes(host),
+					monolithicBytes: CATALOG_OCI_CHUNK_BYTES,
 					resolveCredential: async (ref: string) => {
 						const secret = await token(ref);
 						return username
@@ -1763,6 +1768,113 @@ export function catalogCampBinding(
 						);
 					}
 					return out;
+				},
+			});
+		}
+		case "netlify": {
+			if (camp.envType !== "candidate")
+				return bindingRefusal(
+					camp.campId,
+					"Netlify draft deployments require a candidate Camp",
+				);
+			const siteId = required(L.netlifySiteId);
+			if (!/^owner:\/\/[A-Za-z0-9_-]+$/.test(credentialRef))
+				return bindingRefusal(
+					camp.campId,
+					"Netlify requires a named owner credential",
+				);
+			const accountId = required(L.netlifyAccountId);
+			const scopedRef = `hobo-secret://netlify/${encodeURIComponent(accountId)}`;
+			const registry = netlifyResolverRegistry({
+				accountId,
+				accountSlug: required(L.netlifyAccountSlug),
+				resolveCredential: async (ref) => {
+					if (ref !== scopedRef)
+						throw new ResolverError(
+							"RESOLVER_CREDENTIAL_MISSING",
+							"Netlify requested a credential outside the Camp account",
+						);
+					return token(credentialRef);
+				},
+				...(deps.mutationJournal && { mutationJournal: deps.mutationJournal }),
+			});
+			return Object.freeze({
+				providerId,
+				productId,
+				credentialRef,
+				mode,
+				registry,
+				requests(freight: CatalogFreight) {
+					const trees = freight.artifacts.filter(
+						(a) => a.kind === "STATIC_ASSETS",
+					);
+					if (trees.length > 1)
+						return bindingRefusal(
+							camp.campId,
+							"choose a single static-site tree per Netlify site",
+						);
+					return trees.map((tree) =>
+						request(`netlify-${siteId}`, {
+							siteId,
+							artifactDigest: tree.digest,
+							operationId: freight.freightId,
+						}),
+					);
+				},
+				async materialize(input: ResolveRequest) {
+					const digest = input.desired.artifactDigest;
+					if (!isJsonString(digest) || !/^sha256:[a-f0-9]{64}$/.test(digest))
+						return bindingRefusal(
+							camp.campId,
+							"a SHA-256 tree digest is required",
+						);
+					const index = await deps.artifacts.get(digest);
+					if (!index)
+						return bindingRefusal(
+							camp.campId,
+							"the static-site index is missing",
+						);
+					const tree = parseStaticSiteTree(index, digest);
+					if (
+						!tree.files.length ||
+						tree.files.length > 256 ||
+						tree.totalBytes > 1048576
+					)
+						return bindingRefusal(
+							camp.campId,
+							"Netlify previews accept 1 to 256 files totaling at most one MiB",
+						);
+					const read = (key: string) => deps.artifacts.get(key);
+					const site = await loadSiteContent(tree, read);
+					const contents = new Map<string, string>();
+					const decoder = new TextDecoder("utf-8", {
+						fatal: true,
+						ignoreBOM: true,
+					});
+					for (const blob of site.blobs) {
+						const bytes = await readSiteBlob(blob, read);
+						try {
+							contents.set(`/${blob.path}`, decoder.decode(bytes));
+						} catch {
+							return bindingRefusal(
+								camp.campId,
+								"Netlify previews require UTF-8 text files",
+							);
+						}
+					}
+					const operationId = input.desired.operationId;
+					if (!isJsonString(operationId) || !operationId)
+						return bindingRefusal(camp.campId, "The Freight id is required");
+					const files = Object.fromEntries(contents);
+					const expectedDigest = `sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`;
+					return {
+						request: {
+							...input,
+							credentialRef: scopedRef,
+							desired: { siteId, files, operationId },
+						},
+						expectedDigest,
+					};
 				},
 			});
 		}

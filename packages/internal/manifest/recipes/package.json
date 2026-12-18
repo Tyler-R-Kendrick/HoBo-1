@@ -1,0 +1,49 @@
+{
+	"name": "@hobo/manifest-recipes",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "HoBo deployment recipes: versioned data-driven solution recipes, a pure deterministic recipe compiler that resolves Junction/Yard/Camp/resource/binding topology under hard trust gates, and the canonical pre-provision DeploymentOffer whose acceptance binds to the offer, topology, and catalog digests.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/claims": "workspace:*",
+		"@hobo/redaction": "workspace:*",
+		"@hobo/manifest-trust": "workspace:*",
+		"@hobo/yards": "workspace:*"
+	},
+	"devDependencies": {
+		"@hobo/data-convex": "workspace:*",
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@hobo/redaction-test-harness": "workspace:*",
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2",
+		"@hobo/cloud-defaults": "workspace:*",
+		"@hobo/core": "workspace:*",
+		"effect": "4.2.1",
+		"@hobo/cloud-cloudflare": "workspace:*",
+		"@hobo/yard-cloudflare": "workspace:*"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run test/",
+		"test:deep": "vitest run --config vitest.deep.config.ts",
+		"test:unit": "vitest run test/"
+	}
+}

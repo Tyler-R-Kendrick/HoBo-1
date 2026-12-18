@@ -29,7 +29,7 @@ import {
 	selectPulumiEstateAdapter,
 } from "../src/index.js";
 import { isJsonObject } from "../src/json.js";
-import { ownerKeys, PULUMI_STATE_KEY } from "../src/owner-keys.js";
+import { ownerKeys, PULUMI_STATE_KEY } from "../src/owner-key-vault.js";
 
 // `hobo drift` — REAL drift detection: the declared bindle manifest's desired
 // resources are compared against the state the IaC backend actually holds.

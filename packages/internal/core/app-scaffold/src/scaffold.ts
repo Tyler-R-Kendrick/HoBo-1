@@ -1,0 +1,75 @@
+import { UsageError } from "@hobo/cli-shell/errors";
+import {
+	CLI_STARTER_IDS,
+	type CliStarterId,
+	isCliStarterId,
+	resolveCliStarterId,
+	starterNameIssue,
+} from "@hobo/patterns";
+
+export { CLI_STARTER_IDS as VALID_TEMPLATES };
+
+export type ProjectName = string & { readonly __brand: "ProjectName" };
+
+export function parseProjectName(raw: string): ProjectName {
+	switch (starterNameIssue(raw)) {
+		case "empty":
+			throw new UsageError(
+				"Invalid project name: project name cannot be empty.",
+				["Provide a single directory name, for example `hobo new my-app`."],
+			);
+		case "whitespace":
+			throw new UsageError(
+				`Invalid project name "${raw}": leading and trailing spaces are not allowed.`,
+				["Remove leading or trailing spaces from the project name."],
+			);
+		case "traversal":
+			throw new UsageError(
+				`Invalid project name "${raw}": parent directory traversal is not allowed.`,
+				["Use a simple directory name without `..` segments."],
+			);
+		case "characters":
+			throw new UsageError(
+				`Invalid project name "${raw}": path separators and reserved characters are not allowed.`,
+				["Use letters, numbers, hyphens, and underscores only."],
+			);
+		case "device":
+			throw new UsageError(
+				`Invalid project name "${raw}": reserved device names are not allowed.`,
+				["Pick a name that is not a reserved Windows device name."],
+			);
+	}
+	return raw as ProjectName;
+}
+
+export function parseTemplateId(raw: string): CliStarterId {
+	if (isCliStarterId(raw)) return raw;
+	throw new UsageError(`Unknown starter ID "${raw}".`, [
+		`Use one of: ${CLI_STARTER_IDS.join(", ")}.`,
+	]);
+}
+
+export function parseStarterSelector(raw: string): CliStarterId {
+	const id = resolveCliStarterId(raw);
+	if (id) return id;
+	throw new UsageError(`Unknown or ambiguous starter "${raw}".`, [
+		`Use one of: ${CLI_STARTER_IDS.join(", ")}.`,
+	]);
+}
+
+// domain-view:
+export interface ScaffoldRequest {
+	readonly name: ProjectName;
+	readonly template: CliStarterId;
+	readonly force: boolean;
+}
+
+// domain-view:
+export interface ScaffoldResult {
+	readonly projectDir: string;
+	readonly name: ProjectName;
+	readonly template: CliStarterId;
+	readonly createdFiles: readonly string[];
+	readonly offline: true;
+	readonly nextSteps: readonly string[];
+}

@@ -11,7 +11,7 @@ import {
 	type RunnerTierState,
 	selectRunnerTier,
 	selectRunnerVerification,
-} from "../../packages/providers/ci/runner-catalog/src/runner-tiers.ts";
+} from "../../packages/internal/providers/ci/runner-catalog/src/runner-tiers.ts";
 import {
 	planRunnerVerification,
 	readRunnerOverflowPolicy,
@@ -323,7 +323,7 @@ describe("the PR batch spill to agent37", () => {
 			assert.equal(decision.runner, "ubuntu-24.04");
 			assert.equal(
 				readFileSync(output, "utf8"),
-				"box_runner=\nrunner=ubuntu-24.04\ntier=github\nshard_runner=ubuntu-24.04\ncache_tier=actions\ncache_api=\n",
+				"box_runner=\nrunner=ubuntu-24.04\ntier=github\nshard_runner=ubuntu-24.04\ndocker_runner=ubuntu-26.04\n",
 			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -482,8 +482,9 @@ describe("the PR batch spill to agent37", () => {
 				[decision.tier, decision.runner, decision.refusedBy],
 				["github", "ubuntu-24.04", "slip"],
 			);
+			assert.ok(committedRouting);
 			assert.equal(
-				fleetLabelFor("push", committedRouting!.labels),
+				fleetLabelFor("push", committedRouting.labels),
 				"hobo-trunk",
 			);
 		} finally {

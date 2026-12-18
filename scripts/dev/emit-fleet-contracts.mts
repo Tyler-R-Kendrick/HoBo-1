@@ -10,25 +10,25 @@ const FLEET_CONTRACT_PACKAGES: readonly Readonly<{
 	dir: string;
 	entries: "exports" | readonly string[];
 }>[] = [
-	{ dir: "packages/fleet/core", entries: "exports" },
-	{ dir: "packages/fleet/nats", entries: "exports" },
-	{ dir: "packages/fleet/p2p", entries: "exports" },
-	{ dir: "packages/fleet/agent", entries: "exports" },
-	{ dir: "packages/fleet/authority", entries: "exports" },
+	{ dir: "packages/internal/fleet/core", entries: "exports" },
+	{ dir: "packages/internal/fleet/nats", entries: "exports" },
+	{ dir: "packages/internal/fleet/p2p", entries: "exports" },
+	{ dir: "packages/internal/fleet/agent", entries: "exports" },
+	{ dir: "packages/internal/fleet/authority", entries: "exports" },
 	{
-		dir: "packages/identity/core",
+		dir: "packages/internal/identity/core",
 		entries: ["src/fleet/index.ts", "src/attestation.ts"],
 	},
 	{
-		dir: "packages/providers/runtime/connectivity",
+		dir: "packages/internal/providers/runtime/connectivity",
 		entries: ["src/minters/index.ts"],
 	},
 	{
-		dir: "packages/fleet/network",
+		dir: "packages/internal/fleet/network",
 		entries: ["src/overlay-transport.ts"],
 	},
 	{
-		dir: "packages/providers/ci/gh-actions",
+		dir: "packages/internal/providers/ci/gh-actions",
 		entries: ["src/fleet-work/index.ts"],
 	},
 ];

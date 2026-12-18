@@ -4,8 +4,8 @@ package hobo
 
 #CiRepositoryLink: {
 	relayOrigin: string & =~"^https://[^/?#@]+$"
-	accountId: string & =~"^[A-Za-z0-9_-]{1,80}$"
-	repository: string & =~"^[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+	accountId:   string & =~"^[A-Za-z0-9_-]{1,80}$"
+	repository:  string & =~"^[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*$"
 }
 
 #ComposedRuntimeManifest: {
@@ -14,8 +14,8 @@ package hobo
 	actorHost:  "data.in-memory"
 	executor:   "cloud.in-process"
 	iacBackend: "in-memory-mock"
-	providers: [...string] & !=[]
-	verbs: [...string] & !=[]
+	providers:  [...string] & !=[]
+	verbs:      [...string] & !=[]
 }
 
 #LocalDeploymentReceipt: {

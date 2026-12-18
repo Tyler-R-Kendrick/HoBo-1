@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { constantTimeEqual } from "@hobo/core/constant-time";
 import {
 	CapturedSecret,
 	type CapturePublicKey,
@@ -82,7 +83,7 @@ function fakeInfisical() {
 			if (
 				usesLeft <= 0 ||
 				body.clientId !== WRITER_CLIENT ||
-				body.clientSecret !== WRITER_SECRET
+				!constantTimeEqual(body.clientSecret, WRITER_SECRET)
 			)
 				return json(401, { statusCode: 401, reqId: "req-1" });
 			usesLeft--;

@@ -16,18 +16,15 @@
  *   cloudflare:  CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID,
  *                CLOUDFLARE_ACCOUNT_ID, HOBO_STAGING_BACKEND_A/B,
  *                HOBO_STAGING_PROBE_URL
- *
- * Usage:
- *   node --import tsx scripts/staging-cutover-demo.mts --provider=simple
- *   node --import tsx scripts/staging-cutover-demo.mts --provider=vercel
  */
-import { foldBudgetSignals } from "../../packages/economics/broker/src/budget-signals.js";
+
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import process from "node:process";
+import { checkoutApplication } from "../../examples/try-site/checkout/application.js";
 import {
 	allowDecision,
 	type PolicyDecision,
@@ -35,22 +32,26 @@ import {
 	type RoutingPlan,
 	type RoutingPlanId,
 	type TrafficRoutingPort,
-} from "../../packages/core/kernel/src/index.js";
+} from "../../packages/internal/core/kernel/src/index.js";
 import {
 	createRoutingControlLoop,
 	type RoutingTopology,
 	synthesizeRoutingPlan,
-} from "../../packages/core/stations/src/index.js";
-import { decideCandidateDispatch } from "../../packages/economics/dispatcher/dist/dispatcher.js";
+} from "../../packages/internal/core/stations/src/index.js";
+import { scopedBudgetSignalUpdate } from "../../packages/internal/economics/broker/src/budget-signal-admission.js";
+import { foldBudgetSignals } from "../../packages/internal/economics/broker/src/budget-signals.js";
+import { decideCandidateDispatch } from "../../packages/internal/economics/dispatcher/dist/dispatcher.js";
 import {
 	createCloudflareTrafficRouting,
 	createSimpleTrafficRouting,
 	createVercelTrafficRouting,
-} from "../../packages/providers/runtime/connectivity/src/index.js";
+} from "../../packages/internal/providers/runtime/connectivity/src/index.js";
 
 interface CliOptions {
 	provider: "simple" | "vercel" | "cloudflare";
 	probeIntervalMs: number;
+	probesPerStep: number;
+	failCanary: boolean;
 	evidenceDir: string;
 }
 
@@ -69,9 +70,26 @@ function parseCli(): CliOptions {
 	if (!["simple", "vercel", "cloudflare"].includes(provider)) {
 		fail(`unknown --provider=${provider} (simple | vercel | cloudflare)`, 1);
 	}
+	const probeIntervalMs = Number(args.get("probe-interval-ms") ?? "1000");
+	const probesPerStep = Number(args.get("probes-per-step") ?? "2");
+	if (
+		!Number.isInteger(probeIntervalMs) ||
+		probeIntervalMs < 1 ||
+		probeIntervalMs > 10_000 ||
+		!Number.isInteger(probesPerStep) ||
+		probesPerStep < 2 ||
+		probesPerStep > 120
+	)
+		fail("probe interval or sample count is outside the supported range", 1);
+	const failCanary = args.has("fail-canary");
+	if (provider !== "simple" && (args.has("probes-per-step") || failCanary)) {
+		fail("fixture probe options require the loopback rehearsal", 1);
+	}
 	return {
 		provider,
-		probeIntervalMs: Number(args.get("probe-interval-ms") ?? "1000"),
+		probeIntervalMs,
+		probesPerStep,
+		failCanary,
 		evidenceDir:
 			args.get("evidence-dir") ?? path.join(".hobo", "staging-cutover"),
 	};
@@ -108,30 +126,52 @@ interface ProbeSample {
 	at: string;
 	status: number | "error";
 	ms: number;
-	body?: string;
+	version?: "A" | "B";
+	percent?: number;
 }
 
-function startUptimeProbe(url: string, intervalMs: number) {
+function startUptimeProbe(
+	url: string,
+	intervalMs: number,
+	rehearsal?: { percent: () => number },
+) {
 	const samples: ProbeSample[] = [];
 	let running = true;
 	const worker = (async () => {
 		while (running) {
 			const startedAt = Date.now();
+			const percent = rehearsal?.percent();
 			try {
-				const response = await fetch(url, { redirect: "follow" });
-				const body = (await response.text()).slice(0, 40);
-				samples.push({
+				const response = await fetch(url, {
+					redirect: rehearsal ? "error" : "follow",
+					signal: AbortSignal.timeout(5_000),
+					...(rehearsal && {
+						headers: { "x-hobo-fixture-sample": String(samples.length) },
+					}),
+				});
+				const body = await response.text();
+				const version =
+					body === "Hello from A!"
+						? "A"
+						: body === "Hello from B!"
+							? "B"
+							: undefined;
+				const sample: ProbeSample = {
 					at: new Date(startedAt).toISOString(),
 					status: response.status,
 					ms: Date.now() - startedAt,
-					body,
-				});
+				};
+				if (version) sample.version = version;
+				if (percent !== undefined) sample.percent = percent;
+				samples.push(sample);
 			} catch {
-				samples.push({
+				const sample: ProbeSample = {
 					at: new Date(startedAt).toISOString(),
 					status: "error",
 					ms: Date.now() - startedAt,
-				});
+				};
+				if (percent !== undefined) sample.percent = percent;
+				samples.push(sample);
 			}
 			const elapsed = Date.now() - startedAt;
 			if (elapsed < intervalMs) {
@@ -160,6 +200,13 @@ function listen(server: Server): Promise<string> {
 	});
 }
 
+function isProbeNumber(value: string | string[] | undefined): value is string {
+	return (
+		Object.prototype.toString.call(value) === "[object String]" &&
+		/^[0-9]{1,8}$/u.test(String(value))
+	);
+}
+
 interface ProviderBinding {
 	port: TrafficRoutingPort;
 	topology: RoutingTopology;
@@ -167,15 +214,30 @@ interface ProviderBinding {
 	fromBackendId: string;
 	toBackendId: string;
 	healthGate: () => Promise<boolean>;
+	localSeed?: RoutingPlan;
+	localRestoration?: () => Promise<boolean>;
 	cleanup: () => Promise<void>;
 }
 
 /** Loopback rehearsal: self-hosted backends + a routing proxy. */
 async function bindSimple(_cli: CliOptions): Promise<ProviderBinding> {
-	const backendA = createServer((_req, res) => res.end("A"));
-	const backendB = createServer((_req, res) => res.end("B"));
-	const backendAUrl = await listen(backendA);
-	const backendBUrl = await listen(backendB);
+	const checkout = checkoutApplication.entrypoint("web")?.();
+	if (!checkout) throw new Error("Checkout requires its web entry point");
+	const backend = (version: string) =>
+		createServer(async (req, res) => {
+			const response = checkout(
+				new Request(new URL(req.url ?? "/", "http://checkout.invalid"), {
+					method: req.method ?? "GET",
+				}),
+				version,
+			);
+			res.statusCode = response.status;
+			res.end(await response.text());
+		});
+	const backendA = backend("A");
+	const backendB = backend("B");
+	const backendAUrl = `${await listen(backendA)}/checkout`;
+	const backendBUrl = `${await listen(backendB)}/checkout`;
 
 	const port = createSimpleTrafficRouting();
 	let activePlanId: RoutingPlanId | undefined;
@@ -196,7 +258,11 @@ async function bindSimple(_cli: CliOptions): Promise<ProviderBinding> {
 	const proxy = createServer(async (req, res) => {
 		try {
 			if (!activePlanId) throw new Error("no active routing plan");
-			const backend = port.select(activePlanId, req.url ?? "/");
+			const sample = req.headers["x-hobo-fixture-sample"];
+			const backend = port.select(
+				activePlanId,
+				isProbeNumber(sample) ? sample : (req.url ?? "/"),
+			);
 			if (!backend?.endpoint) throw new Error("no routable backend");
 			const upstream = await fetch(backend.endpoint);
 			res.statusCode = upstream.status;
@@ -206,10 +272,11 @@ async function bindSimple(_cli: CliOptions): Promise<ProviderBinding> {
 			res.end(String(error));
 		}
 	});
-	const probeUrl = await listen(proxy);
+	const probeUrl = `${await listen(proxy)}/checkout`;
 
 	const topology: RoutingTopology = {
 		service: "staging-site",
+		costRouting: "stateless",
 		tenantId,
 		stationId: "station:staging",
 		backends: [
@@ -249,6 +316,8 @@ async function bindSimple(_cli: CliOptions): Promise<ProviderBinding> {
 		probeUrl,
 		fromBackendId: "backend:a",
 		toBackendId: "backend:b",
+		localSeed: seed.plan,
+		localRestoration: async () => (await fetch(backendAUrl)).ok,
 		healthGate: async () => {
 			const probe = await fetch(backendBUrl);
 			return probe.status === 200;
@@ -391,8 +460,53 @@ async function main(): Promise<void> {
 				: await bindCloudflare();
 
 	const facts: { type: string; data: unknown }[] = [];
+	let activePercent = 0;
+	let failedAt: number | undefined;
+	let restoredAt: number | undefined;
+	const localSeed = binding.localSeed;
+	const restoreLocal = binding.localRestoration;
+	const checkpoint = path.join(
+		cli.evidenceDir,
+		`local-checkout-${randomUUID()}.json`,
+	);
+	const loopbackEndpoints = new Set(
+		binding.topology.backends.map((backend) => backend.endpoint),
+	);
+	if (localSeed) mkdirSync(cli.evidenceDir, { recursive: true });
+	const localScope: Partial<Parameters<typeof createRoutingControlLoop>[0]> =
+		localSeed
+			? {
+					admitBudgetSignal: scopedBudgetSignalUpdate,
+					ledgerView: () => ({
+						view: "CreditLedgerView",
+						seq: 0,
+						accounts: [],
+					}),
+					persistState: async (state) => {
+						const temporary = `${checkpoint}.tmp`;
+						writeFileSync(temporary, JSON.stringify(state), {
+							mode: 0o600,
+							flush: true,
+						});
+						renameSync(temporary, checkpoint);
+					},
+					beforeApply: async (plan) => {
+						if (
+							plan.backends.some(
+								(backend) => !loopbackEndpoints.has(backend.endpoint),
+							)
+						) {
+							throw new Error(
+								"Loopback rehearsal refused a target outside the fixture",
+							);
+						}
+					},
+				}
+			: {};
+
 	const loop = createRoutingControlLoop({
 		budgetScope,
+		...localScope,
 		dispatch: decideCandidateDispatch,
 		topology: binding.topology,
 		policyDecision: policyDecision(binding.topology.service),
@@ -406,13 +520,42 @@ async function main(): Promise<void> {
 		units: 100,
 		cutover: {
 			rampSteps: [10, 50, 100],
-			healthGate: async ({ backendId, plan }) => {
+			...(localSeed &&
+				restoreLocal && {
+					precondition: {
+						validation: { status: "validated" },
+						mechanism: "weighted",
+						incumbentPlanId: localSeed.planId,
+						incumbentPlan: localSeed,
+					},
+					restorationHealthGate: async ({ backendId, plan }) => {
+						const healthy = await restoreLocal();
+						if (healthy && cli.failCanary) {
+							activePercent = 0;
+							restoredAt = performance.now();
+						}
+						return {
+							healthy,
+							observedAt: new Date().toISOString(),
+							observationId: randomUUID(),
+							backendId,
+							planId: plan.planId,
+						};
+					},
+				}),
+			healthGate: async ({ backendId, plan, percent }) => {
+				activePercent = percent;
 				// Let live probe traffic interleave with every ramp stage.
 				await new Promise((resolve) =>
-					setTimeout(resolve, Math.max(cli.probeIntervalMs * 2, 100)),
+					setTimeout(
+						resolve,
+						Math.max(cli.probeIntervalMs * cli.probesPerStep, 100),
+					),
 				);
+				const injectedFailure = cli.failCanary && percent === 50;
+				if (injectedFailure) failedAt ??= performance.now();
 				return {
-					healthy: await binding.healthGate(),
+					healthy: !injectedFailure && (await binding.healthGate()),
 					observedAt: new Date().toISOString(),
 					observationId: randomUUID(),
 					backendId,
@@ -429,35 +572,64 @@ async function main(): Promise<void> {
 	console.log(
 		`staging-cutover-demo: provider=${cli.provider} probe=${binding.probeUrl} interval=${cli.probeIntervalMs}ms`,
 	);
-	const probe = startUptimeProbe(binding.probeUrl, cli.probeIntervalMs);
-	// Establish a pre-swap baseline window.
-	await new Promise((resolve) =>
-		setTimeout(resolve, Math.max(cli.probeIntervalMs * 3, 150)),
+	const probe = startUptimeProbe(
+		binding.probeUrl,
+		cli.probeIntervalMs,
+		cli.provider === "simple" ? { percent: () => activePercent } : undefined,
 	);
-
 	const startedAt = new Date().toISOString();
-	const [, crossing] = foldBudgetSignals(
-		[{ type: "meter.UsageRecorded", data: { ...budgetScope, costUsd: 80 } }],
-		{ budgetUsd: 100, thresholds: [0.8], identity: budgetScope },
-	).signals;
-	if (!crossing) throw new Error("expected a budget crossing");
-	const outcome = await loop.handleSignal({
-		kind: "budget",
-		fact: crossing,
-	});
-	// Post-swap observation window.
-	await new Promise((resolve) =>
-		setTimeout(resolve, Math.max(cli.probeIntervalMs * 3, 150)),
-	);
-	const samples = await probe.stop();
-	await binding.cleanup();
+	let outcome: Awaited<ReturnType<typeof loop.handleSignal>>;
+	let samples: ProbeSample[];
+	try {
+		await new Promise((resolve) =>
+			setTimeout(resolve, Math.max(cli.probeIntervalMs * 3, 150)),
+		);
+		const [, crossing] = foldBudgetSignals(
+			[{ type: "meter.UsageRecorded", data: { ...budgetScope, costUsd: 80 } }],
+			{ budgetUsd: 100, thresholds: [0.8], identity: budgetScope },
+		).signals;
+		if (!crossing) throw new Error("expected a budget crossing");
+		outcome = await loop.handleSignal({ kind: "budget", fact: crossing });
+		await new Promise((resolve) =>
+			setTimeout(resolve, Math.max(cli.probeIntervalMs * 3, 150)),
+		);
+	} finally {
+		samples = await probe.stop();
+		await binding.cleanup();
+	}
 
 	const failures = samples.filter((sample) => sample.status !== 200);
+	const exposure = [0, 10, 50, 100].map((percent) => {
+		const stage = samples.filter((sample) => sample.percent === percent);
+		return {
+			percent,
+			samples: stage.length,
+			versionA: stage.filter((sample) => sample.version === "A").length,
+			versionB: stage.filter((sample) => sample.version === "B").length,
+			failures: stage.filter((sample) => sample.status !== 200).length,
+		};
+	});
+	const recoveryMs =
+		failedAt !== undefined && restoredAt !== undefined
+			? Math.round(restoredAt - failedAt)
+			: null;
 	const verdict = {
 		provider: cli.provider,
+		...(cli.failCanary && {
+			fault: { kind: "synthetic-readiness-failure", percent: 50 },
+			recoveryMs,
+		}),
+		...(cli.provider === "simple" && {
+			execution: "loopback-checkout",
+			billedMicros: null,
+			exposure,
+		}),
 		startedAt,
 		finishedAt: new Date().toISOString(),
 		outcome: outcome.action,
+		...("reasons" in outcome && {
+			reasonCodes: outcome.reasons.map((reason) => reason.code),
+		}),
 		incumbent: loop.incumbent(),
 		probe: {
 			url: binding.probeUrl,
@@ -484,6 +656,24 @@ async function main(): Promise<void> {
 		`probe: ${verdict.probe.total} samples, ${verdict.probe.failed} failed (${(verdict.probe.successRate * 100).toFixed(2)}%)`,
 	);
 
+	if (cli.failCanary) {
+		if (
+			outcome.action !== "rolled-back" ||
+			loop.incumbent() !== binding.fromBackendId ||
+			recoveryMs === null ||
+			recoveryMs > 60_000 ||
+			samples.some((sample) => sample.percent === 100)
+		) {
+			fail(
+				"canary recovery did not restore the incumbent within 60 seconds",
+				3,
+			);
+		}
+		console.log(
+			`staging-cutover-demo: recovered from the failed local canary in ${recoveryMs} ms`,
+		);
+		return;
+	}
 	if (outcome.action !== "reapplied") {
 		fail(`swap did not complete: ${outcome.action}`, 3);
 	}

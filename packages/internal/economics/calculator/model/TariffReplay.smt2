@@ -1,0 +1,26 @@
+@band
+(declare-const per Real)
+(declare-const price Real)
+(assert (and (> per 0) (= price (* per unit))))
+(define-fun certificate ((q Real)) Real
+ (ite volume (ite bounded @volumeBound @volumeOpen) (ite bounded @stepBound @stepOpen)))
+(push)
+(assert (not (and
+ (= (certificate x) (line x))
+ (= balance (- (+ newTotal (certificate after)) (+ oldTotal (certificate before)))))))
+(check-sat)(pop)
+(push)(assert (and volume bounded (= after to) (< balance result)))(check-sat)(pop)
+(push)(assert (and (not volume) (not bounded) (= before from) (> balance result)))(check-sat)(pop)
+(reset)
+@arithmetic
+(declare-const size Real)
+(declare-const price Real)
+(declare-const n Int)
+(declare-const q Real)
+(assert (and (> size 0) (>= price 0) (>= q 0)
+ (< (* (- n 1) size) q) (<= q (* n size))))
+(define-fun bill () Real @package)
+(push)(assert (distinct bill (* n price)))(check-sat)(pop)
+(push)(assert (and (= q 0) (= bill 0)))(check-sat)(pop)
+(push)(assert (and (> n 1) (= q (* n size)) (> bill 0)))(check-sat)(pop)
+(push)(assert (and (> n 1) (< q (* n size)) (> bill 0)))(check-sat)(pop)

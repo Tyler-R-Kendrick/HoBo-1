@@ -1,12 +1,12 @@
 {
-  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "$schema": "./tools/effect-tsgo/node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {
     "strict": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "target": "es2022",
     "declaration": true,
-    "sourceMap": true,
+    "sourceMap": false,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true,

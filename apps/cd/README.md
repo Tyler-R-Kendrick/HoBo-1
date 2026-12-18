@@ -57,6 +57,12 @@ IaC provider is the Vercel deploy provider built from that credential. The
 token is held in memory for the run and is never written to a file, an
 environment file, a log or a result.
 
+The CD API and tick run from the prebuilt Vercel project in
+`packages/internal/providers/cd/vercel`. Its platform configuration maps the HTTP
+handlers and schedules a tick every five minutes. The CLI smoke test drives
+`cd up` through the owner ceremony with simulated providers, then checks
+that the prebuilt artifact for the current Git commit is promoted.
+
 ### Where the journal and config are placed
 
 Neither the journal nor the config is a provider this machine registers:
@@ -83,7 +89,7 @@ refusal occurs before the up ceremony provisions anything.
 
 ### The CD workload identity
 
-HoBo.CD on Vercel (`packages/providers/cd/vercel`) reads its journal from the owner's
+HoBo.CD on Vercel (`packages/internal/providers/cd/vercel`) reads its journal from the owner's
 store with its own Vercel OIDC token. `hobo cd up` makes what that needs, with
 the owner's own sign-ins and the providers' APIs. Nobody creates it by hand
 (`src/workload-identity.ts`):
@@ -188,9 +194,11 @@ that keeps what the data is for:
 standbys and a witness, each a Neon Claimable Postgres database by default.
 Creating a missing Neon member requires a durable, owner-scoped store with an
 atomic create-if-absent operation; Neon cannot deduplicate a create across
-processes or after a crash. The Infisical and Bitwarden vault adapters do not
-advertise that operation, so they refuse creation of missing members. Existing
-complete fleets can still be opened. Provisioning re-reads the roster, existing
+processes or after a crash. Every owner store offers one: Infisical through its
+unique index on a shared secret's key, and Bitwarden (Secrets Manager or a
+vault) and 1Password by creating, listing again and keeping the earliest
+created entry. A store without it, such as a read-only port, refuses creation
+of missing members. Existing complete fleets can still be opened. Provisioning re-reads the roster, existing
 connection entries and other settings after acquiring the store write lock, so a
 waiting run cannot recreate a member or overwrite settings changed by its predecessor.
 Each connection string goes straight into the
@@ -202,7 +210,7 @@ store. All default members are one
 vendor in one region, which the fleet reports as a shortfall when it opens.
 
 An experimental PostgreSQL fleet can be selected with `HOBO_CD_POSTGRES_FLEET`
-(see `packages/cd/core/src/compose/README.md`). Member connection strings come from
+(see `packages/internal/cd/core/src/compose/README.md`). Member connection strings come from
 secret-store entries (`HOBO_CD_POSTGRES_URL_<ID>`). Planned moves fence writes
 at the database commit boundary. An unplanned failover cannot fence a
 partitioned writer that the move never reached, and acknowledged writes there
@@ -235,11 +243,11 @@ pact-driven Vercel fake; the in-memory `SecretsPort` stands in for the store.
 Not yet run against live Vercel. `hobo cd plan` places CD on its own Yards,
 whatever this machine has registered:
 
-- `cd-api` and `cd-tick` go on CD's Vercel Yard (`packages/providers/cd/vercel`).
+- `cd-api` and `cd-tick` go on CD's Vercel Yard (`packages/internal/providers/cd/vercel`).
 - `cd-journal` and `cd-config` go on the Yards `hobo cd up` makes for them (see
   [Where the journal and config are placed](#where-the-journal-and-config-are-placed)).
 
-`hobo cd up` then delivers `packages/providers/cd/vercel` as one prebuilt build of the
+`hobo cd up` then delivers `packages/internal/providers/cd/vercel` as one prebuilt build of the
 current commit to CD's production on Vercel, and records the journal and config
 as made by prepare. The deployment signs in with the CD workload identity
 `hobo cd up` makes (see

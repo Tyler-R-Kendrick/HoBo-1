@@ -6,7 +6,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const navPath = join(root, "apps/site/src/nav.ts");
 const pagesRoot = join(root, "apps/site/src/pages");
 const nav = readFileSync(navPath, "utf8");
-const slugs = [...nav.matchAll(/slug:\s*"(\/[^"]+\/)"/g)].map((m) => m[1]!);
+const slugs = [...nav.matchAll(/slug:\s*"(\/[^"]+\/)"/g)].flatMap((m) =>
+	m[1] === undefined ? [] : [m[1]],
+);
 
 const missing: string[] = [];
 for (const slug of slugs) {

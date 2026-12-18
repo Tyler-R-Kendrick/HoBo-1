@@ -23,7 +23,7 @@ import {
 	type ResolveOutcome,
 	type ResolveRequest,
 	type ResourceResolver,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import {
 	cloneAsJson,
 	isJsonObject,
@@ -282,13 +282,16 @@ function compareDesired(
 	const isDirective = new Set(directiveKeys);
 	// Keys are already code-unit sorted by the parse boundaries; sorting again
 	// keeps the result stable if that ever stops being true.
-	for (const key of Object.keys(desired).sort(compareStrings)) {
-		if (!Object.hasOwn(observed, key)) {
+	const declared = Object.entries(desired).sort(([left], [right]) =>
+		compareStrings(left, right),
+	);
+	for (const [key, desiredValue] of declared) {
+		if (Object.hasOwn(observed, key)) {
+			if (stringifyOutput(desiredValue) !== stringifyOutput(observed[key])) {
+				differing.push(key);
+			}
+		} else {
 			(isDirective.has(key) ? directives : unobservable).push(key);
-			continue;
-		}
-		if (stringifyOutput(desired[key]) !== stringifyOutput(observed[key])) {
-			differing.push(key);
 		}
 	}
 	return { differing, unobservable, directives };

@@ -42,8 +42,7 @@ import type {
 	PreparedStep,
 	PrepareInput,
 	PrepareOutcome,
-} from "@hobo/commands";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
+} from "@hobo/cli-shell";
 import {
 	type CeremonySetting,
 	type ConnectFlow,
@@ -52,6 +51,7 @@ import {
 	resolveSettings,
 	startConnectPage,
 } from "@hobo/ui-connect";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 
 import {
 	JournalFleetSettingsError,

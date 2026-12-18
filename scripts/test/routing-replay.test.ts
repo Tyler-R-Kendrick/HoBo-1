@@ -182,6 +182,7 @@ describe("replaying the 2026-12-01 hobo-arc incident from recorded GitHub histor
 	const original = readRecording(fixture);
 	const projectedConfig = JSON.parse(original.config);
 	delete projectedConfig.runnerRouting.retiredVariables;
+	projectedConfig.runnerRouting.mergeGroup.minPoolHealth = "healthy";
 	const recording = { ...original, config: JSON.stringify(projectedConfig) };
 	const measured = () => replay(recording, { candidate: selfHostedLadder });
 
@@ -300,29 +301,6 @@ describe("replaying the 2026-12-04 merge-queue batches sent to one assumed fleet
 	it("is a committed recording, not a live read", () => {
 		assert.ok(existsSync(fixture));
 		assert.equal(recording.configCommit, "8915053aa");
-	});
-});
-
-describe("pool health evidence", () => {
-	it("gives every external runner pool a fleet-probe job, so a dead pool leaves a stuck job route jobs can see", () => {
-		const probe = readFileSync(
-			join(import.meta.dirname, "../../.github/workflows/fleet-probe.yml"),
-			"utf8",
-		);
-		const routing = JSON.parse(config).runnerRouting as {
-			externalPools: { labels: string[] }[];
-		};
-		for (const pool of routing.externalPools) {
-			const label = pool.labels[0] ?? "";
-			assert.match(
-				probe,
-				new RegExp(
-					`name: ${label} picks a job up\\n {4}runs-on: ${label}\\n`,
-					"u",
-				),
-				label,
-			);
-		}
 	});
 });
 

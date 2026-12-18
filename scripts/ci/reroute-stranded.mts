@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { githubHostedOnly } from "../../.github/actions/ci-runner-preflight/runner-binding.mts";
 import {
 	LEDGER_WORKFLOW,
 	parseLedgerRuns,
@@ -33,6 +34,7 @@ export const CANCEL_POLL_SECONDS = 10;
 export const PROBE_REFRESH_SECONDS = 5 * 60;
 export const SWEEP_WINDOW_SECONDS = 5 * 60;
 export const SWEEP_GATE_RUNS = 30;
+export const SKIPPED_REQUEST_RUN_TITLE = "Fabric request without reroute sweep";
 
 const asList = (value: JsonValue | undefined): readonly JsonValue[] =>
 	Array.isArray(value) ? value : [];
@@ -68,7 +70,7 @@ export type StrandedRun = Readonly<{
 	run: SweptRun;
 	label: string;
 	waitedSeconds: number;
-	why: "no-pickup" | "backlog";
+	why: "no-pickup" | "backlog" | "misbound";
 }>;
 
 export function sweptRuns(page: JsonValue | undefined): SweptRun[] {
@@ -125,7 +127,9 @@ export function sweepsThisWindow(
 		const run = asObject(entry);
 		const id = asNumber(run?.id);
 		const createdAtMs = Date.parse(asText(run?.created_at) ?? "");
-		return id === undefined || !Number.isFinite(createdAtMs)
+		return id === undefined ||
+			!Number.isFinite(createdAtMs) ||
+			run?.display_title === SKIPPED_REQUEST_RUN_TITLE
 			? []
 			: [{ id, createdAtMs, conclusion: asText(run?.conclusion) }];
 	});
@@ -136,8 +140,7 @@ export function sweepsThisWindow(
 		(run) =>
 			run.id < ownRunId &&
 			windowOf(run.createdAtMs) === windowOf(own.createdAtMs) &&
-			run.conclusion !== "cancelled" &&
-			run.conclusion !== "skipped",
+			run.conclusion === "success",
 	);
 }
 
@@ -158,6 +161,8 @@ export function sweptLabels(config: string | undefined): ReadonlySet<string> {
 			.filter((label) => label !== github.toLowerCase()),
 	);
 }
+
+const GITHUB_HOSTED_RUNNER_GROUP = "GitHub Actions";
 
 const secondsBetween = (fromMs: number, toMs: number) =>
 	Math.max(0, Math.floor((toMs - fromMs) / 1000));
@@ -191,11 +196,29 @@ export function strandedRuns(input: {
 	const stranded: StrandedRun[] = [];
 	for (const run of input.runs) {
 		if (!REROUTABLE_EVENTS.has(run.event)) continue;
+		const misbound = (input.jobsByRun.get(run.id) ?? []).find(
+			(job) =>
+				job.startedAtMs !== undefined &&
+				job.runnerGroup !== undefined &&
+				job.runnerGroup !== GITHUB_HOSTED_RUNNER_GROUP &&
+				githubHostedOnly(job.labels),
+		);
+		if (misbound?.startedAtMs !== undefined) {
+			stranded.push({
+				run,
+				label: misbound.labels.join(","),
+				waitedSeconds: secondsBetween(misbound.startedAtMs, input.nowMs),
+				why: "misbound",
+			});
+			continue;
+		}
 		const waiting = (input.jobsByRun.get(run.id) ?? []).flatMap((job) => {
 			const label = job.labels[0]?.toLowerCase();
 			return job.labels.length === 1 &&
 				label !== undefined &&
-				input.labels.has(label) &&
+				(input.labels.has(label) ||
+					(run.path === ".github/workflows/hobo-ci.yml" &&
+						!githubHostedOnly(job.labels))) &&
 				job.startedAtMs === undefined &&
 				job.abandonedAtMs === undefined
 				? [
@@ -327,7 +350,7 @@ export async function main(
 		).catch(() => null);
 		if (!sweepsThisWindow(own, ownRunId)) {
 			io.log(
-				`reroute-stranded: an earlier run already sweeps this ${SWEEP_WINDOW_SECONDS / 60}-minute window`,
+				`reroute-stranded: an earlier successful run covered this ${SWEEP_WINDOW_SECONDS / 60}-minute window`,
 			);
 			return 0;
 		}
@@ -348,22 +371,7 @@ export async function main(
 					await get(`/actions/runs/${run.id}/jobs?filter=latest&per_page=100`),
 				),
 			);
-	const probeWorkflow = `/actions/workflows/${PROBE_WORKFLOW_PATH.split("/").at(-1)}`;
-	const probeRunsPage = await get(`${probeWorkflow}/runs?per_page=3`).catch(
-		() => null,
-	);
 	const defaultBranch = env.REROUTE_STRANDED_PROBE_REF ?? "";
-	if (probeIsStale(probeRunsPage, io.now()) && defaultBranch !== "") {
-		if (dryRun) io.log("reroute-stranded: the fleet probe is stale (dry run)");
-		else {
-			const dispatched = await post(`${probeWorkflow}/dispatches`, {
-				ref: defaultBranch,
-			});
-			io.log(
-				`reroute-stranded: the newest fleet probe is older than ${PROBE_REFRESH_SECONDS / 60} minutes; dispatching one answered ${dispatched.status}`,
-			);
-		}
-	}
 	const ledgerWorkflow = `/actions/workflows/${LEDGER_WORKFLOW}`;
 	const ledgerRunsPage = await get(`${ledgerWorkflow}/runs?per_page=20`).catch(
 		() => undefined,
@@ -381,25 +389,10 @@ export async function main(
 			);
 		}
 	}
-	const probeJobs: SeenJob[] = [];
-	const probeRuns = asObject(probeRunsPage)?.workflow_runs;
-	for (const entry of anyOldEnough && Array.isArray(probeRuns)
-		? probeRuns
-		: []) {
-		const id = asNumber(asObject(entry)?.id);
-		if (id !== undefined)
-			probeJobs.push(
-				...seenJobs(
-					await get(
-						`/actions/runs/${id}/jobs?filter=latest&per_page=100`,
-					).catch(() => null),
-				),
-			);
-	}
 	const stranded = strandedRuns({
 		runs: [...runs.values()],
 		jobsByRun,
-		probeJobs,
+		probeJobs: [],
 		labels,
 		nowMs: io.now(),
 	});

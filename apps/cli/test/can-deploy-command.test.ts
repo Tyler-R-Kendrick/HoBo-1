@@ -4,8 +4,10 @@ import path from "node:path";
 import type { CliContext } from "@hobo/commands";
 import { createBoundaryContract } from "@hobo/contracts";
 import { describe, expect, it } from "vitest";
-
+import { checkRelayDeployment } from "../src/ci-relay-preflight.js";
+import { createComposedHoboCli } from "../src/cli.js";
 import { createCanDeployCommand } from "../src/index.js";
+import { syntheticRelayBinding } from "./support/owner-store-stand-in.js";
 
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
@@ -50,6 +52,42 @@ function runInput(cwd: string) {
 	};
 }
 
+it("requires production configuration on the actual relay Bindle before reporting compatibility", async () => {
+	const input = runInput(path.resolve(import.meta.dirname, "../../relay"));
+	const noSession = await createComposedHoboCli().run([
+		"can-deploy",
+		"--cwd",
+		input.context.cwd,
+		"--json",
+	]);
+	expect(JSON.parse(noSession.stdout)).toMatchObject({
+		ok: false,
+		code: "HOBO_CI_SECRET_STORE_SESSION_REQUIRED",
+	});
+	let ready = false;
+	const command = createCanDeployCommand({
+		checkConfiguration: (cwd) =>
+			checkRelayDeployment(cwd, () => ({
+				read: async () => syntheticRelayBinding(),
+				write: async () => {
+					throw new Error("unexpected write");
+				},
+				inspectRelay: async () => ({
+					missing: ready ? [] : ["HOBO_CI_CONFIG_JSON"],
+					invalid: [],
+				}),
+			})),
+	});
+	expect(await command.run(input)).toMatchObject({
+		ok: false,
+		code: "HOBO_CI_RELAY_CONFIG_INCOMPLETE",
+	});
+	ready = true;
+	expect(await command.run(input)).toMatchObject({
+		ok: true,
+		code: "HOBO_CAN_DEPLOY",
+	});
+});
 const CHANNEL = "orders.http";
 const deployed = createBoundaryContract({
 	id: "orders",

@@ -195,6 +195,21 @@ describe("refusing to be an oracle", () => {
 		expect((await store.redeem(redemption())).value).toBe(SECRET);
 	});
 
+	it("denies another session's redeemed or expired action without saying which", async () => {
+		const dir = home();
+		const store = createFileOneTimeActionStore({ home: dir });
+		await store.put(action({ id: "used" }));
+		await store.redeem(redemption({ id: "used" }));
+		await store.put(action({ id: "late", expiresAt: 5_000 }));
+		for (const id of ["used", "late"])
+			expect(
+				await refusal(() =>
+					store.redeem(redemption({ id, sessionId: "session-b", now: 6_000 })),
+				),
+			).toMatch(/not redeemable/u);
+		expect(readdirSync(join(dir, "claims/actions"))).toContain("late.json");
+	});
+
 	it("refuses an id shaped like a path rather than resolving it", async () => {
 		// The id becomes a filename. Without the guard, "../../../etc/passwd"
 		// would read and unlink outside the store.

@@ -140,8 +140,9 @@ function describe<T>(value: T): string {
 }
 
 function nonEmptyString(source: JsonObject, key: string, path: string): string {
-	if (!Object.hasOwn(source, key)) fail(`${path}.${key}`, "is required");
-	const value = source[key];
+	const field = Object.getOwnPropertyDescriptor(source, key);
+	if (field === undefined) fail(`${path}.${key}`, "is required");
+	const value: JsonValue | undefined = field.value;
 	if (!isJsonString(value)) {
 		fail(`${path}.${key}`, `expected a string, got ${describe(value)}`);
 	}
@@ -233,7 +234,7 @@ function checkRecord(check: ManifestCheck): JsonObject {
 function sortKeys(value: JsonValue): JsonValue {
 	if (Array.isArray(value)) return value.map(sortKeys);
 	if (isJsonObject(value)) {
-		const out: { [key: string]: JsonValue } = {};
+		const out: { [key: string]: JsonValue } = Object.create(null);
 		for (const key of Object.keys(value).sort())
 			out[key] = sortKeys(value[key] ?? null);
 		return out;

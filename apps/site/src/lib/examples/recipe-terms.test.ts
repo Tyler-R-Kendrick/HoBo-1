@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-
-import { deriveRecipeTerms } from "./recipe-terms-source.js";
-import artifact from "./recipe-terms.json" with { type: "json" };
 import {
 	formatDeadline,
 	RECIPE_TERMS,
 	recipesForPrimitives,
 	summarizeTerms,
 } from "./recipe-terms.js";
-
+import artifact from "./recipe-terms.json" with { type: "json" };
+import { deriveRecipeTerms } from "./recipe-terms-source.js";
+import { required } from "./test-support.js";
 
 describe("the recipe-terms artifact", () => {
 	it("matches what the shipped recipes currently declare", () => {
@@ -34,7 +33,9 @@ describe("the recipe-terms artifact", () => {
 	it("carries no credential material into the bundle", () => {
 		const serialized = JSON.stringify(artifact);
 		expect(serialized).not.toMatch(/Bearer\s+\S+/u);
-		expect(serialized).not.toMatch(/(?:api|secret|token)[-_]?key["']?\s*[:=]/iu);
+		expect(serialized).not.toMatch(
+			/(?:api|secret|token)[-_]?key["']?\s*[:=]/iu,
+		);
 	});
 });
 
@@ -64,9 +65,9 @@ describe("reading the terms", () => {
 	});
 
 	it("names the providers, the ceremonies and who pays", () => {
-		const [term] = RECIPE_TERMS;
-		const summary = summarizeTerms(term!);
-		for (const providerId of term!.providerIds) {
+		const term = required(RECIPE_TERMS[0], "first recipe term");
+		const summary = summarizeTerms(term);
+		for (const providerId of term.providerIds) {
 			expect(summary).toContain(providerId);
 		}
 		expect(summary).toMatch(/claim action/u);

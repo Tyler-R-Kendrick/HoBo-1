@@ -1,0 +1,23 @@
+{
+	"consumer": {
+		"name": "@hobo/control-plane-integration"
+	},
+	"provider": {
+		"name": "@hobo/control-plane"
+	},
+	"interactions": [
+		{
+			"description": "skips an unavailable primary SQL provider",
+			"request": {
+				"unavailable": [
+					"neon"
+				]
+			},
+			"response": {
+				"body": {
+					"providerId": "supabase"
+				}
+			}
+		}
+	]
+}

@@ -1,9 +1,14 @@
-
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { promisify } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AfterAll, Given, Then, When, setDefaultTimeout } from "@cucumber/cucumber";
+import { promisify } from "node:util";
+import {
+	AfterAll,
+	Given,
+	setDefaultTimeout,
+	Then,
+	When,
+} from "@cucumber/cucumber";
 
 const STEP_TIMEOUT_MS = 300_000;
 // Below the step timeout so a stuck run is killed and reported, not orphaned.
@@ -12,7 +17,9 @@ const FEATURE_TIMEOUT_MS = 270_000;
 const READY_TIMEOUT_MS = 60_000;
 setDefaultTimeout(STEP_TIMEOUT_MS);
 
-const REPO_ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+const REPO_ROOT = path.resolve(
+	fileURLToPath(new URL("../../..", import.meta.url)),
+);
 const SCRIPT = path.join(
 	REPO_ROOT,
 	"apps/site/scripts/examples-console-regression.mts",
@@ -122,7 +129,7 @@ async function runPlaywrightFeature(): Promise<void> {
 	if (featurePassed) return;
 	await ensureDevServer();
 	await new Promise<void>((resolve, reject) => {
-		const child = spawn(process.execPath, ["--import", "tsx", SCRIPT], {
+		const child = spawn(process.execPath, [SCRIPT], {
 			cwd: REPO_ROOT,
 			env: process.env,
 			stdio: "inherit",
@@ -185,12 +192,9 @@ Then(
 	},
 );
 
-Then(
-	"Playwright can navigate to the station URL and read health",
-	async () => {
-		await runPlaywrightFeature();
-	},
-);
+Then("Playwright can navigate to the station URL and read health", async () => {
+	await runPlaywrightFeature();
+});
 
 Then("Ship is unlocked without requiring examples:bridge", async () => {
 	await runPlaywrightFeature();

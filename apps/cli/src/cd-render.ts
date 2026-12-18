@@ -73,7 +73,7 @@ export function cdWire(value: unknown): JsonValue {
 			return toJson(schema, value, { alwaysEmitImplicit: false }) as JsonValue;
 	}
 	if (typeof value === "object") {
-		const out: Record<string, JsonValue> = {};
+		const out: Record<string, JsonValue> = Object.create(null);
 		for (const [key, member] of Object.entries(value)) {
 			if (member === undefined || typeof member === "function") continue;
 			out[key] = cdWire(member);

@@ -1,0 +1,30 @@
+syntax = "proto3";
+package hobo.broker;
+
+message CapacityVector {
+  uint32 cpu_milli = 1;
+  uint32 memory_mib = 2;
+  uint32 service_slots = 3;
+  uint32 storage_mib = 4;
+}
+
+message CapacitySupply {
+  uint32 generation = 1;
+  CapacityVector usable = 2;
+  bool can_sleep = 3;
+  bool can_wake = 4;
+  bool scheduled_wake = 5;
+}
+
+message CapacityDemand {
+  string environment = 1;
+  string workload = 2;
+  CapacityVector resources = 3;
+  string phase = 4;
+  bool stateful_writer = 5;
+  bool active_job = 6;
+  bool scheduled = 7;
+  optional uint32 running_micros = 8;
+  optional uint32 idle_micros = 9;
+  optional uint32 retained_micros = 10;
+}

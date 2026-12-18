@@ -1,0 +1,180 @@
+{
+	"name": "@hobo/yard-aws",
+	"version": "0.0.1",
+	"license": "MIT",
+	"publishConfig": { "access": "public" },
+	"type": "module",
+	"description": "Alchemy Yard configuration and resource mappings for aws.",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./rollout-strategy": {
+			"types": "./dist/aws-rollout-strategy.d.ts",
+			"default": "./dist/aws-rollout-strategy.js"
+		},
+		"./container": {
+			"types": "./dist/aws-container-mapper.d.ts",
+			"default": "./dist/aws-container-mapper.js"
+		},
+		"./mappers": {
+			"types": "./dist/aws.d.ts",
+			"default": "./dist/aws.js"
+		},
+		"./schedule": {
+			"types": "./dist/aws-schedule.d.ts",
+			"default": "./dist/aws-schedule.js"
+		},
+		"./vite": {
+			"types": "./dist/aws-vite.d.ts",
+			"default": "./dist/aws-vite.js"
+		},
+		"./kv": {
+			"types": "./dist/aws-kv.d.ts",
+			"default": "./dist/aws-kv.js"
+		},
+		"./secret": {
+			"types": "./dist/aws-secret.d.ts",
+			"default": "./dist/aws-secret.js"
+		},
+		"./secret-mapper": {
+			"types": "./dist/aws-secret-mapper.d.ts",
+			"default": "./dist/aws-secret-mapper.js"
+		},
+		"./kv-mapper": {
+			"types": "./dist/aws-kv-mapper.d.ts",
+			"default": "./dist/aws-kv-mapper.js"
+		},
+		"./s3": {
+			"types": "./dist/aws-s3.d.ts",
+			"default": "./dist/aws-s3.js"
+		},
+		"./s3-mapper": {
+			"types": "./dist/aws-s3-mapper.d.ts",
+			"default": "./dist/aws-s3-mapper.js"
+		},
+		"./http-runtime": {
+			"types": "./dist/aws-http-runtime.d.ts",
+			"default": "./dist/aws-http-runtime.js"
+		},
+		"./http-source": {
+			"types": "./dist/aws-http-source.d.ts",
+			"default": "./dist/aws-http-source.js"
+		},
+		"./http-mapper": {
+			"types": "./dist/aws-http-mapper.d.ts",
+			"default": "./dist/aws-http-mapper.js"
+		},
+		"./http-server": {
+			"types": "./dist/aws-http-server.d.ts",
+			"default": "./dist/aws-http-server.js"
+		},
+		"./notification-mapper": {
+			"types": "./dist/aws-notification-mapper.d.ts",
+			"default": "./dist/aws-notification-mapper.js"
+		},
+		"./notification": {
+			"types": "./dist/aws-notification.d.ts",
+			"default": "./dist/aws-notification.js"
+		},
+		"./notification-wit": {
+			"types": "./dist/aws-notification-wit.d.ts",
+			"default": "./dist/aws-notification-wit.js"
+		},
+		"./queue-store": {
+			"types": "./dist/aws-queue-atomic-store.d.ts",
+			"default": "./dist/aws-queue-atomic-store.js"
+		},
+		"./topic-store": {
+			"types": "./dist/aws-topic-atomic-store.d.ts",
+			"default": "./dist/aws-topic-atomic-store.js"
+		},
+		"./batch-job-source": {
+			"types": "./dist/aws-batch-job-source.d.ts",
+			"default": "./dist/aws-batch-job-source.js"
+		},
+		"./batch-job-source-mapper": {
+			"types": "./dist/aws-batch-job-source-mapper.d.ts",
+			"default": "./dist/aws-batch-job-source-mapper.js"
+		},
+		"./batch-job": {
+			"types": "./dist/aws-batch-job.d.ts",
+			"default": "./dist/aws-batch-job.js"
+		},
+		"./batch-job-mapper": {
+			"types": "./dist/aws-batch-job-mapper.d.ts",
+			"default": "./dist/aws-batch-job-mapper.js"
+		},
+		"./document-mapper": {
+			"types": "./dist/aws-document-mapper.d.ts",
+			"default": "./dist/aws-document-mapper.js"
+		},
+		"./document-executor": {
+			"types": "./dist/aws-document-executor.d.ts",
+			"default": "./dist/aws-document-executor.js"
+		},
+		"./topic-bus-mapper": {
+			"types": "./dist/aws-topic-bus-mapper.d.ts",
+			"default": "./dist/aws-topic-bus-mapper.js"
+		},
+		"./topic-mapper": {
+			"types": "./dist/aws-topic-mapper.d.ts",
+			"default": "./dist/aws-topic-mapper.js"
+		},
+		"./queue-mapper": {
+			"types": "./dist/aws-queue-mapper.d.ts",
+			"default": "./dist/aws-queue-mapper.js"
+		},
+		"./cryptography": {
+			"types": "./dist/aws-cryptography.d.ts",
+			"default": "./dist/aws-cryptography.js"
+		},
+		"./cryptography-mapper": {
+			"types": "./dist/aws-cryptography-mapper.d.ts",
+			"default": "./dist/aws-cryptography-mapper.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsrs --noEmit -p tsconfig.aws-tests.json && tsrs --noEmit -p tsconfig.aws-document-tests.json",
+		"test": "vitest run",
+		"test:aws-emulator": "node --experimental-strip-types test/run-official-aws-emulator.mts"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@hobo/cloud-aws": "workspace:*",
+		"@hobo/stations": "workspace:*",
+		"@hobo/yards": "workspace:*",
+		"@hobo/iac-alchemy": "workspace:*",
+		"@hobo/iac-alchemy-contracts": "workspace:*",
+		"@alchemy.run/aws": "2.0.0-beta.88",
+		"@hobo/core": "workspace:*",
+		"@hobo/data-core": "workspace:*",
+		"@hobo/runtime-core": "workspace:*",
+		"@distilled.cloud/aws": "1.0.0-rc.23"
+	},
+	"devDependencies": {
+		"@alchemy.run/docker": "2.0.0-beta.88",
+		"@effect/platform-node": "4.2.1",
+		"@emulators/aws": "0.15.0",
+		"@emulators/core": "0.15.0",
+		"@hobo/testing-contract-harness": "workspace:*",
+		"@types/node": "^24.13.2",
+		"alchemy": "2.0.0-beta.88",
+		"effect": "4.2.1",
+		"vitest": "^5.1.2",
+		"ws": "8.23.2"
+	},
+	"peerDependencies": {
+		"alchemy": "2.0.0-beta.88",
+		"effect": "~4.2.0",
+		"@effect/platform-node": "~4.2.0"
+	}
+}

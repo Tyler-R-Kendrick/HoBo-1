@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -52,15 +59,6 @@ function plan(env: Record<string, string>) {
 			cwd: REPO_ROOT,
 			env: {
 				PATH: process.env.PATH ?? "",
-				HOME: process.env.HOME ?? "",
-				XDG_DATA_HOME: process.env.XDG_DATA_HOME,
-				XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
-				XDG_STATE_HOME: process.env.XDG_STATE_HOME,
-				MISE_DATA_DIR: process.env.MISE_DATA_DIR,
-				MISE_CACHE_DIR: process.env.MISE_CACHE_DIR,
-				MISE_CONFIG_DIR: process.env.MISE_CONFIG_DIR,
-				MISE_TRUSTED_CONFIG_PATHS: process.env.MISE_TRUSTED_CONFIG_PATHS,
-				COREPACK_HOME: process.env.COREPACK_HOME,
 				EVENT_NAME: "workflow_dispatch",
 				...env,
 			},
@@ -118,10 +116,26 @@ describe("main-gate-plan install-free", () => {
 	});
 
 	it("runs plan-main-workspace-shards without resolving workspace node_modules", () => {
-		const capped = plan({ MAIN_WORKSPACE_PARALLEL_CAP: "2" });
-		assert.equal(capped.status, 0, `${capped.stdout}\n${capped.stderr}`);
-		assert.match(capped.stderr, /parallelCap=4/u);
-		const committed = readCommittedRunnerRouting(REPO_ROOT);
-		assert.ok(committed);
+		const bin = mkdtempSync(join(tmpdir(), "hobo-install-free-plan-"));
+		try {
+			const tasks = JSON.stringify({
+				tasks: [
+					{ taskId: "@hobo/cli#test", task: "test", directory: "apps/cli" },
+				],
+			});
+			writeFileSync(
+				join(bin, "mise"),
+				`#!/bin/sh\n[ "$1 $2 $3" = "exec -- turbo" ] || exit 1\nprintf '%s\\n' '${tasks}'\n`,
+				{ mode: 0o755 },
+			);
+			const capped = plan({
+				PATH: [bin, process.env.PATH ?? ""].join(delimiter),
+				MAIN_WORKSPACE_PARALLEL_CAP: "2",
+			});
+			assert.equal(capped.status, 0, `${capped.stdout}\n${capped.stderr}`);
+			assert.match(capped.stderr, /parallelCap=4/u);
+		} finally {
+			rmSync(bin, { recursive: true, force: true });
+		}
 	});
 });

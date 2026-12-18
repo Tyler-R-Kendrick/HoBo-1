@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,14 +25,16 @@ export type EffectTsgoTarget = Readonly<{
 
 const EFFECT_DEPENDENCY_PREFIXES = ["effect", "@effect/", "@alchemy.run/"];
 
-export const ROOT_EFFECT_TSCONFIG_FILES = [
+const GLOBAL_EFFECT_INPUTS = [
+	"tools/effect-tsgo/package.json",
+	"scripts/checks/effect-tsgo.mts",
 	"tsconfig.base.json",
 	"tsconfig.json",
 ] as const;
 
-export function isRootEffectTsconfigPath(filePath: string): boolean {
+export function isGlobalEffectInput(filePath: string): boolean {
 	const normalized = toPosix(filePath).replace(/^\.\//u, "");
-	return ROOT_EFFECT_TSCONFIG_FILES.some((entry) => entry === normalized);
+	return GLOBAL_EFFECT_INPUTS.some((entry) => entry === normalized);
 }
 
 function toPosix(pathValue: string): string {
@@ -163,7 +165,7 @@ export function selectEffectTsgoTargets(
 	rootDir: string,
 	changedFiles: readonly string[],
 ): readonly EffectTsgoTarget[] {
-	if (changedFiles.some((file) => isRootEffectTsconfigPath(file))) {
+	if (changedFiles.some(isGlobalEffectInput)) {
 		return listAllEffectTsgoTargets(rootDir);
 	}
 	const packageDirs = new Set<string>();
@@ -209,7 +211,7 @@ export function readChangedFiles(
 function effectTsgoBin(rootDir: string): string {
 	const binName =
 		process.platform === "win32" ? "effect-tsgo.cmd" : "effect-tsgo";
-	return join(rootDir, "node_modules", ".bin", binName);
+	return join(rootDir, "tools", "effect-tsgo", "node_modules", ".bin", binName);
 }
 
 function buildWorkspaceDepsForTargets(
@@ -306,9 +308,7 @@ function main(argv: readonly string[]): number {
 		return 2;
 	}
 	const targets = selectEffectTsgoTargets(rootDir, changed.files);
-	const rootTsconfigTouched = changed.files.some((file) =>
-		isRootEffectTsconfigPath(file),
-	);
+	const globalInputTouched = changed.files.some(isGlobalEffectInput);
 
 	if (targets.length === 0) {
 		if (explicitPackages.length > 0) {
@@ -317,9 +317,9 @@ function main(argv: readonly string[]): number {
 			);
 			return 1;
 		}
-		if (rootTsconfigTouched) {
+		if (globalInputTouched) {
 			console.error(
-				"effect-tsgo: root TypeScript config changed but no Effect/Alchemy workspace targets were found",
+				"effect-tsgo: Effect checker or root TypeScript config changed but no Effect/Alchemy workspace targets were found",
 			);
 			return 1;
 		}

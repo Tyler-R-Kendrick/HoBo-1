@@ -14,8 +14,10 @@ allowed-tools:
 
 Follow the repository rules in `AGENTS.md`. They override every reference and
 helper in this skill. Do not create planning documents, design documents,
-surface briefs, critique files, or unfinished artifacts. Do not wait for a
-separate design approval when the request already authorizes implementation.
+surface briefs, critique files, or unfinished artifacts in the repository.
+Keep requested plans and designs in HoBo Linear or another authorized
+external tool. Do not wait for a separate design approval when the request
+already authorizes implementation.
 
 Inspect the target, its existing components, styles, tokens, and assets. Apply
 the requested visual work directly, preserve product truth, and use the

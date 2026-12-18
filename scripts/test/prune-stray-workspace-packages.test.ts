@@ -12,9 +12,10 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { pruneStrayWorkspacePackages } from "../ci/prune-stray-workspace-packages.mts";
 
-const FLAT_LAYOUT = 'packages:\n  - "packages/*"\n  - "packages/providers/*"\n';
+const FLAT_LAYOUT =
+	'packages:\n  - "packages/*"\n  - "packages/internal/providers/*"\n';
 const FAMILY_LAYOUT =
-	'packages:\n  - "packages/*/*"\n  - "packages/providers/*/*"\n  - "apps/*"\n  - "tools/*"\n';
+	'packages:\n  - "packages/internal/*/*"\n  - "packages/internal/providers/*/*"\n  - "apps/*"\n  - "tools/*"\n';
 
 const gitEnvironment = Object.fromEntries(
 	Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
@@ -48,7 +49,7 @@ describe("pruneStrayWorkspacePackages", () => {
 
 	it("keeps a real package directory", () => {
 		withWorkspace(FLAT_LAYOUT, (root) => {
-			writeFile(root, "packages/core/package.json", "{}\n");
+			writeFile(root, "packages/internal/core/package.json", "{}\n");
 			const removed = pruneStrayWorkspacePackages(root);
 			assert.deepEqual(removed, []);
 		});
@@ -56,33 +57,53 @@ describe("pruneStrayWorkspacePackages", () => {
 
 	it("keeps every container a workspace glob names and prunes strays inside it", () => {
 		withWorkspace(FLAT_LAYOUT, (root) => {
-			writeFile(root, "packages/providers/provider-aws/package.json", "{}\n");
-			writeFile(root, "packages/providers/provider-gone/dist/a.js", "\n");
+			writeFile(
+				root,
+				"packages/internal/providers/provider-aws/package.json",
+				"{}\n",
+			);
+			writeFile(
+				root,
+				"packages/internal/providers/provider-gone/dist/a.js",
+				"\n",
+			);
 			const removed = pruneStrayWorkspacePackages(root);
 			assert.deepEqual(removed, [
-				join(root, "packages", "providers", "provider-gone"),
+				join(root, "packages", "internal", "providers", "provider-gone"),
 			]);
 			assert.ok(
-				existsSync(join(root, "packages", "providers", "provider-aws")),
+				existsSync(
+					join(root, "packages", "internal", "providers", "provider-aws"),
+				),
 			);
 		});
 	});
 
 	it("keeps family directories of a packages/<family>/<member> layout", () => {
 		withWorkspace(FAMILY_LAYOUT, (root) => {
-			writeFile(root, "packages/ci/core/package.json", "{}\n");
-			writeFile(root, "packages/providers/ci/vercel/package.json", "{}\n");
-			writeFile(root, "packages/providers/ci/ado/node_modules/.keep", "\n");
+			writeFile(root, "packages/internal/ci/core/package.json", "{}\n");
+			writeFile(
+				root,
+				"packages/internal/providers/ci/vercel/package.json",
+				"{}\n",
+			);
+			writeFile(
+				root,
+				"packages/internal/providers/ci/ado/node_modules/.keep",
+				"\n",
+			);
 			writeFile(root, "apps/cli/package.json", "{}\n");
 			writeFile(root, "apps/retired/dist/index.js", "\n");
 			const removed = pruneStrayWorkspacePackages(root).sort();
 			assert.deepEqual(removed, [
 				join(root, "apps", "retired"),
-				join(root, "packages", "providers", "ci", "ado"),
+				join(root, "packages", "internal", "providers", "ci", "ado"),
 			]);
-			assert.ok(existsSync(join(root, "packages", "ci", "core")));
+			assert.ok(existsSync(join(root, "packages", "internal", "ci", "core")));
 			assert.ok(
-				existsSync(join(root, "packages", "providers", "ci", "vercel")),
+				existsSync(
+					join(root, "packages", "internal", "providers", "ci", "vercel"),
+				),
 			);
 		});
 	});

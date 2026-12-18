@@ -1,0 +1,33 @@
+{
+	"name": "@hobo/cloud-azure",
+	"hobo": {
+		"delivery": "resolver"
+	},
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"files": [
+		"atoms",
+		"dist"
+	],
+	"exports": {
+		"./yard-pattern": "./atoms/yard.azure/meta.json",
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/redaction": "workspace:*"
+	},
+	"description": "HoBo Azure CloudProvider: Container Apps/Cosmos/Blob/Flexible Server/Service Bus/Cache for Redis behind the agnostic ports (HOBO-712)."
+}

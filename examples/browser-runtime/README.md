@@ -8,7 +8,7 @@ runtime, KV and queue state is component-local memory; no host capability import
 or remote-provider binding is claimed.
 
 ```bash
-node --import tsx apps/site/scripts/build-browser-wit-runtime.mts
+node --import ./scripts/lib/ts-loader.mts apps/site/scripts/build-browser-wit-runtime.mts
 ```
 
 The build uses the pinned `componentize-js` and jco installations already owned
@@ -18,6 +18,12 @@ and writes generated assets to `apps/site/public/examples/runtime/`. It does not
 the synthetic contract bytes from `@hobo/runtime-componentize`. Component bytes from
 `componentize-js` are not byte-reproducible; the generated manifest records the
 exact build digest and source digest used by the page.
+
+Only the jco-transpiled browser assets ship: `station.js`, `station.core.wasm`,
+and `manifest.json`. The page verifies each one against `assetDigests` before
+loading it. The componentized `station.component.wasm` never reaches the browser,
+so the build records its SHA-256 as `componentDigest` in the manifest and does not
+write the 12 MB file.
 
 The Home Station fetches those static bytes, but the sandboxed blob document
 creates the module/WASM blob URLs, initializes the component, and invokes it.

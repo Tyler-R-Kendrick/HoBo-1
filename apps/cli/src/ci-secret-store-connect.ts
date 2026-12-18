@@ -996,6 +996,9 @@ export async function runCiSecretStoreVerify(
 								...(credentialFetch !== undefined
 									? { fetch: credentialFetch }
 									: undefined),
+								...(input.sleep !== undefined
+									? { sleep: input.sleep }
+									: undefined),
 							}),
 						memoGithubJwt,
 					),
@@ -1033,6 +1036,9 @@ export async function runCiSecretStoreVerify(
 								...(credentialFetch !== undefined
 									? { fetch: credentialFetch }
 									: undefined),
+								...(input.sleep !== undefined
+									? { sleep: input.sleep }
+									: undefined),
 							}),
 						memoWriterJwt,
 					),
@@ -1056,6 +1062,7 @@ export async function runCiSecretStoreVerify(
 						...(credentialFetch !== undefined
 							? { fetch: credentialFetch }
 							: undefined),
+						...(input.sleep !== undefined ? { sleep: input.sleep } : undefined),
 					}),
 				)
 			: {

@@ -19,7 +19,8 @@ export class HoboConfigError extends Error {
 	}
 }
 
-const ORIGIN = /^https:\/\/[a-z0-9.-]+(:[0-9]{1,5})?$/u;
+const ORIGIN =
+	/^https:\/\/[a-z0-9.-]+(:(?:6553[0-5]|655[0-2]\d|65[0-4]\d{2}|6[0-4]\d{3}|[1-5]\d{4}|[1-9]\d{0,3}))?$/u;
 
 function relayOrigin(field: string, value: string): string {
 	if (!ORIGIN.test(value))

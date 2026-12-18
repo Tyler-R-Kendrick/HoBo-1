@@ -1,7 +1,6 @@
 // Relaunches itself under the OpenSesame stand-in exactly as bin/hobo.ts does
 // (relaunchInputFor(process)), and, as the run's command, records the
 // environment it was given instead.
-//   node [node options] --import tsx relaunch-probe.mts <stand-in> <out file>
 import { writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 

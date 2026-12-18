@@ -90,7 +90,7 @@ export function resolveStationBrokerBase(
 	}
 
 	throw new Error(
-		"No Temporary Accounts broker configured. On localhost, run `pnpm --filter @hobo/site run dev` (same-origin /api/cf-temp). On GitHub Pages, set PUBLIC_HOBO_STATION_BROKER_URL to a live Temporary Accounts CORS relay from `pnpm exec tsx scripts/ops/bootstrap-cf-cors-relay.mts`. Blob URLs are not Cloudflare.",
+		"No Temporary Accounts broker configured. On localhost, run `pnpm --filter @hobo/site run dev` (same-origin /api/cf-temp). On GitHub Pages, set PUBLIC_HOBO_STATION_BROKER_URL to a live Temporary Accounts CORS relay from `node --import ./scripts/lib/ts-loader.mts scripts/ops/bootstrap-cf-cors-relay.mts`. Blob URLs are not Cloudflare.",
 	);
 }
 
@@ -117,7 +117,7 @@ export function isWorkersDevStationUrl(url: string): boolean {
 }
 
 const RELAY_REMEDIATION =
-	"Cloudflare Temporary Accounts broker unreachable. Local: use `pnpm --filter @hobo/site run dev` (same-origin /api/cf-temp). Remote: bootstrap CORS relay via Temporary Accounts (`pnpm exec tsx scripts/ops/bootstrap-cf-cors-relay.mts`) and set PUBLIC_HOBO_STATION_BROKER_URL / ?stationBroker=. Blob URLs are not Cloudflare.";
+	"Cloudflare Temporary Accounts broker unreachable. Local: use `pnpm --filter @hobo/site run dev` (same-origin /api/cf-temp). Remote: bootstrap CORS relay via Temporary Accounts (`node --import ./scripts/lib/ts-loader.mts scripts/ops/bootstrap-cf-cors-relay.mts`) and set PUBLIC_HOBO_STATION_BROKER_URL / ?stationBroker=. Blob URLs are not Cloudflare.";
 
 export async function provisionCloudflareStationViaBroker(input: {
 	readonly stationId: string;
@@ -163,7 +163,10 @@ export async function provisionCloudflareStationViaBroker(input: {
 			"Temporary Accounts broker leaked apiToken to the browser — refusing response",
 		);
 	}
-	if (!isJsonString(body.stationUrl) || !isWorkersDevStationUrl(body.stationUrl)) {
+	if (
+		!isJsonString(body.stationUrl) ||
+		!isWorkersDevStationUrl(body.stationUrl)
+	) {
 		throw new Error(
 			`Broker returned non-workers.dev stationUrl (${String(body.stationUrl)}). Refusing blob/offline stubs as Cloudflare.`,
 		);
@@ -172,11 +175,14 @@ export async function provisionCloudflareStationViaBroker(input: {
 		throw new Error("Broker response missing claimUrl");
 	}
 	if (
-		!isJsonString(body.stationId) ||
+		body.stationId !== input.stationId ||
+		(body.providerId !== undefined && body.providerId !== "cloudflare") ||
 		!isJsonString(body.scriptName) ||
 		!isJsonString(body.expiresAt)
 	) {
-		throw new Error("Broker response missing station fields");
+		throw new Error(
+			"Missing or mismatched station details. Deploy this station again.",
+		);
 	}
 	return {
 		ok: true,

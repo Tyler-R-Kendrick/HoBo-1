@@ -36,20 +36,44 @@ export const source = create(FreightSourceRecordSchema, {
 	bindle: RAIL,
 	automatic: true,
 	pollIntervalMs: BigInt(CD_DEFAULTS.sourcePollIntervalMs),
-	subscriptions: [create(SubscriptionRecordSchema, { name: "approved", kind: SubscriptionKind.HOBO_RAIL, locator: "station:eu-central" })],
+	subscriptions: [
+		create(SubscriptionRecordSchema, {
+			name: "approved",
+			kind: SubscriptionKind.HOBO_RAIL,
+			locator: "station:eu-central",
+		}),
+	],
 });
 
 const posture = (name: string, query: string) =>
-	create(HealthQueryRecordSchema, { name, source: HealthSourceKind.HOBO_POSTURE, endpointRef: "hobo://posture", query, unit: "ratio" });
+	create(HealthQueryRecordSchema, {
+		name,
+		source: HealthSourceKind.HOBO_POSTURE,
+		endpointRef: "hobo://posture",
+		query,
+		unit: "ratio",
+	});
 
 export const informVerification = create(VerificationSpecRecordSchema, {
 	windowMs: BigInt(CD_DEFAULTS.informWindowMs),
 	requiredObservations: CD_DEFAULTS.verificationRequiredObservations,
-	progressDeadlineMs: BigInt(CD_DEFAULTS.informWindowMs + CD_DEFAULTS.verificationProgressDeadlineMs),
+	progressDeadlineMs: BigInt(
+		CD_DEFAULTS.informWindowMs + CD_DEFAULTS.verificationProgressDeadlineMs,
+	),
 	failOnNoData: true,
 	thresholds: [
-		create(ThresholdCheckRecordSchema, { query: posture("noncompliant_ratio", "noncompliant_ratio"), aggregation: Aggregation.MAX, comparator: Comparator.LTE, value: CD_DEFAULTS.informMaxNoncompliantRatio }),
-		create(ThresholdCheckRecordSchema, { query: posture("shadow_divergence", "shadow_divergence"), aggregation: Aggregation.SUM, comparator: Comparator.LTE, value: EXPECTED_DIVERGENCES }),
+		create(ThresholdCheckRecordSchema, {
+			query: posture("noncompliant_ratio", "noncompliant_ratio"),
+			aggregation: Aggregation.MAX,
+			comparator: Comparator.LTE,
+			value: CD_DEFAULTS.informMaxNoncompliantRatio,
+		}),
+		create(ThresholdCheckRecordSchema, {
+			query: posture("shadow_divergence", "shadow_divergence"),
+			aggregation: Aggregation.SUM,
+			comparator: Comparator.LTE,
+			value: EXPECTED_DIVERGENCES,
+		}),
 	],
 });
 
@@ -102,9 +126,17 @@ export const railDelivery = create(RailDeliveryRecordSchema, {
 			compliantIntervalMs: BigInt(CD_DEFAULTS.postureCompliantIntervalMs),
 			noncompliantIntervalMs: BigInt(CD_DEFAULTS.postureNoncompliantIntervalMs),
 		}),
-		create(RailPostureBindingRecordSchema, { pack: "eu-residency", remediation: RemediationMode.INFORM_ONLY }),
+		create(RailPostureBindingRecordSchema, {
+			pack: "eu-residency",
+			remediation: RemediationMode.INFORM_ONLY,
+		}),
 	],
 	maxFanoutCamps: CD_DEFAULTS.maxFanoutCamps,
 });
 
-export const delivery = { sources: [source], publishers: [], windows: [changeFreeze], pipelines: [pipeline] };
+export const delivery = {
+	sources: [source],
+	publishers: [],
+	windows: [changeFreeze],
+	pipelines: [pipeline],
+};

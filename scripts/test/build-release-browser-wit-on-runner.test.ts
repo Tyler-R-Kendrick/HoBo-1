@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadLanes } from "../ci/ci-lanes.mts";
+import { loadReleasePathFilters } from "../lib/release-path-filters.mts";
 
 describe("release browser-wit runner smoke", () => {
 	it("CI script preflights wit then runs site prebuild and examples:runtime", () => {
@@ -22,96 +24,49 @@ describe("release browser-wit runner smoke", () => {
 		expect(source).not.toMatch(/build\.status \?\? 0/);
 	});
 
-	it("release-hobo workflow runs browser-wit smoke on hobo runner for PRs", () => {
-		const workflow = readFileSync(
-			join(
-				import.meta.dirname,
-				"..",
-				"..",
-				".github/workflows/release-hobo.yml",
-			),
-			"utf8",
+	const root = join(import.meta.dirname, "..", "..");
+	const read = (path: string) => readFileSync(join(root, path), "utf8");
+	const lane = () => {
+		const found = loadLanes(join(root, "scripts/ci/lanes")).find(
+			(candidate) => candidate.id === "release-pages-browser-wit-smoke",
 		);
-		const block = workflow.slice(
-			workflow.indexOf("\n  release-pages-browser-wit-smoke:\n"),
-			workflow.indexOf("\n  # The offline proof of the release realizer path"),
+		expect(found).toBeDefined();
+		if (!found) throw new Error("missing lane release-pages-browser-wit-smoke");
+		return found;
+	};
+	it("offers the forced cold build as an unprivileged manual verification", () => {
+		const entry = lane();
+		expect(entry.events).toEqual(["workflow_dispatch"]);
+		expect(entry.timeout_minutes).toBe(45);
+		expect(entry.needs.install).toBe(true);
+		expect(entry.turbo).toBe(true);
+		expect(entry.privileged).toBeNull();
+		expect(entry.paths).toEqual(loadReleasePathFilters(root));
+		const script = read("scripts/ci/lanes/release-pages-browser-wit-smoke.sh");
+		expect(script).toContain(
+			'export HOBO_RELEASE_CHECKOUT_REF="${GITHUB_SHA:-$(git rev-parse HEAD)}"',
 		);
-		expect(block).toContain("runs-on: ${{ needs.route.outputs.runner }}");
-		expect(block).toContain("needs.route.result == 'success'");
-		expect(block).not.toContain("'agent37'");
-		expect(block.slice(0, block.indexOf("    env:"))).toContain(
-			"timeout-minutes: 45",
+		expect(script).toContain("export HOBO_TURBO_CONCURRENCY=1");
+		expect(script).toContain(
+			"node --no-warnings scripts/release/build-release-browser-wit-on-runner.mts",
 		);
-		expect(block).toContain("RELEASE_PAGES_MATERIALIZE_PATHS");
-		expect(block).toContain("build-release-browser-wit-on-runner.mts");
-		const layer = block.indexOf("Link Pages deps layer");
-		const decompression = block.indexOf("Prepare cache decompression");
-		const store = block.indexOf("Restore pnpm store when available");
-		const install = block.indexOf("Install Pages dependencies");
-		const cacheRestore = block.indexOf("uses: $/.github/actions/turbo-cache");
-		const componentize = block.indexOf("Componentize browser WIT runtime");
-		expect(layer).toBeGreaterThan(0);
-		expect(decompression).toBeGreaterThan(layer);
-		expect(store).toBeGreaterThan(decompression);
-		expect(install).toBeGreaterThan(store);
-		expect(cacheRestore).toBeGreaterThan(install);
-		expect(cacheRestore).toBeLessThan(componentize);
-		expect(block.slice(store, install)).toContain("timeout-minutes: 5");
-		expect(block.slice(store, install)).toContain("continue-on-error: true");
-		expect(block.slice(store, install)).toContain(
-			'cold-self-hosted-cache: "true"',
-		);
-		expect(block.slice(store, cacheRestore)).toContain(
-			"steps.pages-deps-layer.outputs.match != 'true'",
-		);
-		expect(block.slice(cacheRestore, componentize)).toContain(
-			'main-build: "true"',
-		);
-		for (const required of [
-			"@hobo/site...",
-			"hobo-design",
-			"ts-autocode-training...",
-			"@hobo/example-try-site...",
-			"@hobo/runtime-wasm...",
-		])
-			expect(block).toContain(required);
-		expect(block).not.toContain("XDG_CACHE_HOME");
-		const recoveryUse = block.indexOf(
-			"uses: $/.github/actions/ci-deps-recovery",
-		);
-		expect(recoveryUse).toBeGreaterThan(0);
-		expect(recoveryUse).toBeLessThan(layer);
-		const recoveryStep = block.slice(recoveryUse, layer);
-		expect(recoveryStep).toContain("continue-on-error: true");
-		expect(recoveryStep).toContain("token: ${{ secrets.GITHUB_TOKEN }}");
-		expect(recoveryStep).not.toContain("env.GITHUB_TOKEN");
-		expect(block).toMatch(/packages: read/);
-		const recovery = readFileSync(
-			join(
-				import.meta.dirname,
-				"..",
-				"..",
-				".github/actions/ci-deps-recovery/action.yml",
-			),
-			"utf8",
-		);
+		expect(script).not.toContain("XDG_CACHE_HOME");
+		expect(script).not.toContain("'agent37'");
+	});
+
+	it("keeps the deps-layer recovery token an input, never an environment value", () => {
+		const recovery = read(".github/actions/ci-deps-recovery/action.yml");
 		expect(recovery).toMatch(/materialize-ghcr-deps-layer\.mts/);
 		expect(recovery).toMatch(/GITHUB_TOKEN: \$\{\{ inputs\.token \}\}/);
 		expect(recovery).not.toMatch(/\$\{\{ env\.GITHUB_TOKEN \}\}/);
 	});
 
-	it("release PR gate requires browser-wit smoke on hobo runner", () => {
-		const workflow = readFileSync(
-			join(
-				import.meta.dirname,
-				"..",
-				"..",
-				".github/workflows/release-hobo.yml",
-			),
-			"utf8",
+	it("validates the built browser runtime before Pages deployment", () => {
+		expect(read("scripts/release/build-release-site-prebuild.mts")).toContain(
+			"assertReleasePagesBrowserRuntimeWit(root, checkoutRef)",
 		);
-		const gate = workflow.slice(workflow.indexOf("\n  release-pr-gate:\n"));
-		expect(gate).toContain("release-pages-browser-wit-smoke");
-		expect(gate).toContain("Pages browser-wit build on hobo runner must pass");
+		expect(read("scripts/release/deploy-site.mts")).toContain(
+			"examples/runtime/manifest.json missing",
+		);
 	});
 });

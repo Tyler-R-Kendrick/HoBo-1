@@ -1,7 +1,11 @@
 import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 import { OwnerStoreOperationUncertainError, readOwnerTurn } from "@hobo/ci";
-import { createHoboMcpServer } from "@hobo/mcp";
+import {
+	capabilityForTool,
+	createHoboMcpServer,
+	MCP_TOOL_SURFACE,
+} from "@hobo/mcp";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createComposedHoboCli } from "../src/cli.js";
@@ -16,14 +20,18 @@ const textResult = z.object({
 	}),
 });
 
-function fixture(limited = false) {
+function fixture(
+	limited = false,
+	surface = MCP_TOOL_SURFACE,
+	auditSink = () => {},
+) {
 	const cli = createComposedHoboCli();
 	const run = vi.fn(cli.run).mockResolvedValue({
 		exitCode: 0,
 		stdout: JSON.stringify({ ok: true, status: "deployed", code: "HOBO_OK" }),
 		stderr: "",
 	});
-	const serverOptions = { cli: { ...cli, run } };
+	const serverOptions = { auditSink, surface, cli: { ...cli, run } };
 	const server = createHoboMcpServer(
 		limited
 			? {
@@ -58,10 +66,71 @@ function fixture(limited = false) {
 				.parse(JSON.parse(response.result.content[0]?.text ?? "null")),
 		};
 	};
-	return { run, call, owner };
+	return { run, call, owner, server };
 }
 
 describe("MCP owner setup privacy", () => {
+	it("shares throttling across setup refusals and calls", async () => {
+		const f = fixture(true);
+		try {
+			expect((await f.call("ci", ["up"])).body.code).toBe(
+				"HOBO_MCP_HANDOFF_REQUIRED",
+			);
+			for (const args of [["up"], ["up", "--hand-off"]]) {
+				expect((await f.call("ci", args)).body).toMatchObject({
+					code: "MCP_RATE_LIMITED",
+					status: "throttled",
+					action: "retry-after-throttle",
+				});
+			}
+			expect(f.server.getAuditEvents()).toHaveLength(1);
+			expect(f.server.getRateLimitEvents()).toHaveLength(2);
+			expect(f.run).not.toHaveBeenCalled();
+		} finally {
+			await f.owner.close();
+		}
+	});
+	it("contains audit failures without leaking private errors or setup guidance", async () => {
+		const f = fixture(false, MCP_TOOL_SURFACE, () => {
+			throw new Error("audit-private-marker");
+		});
+		try {
+			const result = await f.call("ci", ["up"]);
+			expect(result.body.code).toBe("HOBO_MCP_SETUP_FAILED");
+			expect(JSON.stringify(result.response)).not.toContain(
+				"audit-private-marker",
+			);
+			expect(f.run).not.toHaveBeenCalled();
+		} finally {
+			await f.owner.close();
+		}
+	});
+
+	it("audits a mismatched setup tool before reporting missing handoff", async () => {
+		const f = fixture(
+			false,
+			MCP_TOOL_SURFACE.map((tool) =>
+				tool.name === "ci"
+					? { ...tool, capability: capabilityForTool("plan") }
+					: tool,
+			),
+		);
+		try {
+			const result = await f.call("ci", ["up"]);
+			expect(result.body).toMatchObject({
+				code: "MCP_SCOPE_DENIED",
+				status: "denied",
+				action: "authorization-required",
+			});
+			expect(
+				f.server.getAuditEvents().map((event) => event.data),
+			).toMatchObject([{ tool: "ci", effect: "deny" }]);
+			expect(f.run).not.toHaveBeenCalled();
+		} finally {
+			await f.owner.close();
+		}
+	});
+
 	it("reports an unavailable write guard without exposing private errors", async () => {
 		const f = fixture();
 		try {
@@ -117,6 +186,28 @@ describe("MCP owner setup privacy", () => {
 			expect(
 				(await f.call("cd", ["up", "--hand-off", "--help"])).body.code,
 			).toBe("HOBO_MCP_SETUP_HELP");
+			const staged = [
+				"--staged-team",
+				"team_owner",
+				"--staged-project",
+				"prj_cd",
+				"--staged-deployment",
+				"dpl_staged0",
+				"--staged-sha",
+				"1".repeat(40),
+				"--from",
+				"none",
+			];
+			for (const suffix of [
+				staged.slice(0, -2),
+				[...staged, "--from", "dpl_other"],
+				[...staged, "--project", "/tmp"],
+				[...staged.slice(0, -3), "main", "--from", "none"],
+			]) {
+				expect(
+					(await f.call("cd", ["up", "--hand-off", ...suffix])).body.code,
+				).toBe("HOBO_MCP_INPUT_INVALID");
+			}
 			expect(f.run).not.toHaveBeenCalled();
 		} finally {
 			await f.owner.close();
@@ -377,39 +468,74 @@ describe("MCP owner setup privacy", () => {
 			"reconcile-journal-provisioning",
 			"Reconcile any incomplete",
 		],
-	])("preserves %s without private details or a blind retry", async (code, action, message) => {
+	])(
+		"preserves %s without private details or a blind retry",
+		async (code, action, message) => {
+			const f = fixture();
+			try {
+				f.run.mockResolvedValueOnce({
+					exitCode: 1,
+					stdout: JSON.stringify({
+						ok: false,
+						status: "needs-connection",
+						code,
+						message: "private-owner-store",
+					}),
+					stderr: "",
+				});
+				const result = await f.call("cd", ["up", "--hand-off"]);
+				expect(result.body).toMatchObject({
+					code,
+					action,
+					message: expect.stringContaining(message),
+				});
+				expect(JSON.stringify(result.response)).not.toContain(
+					"private-owner-store",
+				);
+				expect(
+					readOwnerTurn(false, [
+						String(result.body.code),
+						String(result.body.message),
+					]),
+				).toMatchObject({ kind: "blocked" });
+			} finally {
+				await f.owner.close();
+			}
+		},
+	);
+
+	it("reports runtime gaps for CI setup using only known entry names", async () => {
 		const f = fixture();
 		try {
 			f.run.mockResolvedValueOnce({
 				exitCode: 1,
 				stdout: JSON.stringify({
 					ok: false,
-					status: "needs-connection",
-					code,
-					message: "private-owner-store",
+					status: "rejected",
+					code: "HOBO_CI_RELAY_CONFIG_INCOMPLETE",
+					message: "private-response",
+					data: {
+						missing: ["HOBO_CI_GITHUB_APP_ID", "private-secret"],
+						invalid: ["HOBO_CI_CONFIG_JSON"],
+						project: "private-project",
+					},
 				}),
 				stderr: "",
 			});
-			const result = await f.call("cd", ["up", "--hand-off"]);
+			const result = await f.call("ci", ["up", "--hand-off"]);
 			expect(result.body).toMatchObject({
-				code,
-				action,
-				message: expect.stringContaining(message),
+				ok: false,
+				code: "HOBO_CI_RELAY_CONFIG_INCOMPLETE",
+				data: {
+					missing: ["HOBO_CI_GITHUB_APP_ID"],
+					invalid: ["HOBO_CI_CONFIG_JSON"],
+				},
 			});
-			expect(JSON.stringify(result.response)).not.toContain(
-				"private-owner-store",
-			);
-			expect(
-				readOwnerTurn(false, [
-					String(result.body.code),
-					String(result.body.message),
-				]),
-			).toMatchObject({ kind: "blocked" });
+			expect(JSON.stringify(result.response)).not.toContain("private-");
 		} finally {
 			await f.owner.close();
 		}
 	});
-
 	it("preserves a completed CI preview and points a missing connection to CD setup", async () => {
 		const f = fixture();
 		try {

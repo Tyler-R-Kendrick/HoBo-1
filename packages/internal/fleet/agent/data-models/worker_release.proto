@@ -1,0 +1,42 @@
+syntax = "proto3";
+package hobo.fleet_agent.v1;
+
+message WorkerRelease {
+  string version = 1;
+  string revision = 2;
+  string platform = 3;
+  string arch = 4;
+  uint32 node_major = 5;
+  uint32 state_version = 6;
+  string artifact_digest = 7;
+  string inventory_digest = 8;
+  string provenance_digest = 9;
+}
+
+message WorkerRecoveryPoint {
+  string tenant = 1;
+  string worker = 2;
+  uint32 epoch = 3;
+  double captured_at = 4;
+  string snapshot_digest = 5;
+}
+
+message WorkerComponent {
+  string name = 1;
+  string version = 2;
+  string license = 3;
+  string digest = 4;
+}
+
+message WorkerInventory {
+  repeated WorkerComponent components = 1;
+}
+
+message WorkerProvenance {
+  string builder = 1;
+  string recipe_digest = 2;
+  string lock_digest = 3;
+  string revision = 4;
+  string artifact_digest = 5;
+  string inventory_digest = 6;
+}

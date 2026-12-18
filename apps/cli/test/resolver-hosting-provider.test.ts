@@ -233,7 +233,7 @@ async function fixture(
 		JSON.parse(
 			readFileSync(
 				new URL(
-					"../../../packages/core/control-plane/contracts/hosting-transition-fixtures/valid-plan.json",
+					"../../../packages/internal/core/control-plane/contracts/hosting-transition-fixtures/valid-plan.json",
 					import.meta.url,
 				),
 				"utf8",
@@ -518,48 +518,48 @@ describe("production resolver hosting execution", () => {
 		expect(fx.routingCalls).toEqual(["route:target"]);
 		expect(fx.calls.some((row) => row.path === "/health")).toBe(true);
 	});
-	it.each([
-		HostingTransitionAction.SHIFT,
-		HostingTransitionAction.RESTORE,
-	])("refuses routing action %s when credential verification exhausts its deadline", async (action) => {
-		let nowMs = 1000;
-		const deadlineMs = 60_000;
-		const fx = await fixture({
-			serving: "match",
-			nowMs: () => nowMs,
-			verifyRoutingCredentialScope: async () => {
-				nowMs = deadlineMs;
-			},
-		});
-		fx.request.operation.deadlineAtMs = deadlineMs;
-		await fx.provider.execute(fx.request);
-		fx.request.operation.action = action;
-		await expect(fx.provider.execute(fx.request)).rejects.toThrow(
-			"expired before routing I/O",
-		);
-		expect(fx.routingCalls).toEqual([]);
-		expect(fx.calls.filter((call) => call.method === "DELETE")).toEqual([]);
-	});
-	it.each([
-		HostingTransitionAction.SHIFT,
-		HostingTransitionAction.RESTORE,
-	])("refuses routing action %s when aborted during credential verification", async (action) => {
-		const controller = new AbortController();
-		const fx = await fixture({
-			serving: "match",
-			signal: controller.signal,
-			verifyRoutingCredentialScope: async () => {
-				controller.abort();
-			},
-		});
-		await fx.provider.execute(fx.request);
-		fx.request.operation.action = action;
-		await expect(fx.provider.execute(fx.request)).rejects.toThrow(
-			"expired before routing I/O",
-		);
-		expect(fx.routingCalls).toEqual([]);
-		expect(fx.calls.filter((call) => call.method === "DELETE")).toEqual([]);
-	});
+	it.each([HostingTransitionAction.SHIFT, HostingTransitionAction.RESTORE])(
+		"refuses routing action %s when credential verification exhausts its deadline",
+		async (action) => {
+			let nowMs = 1000;
+			const deadlineMs = 60_000;
+			const fx = await fixture({
+				serving: "match",
+				nowMs: () => nowMs,
+				verifyRoutingCredentialScope: async () => {
+					nowMs = deadlineMs;
+				},
+			});
+			fx.request.operation.deadlineAtMs = deadlineMs;
+			await fx.provider.execute(fx.request);
+			fx.request.operation.action = action;
+			await expect(fx.provider.execute(fx.request)).rejects.toThrow(
+				"expired before routing I/O",
+			);
+			expect(fx.routingCalls).toEqual([]);
+			expect(fx.calls.filter((call) => call.method === "DELETE")).toEqual([]);
+		},
+	);
+	it.each([HostingTransitionAction.SHIFT, HostingTransitionAction.RESTORE])(
+		"refuses routing action %s when aborted during credential verification",
+		async (action) => {
+			const controller = new AbortController();
+			const fx = await fixture({
+				serving: "match",
+				signal: controller.signal,
+				verifyRoutingCredentialScope: async () => {
+					controller.abort();
+				},
+			});
+			await fx.provider.execute(fx.request);
+			fx.request.operation.action = action;
+			await expect(fx.provider.execute(fx.request)).rejects.toThrow(
+				"expired before routing I/O",
+			);
+			expect(fx.routingCalls).toEqual([]);
+			expect(fx.calls.filter((call) => call.method === "DELETE")).toEqual([]);
+		},
+	);
 	it("cannot authorize SHIFT with an unrelated healthy URL or a backend absent from native readback", async () => {
 		for (const serving of ["wrong-health", "wrong-route"] as const) {
 			const fx = await fixture({ serving });

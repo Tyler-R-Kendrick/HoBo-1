@@ -82,8 +82,6 @@ describe("fleet:verify command", () => {
 		const result = spawnSync(
 			process.execPath,
 			[
-				"--import",
-				"tsx",
 				join(repoRoot, "scripts/ops/fleet-verify.mts"),
 				`--root=${dir}`,
 				"--ids=O6,O7",
@@ -99,7 +97,7 @@ describe("fleet:verify command", () => {
 			["O7", false],
 		]);
 		expect(written[0]?.evidence).toContain(
-			"missing: packages/fleet/core/test/membership/generation.test.ts",
+			"missing: packages/internal/fleet/core/test/membership/generation.test.ts",
 		);
 		expect(Object.keys(written[0] ?? {})).toEqual([
 			"id",

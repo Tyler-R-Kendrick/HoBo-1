@@ -1,0 +1,2520 @@
+{
+  "supported": 33,
+  "total": 85,
+  "definitions": [
+    {
+      "name": "Decimal",
+      "file": "pricing.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "NonNegativeDecimal",
+      "file": "pricing.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "PositiveDecimal",
+      "file": "pricing.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "ZeroDecimal",
+      "file": "pricing.cue",
+      "line": 8,
+      "supported": true
+    },
+    {
+      "name": "Currency",
+      "file": "pricing.cue",
+      "line": 9,
+      "supported": true
+    },
+    {
+      "name": "UtcTimestamp",
+      "file": "pricing.cue",
+      "line": 10,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22"
+        }
+      ]
+    },
+    {
+      "name": "Digest",
+      "file": "pricing.cue",
+      "line": 11,
+      "supported": true
+    },
+    {
+      "name": "StringMap",
+      "file": "pricing.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "Money",
+      "file": "pricing.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "NonNegativeMoney",
+      "file": "pricing.cue",
+      "line": 19,
+      "supported": true
+    },
+    {
+      "name": "Quantity",
+      "file": "pricing.cue",
+      "line": 21,
+      "supported": true
+    },
+    {
+      "name": "Rounding",
+      "file": "pricing.cue",
+      "line": 26,
+      "supported": true
+    },
+    {
+      "name": "MeterDefinition",
+      "file": "pricing.cue",
+      "line": 32,
+      "supported": true
+    },
+    {
+      "name": "ProviderProduct",
+      "file": "pricing.cue",
+      "line": 39,
+      "supported": true
+    },
+    {
+      "name": "EffectiveInterval",
+      "file": "pricing.cue",
+      "line": 45,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "Evidence",
+      "file": "pricing.cue",
+      "line": 50,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "Tier",
+      "file": "pricing.cue",
+      "line": 58,
+      "supported": true
+    },
+    {
+      "name": "PackagePrice",
+      "file": "pricing.cue",
+      "line": 65,
+      "supported": true
+    },
+    {
+      "name": "TieredPrice",
+      "file": "pricing.cue",
+      "line": 71,
+      "supported": true
+    },
+    {
+      "name": "FixedCharge",
+      "file": "pricing.cue",
+      "line": 75,
+      "supported": true
+    },
+    {
+      "name": "UsageCharge",
+      "file": "pricing.cue",
+      "line": 83,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2"
+        }
+      ]
+    },
+    {
+      "name": "ChargeBase",
+      "file": "pricing.cue",
+      "line": 113,
+      "supported": true
+    },
+    {
+      "name": "ChargeComponent",
+      "file": "pricing.cue",
+      "line": 121,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "RateCard",
+      "file": "pricing.cue",
+      "line": 128,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "RateScheduleEntry",
+      "file": "pricing.cue",
+      "line": 146,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "BillingPeriod",
+      "file": "pricing.cue",
+      "line": 151,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "CancellationPolicy",
+      "file": "pricing.cue",
+      "line": 157,
+      "supported": true
+    },
+    {
+      "name": "ProviderAgreement",
+      "file": "pricing.cue",
+      "line": 164,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "GrantScope",
+      "file": "pricing.cue",
+      "line": 178,
+      "supported": true
+    },
+    {
+      "name": "GrantRecurrence",
+      "file": "pricing.cue",
+      "line": 185,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2"
+        }
+      ]
+    },
+    {
+      "name": "Rollover",
+      "file": "pricing.cue",
+      "line": 191,
+      "supported": true
+    },
+    {
+      "name": "AllowanceGrant",
+      "file": "pricing.cue",
+      "line": 196,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "CreditValue",
+      "file": "pricing.cue",
+      "line": 210,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2"
+        }
+      ]
+    },
+    {
+      "name": "EconomicBasis",
+      "file": "pricing.cue",
+      "line": 216,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2"
+        }
+      ]
+    },
+    {
+      "name": "CreditGrant",
+      "file": "pricing.cue",
+      "line": 223,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "CommitmentAmount",
+      "file": "pricing.cue",
+      "line": 244,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2"
+        }
+      ]
+    },
+    {
+      "name": "Commitment",
+      "file": "pricing.cue",
+      "line": 250,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "PricingCatalog",
+      "file": "pricing.cue",
+      "line": 266,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "AllowanceState",
+      "file": "pricing.cue",
+      "line": 276,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "CreditState",
+      "file": "pricing.cue",
+      "line": 282,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "CommitmentState",
+      "file": "pricing.cue",
+      "line": 290,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "ActualCharge",
+      "file": "pricing.cue",
+      "line": 296,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "StateObservation",
+      "file": "pricing.cue",
+      "line": 309,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "FinancialStateView",
+      "file": "pricing.cue",
+      "line": 316,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "UsageMeasurement",
+      "file": "pricing.cue",
+      "line": 336,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "WorkloadDelta",
+      "file": "pricing.cue",
+      "line": 343,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "QuoteOptions",
+      "file": "pricing.cue",
+      "line": 352,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "QuoteScenario",
+      "file": "pricing.cue",
+      "line": 361,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "PricingModelScope",
+      "file": "pricing.cue",
+      "line": 379,
+      "supported": true
+    },
+    {
+      "name": "DeveloperPricingModel",
+      "file": "pricing.cue",
+      "line": 388,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "UnavailablePricingModel",
+      "file": "pricing.cue",
+      "line": 393,
+      "supported": true
+    },
+    {
+      "name": "PricingAvailability",
+      "file": "pricing.cue",
+      "line": 397,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:400:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "BudgetRoutingDisclosure",
+      "file": "pricing.cue",
+      "line": 403,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:406:2"
+        }
+      ]
+    },
+    {
+      "name": "TargetPricingResource",
+      "file": "pricing.cue",
+      "line": 411,
+      "supported": true
+    },
+    {
+      "name": "TargetPricingInventory",
+      "file": "pricing.cue",
+      "line": 418,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:426:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:427:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:428:2"
+        }
+      ]
+    },
+    {
+      "name": "TargetPricingBinding",
+      "file": "pricing.cue",
+      "line": 435,
+      "supported": true
+    },
+    {
+      "name": "TargetPricingModel",
+      "file": "pricing.cue",
+      "line": 440,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:446:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:447:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:448:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "TargetPricingAvailability",
+      "file": "pricing.cue",
+      "line": 461,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:464:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:446:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:447:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:448:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "QuoteAmounts",
+      "file": "pricing.cue",
+      "line": 467,
+      "supported": true
+    },
+    {
+      "name": "QuoteLine",
+      "file": "pricing.cue",
+      "line": 473,
+      "supported": true
+    },
+    {
+      "name": "Consumption",
+      "file": "pricing.cue",
+      "line": 488,
+      "supported": true
+    },
+    {
+      "name": "RemainingHeadroom",
+      "file": "pricing.cue",
+      "line": 495,
+      "supported": true
+    },
+    {
+      "name": "ProjectedWaste",
+      "file": "pricing.cue",
+      "line": 501,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "NewObligation",
+      "file": "pricing.cue",
+      "line": 508,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "UnpricedItem",
+      "file": "pricing.cue",
+      "line": 515,
+      "supported": true
+    },
+    {
+      "name": "RejectedCandidate",
+      "file": "pricing.cue",
+      "line": 522,
+      "supported": true
+    },
+    {
+      "name": "Eligibility",
+      "file": "pricing.cue",
+      "line": 528,
+      "supported": true
+    },
+    {
+      "name": "PricingRejected",
+      "file": "pricing.cue",
+      "line": 533,
+      "supported": true
+    },
+    {
+      "name": "QuoteVector",
+      "file": "pricing.cue",
+      "line": 541,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "ExternalProviderQuote",
+      "file": "pricing.cue",
+      "line": 565,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "ReservationConsumption",
+      "file": "pricing.cue",
+      "line": 577,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:583:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:588:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:593:2"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        }
+      ]
+    },
+    {
+      "name": "PricingReservation",
+      "file": "pricing.cue",
+      "line": 600,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:583:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:588:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:593:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "RateCardPublished",
+      "file": "pricing.cue",
+      "line": 614,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "ProviderAgreementObserved",
+      "file": "pricing.cue",
+      "line": 620,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "GrantObserved",
+      "file": "pricing.cue",
+      "line": 626,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:631:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "CommitmentObserved",
+      "file": "pricing.cue",
+      "line": 634,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        }
+      ]
+    },
+    {
+      "name": "QuoteCreated",
+      "file": "pricing.cue",
+      "line": 640,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "ReservationCreated",
+      "file": "pricing.cue",
+      "line": 647,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:583:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:588:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:593:2",
+          "via": "#ReservationConsumption"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "ReservationConfirmed",
+      "file": "pricing.cue",
+      "line": 653,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "ReservationReleased",
+      "file": "pricing.cue",
+      "line": 660,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "ReservationExpired",
+      "file": "pricing.cue",
+      "line": 668,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        }
+      ]
+    },
+    {
+      "name": "ActualChargeObserved",
+      "file": "pricing.cue",
+      "line": 676,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "ReconciliationRecorded",
+      "file": "pricing.cue",
+      "line": 682,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        }
+      ]
+    },
+    {
+      "name": "PricingFixture",
+      "file": "pricing.cue",
+      "line": 690,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:406:2",
+          "via": "#BudgetRoutingDisclosure"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:400:2",
+          "via": "#PricingAvailability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:464:2",
+          "via": "#TargetPricingAvailability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:426:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:427:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:428:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:446:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:447:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:448:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    },
+    {
+      "name": "Pricing",
+      "file": "pricing.cue",
+      "line": 702,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:406:2",
+          "via": "#BudgetRoutingDisclosure"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:330:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:331:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:332:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:333:2",
+          "via": "#FinancialStateView"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:400:2",
+          "via": "#PricingAvailability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:373:2",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "selector",
+          "at": "pricing.cue:376:22",
+          "via": "#QuoteScenario"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:464:2",
+          "via": "#TargetPricingAvailability"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:426:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:427:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:428:2",
+          "via": "#TargetPricingInventory"
+        },
+        {
+          "construct": "builtin:time.Time",
+          "at": "pricing.cue:10:22",
+          "via": "#UtcTimestamp"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:262:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:263:2",
+          "via": "#Commitment"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:236:2",
+          "via": "#CreditGrant"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:134:2",
+          "via": "#RateCard"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:446:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:447:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:448:2",
+          "via": "#TargetPricingModel"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:247:2",
+          "via": "#CommitmentAmount"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:213:2",
+          "via": "#CreditValue"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:188:2",
+          "via": "#GrantRecurrence"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:219:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:220:2",
+          "via": "#EconomicBasis"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:125:2",
+          "via": "#ChargeComponent"
+        },
+        {
+          "construct": "hidden-field",
+          "at": "pricing.cue:90:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:91:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:96:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:101:2",
+          "via": "#UsageCharge"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "pricing.cue:106:2",
+          "via": "#UsageCharge"
+        }
+      ]
+    }
+  ]
+}

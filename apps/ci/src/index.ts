@@ -30,6 +30,7 @@ export {
 	bitwardenApiKeyPage,
 	OWNER_BITWARDEN_APPROVE_LINE_PREFIX,
 	parseBitwardenApiKey,
+	parseBitwardenServer,
 	provisionBitwardenAccessToken,
 } from "./bitwarden-provision.js";
 export {
@@ -167,6 +168,7 @@ export {
 } from "./owner-sign-in.js";
 export {
 	type KeptStoreSignIn,
+	OwnerSelectionInvalidError,
 	type OwnerSignInCache,
 	type OwnerSignInCacheOptions,
 	OwnerSignInCacheUnavailableError,

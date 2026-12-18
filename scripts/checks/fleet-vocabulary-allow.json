@@ -1,37 +1,49 @@
 [
 	{
 		"rule": 1,
-		"path": "packages/fleet/nats/**",
+		"path": "packages/internal/fleet/nats/**",
 		"reason": "The NATS adapter is the one package that may name @nats-io/*."
 	},
 	{
 		"rule": 2,
-		"path": "packages/fleet/p2p/**",
+		"path": "packages/internal/fleet/p2p/**",
 		"reason": "The peer-to-peer adapter is the one package that may name @number0/iroh."
 	},
 	{
 		"rule": 3,
-		"path": "packages/fleet/core/src/**",
+		"path": "packages/internal/fleet/core/src/**",
 		"reason": "The fleet package holds the one implementation of DPoP, envelopes, ranking, claims and the assignment register."
 	},
 	{
 		"rule": 4,
-		"path": "packages/fleet/core/data-models/**",
+		"path": "packages/internal/fleet/core/data-models/**",
 		"reason": "The fleet records are declared once, in the fleet package's data models."
 	},
 	{
 		"rule": 9,
-		"path": "packages/economics/backend-routing/src/**",
+		"path": "packages/internal/ci/core/src/_generated/cue/ci/types.ts",
+		"names": ["FleetId", "FleetHash", "FleetTime"],
+		"reason": "These generated types mirror existing CUE fleet helper definitions."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/ci/core/src/_generated/cue/ci/validate.ts",
+		"names": ["FleetId", "FleetHash", "FleetTime"],
+		"reason": "These generated validator exports mirror existing CUE fleet helper definitions."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/economics/backend-routing/src/**",
 		"reason": "Cost-based choosing keeps its cost types (D5)."
 	},
 	{
 		"rule": 9,
-		"path": "packages/data/postgres/src/fleet/**",
+		"path": "packages/internal/data/postgres/src/fleet/**",
 		"reason": "The Postgres one-active fleet's mechanics (FleetLayout, FleetLayoutInput, FleetReconcileOptions and the rest) name a fleet in the sense of the terms section."
 	},
 	{
 		"rule": 9,
-		"path": "packages/providers/ci/gh-actions/src/jit-runner-fleet-recovery.ts",
+		"path": "packages/internal/providers/ci/gh-actions/src/jit-runner-fleet-recovery.ts",
 		"reason": "decideFleetGhostRecovery and FleetGhostRecoveryDecision name the hobo fleet."
 	},
 	{
@@ -41,7 +53,7 @@
 	},
 	{
 		"rule": 9,
-		"path": "packages/providers/iac/alchemy/src/cluster/index.ts",
+		"path": "packages/internal/providers/iac/alchemy/src/cluster/index.ts",
 		"reason": "FleetClusterPoolTarget, FleetClusterTopologyInput and FleetClusterTopology name the Effect cluster topology the hobo fleet runs on."
 	},
 	{
@@ -56,7 +68,135 @@
 	},
 	{
 		"rule": 6,
-		"path": "packages/providers/ci/gh-actions/src/runner-routing.ts",
+		"path": "packages/internal/providers/ci/gh-actions/src/runner-routing.ts",
 		"reason": "DEFAULT_RETIRED_ROUTING_VARIABLES names the retired variables so the route job can report any repository variable still set under one."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/ci/gh-actions/src/_generated/cue/ghactions/types.ts",
+		"names": [
+			"FleetReporterEnrollment",
+			"FleetReporterEnrollments",
+			"FleetReporterId",
+			"FleetReporterLabelState",
+			"FleetVerdict",
+			"FleetVerdictAllowanceUse",
+			"FleetVerdictBlock",
+			"FleetVerdictBlocked",
+			"FleetVerdictLabel",
+			"FleetVerdictLabelAllowance",
+			"FleetVerdictMode",
+			"FleetVerdictReason",
+			"FleetVerdictReport",
+			"FleetVerdictTime"
+		],
+		"reason": "Generated identifiers mirror the GitHub Actions fleet verdict and enrollment schemas."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/ci/gh-actions/src/_generated/cue/ghactions/validate.ts",
+		"names": [
+			"FleetReporterEnrollment",
+			"FleetReporterEnrollments",
+			"FleetReporterId",
+			"FleetReporterLabelState",
+			"FleetVerdict",
+			"FleetVerdictAllowanceUse",
+			"FleetVerdictBlock",
+			"FleetVerdictBlocked",
+			"FleetVerdictLabel",
+			"FleetVerdictLabelAllowance",
+			"FleetVerdictMode",
+			"FleetVerdictReason",
+			"FleetVerdictReport",
+			"FleetVerdictTime"
+		],
+		"reason": "Generated identifiers mirror the GitHub Actions fleet verdict and enrollment schemas."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/iac/alchemy/src/domain/backend-routing/FleetAssignment.aggregate.ts",
+		"names": [
+			"FleetAlreadyInitialized",
+			"FleetAssignment",
+			"FleetAssignmentInitialized",
+			"FleetAssignmentState",
+			"FleetCapacityExceeded",
+			"FleetCommandStale",
+			"FleetFailoverPromoted",
+			"FleetMemberNotInRoster",
+			"FleetNotInitialized",
+			"FleetSwitchAborted",
+			"FleetSwitchAlreadyInFlight",
+			"FleetSwitchCompleted",
+			"FleetSwitchSealed"
+		],
+		"reason": "Alchemy projects the existing fleet assignment aggregate for backend routing."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/iac/alchemy/src/domain/backend-routing/ids.ts",
+		"names": [
+			"FleetId",
+			"FleetMemberName",
+			"FleetOfferTierSchema",
+			"FleetRouteDecision",
+			"FleetUsageUnitSchema"
+		],
+		"reason": "Alchemy projects the existing fleet assignment aggregate for backend routing."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/iac/alchemy/src/domain/backend-routing/index.ts",
+		"names": [
+			"FleetAlreadyInitialized",
+			"FleetAssignment",
+			"FleetAssignmentInitialized",
+			"FleetAssignmentState",
+			"FleetAssignmentView",
+			"FleetAssignmentViewState",
+			"FleetCapacityExceeded",
+			"FleetCommandStale",
+			"FleetFailoverPromoted",
+			"FleetId",
+			"FleetMemberName",
+			"FleetMemberNotInRoster",
+			"FleetNotInitialized",
+			"FleetOfferTierSchema",
+			"FleetRouteDecision",
+			"FleetSwitchAborted",
+			"FleetSwitchAlreadyInFlight",
+			"FleetSwitchCompleted",
+			"FleetSwitchSealed",
+			"FleetUsageUnitSchema"
+		],
+		"reason": "Alchemy projects the existing fleet assignment aggregate for backend routing."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/iac/alchemy/src/domain/backend-routing/model.ts",
+		"names": [
+			"FleetAssignmentView",
+			"FleetAssignmentViewState"
+		],
+		"reason": "Alchemy projects the existing fleet assignment aggregate for backend routing."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/identity/fleet-signin/src/index.ts",
+		"names": [
+			"fleetSignInFactories"
+		],
+		"reason": "The identity provider supplies sign-in factories for fleet members."
+	},
+	{
+		"rule": 9,
+		"path": "packages/internal/providers/runtime/effect-cluster/src/index.ts",
+		"names": [
+			"FleetClusterPoolTarget",
+			"FleetClusterTopology",
+			"FleetClusterTopologyInput"
+		],
+		"reason": "The Effect runtime provides the existing fleet cluster topology contracts."
 	}
 ]

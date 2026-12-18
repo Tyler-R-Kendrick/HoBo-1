@@ -28,8 +28,6 @@ export type CiRouteOptions = Readonly<
 	Record<string, string | boolean | readonly string[] | undefined>
 >;
 
-export const CI_ROUTE_OPTIONS = ["public", "fork", "event", "facts"] as const;
-
 const PROJECT_FILE = join(".hobo", "ci.json");
 const MAX_FACTS_BYTES = 256 * 1024;
 
@@ -289,10 +287,38 @@ export async function runCiRoute(input: {
 	});
 	const decision = decideRunnerRoute(committed.order, request, facts);
 
+	const availableSlots = facts.machines.reduce(
+		(total, machine) =>
+			machine.online && !machine.paused
+				? total + Math.max(0, machine.slots - machine.busy)
+				: total,
+		0,
+	);
+	const receipt = {
+		mode: "preview",
+		capacity: {
+			fleetTaking: facts.fleet?.taking ?? null,
+			reportedMachineSlots: factsPath === undefined ? null : availableSlots,
+		},
+		quotedUsage: {
+			includedMinutes: facts.minutes?.includedMinutes ?? null,
+			usedMinutes: facts.minutes?.usedMinutes ?? null,
+			monthlySpendUsd: Object.fromEntries(facts.spendUsd),
+		},
+		jobsStarted: 0,
+		reservationsCreated: 0,
+		reconciliation: "unknown",
+		actualJobChargeUsd: null,
+	};
+
 	const lines = [
 		`Runner order (${committed.source === "committed" ? PROJECT_FILE : "default"}): ${committed.order.steps.map(stepText).join(" → ")}`,
 		`Relay: ${relayText(request)}`,
 		describeDecision(decision),
+		`Preview capacity: ${receipt.capacity.reportedMachineSlots ?? "unknown"} reported machine slots; fleet taking: ${receipt.capacity.fleetTaking ?? "unknown"}.`,
+		`Included minutes: ${receipt.quotedUsage.usedMinutes ?? "unknown"} used of ${receipt.quotedUsage.includedMinutes ?? "unknown"}.`,
+		`Reported monthly spend (USD): ${[...facts.spendUsd].map(([provider, amount]) => `${provider} ${amount}`).join(", ") || "unknown"}.`,
+		"Preview started zero jobs and created zero reservations. Actual job charge and reconciliation are unknown.",
 	];
 	if (decision.skipped.length > 0)
 		lines.push(
@@ -313,6 +339,7 @@ export async function runCiRoute(input: {
 		order: toJson(RunnerOrderSchema, committed.order),
 		request: toJson(RunnerRouteRequestSchema, request),
 		decision: toJson(RunnerRouteDecisionSchema, decision),
+		receipt,
 	};
 	if (decision.outcome === "none")
 		return {

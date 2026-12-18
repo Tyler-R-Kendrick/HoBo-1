@@ -17,7 +17,11 @@ import {
 	parseJsonValue,
 } from "../../src/parse.js";
 
-const PACTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "pacts");
+const PACTS = path.join(
+	path.dirname(fileURLToPath(import.meta.url)),
+	"..",
+	"pacts",
+);
 
 interface PactInteraction {
 	description: string;
@@ -41,7 +45,8 @@ interface PactFile {
 }
 
 function parsePactInteraction(value: JsonValue): PactInteraction {
-	if (!isJsonObject(value)) throw new TypeError("pact interaction must be an object");
+	if (!isJsonObject(value))
+		throw new TypeError("pact interaction must be an object");
 	const { description, request, response } = value;
 	if (
 		!isJsonString(description) ||
@@ -178,9 +183,7 @@ describe("pact: balancer-to-actions-variables", () => {
 		expect(patch?.url).toBe(
 			"/repos/Hobo-Labs/HoBo/actions/variables/HOBO_RUNNER_LINUX_SMALL",
 		);
-		expect(patch?.body).toStrictEqual(
-			pact.interactions[1]?.request.body,
-		);
+		expect(patch?.body).toStrictEqual(pact.interactions[1]?.request.body);
 	});
 
 	it("creates the variable via POST when the PATCH target is missing", async () => {

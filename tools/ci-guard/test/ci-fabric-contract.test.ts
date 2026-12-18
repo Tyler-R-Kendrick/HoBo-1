@@ -1,5 +1,5 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-
 import { createHoboCiFabricContract } from "../src/contract.js";
 import {
 	assertCiFabricContract,
@@ -8,6 +8,17 @@ import {
 	validateCiFabricContract,
 } from "../src/validate.js";
 import type { WorkflowFile } from "../src/workflows.js";
+import { loadLaneFiles, loadWorkflowFiles } from "../src/workflows.js";
+
+const lane = (file: string, content: string): WorkflowFile => ({
+	name: `lanes/${file}`,
+	path: `scripts/ci/lanes/${file}`,
+	content,
+});
+const pullRequestLane = (id: string, script: string): WorkflowFile[] => [
+	lane(`${id}.json`, JSON.stringify({ id, events: ["pull_request"] })),
+	lane(`${id}.sh`, script),
+];
 
 const SAMPLE_WORKFLOWS: WorkflowFile[] = [
 	{
@@ -15,21 +26,30 @@ const SAMPLE_WORKFLOWS: WorkflowFile[] = [
 		path: ".github/workflows/hobo-ci.yml",
 		content: `
 jobs:
+  lanes:
+    steps:
+      - run: node scripts/ci/ci-lanes.mts run --lanes="$BUCKET_LANES"
   pr-gate:
     steps:
-      - run: pnpm agent:check -- --base=origin/main
-      - run: pnpm exec turbo run build typecheck lint test:unit test:schema test:contract:consumer --affected
+      - run: test "$LANES_RESULT" = success
   main-gate:
     steps:
       - run: pnpm run check:all
-  ci-guard:
-    steps:
-      - run: assert-ci-contract
-  secret-scan:
-    steps:
-      - run: betterleaks git --redact --exit-code 1
 `,
 	},
+	...pullRequestLane(
+		"pr-gate-validation",
+		"pnpm agent:check -- --base=origin/main\npnpm exec turbo run build typecheck lint test:unit test:schema test:contract:consumer --affected\n",
+	),
+	lane("ci-guard.json", '{"id":"ci-guard","events":["workflow_dispatch"]}'),
+	lane(
+		"ci-guard.sh",
+		"node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/assert-ci-contract.ts\n",
+	),
+	...pullRequestLane(
+		"secret-scan",
+		'node scripts/ci/betterleaks-main-scan.mts --range "$PR_BASE_SHA..$(git rev-parse HEAD)"\n',
+	),
 	{
 		name: "examples-e2e.yml",
 		path: ".github/workflows/examples-e2e.yml",
@@ -58,6 +78,38 @@ jobs:
 ];
 
 describe("ci-fabric contract", () => {
+	it("keeps the real affected command filtered and fails closed on missing checks", async () => {
+		const files = [
+			...(await loadWorkflowFiles(
+				fileURLToPath(new URL("../../../.github/workflows", import.meta.url)),
+			)),
+			...(await loadLaneFiles(
+				fileURLToPath(new URL("../../../scripts/ci/lanes", import.meta.url)),
+			)),
+		];
+		const contract = createHoboCiFabricContract();
+		assertCiFabricContract(contract, files);
+		for (const missing of [
+			"lint ",
+			"typecheck",
+			'"${checks[@]}"',
+			'"${FILTERS[@]}"',
+			"--remaining-checks",
+		]) {
+			const broken = files.map((file) =>
+				file.name === "lanes/pr-affected.sh"
+					? { ...file, content: file.content.replaceAll(missing, "") }
+					: file,
+			);
+			expect(
+				validateCiFabricContract(contract, broken).violations,
+				missing,
+			).toContainEqual(
+				expect.objectContaining({ code: "workflow.pr-gate.affected" }),
+			);
+		}
+	});
+
 	it("PR CI blocks on the full local gate including unit and conformance checks", () => {
 		const contract = createHoboCiFabricContract();
 		const report = assertCiFabricContract(contract, SAMPLE_WORKFLOWS);

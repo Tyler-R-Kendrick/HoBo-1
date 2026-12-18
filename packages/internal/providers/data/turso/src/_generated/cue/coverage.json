@@ -1,0 +1,48 @@
+{
+  "supported": 7,
+  "total": 7,
+  "definitions": [
+    {
+      "name": "EphemeralKey",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Incarnation",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "LibsqlEphemeralRow",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "LibsqlOperationCost",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 14,
+      "supported": true
+    },
+    {
+      "name": "LibsqlUsage",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 22,
+      "supported": true
+    },
+    {
+      "name": "EnvName",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "TursoEnvSource",
+      "file": "libsql_ephemeral_state.cue",
+      "line": 31,
+      "supported": true
+    }
+  ]
+}

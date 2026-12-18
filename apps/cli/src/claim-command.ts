@@ -6,7 +6,7 @@ import {
 	deploymentClaimed,
 	deploymentViewProjection,
 } from "@hobo/control-plane";
-import type { PrincipalRef } from "@hobo/core";
+import type { PrincipalRef } from "@hobo-labs/core";
 import { markAuthMdInfrastructureClaim } from "./auth-md-command.js";
 import { defaultHoboHome } from "./bare-metal-yard.js";
 import {

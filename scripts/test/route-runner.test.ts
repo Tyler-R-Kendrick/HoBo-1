@@ -14,7 +14,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { parseFleetVerdict } from "../../packages/fleet/core/src/verdict-wire.ts";
+import { parseFleetVerdict } from "../../packages/internal/fleet/core/src/verdict-wire.ts";
 import {
 	ABSENT_SLIP_WHYS,
 	askSlip,
@@ -44,6 +44,7 @@ import {
 	MAX_PROBE_LOOKUPS,
 	MAX_RUN_LOOKUPS,
 	main,
+	mergeGroupRunsOn,
 	mergeGroupTrunkHasIdleCapacity,
 	NO_ROUTING_SLIP,
 	observeQueue,
@@ -90,6 +91,7 @@ import {
 	type RunnerRouting,
 	readRunnerRouting,
 } from "../ci/runner-routing.mts";
+import { withFields } from "./support/json-overlay.ts";
 
 const AGENT37_OVERFLOW_RUNNER_LABEL = "hobo-agent37";
 const NOW = Date.parse("2026-11-10T18:00:00Z");
@@ -478,7 +480,7 @@ const slipFixture = (name: string): JsonValue =>
 	JSON.parse(
 		readFileSync(
 			new URL(
-				`../../packages/providers/ci/gh-actions/data-models/fixtures/valid/${name}`,
+				`../../packages/internal/providers/ci/gh-actions/data-models/fixtures/valid/${name}`,
 				import.meta.url,
 			),
 			"utf8",
@@ -1635,7 +1637,7 @@ describe("the script as a whole", () => {
 		assert.equal(pinned.runner, "hobo-trunk");
 	});
 
-	it("writes runner, tier and shard_runner as step outputs", async () => {
+	it("writes runner, tier, shard_runner and docker_runner as step outputs", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "hobo-route-output-"));
 		try {
 			const output = join(dir, "output");
@@ -1647,7 +1649,7 @@ describe("the script as a whole", () => {
 			);
 			assert.equal(
 				readFileSync(output, "utf8"),
-				"box_runner=\nrunner=hobo-trunk\ntier=fleet\nshard_runner=hobo-trunk\ncache_tier=host-shared\ncache_api=\n",
+				"box_runner=\nrunner=hobo-trunk\ntier=fleet\nshard_runner=hobo-trunk\ndocker_runner=hobo-trunk\n",
 			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -2018,9 +2020,24 @@ describe("the script reading the slip", () => {
 					archived: false,
 				})
 			: undefined;
+	const untieredPolicy = (() => {
+		const committed = JSON.parse(COMMITTED);
+		return JSON.stringify(
+			withFields(committed, {
+				runnerRouting: {
+					...committed.runnerRouting,
+					mergeGroup: {
+						...committed.runnerRouting.mergeGroup,
+						minPoolHealth: "unproven",
+					},
+				},
+			}),
+		);
+	})();
 	const mergeGroupRoute = (
 		answer: (path: string) => JsonValue,
 		verifyPrBatchCapacity: PrBatchCapacityVerifier = async () => true,
+		routingConfig = COMMITTED,
 	) =>
 		printedBy(() =>
 			main(
@@ -2032,7 +2049,7 @@ describe("the script reading the slip", () => {
 					GITHUB_API_URL: "https://api.github.com",
 				},
 				{
-					routingConfig: COMMITTED,
+					routingConfig,
 					eventPayload: SAME_REPOSITORY_PULL,
 					fetch: async (url) =>
 						publicRepoRead(url) ??
@@ -2185,18 +2202,27 @@ describe("the script reading the slip", () => {
 		);
 	});
 
-	it("offers a pool with mostly slow pickups only a sampled share of a merge group, however old the cold start", async () => {
+	it("offers a pool with mostly slow pickups only a sampled share of a merge group, however old the cold start, when the tier admits degraded pools", async () => {
 		for (const ago of [20 * 60, 5 * 60]) {
-			const { decision } = await mergeGroupRoute(
-				observed([
-					recentPickup("hobo-trunk", 175, ago),
-					recentPickup("hobo-trunk"),
-				]),
+			const jobs = observed([
+				recentPickup("hobo-trunk", 175, ago),
+				recentPickup("hobo-trunk"),
+			]);
+			const untiered = await mergeGroupRoute(
+				jobs,
+				async () => true,
+				untieredPolicy,
 			);
 			assert.deepEqual(
-				[decision.tier, decision.runner],
+				[untiered.decision.tier, untiered.decision.runner],
 				["fleet", "hobo-trunk"],
 			);
+			const { decision } = await mergeGroupRoute(jobs);
+			assert.deepEqual(
+				[decision.tier, decision.runner],
+				["github", "ubuntu-24.04"],
+			);
+			assert.match(decision.reason, /no healthy fleet capacity/u);
 		}
 	});
 
@@ -2545,18 +2571,34 @@ describe("the script reading the slip", () => {
 		);
 	});
 
-	it("routes a saturated merge-group batch to a registered idle hobo-trunk runner that has no pickup record yet", async () => {
-		const { decision } = await mergeGroupRoute(
-			observedWithRunners(
-				[...saturatedHostedQueue(), ...refusingOnDemand()],
-				runnersPage("hobo-trunk", 4, 0),
-			),
+	it("keeps a saturated merge-group batch off a registered idle hobo-trunk runner with no pickup record unless the tier admits unproven pools", async () => {
+		const jobs = observedWithRunners(
+			[...saturatedHostedQueue(), ...refusingOnDemand()],
+			runnersPage("hobo-trunk", 4, 0),
+		);
+		const untiered = await mergeGroupRoute(
+			jobs,
+			async () => true,
+			untieredPolicy,
 		);
 		assert.deepEqual(
-			[decision.tier, decision.runner, decision.refusedBy],
+			[
+				untiered.decision.tier,
+				untiered.decision.runner,
+				untiered.decision.refusedBy,
+			],
 			["fleet", "hobo-trunk", "none"],
 		);
-		assert.match(decision.reason, /capacity chose hobo-trunk/u);
+		assert.match(untiered.decision.reason, /capacity chose hobo-trunk/u);
+		const { decision } = await mergeGroupRoute(jobs);
+		assert.deepEqual(
+			[decision.tier, decision.runner],
+			["github", "ubuntu-24.04"],
+		);
+		assert.match(
+			decision.reason,
+			/no healthy fleet capacity|no fleet pool has free slots/u,
+		);
 	});
 
 	it("keeps a saturated merge-group batch hosted when every hobo-trunk runner is busy", async () => {
@@ -3884,85 +3926,6 @@ describe("a second ask within a run", () => {
 	});
 });
 
-describe("the routing step without a decision", () => {
-	const root = resolve(import.meta.dirname, "..", "..");
-	/** The route step's shell script, as the action runs it. */
-	const script = (() => {
-		const lines = readFileSync(
-			join(root, ".github/actions/route-runner/action.yml"),
-			"utf8",
-		).split("\n");
-		const step = lines.indexOf("    - id: route");
-		const run = lines.indexOf("      run: |", step);
-		assert.ok(step > -1 && run > step);
-		const body: string[] = [];
-		for (const line of lines.slice(run + 1)) {
-			if (line.trim() !== "" && !line.startsWith("        ")) break;
-			body.push(line.slice(8));
-		}
-		return body.join("\n");
-	})();
-	/**
-	 * Runs the step where the routing script was not checked out (finding 146),
-	 * with the action's expressions already replaced as GitHub replaces them.
-	 */
-	const _fallBack = (chosen: {
-		route?: string;
-		includeOwnRun?: string;
-		attested?: string;
-		status?: number;
-	}) => {
-		const expressions = script
-			.replace(/^route='\$\{\{.*\}\}'$/m, `route='${chosen.route ?? "auto"}'`)
-			.replace(
-				/^include_own_run='\$\{\{.*\}\}'$/m,
-				`include_own_run='${chosen.includeOwnRun ?? "false"}'`,
-			)
-			.replace(
-				/^attested='\$\{\{.*\}\}'$/m,
-				`attested='${chosen.attested ?? "false"}'`,
-			);
-		assert.doesNotMatch(expressions, /\$\{\{/);
-		const dir = mkdtempSync(join(tmpdir(), "hobo-route-fallback-"));
-		try {
-			const output = join(dir, "output");
-			const actionDir = join(dir, ".github/actions/route-runner");
-			mkdirSync(actionDir, { recursive: true });
-			writeFileSync(output, "");
-			const run = spawnSync("bash", ["-c", expressions], {
-				cwd: dir,
-				encoding: "utf8",
-				env: {
-					PATH: process.env.PATH ?? "",
-					GITHUB_OUTPUT: output,
-					GITHUB_EVENT_NAME: "push",
-					GITHUB_ACTION_PATH: actionDir,
-				},
-			});
-			assert.equal(run.status, chosen.status ?? 0, run.stderr);
-			return { stdout: run.stdout, output: readFileSync(output, "utf8") };
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	};
-	const _WARNING =
-		/^::warning title=hobo-ci-route-fallback::runner routing did not run \(the routing script failed\)/m;
-
-	it("passes what the run chose to the script as arguments, never as environment", () => {
-		assert.match(
-			script,
-			/"\$\{action_root\}\/scripts\/ci\/route-runner\.mts" \\\n\s+--route "\$\{route\}" --include-own-run "\$\{include_own_run\}" --attested "\$\{attested\}"/,
-		);
-		// Only a fixed literal can come out of each expression.
-		assert.ok(
-			script.includes(
-				`route='\${{ contains(fromJSON('["auto","fleet","local","github"]'), inputs.route) && inputs.route || 'INVALID' }}'`,
-			),
-		);
-		assert.doesNotMatch(script, /HOBO_CI_/);
-	});
-});
-
 describe("a slip whose reasons came from the fleet's verdict (O32)", () => {
 	const REASON_OF_VERDICT = {
 		OPEN: { tier: "fleet", reason: "fleet-open" },
@@ -4114,8 +4077,7 @@ describe("a slip whose reasons came from the fleet's verdict (O32)", () => {
 		const tree = mkdtempSync(join(tmpdir(), "hobo-route-bare-"));
 		try {
 			for (const path of [
-				"packages/ci/core/src/pool-authorization.ts",
-				"scripts/ci/cache-sync.mts",
+				"packages/internal/ci/core/src/pool-authorization.ts",
 				"scripts/ci/route-runner.mts",
 				"scripts/ci/runner-routing.mts",
 				"scripts/ci/pool-routing.mts",
@@ -4185,39 +4147,46 @@ describe("the workflows that route", () => {
 			);
 		});
 
-	// A file the script loads and a workflow does not check out stops the
-	// script before it decides, and the step then falls back to GitHub-hosted.
-	it("check out every file the routing script loads", () => {
+	it("use RelayRunner first and load direct validation routing only from trusted main", () => {
 		const needed = loadedBy("scripts/ci/route-runner.mts");
 		assert.deepEqual([...needed].sort(), [
-			"packages/ci/core/src/pool-authorization.ts",
-			"scripts/ci/cache-sync.mts",
+			"packages/internal/ci/core/src/pool-authorization.ts",
 			"scripts/ci/pool-routing.mts",
 			"scripts/ci/route-runner.mts",
 			"scripts/ci/runner-routing.mts",
 		]);
 		assert.deepEqual([...routed].sort(), [
-			".github/workflows/ci-deps-publish.yml",
-			".github/workflows/fleet-enrollment.yml",
-			".github/workflows/hobo-ci.yml",
-			".github/workflows/pricing-ci.yml",
-			".github/workflows/relay-deploy.yml",
 			".github/workflows/release-hobo.yml",
-			".github/workflows/release-pricing.yml",
-			".github/workflows/release-ts-autocode.yml",
 		]);
+		const fabric = read(".github/workflows/hobo-ci.yml");
+		const probe =
+			fabric
+				.split("  validation-probe:\n")[1]
+				?.split("  validate-direct:\n")[0] ?? "";
+		assert.match(
+			probe,
+			/ref: refs\/heads\/main\n +persist-credentials: false/u,
+		);
+		for (const path of loadedBy("scripts/ci/validation-fallback.mts"))
+			assert.ok(probe.includes("            " + path + "\n"), path);
+		assert.doesNotMatch(
+			fabric.replace(probe, ""),
+			/scripts\/ci\/route-runner\.mts/u,
+		);
+		assert.match(
+			fabric,
+			/runs-on: \$\{\{ needs\.relay-validate\.outputs\.runner \}\}/u,
+		);
 		for (const path of routed) {
 			const lines = new Set(
 				read(path)
 					.split("\n")
 					.map((line) => line.trim()),
 			);
-			for (const file of needed)
-				assert.ok(lines.has(file), `${path} does not sparse-checkout ${file}`);
 			for (const line of lines)
 				assert.doesNotMatch(
 					line,
-					/^packages\/ci\/core\/src\/(fleet\/|runner-routing\/)/,
+					/^packages\/internal\/ci\/core\/src\/(fleet\/|runner-routing\/)/,
 					path,
 				);
 		}
@@ -4233,19 +4202,13 @@ describe("the workflows that route", () => {
 			);
 	});
 
-	it("offer a dispatch's route as a choice", () => {
+	it("offer no dispatch route choice and ask for no second route", () => {
 		const ci = read(".github/workflows/hobo-ci.yml");
-		assert.match(
+		assert.doesNotMatch(ci, /inputs\.route\b/u);
+		assert.doesNotMatch(ci, /options: \[auto, fleet, local, github\]/u);
+		assert.doesNotMatch(
 			ci,
-			/ {6}route:\n {8}description: .*\n {8}type: choice\n {8}options: \[auto, fleet, local, github\]\n/,
-		);
-		assert.match(
-			ci,
-			/\n\s+- id: route\n\s+uses: .*route-runner\n\s+with:\n\s+token: \$\{\{ github\.token \}\}\n\s+route: \$\{\{ inputs\.route \|\| 'auto' \}\}/,
-		);
-		assert.match(
-			ci,
-			/Ask again before the shards[\s\S]*?id: reroute[\s\S]*?uses: .*route-runner[\s\S]*?route: \$\{\{ inputs\.route \|\| 'auto' \}\}[\s\S]*?include-own-run: "true"/,
+			/Ask again before the shards|id: reroute|include-own-run:/u,
 		);
 	});
 
@@ -4259,7 +4222,7 @@ describe("the workflows that route", () => {
 				/fleet-state|fleet-capacity|vars\.HOBO_CI_|HOBO_CI_(ROUTE|TRUNK_RUNNER|LOCAL_RUNNER|INCLUDE_OWN_RUN|ATTESTED|FLEET_)|local-runner:|trunk-runner:|max-wait-seconds:|max-queued:/,
 				path,
 			);
-		assert.match(action, /scripts\/ci\/route-runner\.mts/);
+		assert.doesNotMatch(action, /scripts\/ci\/route-runner\.mts/);
 	});
 });
 
@@ -4584,5 +4547,19 @@ describe("reading GitHub within the shared GITHUB_TOKEN budget", () => {
 			)("/x"),
 			/GitHub answered 403/u,
 		);
+	});
+});
+
+describe("merge-group hosted label", () => {
+	it("keeps merge-group hosted jobs off the label the box's local pool registers", () => {
+		assert.equal(
+			mergeGroupRunsOn("ubuntu-24.04", "merge_group"),
+			"ubuntu-26.04",
+		);
+		assert.equal(
+			mergeGroupRunsOn("ubuntu-24.04", "pull_request"),
+			"ubuntu-24.04",
+		);
+		assert.equal(mergeGroupRunsOn("hobo-trunk", "merge_group"), "hobo-trunk");
 	});
 });

@@ -203,66 +203,66 @@ it("sanitizes synchronous launch failures and keeps request data out of argument
 	expect(JSON.stringify(launch.mock.calls)).not.toContain(marker);
 });
 
-it.each([
-	false,
-	true,
-])("classifies an asynchronous child error according to whether spawn occurred (%s)", async (spawned) => {
-	const marker = "fixture-private-child-error";
-	const childProcess = Object.assign(new EventEmitter(), {
-		stdin: new PassThrough(),
-		stdout: new PassThrough(),
-		kill: vi.fn(),
-	});
-	launch.mockImplementation(() => {
-		queueMicrotask(() => {
-			if (spawned) childProcess.emit("spawn");
+it.each([false, true])(
+	"classifies an asynchronous child error according to whether spawn occurred (%s)",
+	async (spawned) => {
+		const marker = "fixture-private-child-error";
+		const childProcess = Object.assign(new EventEmitter(), {
+			stdin: new PassThrough(),
+			stdout: new PassThrough(),
+			kill: vi.fn(),
+		});
+		launch.mockImplementation(() => {
+			queueMicrotask(() => {
+				if (spawned) childProcess.emit("spawn");
+				childProcess.emit("error", new Error(marker));
+			});
+			return childProcess;
+		});
+		const failure = await createIsolatedOwnerFetch({}, launch)(
+			"https://fixture.invalid",
+			{
+				method: "POST",
+				body: marker,
+			},
+		).catch((error) => error);
+		expect(failure).toBeInstanceOf(
+			spawned ? PrivateOwnerDispatchError : PrivateOwnerRequestError,
+		);
+		expect(String(failure)).not.toContain(marker);
+	},
+);
+
+it.each(["throws", "emits"] as const)(
+	"sanitizes a synchronous pipe failure when kill %s",
+	async (mode) => {
+		const marker = "fixture-private-pipe-error";
+		const stdin = new PassThrough();
+		vi.spyOn(stdin, "end").mockImplementation(() => {
+			throw new Error(marker);
+		});
+		const childProcess = Object.assign(new EventEmitter(), {
+			stdin,
+			stdout: new PassThrough(),
+			kill: vi.fn(),
+		});
+		childProcess.kill.mockImplementation(() => {
+			if (mode === "throws") throw new Error(marker);
 			childProcess.emit("error", new Error(marker));
 		});
-		return childProcess;
-	});
-	const failure = await createIsolatedOwnerFetch({}, launch)(
-		"https://fixture.invalid",
-		{
-			method: "POST",
-			body: marker,
-		},
-	).catch((error) => error);
-	expect(failure).toBeInstanceOf(
-		spawned ? PrivateOwnerDispatchError : PrivateOwnerRequestError,
-	);
-	expect(String(failure)).not.toContain(marker);
-});
-
-it.each([
-	"throws",
-	"emits",
-] as const)("sanitizes a synchronous pipe failure when kill %s", async (mode) => {
-	const marker = "fixture-private-pipe-error";
-	const stdin = new PassThrough();
-	vi.spyOn(stdin, "end").mockImplementation(() => {
-		throw new Error(marker);
-	});
-	const childProcess = Object.assign(new EventEmitter(), {
-		stdin,
-		stdout: new PassThrough(),
-		kill: vi.fn(),
-	});
-	childProcess.kill.mockImplementation(() => {
-		if (mode === "throws") throw new Error(marker);
-		childProcess.emit("error", new Error(marker));
-	});
-	launch.mockReturnValue(childProcess);
-	const failure = await createIsolatedOwnerFetch({}, launch)(
-		"https://fixture.invalid",
-		{
-			method: "POST",
-			body: marker,
-		},
-	).catch((error) => error);
-	expect(failure).toBeInstanceOf(PrivateOwnerDispatchError);
-	expect(String(failure)).not.toContain(marker);
-	expect(childProcess.kill).toHaveBeenCalledOnce();
-});
+		launch.mockReturnValue(childProcess);
+		const failure = await createIsolatedOwnerFetch({}, launch)(
+			"https://fixture.invalid",
+			{
+				method: "POST",
+				body: marker,
+			},
+		).catch((error) => error);
+		expect(failure).toBeInstanceOf(PrivateOwnerDispatchError);
+		expect(String(failure)).not.toContain(marker);
+		expect(childProcess.kill).toHaveBeenCalledOnce();
+	},
+);
 
 it("handles child and pipe errors after cancellation during launch", async () => {
 	const marker = "fixture-private-cancel-error";

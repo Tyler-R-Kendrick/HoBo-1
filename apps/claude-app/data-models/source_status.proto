@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package hobo.claude_app;
+
+message SourceStatus {
+  string widget_id = 1;
+  string source = 2;
+  optional string server = 3;
+  string state = 4;
+  optional string reason = 5;
+  optional int64 stored_at_ms = 6;
+}

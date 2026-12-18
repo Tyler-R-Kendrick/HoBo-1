@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import {
 	groupTarget,
@@ -25,6 +25,10 @@ import {
 	killQuietly,
 	REPO_ROOT,
 } from "./helpers/release-gate.js";
+
+const TYPESCRIPT_LOADER = fileURLToPath(
+	new URL("../../../scripts/lib/ts-loader.mts", import.meta.url),
+);
 
 const tables = procTables();
 afterAll(tables.remove);
@@ -166,7 +170,7 @@ describe("the check, when kill answers EPERM", () => {
 					"--bounding-set=-kill",
 					process.execPath,
 					"--import",
-					"tsx",
+					TYPESCRIPT_LOADER,
 					"tools/stage-gate/scripts/check-acceptance.mts",
 					"plans-fresh",
 				],
@@ -216,7 +220,7 @@ describe("the check, when kill answers EPERM", () => {
 					"--bounding-set=-kill",
 					process.execPath,
 					"--import",
-					"tsx",
+					TYPESCRIPT_LOADER,
 					"tools/stage-gate/scripts/check-acceptance.mts",
 					"replay",
 				],

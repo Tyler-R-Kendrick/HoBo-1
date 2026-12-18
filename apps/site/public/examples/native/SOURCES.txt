@@ -1,0 +1,35 @@
+HoBo browser examples
+
+The examples load large runtimes only when you run them. The camp checklist
+source ships next to its Linux and WebAssembly binaries.
+
+Pack for camp • Linux
+  pack.c and pack-arm64
+  zig cc -target aarch64-linux-musl -Os -s -static pack.c -o pack-arm64
+  The Cloudflare and Netlify versions use the same renderer in pack.wasm.
+  zig cc -target wasm32-freestanding -Os -nostdlib -c pack.c -o pack.o
+  zig wasm-ld --strip-all --no-entry --export-memory pack.o -o pack.wasm
+  Built with Zig 0.12.0-dev.1286+cc394431a and musl (MIT).
+  https://musl.libc.org/copyright.html
+
+Linux guest and container
+  https://github.com/pithings/unkernel/tree/8c60aa6
+  unkernel 0.3.0-261211-8c60aa6 includes GPL-licensed Linux and an MIT SDK.
+  See ../browser/unkernel-LICENSE.txt, ../browser/unkernel-LICENSE-MIT.txt
+  and ../browser/unkernel-THIRD-PARTY.md.txt for notices and build inputs.
+  BusyBox 1.37.0-musl ARM64, Docker Official Image, GPL-2.0
+  https://busybox.net/downloads/busybox-1.37.0.tar.bz2
+  https://github.com/docker-library/busybox
+  https://github.com/docker-library/busybox/tree/dist-arm64v8
+
+Booking desk
+  https://github.com/cloudflare/workerd/tree/v1.20261208.1 (Apache-2.0)
+  The guest uses the unmodified GNU C library from Debian's libc6 ARM64
+  package, version 2.36-9+deb12u14. See glibc-notices.txt.
+  https://deb.debian.org/debian/pool/main/g/glibc/glibc_2.36.orig.tar.xz
+  https://deb.debian.org/debian/pool/main/g/glibc/glibc_2.36-9+deb12u14.debian.tar.xz
+  ISRG Root X1 public certificate from https://letsencrypt.org/certificates/
+
+Local AI
+  https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac
+  https://github.com/huggingface/transformers.js/tree/3.8.1

@@ -695,14 +695,17 @@ describe("createVercelClient.setProjectEnv (scripted transport, no network)", ()
 		"HOBO_CD_WORKLOAD_IDENTITY_ID",
 		"HOBO_CI_DEPLOY_OIDC_SUBJECT",
 		"HOBO_CI_SECRET_STORE_BINDING",
-	])("refuses the store coordinate %s: coordinates are never Vercel variables", async (key) => {
-		const { fetch, sent } = scripted({});
-		expect(refusedEnvKeyReason(key)).toMatch(/coordinate/u);
-		await expect(
-			set(fetch, { ...SETTING, [key]: "plain-looking-value" }),
-		).rejects.toThrow(VercelEnvRefusal);
-		expect(sent).toEqual([]);
-	});
+	])(
+		"refuses the store coordinate %s: coordinates are never Vercel variables",
+		async (key) => {
+			const { fetch, sent } = scripted({});
+			expect(refusedEnvKeyReason(key)).toMatch(/coordinate/u);
+			await expect(
+				set(fetch, { ...SETTING, [key]: "plain-looking-value" }),
+			).rejects.toThrow(VercelEnvRefusal);
+			expect(sent).toEqual([]);
+		},
+	);
 
 	it.each([
 		["a connection string", "postgres://relay:synthetic-pw@db.example.test/ci"],
@@ -812,32 +815,35 @@ describe("createVercelClient.setProjectEnv (scripted transport, no network)", ()
 			},
 			/shared with production under a different value/u,
 		],
-	])("refuses to overwrite %s, before any write", async (_name, held, reason) => {
-		const { fetch, routes } = scripted({
-			[GET_ENV]: [
-				listing(
-					{ id: "env_held", key: "HOBO_CI_PUBLIC_URL", ...held },
-					{
-						id: "env_other",
-						key: "HOBO_CI_SANDBOX_PLAN",
-						value: "hobby",
-						type: "plain",
-						target: ["preview"],
-					},
-				),
-			],
-		});
-		const refusal = await set(fetch, {
-			...SETTING,
-			HOBO_CI_SANDBOX_PLAN: "pro",
-		}).catch((error: Error) => error);
+	])(
+		"refuses to overwrite %s, before any write",
+		async (_name, held, reason) => {
+			const { fetch, routes } = scripted({
+				[GET_ENV]: [
+					listing(
+						{ id: "env_held", key: "HOBO_CI_PUBLIC_URL", ...held },
+						{
+							id: "env_other",
+							key: "HOBO_CI_SANDBOX_PLAN",
+							value: "hobby",
+							type: "plain",
+							target: ["preview"],
+						},
+					),
+				],
+			});
+			const refusal = await set(fetch, {
+				...SETTING,
+				HOBO_CI_SANDBOX_PLAN: "pro",
+			}).catch((error: Error) => error);
 
-		expect(refusal).toBeInstanceOf(VercelEnvRefusal);
-		expect(refusal).toMatchObject({ message: expect.stringMatching(reason) });
-		expect(inspect(refusal)).not.toContain("synthetic-ciphertext");
-		// The other variable differs too, and is not edited: nothing was changed.
-		expect(routes()).toEqual([GET_ENV]);
-	});
+			expect(refusal).toBeInstanceOf(VercelEnvRefusal);
+			expect(refusal).toMatchObject({ message: expect.stringMatching(reason) });
+			expect(inspect(refusal)).not.toContain("synthetic-ciphertext");
+			// The other variable differs too, and is not edited: nothing was changed.
+			expect(routes()).toEqual([GET_ENV]);
+		},
+	);
 
 	it("refuses a listing that goes on past one page", async () => {
 		const { fetch, routes } = scripted({

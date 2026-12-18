@@ -17,10 +17,9 @@ const scriptPath = join(
 	"agent",
 	"audit-hand-off-transcript.mts",
 );
-const tsx = import.meta.resolve("tsx");
 
 function runScript(args: readonly string[]) {
-	return spawnSync(process.execPath, ["--import", tsx, scriptPath, ...args], {
+	return spawnSync(process.execPath, [scriptPath, ...args], {
 		encoding: "utf8",
 	});
 }

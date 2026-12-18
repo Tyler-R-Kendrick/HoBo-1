@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hobo.deploymentclient;
+
+message FixtureSessionRequest {
+  string tenant = 1;
+  string subject = 2;
+  string issued_at = 3;
+}

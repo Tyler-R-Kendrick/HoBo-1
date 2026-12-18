@@ -89,7 +89,7 @@ describe("manual anonymous acceptance durable no-replay boundary", () => {
 			provider: "upstash",
 		});
 		let effects = 0;
-		let publicResult;
+		let publicResult: Awaited<ReturnType<typeof first.once<never>>>;
 		try {
 			publicResult = await first.once(async () => {
 				effects++;

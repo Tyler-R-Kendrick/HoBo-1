@@ -1,0 +1,24 @@
+{
+  "id": "state-machine-verification",
+  "name": "State-machine verification",
+  "from": ".github/workflows/hobo-ci.yml#state-machine-verification",
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "shards": 3,
+  "seconds": 420,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "docker": false,
+    "tools_all": false,
+    "tools": [
+      "z3"
+    ]
+  },
+  "privileged": null,
+  "timeout_minutes": 35,
+  "notes": "Manual state-machine verification. Runs when the base is unknown. Uses tla-next through scripts/lib/model-check.mts (no JVM) and mise-pinned z3 4.15.4 (preflight tool: z3). Three shards of the sorted skill list; seconds is per shard. The slowest skill, verify-ci-pool-routing, was 386 s in a shard of about 407 s (run 47724538144)."
+}

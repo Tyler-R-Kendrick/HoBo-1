@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Provenance"
-description: "in-toto/SLSA and Sigstore verification. Assembled from the Runbook section of packages/cd/core/src/provenance/README.md."
+description: "in-toto/SLSA and Sigstore verification. Assembled from the Runbook section of packages/internal/cd/core/src/provenance/README.md."
 tags: [hobo, cd, runbook, provenance]
 ---
 
 # HoBo.CD runbook: Provenance
 
-in-toto/SLSA and Sigstore verification. This page is assembled from the **Runbook** section of `packages/cd/core/src/provenance/README.md`,
+in-toto/SLSA and Sigstore verification. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/provenance/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

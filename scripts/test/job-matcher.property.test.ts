@@ -211,7 +211,7 @@ describe("job matcher conformance with PoolRouting.tla", () => {
 					(l) => l === "ubuntu-24.04" || l === "boat",
 				);
 				const heavy =
-					/emulator|docker|oci image|container|live data engines/iu.test(
+					/emulator|docker|oci image|container|live data engines|testcontainers|image|deps layer|strict v2 store|git tag|npm publish/iu.test(
 						job.name,
 					);
 				const old = NOW - job.createdAtMs >= 45_000;
@@ -250,12 +250,9 @@ describe("job matcher conformance with PoolRouting.tla", () => {
 	});
 
 	it("starvation fires exactly when capacity, eligible work and two idle ticks coincide", () => {
-		fc.assert(
-			fc.property(
-				fc.integer({ min: -2, max: 4 }),
-				fc.integer({ min: 0, max: 5 }),
-				fc.integer({ min: 0, max: 5 }),
-				(freeSlots, eligible, ticks) => {
+		for (const freeSlots of [-2, -1, 0, 1, 2, 3, 4]) {
+			for (const eligible of [0, 1, 2, 3, 4, 5]) {
+				for (const ticks of [0, 1, 2, 3, 4, 5]) {
 					assert.equal(
 						starvedWithCapacity({
 							freeSlots,
@@ -264,9 +261,8 @@ describe("job matcher conformance with PoolRouting.tla", () => {
 						}),
 						freeSlots > 0 && eligible > 0 && ticks >= STARVE_TICKS,
 					);
-				},
-			),
-			{ seed: SEED + 4, numRuns: RUNS },
-		);
+				}
+			}
+		}
 	});
 });

@@ -1,0 +1,70 @@
+{
+  "supported": 8,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "RecordFormat",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "Incarnation",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "WriteId",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "VercelBlobEphemeralRecord",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 7,
+      "supported": true
+    },
+    {
+      "name": "VercelBlobOperationCost",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 16,
+      "supported": true
+    },
+    {
+      "name": "VercelBlobUsage",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 24,
+      "supported": true
+    },
+    {
+      "name": "VercelBlobPurgeReport",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 31,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "bound-nonliteral",
+          "at": "vercel_blob_ephemeral_state.cue:33:23"
+        },
+        {
+          "construct": "bound-nonliteral",
+          "at": "vercel_blob_ephemeral_state.cue:34:23"
+        }
+      ]
+    },
+    {
+      "name": "EnvName",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 38,
+      "supported": true
+    },
+    {
+      "name": "VercelBlobEnvSource",
+      "file": "vercel_blob_ephemeral_state.cue",
+      "line": 40,
+      "supported": true
+    }
+  ]
+}

@@ -22,7 +22,6 @@ describe("nbgv toolchain scope", () => {
 		expect(argv.filter((arg) => arg === "dotnet")).toEqual(["dotnet"]);
 		expect(argv).not.toContain("--config");
 		expect(argv).not.toContain("betterleaks");
-		expect(argv).not.toContain("python");
 		expect(argv).not.toContain("syft");
 	});
 
@@ -82,10 +81,7 @@ describe("nbgv toolchain scope", () => {
 		const releaseToml = readFileSync(join(root, NBGV_MISE_TOML), "utf8");
 		const pins = (toml: string, name: string) =>
 			new RegExp(`^${name}\\s*=`, "m").test(toml);
-		expect(pins(rootToml, "betterleaks") || pins(rootToml, "python")).toBe(
-			true,
-		);
+		expect(pins(rootToml, "betterleaks")).toBe(true);
 		expect(pins(releaseToml, "betterleaks")).toBe(false);
-		expect(pins(releaseToml, "python")).toBe(false);
 	});
 });

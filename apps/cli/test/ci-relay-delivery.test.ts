@@ -61,19 +61,12 @@ beforeAll(async () => {
 	declaration = manifest;
 	// The module reads its origins once when it loads: load it under each
 	// environment through a distinct module URL.
-	const load = async (env: Record<string, string>, tag: string) => {
+	const load = async (env: Record<string, string>) => {
 		const saved = { ...process.env };
 		Object.assign(process.env, env);
 		try {
 			const outcome = await loadDeliveryFile(RELAY_DELIVERY_FILE, {
 				cwd: RELAY_DIR,
-				importModule: async (path) => {
-					const { tsImport } = await import("tsx/esm/api");
-					return tsImport(
-						`${new URL(`file://${path}`).href}?${tag}`,
-						import.meta.url,
-					);
-				},
 			});
 			if (!outcome.ok) throw new Error(outcome.message);
 			return outcome.value;
@@ -84,14 +77,14 @@ beforeAll(async () => {
 			}
 		}
 	};
-	records = await load(
-		{ HOBO_CI_RELAY_URL: PRODUCTION, HOBO_CI_RELAY_PREVIEW_URL: PREVIEW },
-		"configured",
-	);
-	unconfigured = await load(
-		{ HOBO_CI_RELAY_URL: "", HOBO_CI_RELAY_PREVIEW_URL: "" },
-		"unconfigured",
-	);
+	records = await load({
+		HOBO_CI_RELAY_URL: PRODUCTION,
+		HOBO_CI_RELAY_PREVIEW_URL: PREVIEW,
+	});
+	unconfigured = await load({
+		HOBO_CI_RELAY_URL: "",
+		HOBO_CI_RELAY_PREVIEW_URL: "",
+	});
 }, 60_000);
 
 type Harness = Readonly<{

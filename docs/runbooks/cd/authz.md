@@ -1,13 +1,13 @@
 ---
 type: Runbook
 title: "HoBo.CD runbook: Authorization"
-description: "Delivery authorization decisions. Assembled from the Runbook section of packages/cd/core/src/authz/README.md."
+description: "Delivery authorization decisions. Assembled from the Runbook section of packages/internal/cd/core/src/authz/README.md."
 tags: [hobo, cd, runbook, authz]
 ---
 
 # HoBo.CD runbook: Authorization
 
-Delivery authorization decisions. This page is assembled from the **Runbook** section of `packages/cd/core/src/authz/README.md`,
+Delivery authorization decisions. This page is assembled from the **Runbook** section of `packages/internal/cd/core/src/authz/README.md`,
 which stays the source of truth; update that section and re-assemble. The
 symptom index is [index.md](./index.md).
 

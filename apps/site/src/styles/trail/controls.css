@@ -1,0 +1,653 @@
+:where(#trailhead) p,
+:where(#trailhead) :is(h1, h2),
+:where(#trailhead) h2 {
+	margin: 0;
+}
+:where(#trailhead) button,
+:where(#trailhead) summary,
+:where(#trailhead) a {
+	color: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+:where(#trailhead) button {
+	background: none;
+	border: none;
+	font: inherit;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+}
+:where(#trailhead) header {
+	height: var(--head);
+	display: flex;
+	align-items: center;
+	gap: clamp(14px, 2.15vw, 38px);
+	padding: 0 var(--gutter);
+	position: relative;
+	z-index: 8;
+	background: var(--bg);
+	border-bottom: 2px solid;
+}
+:where(#trailhead) fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+:where(#trailhead) :is(h1, h2),
+:where(#trailhead) h2 {
+	font:
+		400 calc(var(--title-scale) * min(8.15cqw, 16.7cqh)) / 0.97
+		var(--font-display);
+	text-transform: var(--display-case);
+	letter-spacing: var(--display-track);
+	margin-block: 2.8cqh;
+}
+:where(#trailhead) footer {
+	position: absolute;
+	z-index: 6;
+	top: 100%;
+	width: 100%;
+	height: var(--foot);
+	padding: 0 var(--gutter);
+	background: var(--bg);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+:where(#trailhead) dialog {
+	width: min(93vw, 604px);
+	max-height: 89dvh;
+	padding: clamp(25px, 4vw, 46px);
+	border: 3px solid;
+	color: var(--ink);
+	background: var(--bg);
+	border-radius: var(--radius);
+	box-shadow: 6px 6px var(--ink);
+	font-size: 16px;
+}
+:where(#trailhead) code,
+:where(#trailhead) pre {
+	font: 400 0.92em / 1.6 var(--font-mono);
+}
+:where(#trailhead) pre {
+	padding: 16px;
+	overflow: auto;
+	background: var(--bg-inset);
+}
+:where(#trailhead) header nav {
+	display: flex;
+	align-items: center;
+	gap: clamp(15px, 2.35vw, 43px);
+}
+:where(#trailhead) :is(h1, h2) em {
+	display: block;
+	font-style: inherit;
+	white-space: nowrap;
+}
+:where(#trailhead) dialog h2 {
+	font-size: clamp(44px, 5.2vw, 86px);
+	margin: 0 0 0.36em;
+}
+:where(#trailhead) dialog::backdrop {
+	background: rgba(40, 40, 38, 0.58);
+}
+:where(#trailhead) dialog h2 {
+	font-size: clamp(35px, 4vw, 56px);
+	padding-right: 24px;
+}
+:where(#trailhead) dialog p,
+:where(#trailhead) dialog pre {
+	margin: 1em 0;
+}
+:where(#trailhead) header nav button {
+	font: 650 clamp(14px, 1.08vw, 18px) var(--font-sans);
+	height: 42px;
+}
+:where(#trailhead) .bo {
+	position: absolute;
+	z-index: 3;
+	pointer-events: none;
+	width: clamp(88px, calc(9.65 * var(--unit)), 220px);
+	aspect-ratio: 223 / 246;
+	transform: translate3d(-50%, -96%, 0);
+}
+:where(#trailhead) .bo {
+	left: 0;
+	top: 0;
+	isolation: isolate;
+	will-change: transform;
+}
+:root {
+	font: 16px / 1.6 var(--font-sans);
+	color: var(--ink);
+	background: var(--bg);
+	--gutter: max(5.5vw, (100vw - 1440px) / 2);
+	--head: clamp(60px, 9.3vh, 78px);
+	--foot: clamp(62px, 10.3vh, 98px);
+	--unit: min(1vw, 1.72vh);
+	--title-scale: 1;
+	--board: polygon(
+		8px 0,
+		calc(100% - 8px) 0,
+		100% 8px,
+		100% calc(100% - 8px),
+		calc(100% - 8px) 100%,
+		8px 100%,
+		0 calc(100% - 8px),
+		0 8px
+	);
+}
+:where(#trailhead) .icon {
+	height: 1.18em;
+	width: 1.18em;
+	flex: none;
+	vertical-align: middle;
+}
+:where(#trailhead) :focus-visible {
+	outline: 3px solid var(--spark);
+	outline-offset: 4px;
+}
+:where(#trailhead) .sr {
+	display: none;
+}
+:where(#trailhead) .sr {
+	display: block;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+:where(#trailhead) .tools {
+	display: flex;
+	align-items: center;
+	gap: clamp(15px, 2.35vw, 43px);
+}
+:where(#trailhead) .tools {
+	gap: 2px;
+	order: 1;
+}
+:where(#trailhead) .main,
+:where(#trailhead) .plank {
+	--face: var(--ink);
+	--letter: var(--bg);
+	background: var(--face);
+	color: var(--letter);
+	font:
+		400 20px / 1.12 Chewy,
+		cursive;
+	letter-spacing: 0.02em;
+	position: relative;
+	padding: 14px 25px;
+	gap: 10px;
+	clip-path: var(--board);
+	transition: transform var(--dur-move) var(--ease-boing);
+	transform-origin: 25% 15%;
+}
+:where(#trailhead) .copy {
+	position: absolute;
+	left: max(7.6%, (100% - 1380px) / 2);
+	top: 41%;
+	transform: translateY(-50%);
+	width: 43%;
+	z-index: 4;
+	pointer-events: none;
+}
+:where(#trailhead) .kicker,
+:where(#trailhead) .scroll {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	font: 750 clamp(11px, min(1vw, 2.25cqh), 16px) / 1.3 var(--font-sans);
+	text-transform: uppercase;
+	letter-spacing: 0.155em;
+}
+:where(#trailhead) .rule {
+	width: 2.8em;
+	height: 2px;
+	background: currentColor;
+	position: relative;
+}
+:where(#trailhead) .actions {
+	display: flex;
+	align-items: center;
+	gap: clamp(18px, 2.2vw, 48px);
+	margin-top: 4cqh;
+}
+:where(#trailhead) .link {
+	font-size: clamp(15px, 1.22vw, 20px);
+	font-weight: 660;
+	min-height: 43px;
+}
+:where(#trailhead) .result {
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	margin-top: 2.5cqh;
+	font: 500 clamp(12px, 1.05vw, 18px) var(--font-mono);
+}
+:where(#trailhead) .scroll {
+	font-size: clamp(11px, 0.9vw, 15px);
+	letter-spacing: 0.09em;
+	gap: 0.7em;
+	min-height: 44px;
+}
+:where(#trailhead) .stops,
+:where(#trailhead) .arrows {
+	display: flex;
+	align-items: center;
+}
+:where(#trailhead) .arrows {
+	gap: 12px;
+}
+:where(#trailhead) .close {
+	height: clamp(38px, 3.15vw, 52px);
+	aspect-ratio: 1;
+	border: 2px solid;
+	border-radius: 50%;
+	font-size: 18px;
+}
+:where(#trailhead) .close {
+	position: absolute;
+	right: 17px;
+	top: 17px;
+	height: 34px;
+}
+:where(#trailhead) .mobileLinks {
+	display: grid;
+}
+:where(#trailhead) .bo:before {
+	content: "";
+	position: absolute;
+	bottom: -1%;
+	left: 21%;
+	width: 66%;
+	height: 6%;
+	background: var(--accent-soft);
+	border-radius: 50%;
+}
+:where(#trailhead) .bo b {
+	display: block;
+	position: absolute;
+	inset: 0;
+	background: var(--bo-idle-cutout) center / contain no-repeat;
+	transform-origin: 52% 94%;
+	animation: breathe 3.8s ease-in-out infinite;
+}
+:where(#trailhead) .bo:before {
+	z-index: -1;
+}
+:where(#trailhead) button[disabled] {
+	opacity: 0.32;
+	cursor: default;
+}
+:where(#trailhead) .tools button {
+	display: grid;
+	place-items: center;
+	list-style: none;
+	font-size: 17px;
+	width: 37px;
+	height: 42px;
+}
+:where(#trailhead) .main:before,
+:where(#trailhead) .plank:before {
+	content: "";
+	position: absolute;
+	inset: 4px;
+	border: 1.2px solid;
+	border-radius: 5px;
+	opacity: 0.78;
+	pointer-events: none;
+}
+:where(#trailhead) .main:after {
+	content: "";
+	display: block;
+	position: absolute;
+	left: 10px;
+	top: calc(50% - 1.5px);
+	border-radius: 50%;
+	width: 3px;
+	height: 3px;
+	background: currentColor;
+}
+:where(#trailhead) .kicker i {
+	height: 4px;
+	width: 4px;
+	border-radius: 100%;
+	background: currentColor;
+}
+:where(#trailhead) .rule:after {
+	content: "";
+	width: 0.52em;
+	height: 0.52em;
+	background: currentColor;
+	transform: translateY(-50%) rotate(45deg);
+	position: absolute;
+	right: 0;
+	top: 50%;
+}
+:where(#trailhead) .story p {
+	font-size: clamp(16px, min(1.46cqw, 3.45cqh), 23px);
+	max-width: 23.6em;
+	text-wrap: pretty;
+	line-height: 1.49;
+}
+:where(#trailhead) .link svg {
+	stroke-width: 2.6;
+}
+:where(#trailhead) footer .stops {
+	position: absolute;
+	left: 52%;
+	transform: translateX(-50%);
+}
+:where(#trailhead) .stops button {
+	position: relative;
+	min-height: 44px;
+	white-space: nowrap;
+	font: 600 clamp(13px, 1vw, 17px) var(--font-sans);
+}
+:where(#trailhead) .stops span {
+	display: grid;
+	place-items: center;
+	font:
+		400 1.16em / 1 Chewy,
+		cursive;
+	border: 2px solid var(--ink);
+	border-radius: 50%;
+	width: 1.95em;
+	height: 1.95em;
+}
+:where(#trailhead) .stops b {
+	font-weight: 650;
+}
+:where(#trailhead) .arrows button {
+	height: clamp(38px, 3.15vw, 52px);
+	aspect-ratio: 1;
+	border: 2px solid;
+	border-radius: 50%;
+	font-size: 18px;
+}
+:where(#trailhead) .mobileLinks :is(button, a) {
+	justify-content: space-between;
+	border-top: 1.5px solid;
+	padding: 13px 0;
+	font-weight: 650;
+}
+:where(#trailhead) .stops button + button {
+	margin-left: 3.55vw;
+}
+:where(#trailhead) dialog p:last-of-type {
+	border-top: 1.5px dashed;
+	padding-top: 1em;
+}
+:where(#trailhead) header nav button:hover {
+	color: var(--spark);
+}
+:where(#trailhead) .stops button + button:before {
+	content: "";
+	position: absolute;
+	right: calc(100% + 0.65vw);
+	width: 2.25vw;
+	border-top: 2px dashed;
+	opacity: 0.56;
+}
+:where(#trailhead) .bo .left-pose {
+	display: none;
+	position: absolute;
+	pointer-events: none;
+	left: -21.524664%;
+	top: -4.065041%;
+	width: 143.049327%;
+	height: 108.130081%;
+}
+:where(#trailhead) .link:hover,
+:where(#trailhead) .scroll:hover {
+	color: var(--spark);
+}
+:where(#trailhead) .story:not(.initial) {
+	animation: arrive var(--dur-scene) var(--ease) both;
+}
+:where(#trailhead) .close:hover {
+	background: var(--ink);
+	color: var(--bg);
+	border-color: var(--ink);
+}
+:where(#trailhead) .bo.walk b {
+	inset: auto auto 0 -5%;
+	width: 110%;
+	aspect-ratio: 160 / 157;
+	background-image: var(--bo-walk);
+	background-size: 600% 600%;
+	filter: drop-shadow(1.5px 0 white) drop-shadow(-1.5px 0 white)
+		drop-shadow(0 1.5px white) drop-shadow(0 -1.5px white);
+	animation: none;
+}
+:where(#trailhead) .bo.west b {
+	display: none;
+}
+:where(#trailhead) .tools button:hover {
+	color: var(--spark);
+}
+:where(#trailhead) .scroll i .icon {
+	height: 2em;
+	width: 2em;
+}
+:where(#trailhead) .stops [aria-current="step"] span {
+	background: var(--ink);
+	color: var(--bg);
+	border-color: var(--ink);
+}
+:where(#trailhead) .arrows button:enabled {
+	box-shadow: 2px 2px var(--ink);
+}
+:where(#trailhead) .stops button:hover span {
+	background: var(--ink);
+	color: var(--bg);
+	border-color: var(--ink);
+}
+:where(#trailhead) .bo.west .left-pose {
+	display: block;
+}
+:where(#trailhead) .arrows button:enabled:hover {
+	background: var(--ink);
+	color: var(--bg);
+	border-color: var(--ink);
+}
+:where(#trailhead) #mobile {
+	display: none;
+}
+:where(#trailhead) #distance {
+	height: 337svh;
+	position: relative;
+}
+:where(#trailhead) #roadbook {
+	position: sticky;
+	top: 0;
+
+	height: 100dvh;
+	overflow: hidden;
+	background: var(--bg);
+}
+:where(#trailhead) #brand {
+	gap: 0.14em;
+	font:
+		400 clamp(32px, 2.85vw, 43px) / 1 Chewy,
+		cursive;
+	transform: rotate(-3deg);
+	margin-right: auto;
+}
+:where(#trailhead) #logo {
+	height: 1.18em;
+	aspect-ratio: 223 / 246;
+	background: var(--bo-idle-cutout) center / contain no-repeat;
+	transition: transform var(--dur-move) var(--ease-boing);
+}
+:where(#trailhead) #mobile {
+	display: grid;
+	place-items: center;
+	list-style: none;
+	font-size: 17px;
+	width: 37px;
+	height: 42px;
+}
+:where(#trailhead) #mobile {
+	display: none;
+	order: 3;
+}
+:where(#trailhead) #chooser {
+	--face: var(--ink);
+	--letter: var(--bg);
+	background: var(--face);
+	color: var(--letter);
+	font:
+		400 20px / 1.12 Chewy,
+		cursive;
+	letter-spacing: 0.02em;
+	position: relative;
+	padding: 14px 25px;
+	gap: 10px;
+	clip-path: var(--board);
+	transition: transform var(--dur-move) var(--ease-boing);
+	transform-origin: 25% 15%;
+}
+:where(#trailhead) #chooser {
+	order: 2;
+	padding: 10px 18px;
+	font-size: 17px;
+	gap: 6px;
+	margin-left: -1vw;
+}
+:where(#trailhead) #scene {
+	position: relative;
+	height: calc(100% - var(--head) - var(--foot));
+	isolation: isolate;
+	container-type: size;
+}
+:where(#trailhead) #words {
+	pointer-events: auto;
+	width: fit-content;
+	max-width: 100%;
+}
+:where(#trailhead) #below {
+	border-top: 2px solid;
+	position: relative;
+	background: var(--bg);
+}
+:where(#trailhead) #chooser:before {
+	content: "";
+	position: absolute;
+	inset: 4px;
+	border: 1.2px solid;
+	border-radius: 5px;
+	opacity: 0.78;
+	pointer-events: none;
+}
+:where(#trailhead) #below h2 {
+	font-size: clamp(44px, 5.2vw, 86px);
+	margin: 0 0 0.36em;
+}
+:where(#trailhead) :is(#chooser, .main, .plank):focus-visible {
+	--face: var(--spark);
+	--letter: var(--bg);
+	outline: none;
+}
+:where(#trailhead) :is(#chooser, .main, .plank):hover {
+	transform: rotate(-2.4deg) translateY(-2px);
+}
+:where(#trailhead) :is(#chooser, .main, .plank):active {
+	transform: scale(0.97);
+}
+:where(#trailhead) #below .main {
+	font:
+		400 20px / 1.2 Chewy,
+		cursive;
+}
+:where(#trailhead) #below .chapter {
+	max-width: var(--measure);
+}
+:where(#trailhead) #below .controls {
+	gap: 20px;
+}
+:where(#trailhead) #below .console {
+	border: 2px solid var(--ink);
+	border-radius: var(--radius);
+}
+:where(#trailhead) #below .ledger {
+	font-feature-settings: "tnum";
+}
+:where(#trailhead) #below .slip {
+	box-shadow: 5px 5px var(--ink);
+}
+:where(#trailhead) #below .railhead {
+	font: 700 13px var(--font-sans);
+}
+:where(#trailhead) #below .note {
+	font-family: var(--font-sans);
+	max-width: 76ch;
+	color: var(--text-mute);
+}
+:where(#trailhead) #chooser svg:first-child {
+	display: none;
+}
+:where(#trailhead) #scene:not([data-step="0"]) :is(h1, h2) {
+	font-size: calc(var(--title-scale) * min(6.6cqw, 13.7cqh));
+	margin-block: 2cqh;
+}
+:where(#trailhead) #below .filetabs button {
+	font-weight: 400;
+}
+:root.still-frame #trailhead * {
+	animation: none;
+	transition: none;
+}
+:where(#trailhead) #scene:not([data-step="0"]) .story p {
+	font-size: clamp(15px, min(1.34cqw, 3.15cqh), 21px);
+	max-width: 26em;
+}
+:where(#trailhead) #below .ledger li:first-child {
+	font-family: var(--font-mono);
+}
+:where(#trailhead) #below .report .verdict strong {
+	font-weight: 400;
+}
+:where(#trailhead) #below .knobs label:first-child {
+	font-weight: bold;
+}
+:where(#trailhead) #below .knobs input[type="checkbox"] {
+	background: var(--text-mute);
+}
+:root.still-frame #trailhead *:before,
+:root.still-frame #trailhead *:after {
+	animation: none;
+	transition: none;
+}
+:where(#trailhead) #below .knobs input[type="checkbox"]:checked {
+	background: var(--ink);
+}
+:where(#trailhead) #brand:hover #logo {
+	transform: rotate(-8deg) translateY(-3px);
+}
+@keyframes breathe {
+	0%,
+	65%,
+	100% {
+		transform: translateY(0);
+	}
+	80% {
+		transform: translateY(-1.5px);
+	}
+}
+@keyframes arrive {
+	from {
+		transform: translateY(9px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}

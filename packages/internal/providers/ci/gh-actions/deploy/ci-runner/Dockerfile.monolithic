@@ -1,0 +1,85 @@
+# syntax=docker/dockerfile:1.19
+# Hermetic HoBo CI runner: declared apt packages + mise.lock toolchains + pinned betterleaks.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+COPY packages/internal/providers/ci/gh-actions/deploy/ci-runner/system-packages.txt /tmp/system-packages.txt
+RUN apt-get update \
+  && grep -v '^#' /tmp/system-packages.txt | grep -v '^[[:space:]]*$' | xargs apt-get install -y --no-install-recommends \
+  && rm -rf /var/lib/apt/lists/* /tmp/system-packages.txt
+
+ARG MISE_VERSION=2026.10.25
+ARG MISE_INSTALLER_SHA256=61cb4d61d523a90fc9c479891897f8d0bbf0f622bd909119c06d32cd2202a414
+RUN curl -fsSL --retry 3 --retry-all-errors -o /tmp/mise-install.sh "https://mise.jdx.dev/v${MISE_VERSION}/install.sh" \
+  && printf '%s  %s\n' "${MISE_INSTALLER_SHA256}" /tmp/mise-install.sh | sha256sum -c - \
+  && MISE_VERSION="v${MISE_VERSION}" sh /tmp/mise-install.sh \
+  && rm -f /tmp/mise-install.sh
+
+ENV PATH="/root/.local/share/mise/shims:/root/.local/bin:${PATH}"
+
+WORKDIR /opt/hobo-toolchain
+COPY mise.toml mise.lock ./
+COPY .mise/locks/ .mise/locks/
+RUN mise trust ./mise.toml \
+  && mise install --locked \
+  && mise exec -- node --version \
+  && mise exec -- pnpm --version \
+  && mise exec -- cue version \
+  && mise exec -- go version \
+  && mise exec -- nats-server --version \
+  && mise exec -- betterleaks version \
+  && mise exec -- shellcheck --version \
+  && mise exec -- syft version \
+  && mise exec -- turbo --version \
+  && mise exec -- z3 --version
+
+ARG BETTERLEAKS_VERSION=1.10.1
+ARG BETTERLEAKS_SHA256_X64=c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+ARG BETTERLEAKS_SHA256_ARM64=62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+      arm64) betterleaks_arch=arm64; digest="${BETTERLEAKS_SHA256_ARM64}" ;; \
+      amd64) betterleaks_arch=x64; digest="${BETTERLEAKS_SHA256_X64}" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+  && archive="betterleaks_${BETTERLEAKS_VERSION}_linux_${betterleaks_arch}.tar.gz" \
+  && curl -fsSL "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/${archive}" -o "/tmp/${archive}" \
+  && echo "${digest}  /tmp/${archive}" | sha256sum -c - \
+  && tar -xzf "/tmp/${archive}" -C /usr/local/bin betterleaks \
+  && rm "/tmp/${archive}" \
+  && betterleaks version
+
+ARG SJQ_VERSION=0.4.1
+ARG SJQ_SHA256_X64=60200bcf5fafda15e2a09cff6f9ef920043f4dd2072d87ef802dbbb6ba277f9b
+ARG SJQ_SHA256_ARM64=3b0f91f1199dcac18e83c626b337fb39eaccbcc77f929b22c9e0334f6c35a289
+RUN case "${TARGETARCH:-amd64}" in \
+      arm64) sjq_suffix=aarch64; digest="${SJQ_SHA256_ARM64}" ;; \
+      amd64) sjq_suffix=x86_64; digest="${SJQ_SHA256_X64}" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+  && archive="sjq-linux-${sjq_suffix}.tar.gz" \
+  && curl -fsSL "https://github.com/simdjson/sjq/releases/download/v${SJQ_VERSION}/${archive}" -o "/tmp/${archive}" \
+  && echo "${digest}  /tmp/${archive}" | sha256sum -c - \
+  && tar -xzf "/tmp/${archive}" -C /tmp \
+  && install -m 0755 "/tmp/sjq-linux-${sjq_suffix}/sjq" /usr/local/bin/sjq \
+  && rm -rf "/tmp/${archive}" "/tmp/sjq-linux-${sjq_suffix}" \
+  && sjq --version
+
+RUN groupadd --gid 1000 hobo-ci 2>/dev/null || true \
+  && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash hobo-ci \
+  && mkdir -p /home/hobo-ci/.local/bin /home/hobo-ci/.local/share \
+  && cp -a /root/.local/share/mise /home/hobo-ci/.local/share/mise \
+  && cp /root/.local/bin/mise /home/hobo-ci/.local/bin/mise \
+  && chown -R hobo-ci:hobo-ci /home/hobo-ci /opt/hobo-toolchain
+
+USER hobo-ci
+WORKDIR /home/hobo-ci
+ENV PATH="/home/hobo-ci/.local/share/mise/shims:/home/hobo-ci/.local/bin:/usr/local/bin:${PATH}"
+ENV MISE_TRUSTED_CONFIG_PATHS="/opt/hobo-toolchain/mise.toml"
+ENV HOBO_CI_RUNNER=1
+
+LABEL org.opencontainers.image.title="hobo-ci-runner" \
+  org.opencontainers.image.description="Hermetic HoBo self-hosted CI runner (mise.lock + system packages)"
+
+CMD ["sleep", "infinity"]

@@ -1,9 +1,9 @@
 import { createServer, type Server } from "node:http";
-import type { BindleDefinition } from "@hobo/bindles";
 import { loadBindleDefinition } from "@hobo/commands";
-import { sanitizeDnsLabel } from "@hobo/core";
-import { first, must } from "@hobo/core/total-access";
-import type { Yard } from "@hobo/yards/catalog";
+import { sanitizeDnsLabel } from "@hobo-labs/core";
+import { first, must } from "@hobo-labs/core/total-access";
+import type { BindleDefinition } from "@hobo-labs/sdk";
+import type { Yard } from "@hobo-labs/sdk/primitives/yards";
 import {
 	type BareMetalYard,
 	composeBareMetalTopology,
@@ -69,12 +69,23 @@ export const HOBO_ENV_HEADER_PREFIX = "x-hobo-env-";
 // public-contract: wire header carrying the whole bindle env as one JSON map.
 export const HOBO_BINDLE_ENV_HEADER = "x-hobo-bindle-env";
 
+export function withoutHoboMeshEnvHeaders(headers: Headers): Headers {
+	const next = new Headers(headers);
+	for (const name of [...next.keys()])
+		if (
+			name.startsWith(HOBO_ENV_HEADER_PREFIX) ||
+			name === HOBO_BINDLE_ENV_HEADER
+		)
+			next.delete(name);
+	return next;
+}
+
 /** Apply HoBo bindle env onto Headers for a mesh hop into a private component. */
 export function applyHoboMeshEnvHeaders(
 	headers: Headers,
 	bindleEnv: Readonly<Record<string, string>>,
 ): Headers {
-	const next = new Headers(headers);
+	const next = withoutHoboMeshEnvHeaders(headers);
 	for (const [key, value] of Object.entries(bindleEnv)) {
 		next.set(`${HOBO_ENV_HEADER_PREFIX}${key.toLowerCase()}`, value);
 	}
@@ -146,7 +157,7 @@ export function internalRouterBase(
  * Convention: `.with({ provider, option: "env", config: { KEY: "value" } })`.
  */
 export function collectBindleEnvInjections(definition: BindleDefinition) {
-	const env: Record<string, string> = {};
+	const env: [string, string][] = [];
 	for (const record of Object.values(definition.resources)) {
 		for (const annotation of record.annotations) {
 			if (annotation.option !== "env") continue;
@@ -156,12 +167,12 @@ export function collectBindleEnvInjections(definition: BindleDefinition) {
 					isJsonNumber(value) ||
 					isJsonBoolean(value)
 				) {
-					env[key] = String(value);
+					env.push([key, String(value)]);
 				}
 			}
 		}
 	}
-	return env;
+	return Object.fromEntries(env);
 }
 
 export function installInternalRouter(
@@ -228,7 +239,7 @@ export function installInternalRouter(
 		const headers =
 			Object.keys(bindleEnv).length > 0
 				? applyHoboMeshEnvHeaders(baseHeaders, bindleEnv)
-				: baseHeaders;
+				: withoutHoboMeshEnvHeaders(baseHeaders);
 		let body: BodyInit | null | undefined;
 		if (input instanceof Request && method !== "GET" && method !== "HEAD") {
 			body = input.body;

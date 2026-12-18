@@ -1,0 +1,84 @@
+diff --git a/dist/src/stryker-setup.js b/dist/src/stryker-setup.js
+index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..60401ae320c96c6b728a58491fffc20033fb6f98 100644
+--- a/dist/src/stryker-setup.js
++++ b/dist/src/stryker-setup.js
+@@ -13,6 +13,18 @@ if (mode === 'mutant') {
+     beforeAll(() => {
+         ns.hitCount = 0;
+     });
++    if (inject('bailInWorker')) {
++        const mutantRun = inject('mutantRun');
++        beforeEach((context) => {
++            if (ns.failedRun === mutantRun) {
++                context.skip();
++                return;
++            }
++            context.onTestFailed(() => {
++                ns.failedRun = mutantRun;
++            });
++        });
++    }
+     if (mutantActivation === 'static') {
+         ns.activeMutant = inject('activeMutant');
+     }
+diff --git a/dist/src/vitest-test-runner.js b/dist/src/vitest-test-runner.js
+index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..be4ddd1e6f71b4995070d556d95a3fbefaf4e458 100644
+--- a/dist/src/vitest-test-runner.js
++++ b/dist/src/vitest-test-runner.js
+@@ -31,6 +31,8 @@ export class VitestTestRunner {
+             ? VITEST_MODERN_TEST_NAME_SEPARATOR
+             : VITEST_LEGACY_TEST_NAME_SEPARATOR;
+     }
++    #bailInWorker = process.env.HOBO_VITEST_KEEP_IDLE_WORKERS === '1';
++    #mutantRuns = 0;
+     capabilities() {
+         return { reloadEnvironment: true };
+     }
+@@ -135,12 +137,13 @@ export class VitestTestRunner {
+             maxConcurrency: 1,
+             watch: false,
+             dir: this.options.vitest.dir,
+-            bail: this.options.disableBail ? 0 : 1,
++            bail: this.options.disableBail || this.#bailInWorker ? 0 : 1,
+             onConsoleLog: () => false,
+         });
+         this.ctx.provide('globalNamespace', this.globalNamespace);
+         this.ctx.provide('isGreaterThanVitest4Point1', semver.gte(vitestWrapper.version, '4.1.0'));
+         this.ctx.provide('testNameSeparator', this.#testNameSeparator);
++        this.ctx.provide('bailInWorker', this.#bailInWorker && !this.options.disableBail);
+         this.ctx.config.browser.screenshotFailures = false;
+         this.ctx.projects.forEach((project) => {
+             project.config.setupFiles = [
+@@ -184,6 +187,7 @@ export class VitestTestRunner {
+         this.ctx.provide('hitLimit', options.hitLimit);
+         this.ctx.provide('mutantActivation', options.mutantActivation);
+         this.ctx.provide('activeMutant', options.activeMutant.id);
++        this.ctx.provide('mutantRun', ++this.#mutantRuns);
+         const dryRunResult = await this.run({
+             testIds: options.testFilter,
+             relatedFiles: [options.sandboxFileName],
+@@ -209,6 +213,14 @@ export class VitestTestRunner {
+                 .join('|');
+             const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
+             testFilesToRun = parsedTests.map(({ file }) => file);
++            if (this.ctx.projects.length === 1) {
++                const [project] = this.ctx.projects;
++                project.config.testNamePattern = undefined;
++                const specifications = [...new Set(testFilesToRun)].map((file) => project.createSpecification(file, { testNamePattern: regex }));
++                testFilesToRun = undefined;
++                await this.ctx.runTestSpecifications(specifications);
++                return this.collectRunResult();
++            }
+             this.ctx.projects.forEach((project) => {
+                 project.config.testNamePattern = regex;
+             });
+@@ -229,6 +241,9 @@ export class VitestTestRunner {
+                 throw error;
+             }
+         }
++        return this.collectRunResult();
++    }
++    collectRunResult() {
+         const tests = this.ctx.state.getFiles()
+             .flatMap((file) => collectTestsFromSuite(file))
+             .filter((test) => test.result); // if no result: it was skipped because of bail

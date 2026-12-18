@@ -1,0 +1,7 @@
+{
+	"teamId": "team_north",
+	"projectId": "prj_shop",
+	"deploymentId": "branch",
+	"previousDeploymentId": "dpl_live",
+	"domains": ["shop.example"]
+}

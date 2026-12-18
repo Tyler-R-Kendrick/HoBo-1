@@ -1,0 +1,133 @@
+syntax = "proto3";
+package hobo.ci;
+
+import "runner_route.proto";
+
+message RelayJobValue {
+  string name = 1;
+  string value = 2;
+}
+
+message RelayJobStep {
+  string uses = 1;
+  repeated RelayJobValue inputs = 2;
+}
+
+message RelayJobMessage {
+  string job_id = 1;
+  string plan_id = 2;
+  string repository = 3;
+  double run_id = 4;
+  uint32 run_attempt = 5;
+  string job = 6;
+  string event = 7;
+  string actor_id = 8;
+  string triggering_actor_id = 9;
+  bool private = 10;
+  optional bool fork = 11;
+  string workflow_ref = 12;
+  repeated RelayJobValue inputs = 13;
+  repeated RelayJobStep steps = 14;
+}
+
+message RelayJobAnnotation {
+  string level = 1;
+  string message = 2;
+}
+
+message RelayJobAnswer {
+  string job_id = 1;
+  string plan_id = 2;
+  string conclusion = 3;
+  repeated RelayJobValue outputs = 4;
+  repeated RelayJobAnnotation annotations = 5;
+}
+
+message RunnerRouteEvent {
+  string type = 1;
+  string account_id = 2;
+  double at_ms = 3;
+  RunnerRouteRequest request = 4;
+  RunnerRouteDecision decision = 5;
+  string mode = 6;
+  string node = 7;
+  string job_id = 8;
+}
+
+message MachineAdvert {
+  string id = 1;
+  string name = 2;
+  string runs_on = 3;
+  repeated string labels = 4;
+  string os = 5;
+  string arch = 6;
+  uint32 slots = 7;
+  uint32 busy = 8;
+  bool paused = 9;
+  string sharing = 10;
+  string owner_id = 11;
+  string owner_login = 12;
+  string repository = 13;
+  double last_seen_ms = 14;
+  string signer_key_id = 15;
+  string isolation = 16;
+  double last_picked_at_ms = 17;
+  string account_id = 18;
+}
+
+message ProviderOutcomeRecord {
+  double at_ms = 1;
+  bool started = 2;
+}
+
+message ProviderHealthRecord {
+  string key = 1;
+  repeated ProviderOutcomeRecord outcomes = 2;
+  optional double tripped_at_ms = 3;
+  double backoff_ms = 4;
+  optional double next_trial_at_ms = 5;
+  optional double trial_started_at_ms = 6;
+}
+
+message StepFact {
+  string name = 1;
+  uint32 number = 2;
+  string conclusion = 3;
+  optional double started_at_ms = 4;
+  optional double completed_at_ms = 5;
+}
+
+message JobFact {
+  double id = 1;
+  string name = 2;
+  repeated string labels = 3;
+  optional string runner_name = 4;
+  optional string runner_group = 5;
+  string conclusion = 6;
+  double queued_at_ms = 7;
+  optional double started_at_ms = 8;
+  optional double completed_at_ms = 9;
+  repeated StepFact steps = 10;
+  repeated string needs = 11;
+  bool billed = 12;
+  bool relay = 13;
+}
+
+message RunFact {
+  double id = 1;
+  uint32 attempt = 2;
+  string repository = 3;
+  string workflow = 4;
+  string workflow_path = 5;
+  string event = 6;
+  string branch = 7;
+  string default_branch = 8;
+  string head_sha = 9;
+  string actor = 10;
+  string conclusion = 11;
+  double created_at_ms = 12;
+  optional double completed_at_ms = 13;
+  repeated JobFact jobs = 14;
+  repeated string changed_paths = 15;
+  optional string title = 16;
+}

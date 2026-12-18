@@ -31,8 +31,8 @@ import {
 	CD_SUBSCRIPTION_KIND,
 	CD_TAINT_EFFECT,
 	CdConformanceError,
-	type CdMetricPoint,
 	CdConformanceViolation,
+	type CdMetricPoint,
 	cdCanonicalText,
 	cdFindSecret,
 	runCdAssertions,
@@ -45,33 +45,71 @@ describe("suite kit", () => {
 		await runCdAssertions(
 			"kit",
 			"subject",
-			{ good: async () => undefined, bad: async () => Promise.reject(new CdConformanceViolation("broken", "fix it")) },
-			{ telemetry: { metrics: async (p) => void points.push(...p) }, now: () => 42 },
+			{
+				good: async () => undefined,
+				bad: async () =>
+					Promise.reject(new CdConformanceViolation("broken", "fix it")),
+			},
+			{
+				telemetry: { metrics: async (p) => void points.push(...p) },
+				now: () => 42,
+			},
 		);
-		expect(points.map((p) => [p.name, p.attributes.assertion, p.attributes.status, p.atMs])).toEqual([
+		expect(
+			points.map((p) => [
+				p.name,
+				p.attributes.assertion,
+				p.attributes.status,
+				p.atMs,
+			]),
+		).toEqual([
 			[CD_CONFORMANCE_METRIC, "good", "pass", 42],
 			[CD_CONFORMANCE_METRIC, "bad", "fail", 42],
 		]);
 	});
 	it("records a thrown subject error as a failure with remediation", async () => {
-		const report = await runCdAssertions("kit", "subject", { boom: async () => Promise.reject(new TypeError("nope")) });
-		expect(report.failures).toEqual([{ assertion: "boom", detail: "subject threw TypeError: nope", remediation: "return a typed Outcome refusal instead of throwing across the port" }]);
+		const report = await runCdAssertions("kit", "subject", {
+			boom: async () => Promise.reject(new TypeError("nope")),
+		});
+		expect(report.failures).toEqual([
+			{
+				assertion: "boom",
+				detail: "subject threw TypeError: nope",
+				remediation:
+					"return a typed Outcome refusal instead of throwing across the port",
+			},
+		]);
 		expect(() => assertCdConformance(report)).toThrow(CdConformanceError);
 	});
 	it("bounds every assertion so a wedged subject fails instead of hanging", async () => {
-		const report = await runCdAssertions("kit", "subject", { hang: () => new Promise<void>(() => undefined) }, { assertionTimeoutMs: 20 });
+		const report = await runCdAssertions(
+			"kit",
+			"subject",
+			{ hang: () => new Promise<void>(() => undefined) },
+			{ assertionTimeoutMs: 20 },
+		);
 		expect(report.failures[0]?.detail).toMatch(/did not finish within 20 ms/);
 	});
 	it("finds credential material and renders bigint and bytes canonically", () => {
-		expect(cdFindSecret({ url: "https://user:hunter22@example.com" })).toBeDefined();
-		expect(cdFindSecret({ ref: "credentialRef:vault/prod/registry" })).toBeUndefined();
-		expect(cdCanonicalText({ b: 1n, a: new Uint8Array([1, 255]) })).toBe('{"a":"bytes:01ff","b":"1n"}');
+		expect(
+			cdFindSecret({ url: "https://user:hunter22@example.com" }),
+		).toBeDefined();
+		expect(
+			cdFindSecret({ ref: "credentialRef:vault/prod/registry" }),
+		).toBeUndefined();
+		expect(cdCanonicalText({ b: 1n, a: new Uint8Array([1, 255]) })).toBe(
+			'{"a":"bytes:01ff","b":"1n"}',
+		);
 	});
 });
 
 describe("structural shapes match the frozen @hobo/cd-core enums", () => {
-	const mirror = (mirrored: Readonly<Record<string, number>>, generated: Readonly<Record<string, string | number>>) => {
-		for (const [name, value] of Object.entries(mirrored)) expect([name, generated[name]]).toEqual([name, value]);
+	const mirror = (
+		mirrored: Readonly<Record<string, number>>,
+		generated: Readonly<Record<string, string | number>>,
+	) => {
+		for (const [name, value] of Object.entries(mirrored))
+			expect([name, generated[name]]).toEqual([name, value]);
 	};
 	it.each([
 		["ArtifactKind", CD_ARTIFACT_KIND, ArtifactKind],

@@ -16,6 +16,7 @@ import {
 	type StoreCli,
 	StoreCliInstallError,
 } from "./store-cli.js";
+import { loadOnePasswordSdk } from "./store-sdk-plugins.js";
 
 // public-contract: the 1Password CLI release HoBo installs.
 export const ONE_PASSWORD_CLI_VERSION = "2.30.3";
@@ -183,8 +184,7 @@ export const validateOnePasswordServiceAccount = async (
 	token: OnePasswordServiceAccountToken,
 	vaultId: string,
 	sdk?: OnePasswordValidationSdk,
-	loadSdk: () => Promise<OnePasswordValidationSdk> = () =>
-		import("@1password/sdk"),
+	loadSdk: () => Promise<OnePasswordValidationSdk> = loadOnePasswordSdk,
 ): Promise<OnePasswordServiceAccountVerdict> => {
 	let activeSdk = sdk;
 	try {

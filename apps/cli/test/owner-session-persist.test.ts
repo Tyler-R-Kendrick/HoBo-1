@@ -102,7 +102,7 @@ describe("owner session sign-in persistence", () => {
 		const project = canonical(home);
 		const scope = scopeForOwnerProject("cd", project);
 		const first = server();
-		const established = await first.sessions.establish(home, undefined, "cd");
+		const established = await first.sessions.establish(home, "cd");
 		expect(established).toEqual({ status: "established", store: "Infisical" });
 		expect(first.owner.vaultFor?.("cd", home).reveal("INFISICAL_TOKEN")).toBe(
 			SECRET,
@@ -142,7 +142,7 @@ describe("owner session sign-in persistence", () => {
 		const project = canonical(home);
 		const scope = scopeForOwnerProject("cd", project);
 		const first = server();
-		await first.sessions.establish(home, undefined, "cd");
+		await first.sessions.establish(home, "cd");
 		await first.close();
 
 		const selected = server();
@@ -158,7 +158,7 @@ describe("owner session sign-in persistence", () => {
 		await selected.close();
 
 		const again = server();
-		await again.sessions.establish(home, undefined, "cd");
+		await again.sessions.establish(home, "cd");
 		await again.close();
 		expect(existsSync(signInsFile(scope))).toBe(true);
 		const invalidated = server();
@@ -186,7 +186,7 @@ describe("owner session sign-in persistence", () => {
 			message: "the owner did not finish",
 			remediation: [],
 		}));
-		const state = await refused.sessions.establish(home, undefined, "cd");
+		const state = await refused.sessions.establish(home, "cd");
 		expect(state.status).toBe("sign-in-needed");
 		expect(existsSync(signInsFile(scope))).toBe(false);
 		await refused.close();

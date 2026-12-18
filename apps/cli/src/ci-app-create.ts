@@ -23,6 +23,7 @@ import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import {
 	type AppHandOffMode,
 	type OpenTunnel,
@@ -36,6 +37,7 @@ import {
 	verifyStoredGithubApp,
 } from "@hobo/ci-gh-actions";
 import type { CommandResult } from "@hobo/commands";
+import { constantTimeEqual } from "@hobo/core/constant-time";
 import type { SecretsPort } from "@hobo/identity-core";
 import {
 	createInfisicalClient,
@@ -326,10 +328,13 @@ async function proveTunnel(
 		}).catch(() => undefined);
 		if (
 			answer?.status === 204 &&
-			answer.headers.get("x-hobo-receiver") === token
+			constantTimeEqual(
+				answer.headers.get("x-hobo-receiver") ?? undefined,
+				token,
+			)
 		)
 			return;
-		await new Promise((resolve) => setTimeout(resolve, 2_000));
+		await delay(2_000);
 	}
 	throw new RedirectReceiverError(
 		"HOBO_REDIRECT_RECEIVER_FAILED",
@@ -773,9 +778,7 @@ async function convertAndDeposit(options: {
 }): Promise<CommandResult> {
 	const { code, relay, ownerId } = options;
 	const { client, port } = options.service;
-	const sleep =
-		options.sleep ??
-		((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = options.sleep ?? ((ms: number) => delay(ms));
 	// The one-time conversion. From here the credentials exist only in memory.
 	const send = options.fetch ?? fetch;
 	let conversion: z.infer<typeof Conversion>;

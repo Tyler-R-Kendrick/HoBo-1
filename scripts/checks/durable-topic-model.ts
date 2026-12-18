@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -7,20 +6,15 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertTlcExited, runBoundedTlc } from "../lib/bounded-tlc.ts";
-
-const configuredJar = process.env.HOBO_TLA_TOOLS;
-const expected =
-	"936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
-if (!configuredJar) throw new Error("Set HOBO_TLA_TOOLS to tla2tools 1.7.4");
-const jar = resolve(configuredJar);
-if (createHash("sha256").update(readFileSync(jar)).digest("hex") !== expected)
-	throw new Error("TLA+ tool digest does not match the pinned release");
+import {
+	assertModelCheckExited,
+	runBoundedModelCheck,
+} from "../lib/model-check.mts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const model = join(root, "packages/runtime/core/model");
+const model = join(root, "packages/internal/runtime/core/model");
 const source = readFileSync(join(model, "DurableTopic.tla"), "utf8");
 const config = readFileSync(join(model, "DurableTopic.cfg"), "utf8");
 const scratch = mkdtempSync(join(tmpdir(), "hobo-topic-model-"));
@@ -42,8 +36,7 @@ function check(
 	mkdirSync(directory);
 	writeFileSync(join(directory, `${moduleName}.tla`), modelSource);
 	writeFileSync(join(directory, `${moduleName}.cfg`), modelConfig);
-	const result = runBoundedTlc(
-		jar,
+	const result = runBoundedModelCheck(
 		[
 			"-workers",
 			"1",
@@ -55,7 +48,7 @@ function check(
 		],
 		directory,
 	);
-	assertTlcExited(result);
+	assertModelCheckExited(result);
 	const output = `${result.stdout}\n${result.stderr}`;
 	if (expectedViolation === undefined) {
 		if (result.status !== 0 || !output.includes("No error has been found"))

@@ -64,6 +64,8 @@ export function resolveDemoPolicy(presetId: DemoPolicyPresetId): BudgetPolicy {
 	return mergeBudgetPolicy(preset.policy);
 }
 
-export function isDemoPolicyPresetId(value: string): value is DemoPolicyPresetId {
+export function isDemoPolicyPresetId(
+	value: string,
+): value is DemoPolicyPresetId {
 	return DEMO_POLICY_PRESETS.some((preset) => preset.id === value);
 }

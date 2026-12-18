@@ -1,8 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -56,7 +62,7 @@ describe("relay source inputs", () => {
 		expect(source.commit).toBe(sha);
 		expect(paths.has("pnpm-lock.yaml")).toBe(true);
 		expect(paths.has("apps/relay/api/relay.ts")).toBe(true);
-		expect(paths.has("packages/core/kernel/src/index.ts")).toBe(true);
+		expect(paths.has("packages/internal/core/kernel/src/index.ts")).toBe(true);
 	});
 
 	it("ignores inherited repository overrides and does not pass credentials to Git", () => {
@@ -81,6 +87,66 @@ describe("relay source inputs", () => {
 			else process.env.GIT_COMMON_DIR = previousCommonDir;
 			if (previousToken === undefined) delete process.env.GITHUB_TOKEN;
 			else process.env.GITHUB_TOKEN = previousToken;
+		}
+	});
+
+	it("reads a workspace importer that is a submodule root from its pinned commit", () => {
+		const base = mkdtempSync(join(tmpdir(), "hobo-relay-gitlink-"));
+		const git = (cwd: string, args: readonly string[]) =>
+			execFileSync("git", args, {
+				cwd,
+				encoding: "utf8",
+				env: {
+					...process.env,
+					GIT_AUTHOR_NAME: "fixture",
+					GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+					GIT_COMMITTER_NAME: "fixture",
+					GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+				},
+			}).trim();
+		const write = (path: string, content: string) => {
+			mkdirSync(dirname(path), { recursive: true });
+			writeFileSync(path, content);
+		};
+		try {
+			const library = join(base, "library");
+			write(join(library, "package.json"), "{}\n");
+			write(join(library, "src/index.ts"), "export {};\n");
+			git(base, ["init", "-q", library]);
+			git(library, ["add", "-A"]);
+			git(library, ["commit", "-q", "-m", "library"]);
+			const pin = git(library, ["rev-parse", "HEAD"]);
+			const repo = join(base, "repo");
+			for (const name of [
+				"package.json",
+				"pnpm-workspace.yaml",
+				"turbo.json",
+				"tsconfig.base.json",
+				"tsconfig.json",
+				"biome.json",
+				"apps/relay/package.json",
+			])
+				write(join(repo, name), "{}\n");
+			write(
+				join(repo, "pnpm-lock.yaml"),
+				"lockfileVersion: '9.0'\nimporters:\n  .:\n  apps/relay:\n    dependencies:\n      library:\n        version: link:../../vendor/library\n  vendor/library:\n",
+			);
+			git(base, ["init", "-q", repo]);
+			git(repo, ["add", "-A"]);
+			git(base, ["clone", "-q", library, join(repo, "vendor/library")]);
+			git(repo, [
+				"update-index",
+				"--add",
+				"--cacheinfo",
+				`160000,${pin},vendor/library`,
+			]);
+			git(repo, ["commit", "-q", "-m", "superproject"]);
+			const sha = git(repo, ["rev-parse", "HEAD"]);
+			const paths = readRelaySource(repo, sha).files.map((file) => file.path);
+			expect(paths).toContain("vendor/library/src/index.ts");
+			expect(paths).toContain("vendor/library/package.json");
+		} finally {
+			rmSync(base, { recursive: true, force: true });
 		}
 	});
 

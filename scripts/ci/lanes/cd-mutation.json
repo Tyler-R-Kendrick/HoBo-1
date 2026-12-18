@@ -1,0 +1,22 @@
+{
+  "id": "cd-mutation",
+  "name": "CD mutation",
+  "from": ".github/workflows/hobo-ci.yml#cd-mutation",
+  "events": [
+    "workflow_dispatch"
+  ],
+  "turbo": true,
+  "shards": 3,
+  "seconds": 150,
+  "needs": {
+    "install": true,
+    "browser": false,
+    "java": false,
+    "python": false,
+    "docker": false,
+    "tools_all": false
+  },
+  "privileged": null,
+  "timeout_minutes": 20,
+  "notes": "Manual Stryker run. Shards run serially because the tool edits source in place."
+}

@@ -20,7 +20,8 @@ export const DEFAULT_REGISTRY_DOCUMENT = {
 				includedMultiplier: 1,
 				trust: REPORTED,
 			},
-			docsUrl: "https://docs.github.com/billing/concepts/product-billing/github-actions",
+			docsUrl:
+				"https://docs.github.com/billing/concepts/product-billing/github-actions",
 		},
 		{
 			id: "self_hosted",
@@ -50,7 +51,8 @@ export const DEFAULT_REGISTRY_DOCUMENT = {
 				includedMultiplier: 1,
 				trust: DECLARED,
 			},
-			docsUrl: "https://docs.github.com/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners",
+			docsUrl:
+				"https://docs.github.com/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners",
 		},
 		{
 			id: "namespace",

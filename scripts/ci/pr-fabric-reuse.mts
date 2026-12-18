@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { appendFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { RootConfigPath } from "./affected-lanes.mts";
@@ -153,6 +155,20 @@ const TESTED_ARTIFACT_NAME = new RegExp(
 	`^${PR_FABRIC_TESTED_ARTIFACT}-([0-9a-f]{40})-([0-9a-f]{40})$`,
 	"u",
 );
+const LANE_CHECKPOINT_NAME =
+	/^pr-fabric-lanes-v([123])-([0-9a-f]{40})-([0-9a-f]{64})-([0-9]{3,5})$/u;
+
+export function parseLaneCheckpointName(name: string) {
+	const match = LANE_CHECKPOINT_NAME.exec(name);
+	if (!match?.[2] || !match[3] || !match[4]) return undefined;
+	const [, version, commit, binding, counts] = match;
+	if (
+		counts.length !== Number(version) + 2 ||
+		(version === "3" && !counts.endsWith("1"))
+	)
+		return undefined;
+	return { commit, binding, counts };
+}
 
 function routeJobSucceeded(jobs: readonly RunJob[] | undefined): boolean {
 	return (
@@ -293,7 +309,91 @@ export type ProvenTreeDecision = Readonly<{
 	testedBase?: string;
 	runId?: number;
 	pr?: number;
+	laneCheckpoint?: string;
 }>;
+
+function changedTestSettings(from: string, to: string) {
+	const raw = execFileSync(
+		"git",
+		[
+			"--no-lazy-fetch",
+			"diff",
+			"--raw",
+			"--no-renames",
+			"--no-abbrev",
+			"-z",
+			from,
+			to,
+		],
+		{ stdio: "pipe", encoding: "utf8" },
+	);
+	const fields = raw.split("\0");
+	if (fields.pop() !== "" || fields.length === 0 || fields.length % 2) return;
+	const paths: string[] = [];
+	const owners = new Set<string>();
+	for (let i = 0; i < fields.length; i += 2) {
+		const path = fields[i + 1] ?? "";
+		const owner =
+			/^packages\/internal\/providers\/(cloud\/(?:aws|cloudflare)-yard|cd\/gitops)\/(?:README\.md|vitest\.config\.ts)$/u.exec(
+				path,
+			)?.[1];
+		if (
+			!owner ||
+			!/^:100644 100644 [0-9a-f]{40} [0-9a-f]{40} M$/u.test(fields[i] ?? "")
+		)
+			return;
+		paths.push(path);
+		owners.add(owner);
+	}
+	return { paths, owners };
+}
+
+export function independentSettingsBase(
+	base: string,
+	headTree: string,
+	testedTree: string,
+): string | undefined {
+	if (
+		![base, headTree, testedTree].every((sha) => SHA.test(sha)) ||
+		headTree === testedTree
+	)
+		return;
+	try {
+		const parent = execFileSync(
+			"git",
+			["--no-lazy-fetch", "rev-parse", `${base}^1`],
+			{
+				stdio: "pipe",
+				encoding: "utf8",
+			},
+		).trim();
+		if (!SHA.test(parent)) return;
+		const advanced = changedTestSettings(parent, base);
+		const queued = changedTestSettings(base, headTree);
+		if (
+			!advanced ||
+			!queued ||
+			[...advanced.owners].some((owner) => queued.owners.has(owner))
+		)
+			return;
+		const scratch = mkdtempSync(join(tmpdir(), "hobo-receipt-"));
+		try {
+			const git = (...args: string[]) =>
+				execFileSync("git", ["--no-lazy-fetch", ...args], {
+					stdio: "pipe",
+					encoding: "utf8",
+					env: { ...process.env, GIT_INDEX_FILE: join(scratch, "index") },
+				}).trim();
+			git("read-tree", headTree);
+			git("restore", "--staged", `--source=${parent}`, "--", ...advanced.paths);
+			if (git("write-tree") === testedTree) return parent;
+		} finally {
+			rmSync(scratch, { recursive: true, force: true });
+		}
+	} catch {
+		return;
+	}
+}
 
 export async function decideProvenTreeDelta(
 	input: Readonly<{
@@ -303,6 +403,8 @@ export async function decideProvenTreeDelta(
 		repository: string;
 		workflowBasename: string;
 		baseSha: string;
+		checkedOutTree?: string;
+		allowIndependentSettings?: boolean;
 		reads: ProvenTreeReads;
 	}>,
 ): Promise<ProvenTreeDecision> {
@@ -316,6 +418,8 @@ export async function decideProvenTreeDelta(
 	if (!entry) return refuse("the merge-queue branch is not readable");
 	if ((lower(input.baseSha) ?? "") !== entry.base)
 		return refuse("the branch's base does not match the event");
+	if (input.checkedOutTree !== undefined && !SHA.test(input.checkedOutTree))
+		return refuse("the checkout tree is not known");
 	const pull = await input.reads.pull(entry.number);
 	if (pull === undefined || pull.number !== entry.number)
 		return refuse(`pull request ${entry.number} could not be read`);
@@ -335,37 +439,83 @@ export async function decideProvenTreeDelta(
 		return refuse(
 			"no green PR Fabric run tested this pull request's current head",
 		);
+	let verifiedTree: ProvenTreeDecision | undefined;
+	let differentTrees = 0;
+	let differentBases = 0;
+	let workspaceReceipts = 0;
 	for (const run of green) {
 		const artifacts = await input.reads.artifacts(run.id);
 		if (artifacts === undefined)
-			return refuse(`the artifacts of run ${run.id} could not be read`);
-		const recorded = artifacts
+			return (
+				verifiedTree ??
+				refuse(`the artifacts of run ${run.id} could not be read`)
+			);
+		const records = artifacts
 			.filter((artifact) => artifact.expired !== true)
 			.map((artifact) => TESTED_ARTIFACT_NAME.exec(artifact.name ?? ""))
-			.find((match) => match !== null);
+			.filter((match) => match !== null);
+		const recorded = records.length === 1 ? records[0] : undefined;
 		if (!recorded?.[1] || !recorded[2]) continue;
 		const [, proven, tree] = recorded;
+		let expectedBase = entry.base;
+		if (input.checkedOutTree !== undefined && input.checkedOutTree !== tree) {
+			differentTrees++;
+			const receipts = artifacts
+				.filter((a) => a.expired !== true)
+				.map((a) => parseLaneCheckpointName(a.name ?? ""))
+				.filter((receipt) => receipt?.commit === proven);
+			if (receipts.length === 1 && Number(receipts[0]?.counts[1]) > 0)
+				workspaceReceipts++;
+			if (!input.allowIndependentSettings) continue;
+			const parent = independentSettingsBase(
+				entry.base,
+				input.checkedOutTree,
+				tree,
+			);
+			if (!parent) continue;
+			expectedBase = parent;
+		}
 		const commit = await input.reads.commit(proven);
 		if (commit === undefined)
-			return refuse(`the tested commit ${proven} could not be read`);
+			return (
+				verifiedTree ?? refuse(`the tested commit ${proven} could not be read`)
+			);
 		if (commitTree(commit) !== tree)
-			return refuse("the tested commit's tree is not the recorded tree");
+			return (
+				verifiedTree ??
+				refuse("the tested commit's tree is not the recorded tree")
+			);
 		const parents = (commit.parents ?? []).map((parent) => lower(parent.sha));
 		if (parents.length !== 2 || parents[1] !== prHead)
-			return refuse(
-				"the tested commit is not a merge of the pull request's head",
+			return (
+				verifiedTree ??
+				refuse("the tested commit is not a merge of the pull request's head")
 			);
 		const tested = parents[0] ?? "";
 		if (!SHA.test(tested))
-			return refuse("the tested commit's base is not known");
-		const contained = await input.reads.contains(tested, entry.base);
+			return verifiedTree ?? refuse("the tested commit's base is not known");
+		if (input.checkedOutTree !== undefined && tested !== expectedBase) {
+			if (input.checkedOutTree === tree) differentBases++;
+			continue;
+		}
+		const contained =
+			tested === entry.base || (await input.reads.contains(tested, entry.base));
 		if (contained === undefined)
-			return refuse("the ancestry of the tested base could not be read");
-		if (!contained)
-			return refuse(
-				"the tested base is not an ancestor of the merge group's base",
+			return (
+				verifiedTree ??
+				refuse("the ancestry of the tested base could not be read")
 			);
-		return {
+		if (!contained)
+			return (
+				verifiedTree ??
+				refuse("the tested base is not an ancestor of the merge group's base")
+			);
+		const checkpoints = artifacts.filter(
+			(artifact) =>
+				artifact.expired !== true &&
+				parseLaneCheckpointName(artifact.name ?? "")?.commit === proven,
+		);
+		const verified = {
 			proven: true,
 			reason: `proven-tree delta from ${proven} (pr ${entry.number}, run ${run.id})`,
 			base: proven,
@@ -374,7 +524,16 @@ export async function decideProvenTreeDelta(
 			runId: run.id,
 			pr: entry.number,
 		};
+		const laneCheckpoint =
+			checkpoints.length === 1 ? checkpoints[0]?.name : undefined;
+		if (laneCheckpoint) return { ...verified, laneCheckpoint };
+		verifiedTree ??= verified;
 	}
+	if (verifiedTree) return verifiedTree;
+	if (differentTrees || differentBases)
+		return refuse(
+			`checkpoint shadow: different trees=${differentTrees}, workspace receipts on different trees=${workspaceReceipts}, matching trees with different bases=${differentBases}`,
+		);
 	return refuse("no green PR Fabric run recorded the tree it tested");
 }
 
@@ -824,6 +983,9 @@ export function writeProvenTreeOutputs(
 		`proven-tree=${decision.tree ?? ""}`,
 		`proven-run=${decision.runId ?? ""}`,
 		`proven-pr=${decision.pr ?? ""}`,
+		...(decision.laneCheckpoint
+			? [`proven-lanes=${decision.laneCheckpoint}`]
+			: []),
 		"",
 	].join("\n");
 	if (output) appendFileSync(output, lines);
@@ -854,7 +1016,10 @@ async function decideReuse(
 			});
 }
 
-export async function main(env: NodeJS.ProcessEnv): Promise<PrFabricDecision> {
+export async function main(
+	env: NodeJS.ProcessEnv,
+	provenOnly = false,
+): Promise<PrFabricDecision> {
 	const repository = env.GITHUB_REPOSITORY ?? "";
 	const workflowBasename = env.WORKFLOW_BASENAME ?? "hobo-ci.yml";
 	const eventName = env.GITHUB_EVENT_NAME ?? "";
@@ -867,6 +1032,31 @@ export async function main(env: NodeJS.ProcessEnv): Promise<PrFabricDecision> {
 		token: env.GITHUB_TOKEN?.trim() ?? "",
 		fetch: ((url, init) => globalThis.fetch(url, init)) satisfies FetchJson,
 	};
+	const readProvenTree = () => {
+		const inputs = {
+			eventName,
+			ref,
+			enabled,
+			repository,
+			workflowBasename,
+			baseSha,
+			reads: provenTreeReads({ ...evidence, repository, workflowBasename }),
+		};
+		const checkedOutTree = env.HOBO_CHECKPOINT_HEAD_TREE;
+		if (provenOnly && checkedOutTree !== undefined)
+			return decideProvenTreeDelta({
+				...inputs,
+				checkedOutTree,
+				allowIndependentSettings: true,
+			});
+		return decideProvenTreeDelta(inputs);
+	};
+	if (provenOnly) {
+		const proven = await readProvenTree();
+		logProvenTree(proven);
+		writeProvenTreeOutputs(env, proven);
+		return { reuse: false, reason: proven.reason };
+	}
 	const decision = await decideReuse(
 		{
 			eventName,
@@ -897,15 +1087,7 @@ export async function main(env: NodeJS.ProcessEnv): Promise<PrFabricDecision> {
 		writeSmokeOutput(env, false);
 		return decision;
 	}
-	const proven = await decideProvenTreeDelta({
-		eventName,
-		ref,
-		enabled,
-		repository,
-		workflowBasename,
-		baseSha,
-		reads: provenTreeReads({ ...evidence, repository, workflowBasename }),
-	});
+	const proven = await readProvenTree();
 	logProvenTree(proven);
 	const path = await decideMergeGroupPath({
 		proven,
@@ -931,5 +1113,5 @@ export async function main(env: NodeJS.ProcessEnv): Promise<PrFabricDecision> {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-	await main(process.env);
+	await main(process.env, process.argv.includes("--proven-only"));
 }

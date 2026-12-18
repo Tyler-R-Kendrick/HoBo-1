@@ -5,19 +5,22 @@ on:
     - cron: "23 * * * *"
     - cron: "41 5 * * *"
   workflow_dispatch:
-    inputs:
-      probe:
-        description: Also send one empty job to each routable provider label
-        type: boolean
-        default: false
 
 permissions: {}
 
 jobs:
+  relay-ledger:
+    if: github.repository == 'Hobo-Labs/HoBo'
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      github: ubuntu-latest
+
   ledger:
     name: Count provider minutes
-    if: github.repository == 'Hobo-Labs/HoBo'
-    runs-on: ubuntu-24.04
+    needs: [relay-ledger]
+    if: ${{ !cancelled() && needs.relay-ledger.result == 'success' }}
+    runs-on: ${{ needs.relay-ledger.outputs.runner }}
     timeout-minutes: 10
     concurrency:
       group: provider-ledger
@@ -39,31 +42,14 @@ jobs:
             scripts/ci/provider-ledger.mts
             scripts/ci/route-runner.mts
             scripts/ci/pool-routing.mts
-            packages/ci/core/src/pool-authorization.ts
+            packages/internal/ci/core/src/pool-authorization.ts
             scripts/ci/routing-slip-probe.mts
             scripts/ci/runner-routing.mts
             scripts/ci/pool-routing.mts
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
       - id: ledger
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --no-warnings scripts/ci/provider-ledger.mts
-
-  probe:
-    name: ${{ matrix.label }} picks a job up
-    needs: ledger
-    if: needs.ledger.outputs.labels != '[]' && (github.event.schedule == '41 5 * * *' || inputs.probe)
-    strategy:
-      fail-fast: false
-      matrix:
-        label: ${{ fromJSON(needs.ledger.outputs.labels) }}
-    runs-on: ${{ matrix.label }}
-    concurrency:
-      group: provider-probe-${{ matrix.label }}
-      cancel-in-progress: true
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-      - run: "true"

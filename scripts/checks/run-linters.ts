@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkCliDocs } from "./cli-docs.ts";
-import { checkDocLinks } from "./doc-links.ts";
 import { reachRemedy } from "../lib/base-ref.ts";
+import type { Rendered } from "../lib/check-verdict.mts";
 import { GIT_OUTPUT_MAX_BUFFER } from "../lib/git-output.ts";
+import { docsVerdict, replayLane } from "../lib/lane-verdicts.mts";
 
 type Problem = {
 	file: string;
@@ -103,45 +103,58 @@ function linkFiles(markdownFiles: string[]) {
 	});
 }
 
-function printProblems(label: string, problems: Problem[]) {
-	for (const problem of problems) {
+function problemLines(label: string, problems: Problem[]) {
+	return problems.map((problem) => {
 		const target = problem.command ?? problem.code ?? label;
-		console.error(
-			`${problem.file}:${problem.line} ${target} - ${problem.message}`,
-		);
+		return `${problem.file}:${problem.line} ${target} - ${problem.message}\n`;
+	});
+}
+
+async function lintDocs(): Promise<Rendered> {
+	const files = changedFiles();
+	const markdownFiles = [...new Set(files.filter(isMarkdown))].sort();
+
+	if (markdownFiles.length === 0) {
+		return {
+			stdout: "lint: no changed markdown files; skipping docs linters.\n",
+			stderr: "",
+			exitCode: 0,
+		};
 	}
+
+	const [{ checkCliDocs }, { checkDocLinks }] = await Promise.all([
+		import("./cli-docs.ts"),
+		import("./doc-links.ts"),
+	]);
+	const cliTargets = cliFiles(markdownFiles);
+	const linkTargets = linkFiles(markdownFiles);
+	const cliProblems =
+		cliTargets?.length === 0
+			? []
+			: (await checkCliDocs({ root, files: cliTargets })).problems;
+	const linkProblems =
+		linkTargets.length === 0
+			? []
+			: (await checkDocLinks({ root, files: linkTargets })).problems;
+
+	return {
+		stdout: `${[
+			`lint: markdown changed=${markdownFiles.length}`,
+			`cli=${cliTargets ? cliTargets.length : "full"}`,
+			`links=${linkTargets.length}`,
+		].join(" ")}\n`,
+		stderr: [
+			...problemLines("cli-docs", cliProblems),
+			...problemLines("doc-links", linkProblems),
+		].join(""),
+		exitCode: cliProblems.length > 0 || linkProblems.length > 0 ? 1 : 0,
+	};
 }
 
-const files = changedFiles();
-const markdownFiles = [...new Set(files.filter(isMarkdown))].sort();
-
-if (markdownFiles.length === 0) {
-	console.log("lint: no changed markdown files; skipping docs linters.");
-	process.exit(0);
-}
-
-const cliTargets = cliFiles(markdownFiles);
-const linkTargets = linkFiles(markdownFiles);
-const cliProblems =
-	cliTargets?.length === 0
-		? []
-		: (await checkCliDocs({ root, files: cliTargets })).problems;
-const linkProblems =
-	linkTargets.length === 0
-		? []
-		: (await checkDocLinks({ root, files: linkTargets })).problems;
-
-console.log(
-	[
-		`lint: markdown changed=${markdownFiles.length}`,
-		`cli=${cliTargets ? cliTargets.length : "full"}`,
-		`links=${linkTargets.length}`,
-	].join(" "),
-);
-
-printProblems("cli-docs", cliProblems);
-printProblems("doc-links", linkProblems);
-
-if (cliProblems.length > 0 || linkProblems.length > 0) {
-	process.exit(1);
-}
+const rendered =
+	all && path.resolve(process.cwd()) === root
+		? await replayLane(root, docsVerdict, lintDocs)
+		: await lintDocs();
+process.stdout.write(rendered.stdout);
+process.stderr.write(rendered.stderr);
+process.exit(rendered.exitCode);

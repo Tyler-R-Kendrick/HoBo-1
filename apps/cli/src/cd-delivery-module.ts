@@ -37,6 +37,9 @@ export const DELIVERY_MODULE_EXPORTS = Object.freeze({
 
 export const DELIVERY_MODULE_TOPOLOGY_EXPORTS = Object.freeze([
 	"yards",
+	"station",
+	"junctions",
+	"deliveries",
 	"camps",
 	"rails",
 ] as const);
@@ -190,7 +193,7 @@ export async function loadDeliveryFile(
 			code: "delivery-module-unreadable",
 			message: `${file}: ${error instanceof Error ? error.message : String(error)}`,
 			remediation:
-				"Check the path (relative to --cwd) and that the module loads with `node --import tsx`.",
+				"Check the path (relative to --cwd) and that the module and its imports load.",
 		};
 	}
 	return parseDeliveryModule(exports);

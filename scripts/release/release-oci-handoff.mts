@@ -11,8 +11,9 @@ import {
 export function verifyReleaseOciHandoff(
 	dir: string,
 	expected: { imageId: string; revision: string; version: string },
-): ReleaseOciLayout {
+): ReleaseOciLayout & { verifiedImageIds: ReadonlySet<string> } {
 	const layout = readOciLayout(dir);
+	const verifiedImageIds = new Set([layout.digest]);
 	const paths = new Map(layout.blobs.map((blob) => [blob.digest, blob.path]));
 	const visit = (digest: string): number => {
 		const path = paths.get(digest);
@@ -50,10 +51,12 @@ export function verifyReleaseOciHandoff(
 		});
 		if (labels?.["org.opencontainers.image.version"] !== expected.version)
 			throw new Error("OCI handoff version is missing or does not match");
+		verifiedImageIds.add(digest);
+		verifiedImageIds.add(doc.config.digest);
 		return 1;
 	};
 	visit(layout.digest);
-	return layout;
+	return { ...layout, verifiedImageIds };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

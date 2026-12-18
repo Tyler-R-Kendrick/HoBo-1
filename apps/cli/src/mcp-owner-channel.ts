@@ -9,7 +9,6 @@ import {
 	type OwnerChannel,
 	type OwnerJobs,
 } from "@hobo/ci";
-import { createTrustedVault, type TrustedVault } from "@hobo/core";
 import {
 	createSecretCaptureApp,
 	linkField,
@@ -18,7 +17,9 @@ import {
 	type SecretStoreConnector,
 	secretCaptureSpec,
 } from "@hobo/mcp";
+import { AGENT37_API_KEY_REF } from "@hobo/runners-agent37";
 import type { SettingsStore } from "@hobo/ui-connect";
+import { createTrustedVault, type TrustedVault } from "@hobo-labs/core";
 
 import { z } from "zod";
 
@@ -322,6 +323,7 @@ export function createMcpOwnerChannel(
 			return Accepted.safeParse(await answer).success;
 		},
 		canConfirm: () => options.canConfirm?.() === true,
+		askForm: async (params) => options.form?.(params),
 		async choose({ title = "Organization", message, choices }) {
 			if (options.canConfirm?.() !== true || choices.length === 0)
 				return undefined;
@@ -399,6 +401,12 @@ const handoff = (
 /** What the owner can hand to a waiting ceremony (never to a store). */
 export const OWNER_HANDOFF_SPECS: readonly ParsedSecretCaptureSpec[] =
 	Object.freeze([
+		handoff(
+			AGENT37_API_KEY_REF.slice("owner://".length),
+			"Agent37 API key",
+			"Create an API key in the dedicated CI workspace.",
+			{ minBytes: 16, maxBytes: 512, pattern: "^[!-~]+$" },
+		),
 		handoff(
 			INFISICAL_CLI_SESSION,
 			"Infisical session",

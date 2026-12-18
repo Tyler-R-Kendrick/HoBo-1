@@ -9,15 +9,16 @@ import {
 	mayHoldStrandedJobs,
 	PROBE_REFRESH_SECONDS,
 	probeIsStale,
+	SKIPPED_REQUEST_RUN_TITLE,
 	STRANDED_AFTER_SECONDS,
+	SWEEP_WINDOW_SECONDS,
 	type SweptRun,
 	strandedRuns,
+	sweepsThisWindow,
 	sweptLabels,
 	sweptRuns,
-	SWEEP_WINDOW_SECONDS,
-	sweepsThisWindow,
 } from "../ci/reroute-stranded.mts";
-import type { SeenJob } from "../ci/route-runner.mts";
+import { type SeenJob, seenJobs } from "../ci/route-runner.mts";
 
 const NOW = Date.parse("2026-12-01T21:00:00Z");
 const COMMITTED = readFileSync(
@@ -122,6 +123,19 @@ describe("finding runs stranded on a pool with no capacity", () => {
 		);
 	});
 
+	it("recovers blocked Fabric relays and dynamically sized provider labels", () => {
+		for (const label of ["relayrunner", "boat-small", "new-linux-provider"])
+			assert.equal(
+				strandedRuns({
+					runs: [run(1)],
+					jobsByRun: new Map([[1, [queued(label, 3600)]]]),
+					probeJobs: [],
+					labels,
+					nowMs: NOW,
+				})[0]?.label,
+				label,
+			);
+	});
 	it("leaves young waits, GitHub-hosted jobs and merge-group runs alone", () => {
 		const stranded = strandedRuns({
 			runs: [run(1), run(2), run(3, "merge_group")],
@@ -135,6 +149,47 @@ describe("finding runs stranded on a pool with no capacity", () => {
 			nowMs: NOW,
 		});
 		assert.deepEqual(stranded, []);
+	});
+
+	it("reroutes a run whose GitHub-hosted job a self-hosted runner took, at once", () => {
+		const taken = (runnerGroup: string, labelsAsked: string[]): SeenJob => ({
+			runId: 1,
+			labels: labelsAsked,
+			createdAtMs: NOW - 70_000,
+			startedAtMs: NOW - 60_000,
+			runnerGroup,
+		});
+		const sweep = (jobs: SeenJob[]) =>
+			strandedRuns({
+				runs: [run(1)],
+				jobsByRun: new Map([[1, jobs]]),
+				probeJobs: [],
+				labels,
+				nowMs: NOW,
+			}).map(({ label, waitedSeconds, why }) => [label, waitedSeconds, why]);
+		assert.deepEqual(sweep([taken("Default", ["ubuntu-24.04"])]), [
+			["ubuntu-24.04", 60, "misbound"],
+		]);
+		assert.deepEqual(sweep([taken("GitHub Actions", ["ubuntu-24.04"])]), []);
+		assert.deepEqual(sweep([taken("Default", ["hobo"])]), []);
+		assert.deepEqual(sweep([taken("Default", ["depot-ubuntu-24.04"])]), []);
+	});
+
+	it("reads the runner group a job ran in from the jobs page", () => {
+		const [job] = seenJobs({
+			jobs: [
+				{
+					run_id: 1,
+					status: "in_progress",
+					labels: ["ubuntu-24.04"],
+					created_at: "2026-12-01T20:59:00Z",
+					started_at: "2026-12-01T20:59:05Z",
+					runner_name: "hobo-local-1796598464",
+					runner_group_name: "Default",
+				},
+			],
+		});
+		assert.equal(job?.runnerGroup, "Default");
 	});
 });
 
@@ -266,7 +321,7 @@ describe("the reroute sweep", () => {
 	});
 });
 
-describe("keeping the fleet probe fresh without GitHub's schedule", () => {
+describe("refreshing provider-ledger evidence without GitHub's schedule", () => {
 	const probePage = (agoSeconds: number) => ({
 		workflow_runs: [
 			{ id: 1, created_at: new Date(NOW - agoSeconds * 1000).toISOString() },
@@ -375,16 +430,15 @@ describe("keeping the fleet probe fresh without GitHub's schedule", () => {
 		return posts;
 	};
 
-	it("dispatches one probe on the default branch when the newest is stale", async () => {
-		assert.deepEqual(await sweepWithProbe(PROBE_REFRESH_SECONDS + 60), [
-			{
-				path: "/actions/workflows/fleet-probe.yml/dispatches",
-				body: JSON.stringify({ ref: "main" }),
-			},
-		]);
+	it("never dispatches a fleet-probe workflow", async () => {
+		const posts = await sweepWithProbe(PROBE_REFRESH_SECONDS + 60);
+		assert.equal(
+			posts.some((post) => post.path.includes("fleet-probe.yml")),
+			false,
+		);
 	});
 
-	it("dispatches nothing while a recent probe run exists", async () => {
+	it("dispatches nothing while ledger and routing evidence are fresh", async () => {
 		assert.deepEqual(await sweepWithProbe(60), []);
 	});
 
@@ -407,12 +461,12 @@ describe("keeping the sweep inside the shared GITHUB_TOKEN budget", () => {
 	const inWindow = (seconds: number) =>
 		new Date(windowStart + seconds * 1000).toISOString();
 
-	it("lets only the earliest uncancelled run of a window sweep", () => {
+	it("skips a sweep after an earlier run succeeded in the same window", () => {
 		const page = {
 			workflow_runs: [
 				{ id: 30, created_at: inWindow(200), conclusion: null },
 				{ id: 20, created_at: inWindow(100), conclusion: "cancelled" },
-				{ id: 10, created_at: inWindow(10), conclusion: null },
+				{ id: 10, created_at: inWindow(10), conclusion: "success" },
 			],
 		};
 		assert.equal(sweepsThisWindow(page, 10), true);
@@ -422,6 +476,39 @@ describe("keeping the sweep inside the shared GITHUB_TOKEN budget", () => {
 			workflow_runs: page.workflow_runs.filter((run) => run.id !== 10),
 		};
 		assert.equal(sweepsThisWindow(withoutFirst, 30), true);
+	});
+
+	it("sweeps when earlier runs in the window have not succeeded", () => {
+		const page = {
+			workflow_runs: [
+				{ id: 40, created_at: inWindow(200), conclusion: null },
+				{ id: 30, created_at: inWindow(100), conclusion: "failure" },
+				{ id: 20, created_at: inWindow(50), conclusion: "timed_out" },
+				{ id: 10, created_at: inWindow(10), conclusion: null },
+			],
+		};
+		assert.equal(sweepsThisWindow(page, 40), true);
+	});
+
+	it("allows the first eligible run to sweep after an earlier skipped Fabric request", () => {
+		const earlier = { id: 1, created_at: inWindow(1), conclusion: "success" };
+		const later = { id: 2, created_at: inWindow(2) };
+		assert.equal(
+			sweepsThisWindow({ workflow_runs: [later, earlier] }, 2),
+			false,
+		);
+		assert.equal(
+			sweepsThisWindow(
+				{
+					workflow_runs: [
+						later,
+						{ ...earlier, display_title: SKIPPED_REQUEST_RUN_TITLE },
+					],
+				},
+				2,
+			),
+			true,
+		);
 	});
 
 	it("sweeps in a new window and when it cannot find its own run", () => {
@@ -523,7 +610,7 @@ describe("keeping the sweep inside the shared GITHUB_TOKEN budget", () => {
 		assert.deepEqual(paths, [
 			"/actions/workflows/merge-queue-reaper.yml/runs?event=workflow_run&per_page=30",
 		]);
-		assert.ok(lines.some((line) => line.includes("already sweeps")));
+		assert.ok(lines.some((line) => line.includes("successful run covered")));
 	});
 
 	it("always sweeps a scheduled or dispatched run, without reading a jobs page for young runs", async () => {

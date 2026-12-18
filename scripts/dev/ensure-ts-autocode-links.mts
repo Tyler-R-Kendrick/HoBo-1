@@ -2,14 +2,14 @@ import { spawnSync } from "node:child_process";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 
-const root = new URL("../..", import.meta.url).pathname;
+const root = join(import.meta.dirname, "../..");
 const trainingMarker = join(
 	root,
 	"external/ts-autocode/packages/training/node_modules/@agentv/core/package.json",
 );
 const groundingMarker = join(
 	root,
-	"packages/runtime/core/node_modules/ts-autocode-grounding/package.json",
+	"packages/internal/runtime/core/node_modules/ts-autocode-grounding/package.json",
 );
 
 async function exists(path: string): Promise<boolean> {
@@ -38,12 +38,12 @@ async function fetchPins(): Promise<void> {
 	}
 }
 
-if (!(await linked())) {
+if (process.env.HOBO_TS_AUTOCODE_LINK_REPAIR !== "1" && !(await linked())) {
 	await fetchPins();
 	if (!(await linked())) {
 		const install = spawnSync("pnpm", ["install", "--frozen-lockfile"], {
 			cwd: root,
-			env: process.env,
+			env: { ...process.env, HOBO_TS_AUTOCODE_LINK_REPAIR: "1" },
 			stdio: "inherit",
 		});
 		if (install.status !== 0) {
@@ -56,6 +56,6 @@ if (!(await linked())) {
 
 if (!(await linked())) {
 	throw new Error(
-		"ts-autocode sibling packages are not linked (packages/runtime/core/node_modules/ts-autocode-grounding and ts-autocode-training cone); run `pnpm run pins:fetch` then `pnpm install`",
+		"ts-autocode sibling packages are not linked (packages/internal/runtime/core/node_modules/ts-autocode-grounding and ts-autocode-training cone); run `pnpm run pins:fetch` then `pnpm install`",
 	);
 }

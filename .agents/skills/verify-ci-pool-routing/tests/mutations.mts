@@ -8,8 +8,6 @@ import { bounded, runTlc, tlcJobs } from '../support/tlc.mts';
 const engine = await import(pathToFileURL(path.resolve(process.env.POOL_ROUTING_ENGINE ?? 'scripts/ci/pool-routing.mts')).href);
 const models = fileURLToPath(new URL('../models/', import.meta.url));
 const fixturePath = path.resolve('scripts/test/fixtures/pool-routing-counterexamples.json');
-const jar = process.env.TLA2TOOLS;
-if (!jar) throw new Error('TLA2TOOLS must name the TLC 1.7.4 jar (scripts/checks/state-machine.sh sets it)');
 
 const MUTATIONS: Record<string, readonly string[]> = {
   'admit-down': ['NeverExcluded', 'DownGetsNothing', 'ProvenFirst', 'ProportionalShare', 'SelfHostedWhenCapacity', 'HostedOnlyWhenNoCapacity'],
@@ -65,19 +63,25 @@ function engineStates(state: State): State[] {
   return Object.values(state.obs).includes('sampled-out') ? [degraded, quiet] : Object.values(state.obs).some((o) => o.startsWith('sampled-')) ? [degraded] : [state];
 }
 
+function at<V>(record: Readonly<Record<string, V>>, key: string): V {
+  const value = record[key];
+  if (value === undefined) throw new Error(`no value for ${key}`);
+  return value;
+}
+
 function engineViolations(state: State): string[] {
   const order = Object.keys(state.obs).sort();
-  const observations = order.map((label) => observation(label, state.obs[label], state.free[label]));
-  const usableFree = order.some((p) => specStanding(state.obs[p]) !== 'excluded' && state.free[p] > 0 && priceClass(p) === 'free');
+  const observations = order.map((label) => observation(label, at(state.obs, label), at(state.free, label)));
+  const usableFree = order.some((p) => specStanding(at(state.obs, p)) !== 'excluded' && at(state.free, p) > 0 && priceClass(p) === 'free');
   const cheapest = usableFree ? 'free' : 'prepaid';
-  const slots = (tier: string) => order.reduce((sum, p) => sum + (specStanding(state.obs[p]) === tier && priceClass(p) === cheapest ? state.free[p] : 0), 0);
+  const slots = (tier: string) => order.reduce((sum, p) => sum + (specStanding(at(state.obs, p)) === tier && priceClass(p) === cheapest ? at(state.free, p) : 0), 0);
   const tier = slots('proven') > 0 ? 'proven' : 'probational';
-  const weight = (p: string) => specStanding(state.obs[p]) === tier && priceClass(p) === cheapest && state.free[p] > 0 ? state.free[p] : 0;
+  const weight = (p: string) => specStanding(at(state.obs, p)) === tier && priceClass(p) === cheapest && at(state.free, p) > 0 ? at(state.free, p) : 0;
   const total = order.reduce((sum, p) => sum + weight(p), 0);
   const capacity = slots('proven') + slots('probational') > 0;
   const bad = new Set<string>();
   const queue = Array.from({ length: state.qd }, (_, id) => ({ id, name: 'unit tests', labels: ['ubuntu-24.04'], createdAtMs: 0 }));
-  const healthyWithSlot = order.some((p) => state.obs[p] === 'healthy' && state.free[p] > 0);
+  const healthyWithSlot = order.some((p) => at(state.obs, p) === 'healthy' && at(state.free, p) > 0);
   if (healthyWithSlot && queue.length > 0 && engine.pickJob(queue, engine.JOB_MATCHERS.local, 3_600_000) === undefined) bad.add('WorkConservation');
   const counts = new Map<string, number>();
   for (const mode of ['auto']) {
@@ -86,10 +90,10 @@ function engineViolations(state: State): string[] {
       const out = choice.kind === 'pool' ? choice.pool.label : 'hosted';
       if (out === 'hosted' ? capacity : !capacity) bad.add(out === 'hosted' ? 'HostedOnlyWhenNoCapacity' : 'SelfHostedWhenCapacity');
       if (out !== 'hosted') {
-        if (specStanding(state.obs[out]) === 'excluded') bad.add('NeverExcluded');
+        if (specStanding(at(state.obs, out)) === 'excluded') bad.add('NeverExcluded');
         if (priceClass(out) !== cheapest) bad.add('PriceClassKept');
-        if (slots('proven') > 0 && specStanding(state.obs[out]) !== 'proven') bad.add('ProvenFirst');
-        if (!(state.free[out] > 0)) bad.add('PickedFreeSlot');
+        if (slots('proven') > 0 && specStanding(at(state.obs, out)) !== 'proven') bad.add('ProvenFirst');
+        if (!(at(state.free, out) > 0)) bad.add('PickedFreeSlot');
         if (mode === 'auto') counts.set(out, (counts.get(out) ?? 0) + 1);
       }
     }
@@ -108,10 +112,10 @@ try {
     mkdirSync(dir);
     copyFileSync(path.join(models, 'PoolRouting.tla'), path.join(dir, 'PoolRouting.tla'));
     writeFileSync(path.join(dir, 'Mutant.cfg'), `CONSTANTS\n    Agent37 = "agent37"\n    Boat = "boat"\n    Box = "box"\n    Trunk = "hobo-trunk"\n    Size = 4\n    Cap = 1\n    Mutation = "${mutation}"\nINIT Init\nNEXT Next\nINVARIANTS\n${INVARIANTS.map((name) => `    ${name}`).join('\n')}\n`);
-    return runTlc(jar, dir, path.join(dir, 'states'), 'Mutant.cfg', 'PoolRouting.tla');
+    return runTlc(dir, path.join(dir, 'states'), 'Mutant.cfg', 'PoolRouting.tla');
   });
   for (const [index, [mutation, expected]] of mutations.entries()) {
-    const log = logs[index];
+    const log = logs[index] ?? '';
     const violated = log.match(/Invariant (\w+) is violated/u)?.[1];
     if (!violated || !expected.includes(violated)) {
       failed = true;

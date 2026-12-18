@@ -1,0 +1,61 @@
+package hobo:scheduler@0.1.0;
+
+/// stability: experimental
+interface scheduler {
+  enum denial-code {
+    invalid-argument,
+    conflict,
+    unsupported,
+    unavailable,
+  }
+
+  record every-request {
+    schedule-id: string,
+    every-ms: u64,
+    start-at-ms: option<u64>,
+    jitter-ms: option<u64>,
+  }
+
+  record cron-request {
+    schedule-id: string,
+    expr: string,
+  }
+
+  record schedule-ref {
+    schedule-id: string,
+    every-ms: u64,
+    next-fire-at: string,
+    deduped: bool,
+  }
+
+  variant schedule-outcome {
+    ok(schedule-ref),
+    denied(denial-code),
+    unknown(string),
+  }
+
+  record cron-ref {
+    schedule-id: string,
+    expr: string,
+    next-fire-at: string,
+    deduped: bool,
+  }
+
+  variant cron-outcome {
+    ok(cron-ref),
+    denied(denial-code),
+    unknown(string),
+  }
+
+  every: async func(request: every-request) -> schedule-outcome;
+
+  cron: async func(request: cron-request) -> cron-outcome;
+}
+
+world scheduler-guest {
+  import scheduler;
+}
+
+world scheduler-provider {
+  export scheduler;
+}

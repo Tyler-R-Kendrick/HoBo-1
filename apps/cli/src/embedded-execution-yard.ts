@@ -1,14 +1,15 @@
 import { resolve } from "node:path";
-import { LOCAL_HOST_PROVIDER_ID } from "@hobo/economics-broker";
-import type { AlchemyPrimitiveGraph } from "@hobo/iac-alchemy";
-import { configureYard } from "@hobo/iac-alchemy/yard";
-import type { ProviderYard } from "@hobo/yards";
-import { yard as yardCatalog } from "@hobo/yards/catalog";
+import type { AlchemyPrimitiveGraph } from "@hobo/iac-alchemy/bindle-contract";
+import { LOCAL_HOST_PROVIDER_ID } from "@hobo-labs/engine/matching/broker";
+import type { ProviderYard } from "@hobo-labs/platform-sdk/orchestration";
+import { configureYard } from "@hobo-labs/platform-sdk/provisioning/alchemy/yard";
+import { yard as yardCatalog } from "@hobo-labs/sdk/primitives/yards";
 import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import {
 	isResourceOfType,
 	Resource,
+	type ResourceClass,
 	type ResourceLike,
 } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
@@ -45,7 +46,8 @@ type EmbeddedService = Resource<
 	LocalServiceProps,
 	LocalServiceOutput
 >;
-const EmbeddedService = Resource<EmbeddedService>("Hobo.EmbeddedService");
+const EmbeddedService: ResourceClass<EmbeddedService> =
+	Resource<EmbeddedService>("Hobo.EmbeddedService");
 const nativeHosts = new WeakMap<ProviderYard, NativeHost>();
 
 export function embeddedExecutionYard(

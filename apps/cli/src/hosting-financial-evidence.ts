@@ -12,7 +12,7 @@ import {
 	parseResourceLifecycleObservation,
 	type ResourceLifecycleContext,
 	type ResourceLifecycleObservation,
-} from "@hobo/core";
+} from "@hobo-labs/core";
 import {
 	type HostingFinancialEvidenceAttestation,
 	HostingFinancialEvidenceAttestationSchema,

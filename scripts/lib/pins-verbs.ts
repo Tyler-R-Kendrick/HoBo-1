@@ -143,9 +143,8 @@ function printProblems(
 	fixes: readonly string[],
 ): void {
 	for (const problem of problems) console.log(`  ${problem}`);
-	fixes.forEach((fix, index) =>
-		console.log(`  ${index === 0 ? "fix:" : "    "} ${fix}`),
-	);
+	for (const [index, fix] of fixes.entries())
+		console.log(`  ${index === 0 ? "fix:" : "    "} ${fix}`);
 }
 
 function printWarnings(

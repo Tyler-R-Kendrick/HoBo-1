@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" class="art" viewBox="0 0 320 280" stroke="var(--ink)" fill="var(--bg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<g transform="translate(65 247) rotate(-5) scale(1.4)">
+<use href="#ridge-shape-1"/>
+</g>
+<g transform="translate(250 247) rotate(7) scale(1.06)">
+<use href="#ridge-shape-1"/>
+</g>
+<path d="M10 247Q83 237 114 244Q205 228 274 244L311 247Q308 263 197 260L59 264Z" fill="var(--ink)" stroke-width="3"/>
+<path d="M26 270H90M126 268L173 267M227 271L274 270" fill="none" stroke-width="3"/>
+<path d="M100 246L129 93L193 94L226 245Z" fill="var(--bg)" stroke-width="6"/>
+<path d="M125 118L195 100L202 142L116 173ZM113 198L205 166L213 207L105 236ZM178 100L190 245H221L193 99Z" fill="var(--ink)" stroke-width="0"/>
+<path d="M122 99L121 57H196L199 98Z" fill="var(--bg)" stroke-width="5"/>
+<path d="M107 57Q118 37 156 25L158 11L164 10L167 25Q194 37 213 56Z" fill="var(--ink)" stroke-width="4"/>
+<path d="M108 92H214L205 109L108 111Z" fill="var(--bg)" stroke-width="5"/>
+<path d="M144 57V91M175 57V91M112 71V92M208 71V92M108 79H214" fill="none" stroke-width="4"/>
+<path d="M148 245V219Q163 194 178 219V245Z" fill="var(--ink)" stroke-width="3"/>
+<g transform="translate(94 248) scale(1)">
+<use href="#ridge-shape-2"/>
+</g>
+<g transform="translate(232 248) scale(0.8)">
+<use href="#ridge-shape-2"/>
+</g>
+<g class="blink">
+<path d="M109 65L44 44L50 57ZM211 67L296 34L289 52ZM96 80L34 83L38 93ZM217 77L278 88L282 77Z" fill="var(--ink)" stroke-width="0"/>
+</g>
+</svg>

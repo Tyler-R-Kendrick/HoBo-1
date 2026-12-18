@@ -1,0 +1,94 @@
+{
+  "supported": 6,
+  "total": 9,
+  "definitions": [
+    {
+      "name": "Readiness",
+      "file": "cf.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "CommandEnvelope",
+      "file": "cf.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "LocalPreparation",
+      "file": "cf.cue",
+      "line": 17,
+      "supported": true
+    },
+    {
+      "name": "LocalHealth",
+      "file": "cf.cue",
+      "line": 29,
+      "supported": true
+    },
+    {
+      "name": "LocalRunState",
+      "file": "cf.cue",
+      "line": 34,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:42:2"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:45:2"
+        }
+      ]
+    },
+    {
+      "name": "LocalNativeStatus",
+      "file": "cf.cue",
+      "line": 60,
+      "supported": true
+    },
+    {
+      "name": "LocalRunEvent",
+      "file": "cf.cue",
+      "line": 64,
+      "supported": true
+    },
+    {
+      "name": "LocalRunReceipt",
+      "file": "cf.cue",
+      "line": 68,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:42:2",
+          "via": "#LocalRunState"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:45:2",
+          "via": "#LocalRunState"
+        }
+      ]
+    },
+    {
+      "name": "Cf",
+      "file": "cf.cue",
+      "line": 82,
+      "supported": false,
+      "unsupported": [
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:42:2",
+          "via": "#LocalRunState"
+        },
+        {
+          "construct": "if-comprehension",
+          "at": "cf.cue:45:2",
+          "via": "#LocalRunState"
+        }
+      ]
+    }
+  ]
+}

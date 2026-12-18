@@ -14,6 +14,10 @@ function object(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export class VercelProjectMissing extends Error {
+	readonly code = "VERCEL_PROJECT_MISSING";
+}
+
 export async function resolveVercelProject(input: {
 	readonly token: string;
 	readonly teamId: string;
@@ -36,6 +40,8 @@ export async function resolveVercelProject(input: {
 	);
 	if (!response.ok) {
 		await response.body?.cancel().catch(() => {});
+		if (response.status === 404)
+			throw new VercelProjectMissing("Vercel project lookup failed.");
 		throw new Error("Vercel project lookup failed.");
 	}
 	const value = await readBoundedJsonResponse(response);

@@ -1,0 +1,644 @@
+{
+	"consumer": {
+		"name": "@hobo/cli"
+	},
+	"provider": {
+		"name": "@hobo/ui-control-api"
+	},
+	"metadata": {
+		"pactSpecification": {
+			"version": "3.0.0"
+		}
+	},
+	"interactions": [
+		{
+			"description": "authenticated inspect-source",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/inspect-source",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "inspect-source",
+					"app": "shop",
+					"subjectId": "registry",
+					"params": {
+						"subscription": "stable"
+					}
+				}
+			},
+			"response": {
+				"status": 200,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "inspected",
+					"reason": "INSPECTED",
+					"app": "shop",
+					"subjectId": "registry",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					]
+				}
+			}
+		},
+		{
+			"description": "authenticated adopt",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/adopt",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "adopt",
+					"app": "shop",
+					"subjectId": "registry",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-adopt",
+					"reason": "Review release 1",
+					"params": {
+						"candidateId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "registry",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:0ff760e672e0eb6abd803cf260d215ef3cb4ccfe5e6bdd8e97e685bb6adb3d64"
+				}
+			}
+		},
+		{
+			"description": "authenticated propose",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/propose",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "propose",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-propose",
+					"reason": "Review release 1",
+					"params": {
+						"targetId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:46d711600e764274dab55be174bb36ef38bec87811d7cc98b07e86e5a640d2dc"
+				}
+			}
+		},
+		{
+			"description": "authenticated approve",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/approve",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "approve",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-approve",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:f0fdf25967c3a592a15085e04be3901ded161c4307ef52c99a9865de011b6537"
+				}
+			}
+		},
+		{
+			"description": "authenticated reject",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/reject",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "reject",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-reject",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:116f3c4b5c1bd799b80c234c618ad78a25ce216f65ac50097cb5e18d0a746b4d"
+				}
+			}
+		},
+		{
+			"description": "authenticated execute",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-execute",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:127ca391208c793b2ed4ac5a909cd2ef973e0da405146c4870b0a4cf1adc0f97"
+				}
+			}
+		},
+		{
+			"description": "authenticated pause",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/pause",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "pause",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-pause",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:3bc89f8046a485c03f24035e8a3d62235d517ee42975238c95b3bb7580222d08"
+				}
+			}
+		},
+		{
+			"description": "authenticated resume",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/resume",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "resume",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-resume",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:c4f24009791ea763fb3cad57c8af58e6c59d02d82d54a8e53740ffa3958ea6dd"
+				}
+			}
+		},
+		{
+			"description": "authenticated retry",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/retry",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "retry",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-retry",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:ded75ed36ec35648237067cfc9c4091301dd2a159834e535a66ea2b27235eaab"
+				}
+			}
+		},
+		{
+			"description": "authenticated recover",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/recover",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "recover",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-recover",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:34681cbf4e26fb7d1285d6a159c2e40e06fdafcc667da3cfa0e4397def00d712"
+				}
+			}
+		},
+		{
+			"description": "authenticated resolve-uncertain",
+			"providerState": "authorized operator and reviewed shop release",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/resolve-uncertain",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "resolve-uncertain",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-resolve-uncertain",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"evidenceDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+						"outcome": "accepted"
+					}
+				}
+			},
+			"response": {
+				"status": 202,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "accepted",
+					"reason": "ACCEPTED",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"evidenceRefs": [
+						"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+					],
+					"operationId": "sha256:a0ce2f7291bc1700fc4f2e09efd74023a31bb8536b35e7a9c3bc8425e4e69304"
+				}
+			}
+		},
+		{
+			"description": "no command authority",
+			"providerState": "no command authority",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "denied",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-DENIED",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 403,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "denied",
+					"reason": "DENIED",
+					"evidenceRefs": []
+				}
+			}
+		},
+		{
+			"description": "invisible application",
+			"providerState": "invisible application",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "hidden",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-NOT_FOUND",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 404,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "denied",
+					"reason": "NOT_FOUND",
+					"evidenceRefs": []
+				}
+			}
+		},
+		{
+			"description": "changed state",
+			"providerState": "changed state",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "shop",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 1,
+					"idempotencyKey": "for-STALE_PLAN",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 409,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "denied",
+					"reason": "STALE_PLAN",
+					"evidenceRefs": []
+				}
+			}
+		},
+		{
+			"description": "unsupported destination",
+			"providerState": "unsupported destination",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "blocked",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-INCOMPATIBLE",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 422,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "denied",
+					"reason": "INCOMPATIBLE",
+					"evidenceRefs": []
+				}
+			}
+		},
+		{
+			"description": "unavailable dependencies",
+			"providerState": "unavailable dependencies",
+			"request": {
+				"method": "POST",
+				"path": "/v1/cd/actions/execute",
+				"headers": {
+					"content-type": "application/json"
+				},
+				"body": {
+					"v": 1,
+					"verb": "execute",
+					"app": "offline",
+					"subjectId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+					"expectedVersion": 3,
+					"idempotencyKey": "for-UNAVAILABLE",
+					"reason": "Review release 1",
+					"params": {
+						"planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			},
+			"response": {
+				"status": 503,
+				"headers": {
+					"cache-control": "no-store",
+					"content-type": "application/json; charset=utf-8"
+				},
+				"body": {
+					"v": 1,
+					"decision": "denied",
+					"reason": "UNAVAILABLE",
+					"evidenceRefs": []
+				}
+			}
+		}
+	]
+}

@@ -1,0 +1,67 @@
+diff --git a/dist/shared/resolve-tsconfig-CsamUth5.mjs b/dist/shared/resolve-tsconfig-CsamUth5.mjs
+index a45d3f834a57968b1822fe4e8137eaae3e926cc1..36993de6ee9fe752a24cb832bf05c452b223b8e7 100644
+--- a/dist/shared/resolve-tsconfig-CsamUth5.mjs
++++ b/dist/shared/resolve-tsconfig-CsamUth5.mjs
+@@ -1,3 +1,5 @@
++import { existsSync } from "node:fs";
++import { dirname, join } from "node:path";
+ import { i as __toESM } from "./rolldown-runtime-BuRBZLzk.mjs";
+ import { t as require_binding } from "./binding-Dv--ZLtl.mjs";
+ import { c as bindingifySourcemap, n as normalizeBindingError } from "./error-z4CTM_u3.mjs";
+@@ -55,6 +57,36 @@ function withDefaultCwd(options) {
+ 		cwd: process.cwd()
+ 	};
+ }
++function nearestTsconfigFile(filename) {
++	let dir = dirname(filename);
++	while (dir !== dirname(dir)) {
++		for (const name of ["tsconfig.json", "jsconfig.json"]) {
++			const candidate = join(dir, name);
++			if (existsSync(candidate)) return candidate;
++		}
++		dir = dirname(dir);
++	}
++	return void 0;
++}
++function withExplicitTsconfig(filename, options, cache) {
++	const cwdOptions = withDefaultCwd(options);
++	if (cwdOptions?.tsconfig != null && cwdOptions.tsconfig !== true) return {
++		options: cwdOptions,
++		cache
++	};
++	const found = nearestTsconfigFile(filename);
++	if (found === void 0) return {
++		options: cwdOptions,
++		cache
++	};
++	return {
++		options: {
++			...cwdOptions,
++			tsconfig: found
++		},
++		cache: new TsconfigCache(found)
++	};
++}
+ /**
+ * Transpile a JavaScript or TypeScript into a target ECMAScript version, asynchronously.
+ *
+@@ -75,7 +107,8 @@ function withDefaultCwd(options) {
+ * @experimental
+ */
+ async function transform(filename, sourceText, options, cache) {
+-	const result = await (0, import_binding.enhancedTransform)(filename, sourceText, withDefaultCwd(options), cache, yarnPnp$1);
++	const resolved = withExplicitTsconfig(filename, options, cache);
++	const result = await (0, import_binding.enhancedTransform)(filename, sourceText, resolved.options, resolved.cache, yarnPnp$1);
+ 	return {
+ 		...result,
+ 		errors: result.errors.map(normalizeBindingError),
+@@ -100,7 +133,8 @@ async function transform(filename, sourceText, options, cache) {
+ * @experimental
+ */
+ function transformSync(filename, sourceText, options, cache) {
+-	const result = (0, import_binding.enhancedTransformSync)(filename, sourceText, withDefaultCwd(options), cache, yarnPnp$1);
++	const resolved = withExplicitTsconfig(filename, options, cache);
++	const result = (0, import_binding.enhancedTransformSync)(filename, sourceText, resolved.options, resolved.cache, yarnPnp$1);
+ 	return {
+ 		...result,
+ 		errors: result.errors.map(normalizeBindingError),

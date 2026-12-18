@@ -50,7 +50,7 @@ lowest-common-denominator abstraction that hides the provider.
 ## Operating Context
 
 - One CLI: `hobo` (control plane, canonical verb set in
-  `packages/core/commands/src/shell/verbs.ts`), with `hobo-mcp` exposing the same verbs
+  `packages/internal/core/cli-shell/src/verbs.ts`), with `hobo-mcp` exposing the same verbs
   as MCP tools.
 - The website is landing page + developer docs + agent docs, built from `apps/site/`
   and published to the `gh-pages` branch — deliberately **no GitHub Actions
@@ -106,8 +106,7 @@ routing notices, job timings and owner-session status the repository records.
   lettering — **never flat SaaS chrome**. The implemented tokens live in
   `apps/site/src/styles/global.css` and the owning UI packages.
 - **Bo is the character.** `bo-idle`, `bo-walk`, `bo-walk-left` in
-  `apps/site/public/parallax/`, plus five generated action sheets in
-  `apps/site/public/bo-actions/` (site-only, geometry in `sheets.json`).
+  `apps/site/public/parallax/`.
 - This identity was once replaced and then restored by owner decision. The
   governing rule from that reversal: **an implementation problem is never
   grounds to replace a product identity**, and art is authored as art and

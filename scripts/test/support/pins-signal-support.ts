@@ -49,7 +49,7 @@ export function runWithStandIn(
 		program,
 	];
 	const [command, args] = core
-		? ["sh", ["-c", 'ulimit -c unlimited && exec "$@"', "sh", ...node]]
+		? ["sh", ["-c", 'ulimit -Sc "$(ulimit -Hc)" && exec "$@"', "sh", ...node]]
 		: [node[0] ?? "", node.slice(1)];
 	const run = spawnSync(command, args, {
 		cwd: dir,

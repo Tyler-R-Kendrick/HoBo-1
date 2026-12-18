@@ -1,92 +1,52 @@
 name: HoBo Pricing CI
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - "packages/economics/pricing/**"
-      - "packages/economics/broker/**"
-      - "packages/economics/backend-routing/**"
-      - "packages/core/control-plane/**"
-      - "packages/*/core/**"
-      - "packages/core/**"
-      - "packages/**/package.json"
-      - "apps/*/package.json"
-      - "tools/*/package.json"
-      - "examples/*/package.json"
-      - "media/package.json"
-      - "external/ts-autocode"
-      - "pnpm-workspace.yaml"
-      - "packages/core/kernel/**"
-      - "packages/data/core/**"
-      - "packages/data/sqlite/**"
-      - "packages/runtime/core/**"
-      - "packages/providers/runtime/rivet/**"
-      - "packages/testing/conformance/**"
-      - "packages/runtime/wit/**"
-      - "packages/providers/iac/alchemy/**"
-      - "packages/providers/cloud/aws-yard/**"
-      - "packages/providers/cloud/cloudflare-yard/**"
-      - "test/iac-alchemy-core-boundary.test.ts"
-      - "test/iac-alchemy-integration.test.ts"
-      - "test/iac-alchemy-cloudflare-catalog.test.ts"
-      - "packages/providers/iac/alchemy-rivet/**"
-      - "packages/manifest/provider/**"
-      - "packages/economics/broker/test/pricing-authorization.test.ts"
-      - "packages/data/events/src/pricing-event-contracts.ts"
-      - "packages/data/events/test/pricing-upcaster-gate.test.ts"
-      - "packages/data/events/corpus/golden-replay-baseline.json"
-      - "packages/economics/dispatcher/**"
-      - "scripts/checks/iac-models.ts"
-      - "scripts/checks/durable-topic-model.ts"
-      - "scripts/lib/bounded-tlc.ts"
-      - "scripts/test/bounded-tlc.test.ts"
-      - "scripts/test/pricing-workflow-model-trigger.test.ts"
-      - "docs/reference/provider-pricing-scorecard.md"
-      - ".github/workflows/pricing-ci.yml"
   push:
     branches: [main]
     paths:
-      - "packages/economics/pricing/**"
-      - "packages/economics/broker/**"
-      - "packages/economics/backend-routing/**"
-      - "packages/core/control-plane/**"
-      - "packages/*/core/**"
-      - "packages/core/**"
+      - "packages/internal/economics/pricing/**"
+      - "packages/internal/economics/broker/**"
+      - "packages/internal/economics/backend-routing/**"
+      - "packages/internal/*/core/**"
+      - "packages/internal/core/**"
       - "packages/**/package.json"
       - "apps/*/package.json"
       - "tools/*/package.json"
       - "examples/*/package.json"
-      - "media/package.json"
       - "external/ts-autocode"
+      - "tools/pins/siblings.json"
+      - "scripts/dev/ensure-ts-autocode-links.mts"
       - "pnpm-workspace.yaml"
-      - "packages/core/kernel/**"
-      - "packages/data/core/**"
-      - "packages/data/sqlite/**"
-      - "packages/runtime/core/**"
-      - "packages/providers/runtime/rivet/**"
-      - "packages/testing/conformance/**"
-      - "packages/runtime/wit/**"
-      - "packages/providers/iac/alchemy/**"
-      - "packages/providers/cloud/aws-yard/**"
-      - "packages/providers/cloud/cloudflare-yard/**"
+      - "packages/internal/data/core/**"
+      - "packages/internal/data/sqlite/**"
+      - "packages/internal/runtime/core/**"
+      - "packages/internal/providers/runtime/rivet/**"
+      - "packages/internal/testing/conformance/**"
+      - "packages/internal/runtime/wit/**"
+      - "packages/internal/runtime/wasm/test/wasmtime-global-setup.ts"
+      - "packages/internal/providers/iac/alchemy/**"
+      - "packages/internal/providers/iac/alchemy-contracts/src/**"
+      - "packages/internal/providers/iac/alchemy-contracts/tsconfig.json"
+      - "packages/internal/providers/cloud/aws-yard/**"
+      - "packages/internal/providers/cloud/cloudflare-yard/**"
       - "test/iac-alchemy-core-boundary.test.ts"
       - "test/iac-alchemy-integration.test.ts"
-      - "test/iac-alchemy-cloudflare-catalog.test.ts"
-      - "packages/providers/iac/alchemy-rivet/**"
-      - "packages/manifest/provider/**"
-      - "packages/economics/broker/test/pricing-authorization.test.ts"
-      - "packages/data/events/src/pricing-event-contracts.ts"
-      - "packages/data/events/test/pricing-upcaster-gate.test.ts"
-      - "packages/data/events/corpus/golden-replay-baseline.json"
-      - "packages/economics/dispatcher/**"
-      - "scripts/checks/iac-models.ts"
-      - "scripts/checks/durable-topic-model.ts"
-      - "scripts/lib/bounded-tlc.ts"
-      - "scripts/test/bounded-tlc.test.ts"
-      - "scripts/test/pricing-workflow-model-trigger.test.ts"
-      - "docs/reference/provider-pricing-scorecard.md"
+      - "packages/internal/providers/iac/alchemy-rivet/**"
+      - "tools/rivet-composition/**"
+      - "packages/internal/manifest/provider/**"
+      - "packages/internal/data/events/src/pricing-event-contracts.ts"
+      - "packages/internal/data/events/test/pricing-upcaster-gate.test.ts"
+      - "packages/internal/data/events/corpus/golden-replay-baseline.json"
+      - "packages/internal/economics/dispatcher/**"
+      - "scripts/ci/lanes/pricing-gate.sh"
+      - "scripts/ci/cli-shard-by-duration.ts"
+      - "scripts/ci/rivet-shard-seconds.json"
+      - "scripts/ci/rivet-vitest-shard.config.ts"
+      - "scripts/ci/pricing-check.mts"
       - ".github/workflows/pricing-ci.yml"
+      - "!packages/**/model/*.tla"
+      - "!packages/**/model/*.cfg"
+      - "!packages/**/model/check-*.mts"
   workflow_dispatch:
 
 permissions:
@@ -102,61 +62,37 @@ env:
   HOBO_TEST_MAX_WORKERS: "1"
 
 jobs:
-  route:
-    name: Route runners
+  relay-pricing-gate:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    # GitHub-hosted on purpose: the choice of runner must not wait on the fleet
-    # it is choosing against. The fleet while it takes jobs, an enrolled local
-    # box when it does not, GitHub-hosted when neither does (scripts/ci/route-runner.mts).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      runner: ${{ steps.route.outputs.runner }}
-      tier: ${{ steps.route.outputs.tier }}
-    steps:
-      - id: routing-base
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) base="$PR_BASE_SHA" ;;
-            merge_group) base="$MERGE_BASE_SHA" ;;
-            *) base="$GITHUB_SHA" ;;
-          esac
-          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The trusted routing base is unavailable"
-            exit 1
-          fi
-          echo "sha=$base" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ steps.routing-base.outputs.sha }}
-          persist-credentials: false
-          fetch-depth: 1
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            .github/actions/route-runner
-            scripts/ci/route-runner.mts
-            scripts/ci/cache-sync.mts
-            scripts/ci/pool-routing.mts
-            packages/ci/core/src/pool-authorization.ts
-            scripts/ci/runner-routing.mts
-            .hobo/ci.json
-      - id: route
-        uses: ./.github/actions/route-runner
-        with:
-          token: ${{ github.token }}
-          route: github
+    permissions: {}
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
+    with:
+      os: linux
+      cpus: 4
 
   pricing-gate:
-    name: "@hobo/economics-pricing affected gate"
-    needs: route
-    runs-on: ${{ needs.route.outputs.runner }}
+    env:
+      TURBO_RUN_SUMMARY: "true"
+    name: "@hobo/economics-pricing affected gate (${{ matrix.suite }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: pricing
+            filters: >-
+              --filter=@hobo/economics-pricing --filter=@hobo/economics-broker
+              --filter=@hobo/control-plane --filter=@hobo/core
+              --filter=@hobo/testing-conformance --filter=@hobo/runtime-wit
+              --filter=@hobo/iac-alchemy --filter=@hobo/iac-alchemy-contracts
+              --filter=@hobo/economics-dispatcher --filter=@hobo/data-events
+              --filter=@hobo/manifest-provider
+          - suite: runtime
+            filters: --filter=@hobo/runtime-core --filter=@hobo/runtime-rivet --filter=@hobo/rivet-composition
+          - suite: rivet
+            filters: --filter=@hobo/iac-alchemy-rivet
+    needs: [relay-pricing-gate]
+    if: ${{ !cancelled() && needs.relay-pricing-gate.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-gate.outputs.runner }}
     timeout-minutes: 60
     steps:
       - name: Bootstrap repo-local composite actions
@@ -176,72 +112,72 @@ jobs:
             .mise/locks/turbo/2.11.10/aube-lock.yaml
             .mise/locks/turbo/2.11.10/package.json
       - uses: $/.github/actions/ci-runner-preflight
+      - name: Check pricing dependencies
+        id: scope
+        if: github.event_name == 'push'
+        env:
+          PUSH_BASE: ${{ github.event.before }}
+        run: node --no-warnings scripts/ci/pricing-check.mts --scope
       - name: Fetch pinned ts-autocode
+        if: &required-pricing steps.scope.outputs.required != 'false'
         run: pnpm run pins:fetch ts-autocode
-      - uses: $/.github/actions/pnpm-store
+      - uses: $/.github/actions/deps-layer
+        if: *required-pricing
         with:
           cold-self-hosted-cache: "true"
-      - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
+        env:
+          HOBO_CI_PRICING_FILTERS: ${{ matrix.filters }}
       - name: Check core provider boundary
+        if: steps.scope.outputs.required != 'false' && matrix.suite == 'pricing'
         run: node --experimental-strip-types --test test/iac-alchemy-core-boundary.test.ts
-      - name: Check pricing workflow coverage
-        run: node --experimental-strip-types --test scripts/test/pricing-workflow-model-trigger.test.ts
+      - name: Check bounded notification dispatch scenario
+        if: steps.scope.outputs.required != 'false' && matrix.suite == 'pricing'
+        run: node --experimental-strip-types packages/internal/providers/cloud/cloudflare-yard/model/check-notification-dispatch.mts
       - name: Turbo cache
+        if: *required-pricing
         uses: $/.github/actions/turbo-cache
         with:
-          turbo-token: ${{ github.event.pull_request.head.repo.fork && '' || secrets.TURBO_TOKEN }}
-          turbo-team: ${{ vars.TURBO_TEAM }}
+          preferred-job: pricing-${{ matrix.suite }}
           remote-mode: ${{ github.event.pull_request.head.repo.fork && 'remote:ro' || 'remote:rw' }}
-      - name: Build and test pricing integration cone
+      - name: Build and test ${{ matrix.suite }}
+        if: *required-pricing
         env:
           HOBO_TEST_TIMEOUT: "120000"
+          FILTERS: ${{ matrix.filters }}
         run: |
           set -euo pipefail
-          pnpm exec turbo run build test \
-            --filter=@hobo/economics-pricing \
-            --filter=@hobo/economics-broker \
-            --filter=@hobo/control-plane \
-            --filter=@hobo/core \
-            --filter=@hobo/runtime-core \
-            --filter=@hobo/runtime-rivet \
-            --filter=@hobo/testing-conformance \
-            --filter=@hobo/runtime-wit \
-            --filter=@hobo/iac-alchemy \
-            --filter=@hobo/iac-alchemy-rivet \
-            --filter=@hobo/economics-dispatcher \
-            --filter=@hobo/data-events \
-            --filter=@hobo/manifest-provider \
-            --continue \
-            --concurrency=${HOBO_TURBO_CONCURRENCY:-4}
-      - name: Build Alchemy integration prerequisites
-        run: pnpm exec turbo run build --filter=@hobo/bindles --filter=@hobo/runtime-local --concurrency=${HOBO_TURBO_CONCURRENCY:-4}
+          read -r -a targets <<< "$FILTERS"
+          node --no-warnings scripts/ci/pricing-check.mts "${targets[@]}"
       - name: Exercise Alchemy pricing and routing
-        run: pnpm exec vitest run test/iac-alchemy-integration.test.ts test/iac-alchemy-cloudflare-catalog.test.ts
+        if: steps.scope.outputs.required != 'false' && matrix.suite == 'pricing'
+        run: pnpm exec vitest run test/iac-alchemy-integration.test.ts
       - name: Check generated messaging component bindings
+        if: steps.scope.outputs.required != 'false' && matrix.suite == 'pricing'
         run: pnpm --filter @hobo/runtime-wit run wit:check
-      - name: Consumer contracts (pricing + dispatcher v2)
-        run: |
-          pnpm --filter @hobo/economics-pricing run test:contract:consumer
-          pnpm --filter @hobo/economics-dispatcher run test:contract:consumer
+      - name: Prune Turbo task results
+        id: turbo-prune
+        if: *required-pricing
+        continue-on-error: true
+        run: node --no-warnings scripts/ci/turbo-cache-prune.mts
       - name: Save Turbo cache
-        if: always()
+        if: steps.scope.outputs.required != 'false' && steps.turbo-prune.outcome == 'success' && steps.turbo-prune.outputs.save == 'true'
+        continue-on-error: true
         uses: $/.github/actions/turbo-cache
         with:
           mode: save
+          cache-name: pricing-${{ matrix.suite }}
 
-  relay-aws-emulator:
-    needs: route
+  relay-pricing-models:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      github: ubuntu-24.04
+    uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
 
-  aws-emulator:
-    name: Alchemy AWS simulator and budget routing
-    needs: [relay-aws-emulator, route]
-    if: ${{ !cancelled() && needs.relay-aws-emulator.result != 'skipped' }}
-    runs-on: ${{ needs.relay-aws-emulator.result == 'success' && needs.relay-aws-emulator.outputs.runner || 'ubuntu-24.04' }}
-    timeout-minutes: 40
+  pricing-models:
+    name: Check bounded IaC budget, routing, grant and pricing models
+    needs: [relay-pricing-models]
+    if: ${{ !cancelled() && needs.relay-pricing-models.result == 'success' }}
+    runs-on: ${{ needs.relay-pricing-models.outputs.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -253,123 +189,129 @@ jobs:
         run: pnpm run pins:fetch ts-autocode
       - uses: $/.github/actions/pnpm-store
       - run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false
-      - name: Build simulator test dependencies
-        run: |
-          pnpm exec turbo run build \
-            --filter=@hobo/yard-aws \
-            --filter=@hobo/economics-pricing \
-            --filter=@hobo/economics-broker \
-            --filter=@hobo/economics-dispatcher \
-            --filter=@hobo/bindles \
-            --concurrency=${HOBO_TURBO_CONCURRENCY:-4}
-      - name: Exercise mapped resources and budget routing in AWS emulators
-        run: pnpm --filter @hobo/yard-aws run test:aws-emulator
-
-  relay-pricing-models:
-    needs: route
-    permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      github: ubuntu-24.04
-
-  pricing-models:
-    name: Check bounded IaC budget, routing, grant and pricing models
-    needs: [relay-pricing-models, route]
-    if: ${{ !cancelled() && needs.relay-pricing-models.result != 'skipped' }}
-    runs-on: ${{ needs.relay-pricing-models.result == 'success' && needs.relay-pricing-models.outputs.runner || 'ubuntu-24.04' }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          clean: false
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "24"
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with:
-          distribution: temurin
-          java-version: "21"
-      - name: Restore formal tools cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.cache/hobo-formal
-          key: tla-tools-v1.7.4-${{ runner.os }}
-      - name: Download TLA+ tools
-        run: |
-          mkdir -p "$HOME/.cache/hobo-formal"
-          jar="$HOME/.cache/hobo-formal/tla2tools.jar"
-          if [ ! -f "$jar" ]; then
-            curl --fail --location --silent --show-error --retry 3 --max-time 60 \
-              --output "$jar" \
-              https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-          fi
-          cp "$jar" "$RUNNER_TEMP/tla2tools.jar"
       - name: Test model checker process bounds
-        run: node --experimental-strip-types --test scripts/test/bounded-tlc.test.ts
-      - name: Verify tool digest and check models
-        env:
-          HOBO_TLA_TOOLS: ${{ runner.temp }}/tla2tools.jar
-          JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+        run: node --experimental-strip-types --test scripts/test/model-check.test.ts
+      - name: Check models
         run: |
-          set -euo pipefail
-          xargs -r -P "$(nproc)" -n 1 node --experimental-strip-types <<'EOF'
-          scripts/checks/iac-models.ts
-          packages/economics/broker/model/check-catalog-pricing.mts
-          packages/providers/iac/alchemy/model/check-aws-vite.mts
-          packages/providers/iac/alchemy/model/check-aws-static-schedule.mts
-          scripts/checks/durable-topic-model.ts
-          packages/runtime/core/model/check-topic-policy.mts
-          packages/runtime/core/model/check-bindle-queue-host.mts
-          packages/runtime/core/model/check-queue-grant-mapping.mts
-          packages/runtime/core/model/check-queue-actor-capacity.mts
-          packages/runtime/core/model/check-topic-provisioning.mts
-          packages/core/kernel/model/check-job-submission.mts
-          packages/data/core/model/check-atomic-document-engine.mts
-          packages/data/sqlite/model/check-sqlite-document-executor.mts
-          packages/data/sqlite/model/check-sqlite-authority-capacity.mts
-          packages/data/core/model/check-document-record-scope.mts
-          packages/data/core/model/check-bindle-document-grants.mts
-          packages/runtime/core/model/check-topic-journal.mts
-          packages/runtime/core/model/check-atomic-topic-journal.mts
-          packages/runtime/core/model/check-atomic-topic-dead-letter.mts
-          packages/providers/iac/alchemy-rivet/model/check-bindle-topic-mapping.mts
-          packages/providers/iac/alchemy-rivet/model/check-bindle-messaging-mapping.mts
-          packages/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts
-          packages/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts
-          packages/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts
-          packages/core/kernel/model/check-messaging-settlement.mts
-          packages/core/kernel/model/check-notification-submission.mts
-          packages/providers/iac/alchemy/model/check-aws-crypto.mts
-          packages/providers/iac/alchemy/model/check-aws-topic-subscription-binding.mts
-          packages/providers/iac/alchemy/model/check-aws-job-dependency.mts
-          packages/providers/iac/alchemy/model/check-aws-batch-job-source.mts
-          packages/providers/iac/alchemy/model/check-aws-batch-job-sources.mts
-          packages/providers/iac/alchemy/model/check-aws-http-job-binding.mts
-          packages/providers/iac/alchemy/model/check-dependency-groups.mts
-          packages/providers/iac/alchemy/model/check-aws-document-retry.mts
-          packages/providers/iac/alchemy/model/check-aws-http-document-binding.mts
-          packages/providers/iac/alchemy/model/check-aws-http-topic-binding.mts
-          packages/providers/iac/alchemy/model/check-aws-shared-topic-binding.mts
-          packages/providers/iac/alchemy/model/check-aws-source-revalidation.mts
-          packages/providers/iac/alchemy/model/check-aws-graph-capture.mts
-          packages/core/kernel/model/check-durable-queue.mts
-          packages/core/kernel/model/check-atomic-queue-cas.mts
-          packages/core/kernel/model/check-queue-compaction.mts
-          packages/core/kernel/model/check-queue-reclamation.mts
-          packages/core/kernel/model/check-queue-redrive.mts
-          packages/core/kernel/model/check-queue-inspection.mts
-          packages/core/kernel/model/check-queue-export.mts
-          packages/core/kernel/model/check-queue-pagination.mts
-          packages/core/kernel/model/check-queue-snapshot-time.mts
-          packages/core/kernel/model/check-messaging-exhaustion.mts
-          packages/providers/iac/alchemy/model/check-rivet-queue.mts
-          packages/providers/iac/alchemy/model/check-rivet-kv.mts
-          packages/providers/iac/alchemy/model/check-rivet-http-kv.mts
-          packages/providers/iac/alchemy/model/check-rivet-http-queue.mts
-          packages/providers/iac/alchemy/model/check-rivet-namespace.mts
-          packages/providers/iac/alchemy/model/check-cloudflare-grants.mts
-          packages/providers/iac/alchemy/model/check-http-ui-mapping.mts
-          packages/providers/iac/alchemy/model/check-cloudflare-secret.mts
-          packages/providers/iac/alchemy-rivet/model/check-http-topic-bus.mts
-          EOF
+          node --experimental-strip-types scripts/checks/iac-models.ts
+          node --experimental-strip-types packages/internal/core/control-plane/model/check-catalog-routing-disclosure.mts
+          node --experimental-strip-types packages/internal/economics/broker/model/check-catalog-pricing.mts
+          node --experimental-strip-types packages/internal/economics/broker/model/check-quoted-catalog.mts
+          node --experimental-strip-types packages/internal/economics/broker/model/check-yard-unpriced-quote.mts
+          node --experimental-strip-types packages/internal/economics/broker/model/check-yard-quote-enumeration.mts
+          node --experimental-strip-types packages/internal/economics/broker/model/check-yard-quote-search.mts
+          node --experimental-strip-types packages/internal/manifest/provider/model/check-manifest-pricing-snapshot.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-vite.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-static-schedule.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-calendar-schedule.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-rollout-strategy.mts
+          node --experimental-strip-types packages/internal/providers/cloud/cloudflare-yard/model/check-notification-dispatch.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-d1-queue.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-d1-document-batch.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-d1-document-init.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-d1-document-verifier.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-schedule-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-topic-bus-partitions.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-messaging-requests.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-container-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-container-ports.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-existing-external.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-external-composition.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-binding-financial-coverage.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-binding-ownership.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-binding-financial-recheck.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-external-check-capacity.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-external-admission.mts
+          node --experimental-strip-types packages/internal/providers/cloud/cloudflare-yard/model/check-external-endpoint-binding.mts
+          node --experimental-strip-types scripts/checks/durable-topic-model.ts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-topic-policy.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-scheduler-outcome.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-job-wit-host.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-notification-wit-host.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-job-grants.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-schedule-grants.mts
+          node --experimental-strip-types packages/internal/providers/runtime/rivet/model/check-scheduler-reservation.mts
+          node --experimental-strip-types packages/internal/providers/runtime/rivet/model/check-rivet-calendar-schedule.mts
+          node --experimental-strip-types packages/internal/providers/runtime/rivet/model/check-calendar-schedule.mts
+          node --experimental-strip-types packages/internal/providers/runtime/rivet/model/check-job-reservation.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-bindle-scheduler-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-bindle-job-mapping.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-queue-host.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-kv-grants.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-kv-scope.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-flag-scope.mts
+          node --experimental-strip-types packages/internal/providers/cloud/cloudflare-yard/model/check-flagship-targeting.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-kv-startup.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-messaging-scope-startup.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-storage-startup.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-sessions.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-admission.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-component-startup.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-callback-outcome.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-native-durable-kv.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-bucket-objects.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-queue-input-outcome.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-topic-interface-outcome.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-object-wit-outcome.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-close.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-connect.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-websocket-outbound-events.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-bindle-kv-timer.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-messaging-operation-timer.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-queue-grant-mapping.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-queue-actor-capacity.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-topic-provisioning.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-job-submission.mts
+          node --experimental-strip-types packages/internal/data/core/model/check-atomic-document-engine.mts
+          node --experimental-strip-types packages/internal/data/sqlite/model/check-sqlite-document-executor.mts
+          node --experimental-strip-types packages/internal/data/sqlite/model/check-sqlite-authority-capacity.mts
+          node --experimental-strip-types packages/internal/data/core/model/check-document-record-scope.mts
+          node --experimental-strip-types packages/internal/data/core/model/check-bindle-document-grants.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-topic-journal.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-atomic-topic-journal.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-atomic-topic-bus.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-atomic-topic-dead-letter.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-bindle-topic-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-bindle-messaging-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-bindle-composed-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-rivet-messaging-budget.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-rivet-document-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-rivet-kv-binding.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-messaging-settlement.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-notification-submission.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-crypto.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-topic-subscription-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-job-dependency.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-batch-job-source.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-batch-job-sources.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-http-job-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-dependency-groups.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-document-retry.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-http-document-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-http-topic-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-shared-topic-binding.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-topic-component-routing.mts
+          node --experimental-strip-types packages/internal/runtime/core/model/check-topic-host-composition.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-source-revalidation.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-runtime-effect-fence.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-aws-graph-capture.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-durable-queue.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-atomic-queue-cas.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-compaction.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-reclamation.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-redrive.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-inspection.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-export.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-pagination.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-queue-snapshot-time.mts
+          node --experimental-strip-types packages/internal/core/kernel/model/check-messaging-exhaustion.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-rivet-queue.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-rivet-kv.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-rivet-http-kv.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-rivet-http-queue.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-rivet-namespace.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-resource-lifecycle.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-grants.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-http-ui-mapping.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy/model/check-cloudflare-secret.mts
+          node --experimental-strip-types packages/internal/providers/iac/alchemy-rivet/model/check-http-topic-bus.mts

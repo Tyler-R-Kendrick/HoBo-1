@@ -1,4 +1,5 @@
 name: Merge queue reaper
+run-name: ${{ github.event_name == 'workflow_run' && github.event.action == 'requested' && github.event.workflow_run.event != 'merge_group' && 'Fabric request without reroute sweep' || '' }}
 
 on:
   schedule:
@@ -17,66 +18,56 @@ permissions:
   actions: write
   contents: read
 
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_run' &&
+        (github.event.action != 'requested' || github.event.workflow_run.event == 'merge_group') &&
+        (github.event.action == 'completed' && github.event.workflow_run.event == 'merge_group' &&
+          'ci-queue-recovery-orphans' || 'ci-queue-recovery-reroute') ||
+        format('ci-queue-recovery-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
-  reaper:
-    name: Cancel orphaned merge-queue runs
-    if: github.event_name != 'workflow_run' || (github.event.action == 'completed' && github.event.workflow_run.event == 'merge_group')
+  recovery:
+    if: github.event_name != 'workflow_run' || github.event.action != 'requested' || github.event.workflow_run.event == 'merge_group'
+    name: CI queue recovery
     concurrency:
-      group: merge-queue-reaper
-      cancel-in-progress: false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+      group: ci-queue-recovery-mutations
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            scripts/ci/merge-queue-reaper.mts
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "24"
-      - name: Cancel merge-group runs whose queue branch is gone
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          MERGE_QUEUE_REAPER_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || 'false' }}
-        run: node scripts/ci/merge-queue-reaper.mts
-
-  relay-reroute:
-    permissions: {}
-    uses: relayrunner/actions/.github/workflows/relay.yml@705d718b517db4734bc71c91dfde2d52f55d6a52
-    with:
-      github: ubuntu-24.04
-
-  reroute:
-    needs: relay-reroute
-    if: ${{ !cancelled() && needs.relay-reroute.result != 'skipped' }}
-    name: Reroute runs stranded on a runner pool with no capacity
-    concurrency:
-      group: reroute-stranded
-      cancel-in-progress: false
-    runs-on: ${{ needs.relay-reroute.result == 'success' && needs.relay-reroute.outputs.runner || 'ubuntu-24.04' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
         with:
           persist-credentials: false
           fetch-depth: 1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             .hobo/ci.json
+            .github/actions/ci-runner-preflight/merge-group-live.mts
+            .github/actions/ci-runner-preflight/runner-binding.mts
+            packages/internal/ci/core/src/pool-authorization.ts
             scripts/ci/ledger-refresh.mts
+            scripts/ci/merge-queue-reaper.mts
+            scripts/ci/pool-routing.mts
             scripts/ci/reroute-stranded.mts
             scripts/ci/route-runner.mts
-            scripts/ci/pool-routing.mts
-            packages/ci/core/src/pool-authorization.ts
             scripts/ci/runner-routing.mts
-            scripts/ci/pool-routing.mts
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        id: setup-node
         with:
           node-version: "24"
+      - name: Cancel merge-group runs whose queue branch is gone
+        if: github.event_name != 'workflow_run' || (github.event.action == 'completed' && github.event.workflow_run.event == 'merge_group')
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MERGE_QUEUE_REAPER_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || 'false' }}
+        run: node scripts/ci/merge-queue-reaper.mts
       - name: Cancel and re-run runs whose jobs wait on a pool that is not picking jobs up
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup-node.outcome == 'success' }}
+        timeout-minutes: 10
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REROUTE_STRANDED_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || 'false' }}

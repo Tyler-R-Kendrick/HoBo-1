@@ -9,8 +9,8 @@ export interface DocsGap {
 	readonly detail: string;
 }
 
-const EVENTS_FILE = "packages/fleet/core/src/events.ts";
-const FLEET_README = "packages/fleet/core/README.md";
+const EVENTS_FILE = "packages/internal/fleet/core/src/events.ts";
+const FLEET_README = "packages/internal/fleet/core/README.md";
 const RUNBOOK_DIR = "docs/runbooks/fleet";
 
 export const RUNBOOK_FILES = [
@@ -32,12 +32,14 @@ function read(root: string, path: string): string | undefined {
 	return existsSync(absolute) ? readFileSync(absolute, "utf8") : undefined;
 }
 
-function escape(text: string): string {
+function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
 function mentions(text: string, name: string): boolean {
-	return new RegExp(`(?<![\\w.])${escape(name)}(?![\\w])`, "u").test(text);
+	return new RegExp(`(?<![\\w.])${escapeRegExp(name)}(?![\\w])`, "u").test(
+		text,
+	);
 }
 
 export function declaredEventTypes(source: string): string[] {

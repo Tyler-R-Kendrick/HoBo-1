@@ -1,0 +1,22 @@
+{
+	"consumer": {
+		"name": "@hobo/commands"
+	},
+	"provider": {
+		"name": "@hobo/app-loader"
+	},
+	"interactions": [
+		{
+			"description": "loads the default export of a built bindle",
+			"request": {
+				"modulePath": "dist/bindle.js",
+				"exportName": "default"
+			},
+			"response": {
+				"body": {
+					"name": "shop"
+				}
+			}
+		}
+	]
+}

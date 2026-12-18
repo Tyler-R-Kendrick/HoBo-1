@@ -1,0 +1,18 @@
+{
+  "supported": 2,
+  "total": 2,
+  "definitions": [
+    {
+      "name": "WasmSqliteProvider",
+      "file": "wasm_sqlite_provider.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "WasmSqliteBenchmark",
+      "file": "wasm_sqlite_provider.cue",
+      "line": 11,
+      "supported": true
+    }
+  ]
+}

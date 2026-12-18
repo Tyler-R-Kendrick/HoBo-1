@@ -192,13 +192,13 @@ export function discoverProduct(
 		includes("cli", "hobo", "root") &&
 		(packages.includes("cli") ||
 			packages.includes("hobo") ||
-			existsSync(path.join(root, "packages/core/commands")) ||
+			existsSync(path.join(root, "packages/internal/core/commands")) ||
 			/\bcli\b/i.test(readme));
 	const hasMcp =
 		includes("mcp", "root") &&
 		(packages.includes("mcp") ||
 			existsSync(path.join(root, ".mcp.json")) ||
-			existsSync(path.join(root, "packages/core/mcp")));
+			existsSync(path.join(root, "apps/mcp")));
 	const hasAgentsMd =
 		includes("root") &&
 		(existsSync(path.join(root, "AGENTS.md")) ||
@@ -261,7 +261,7 @@ export function discoverProduct(
 			interfaces: ["cli", "docs", "config", "mcp"],
 			priority: 10,
 			seed: `Application developer shipping on ${productName}. Uses TypeScript, package scripts, and ${hasCli ? "the product CLI" : "repo scripts"}. Wants narrow green checks and clear failures. Product: ${productSummary.slice(0, 120)}`,
-			source: ["package.json", hasCli ? "packages/core/commands" : "packages/", "README.md"],
+			source: ["package.json", hasCli ? "packages/internal/core/commands" : "packages/", "README.md"],
 			projects: [...new Set(dxProjects)],
 		});
 		personaPlans.push({
@@ -429,7 +429,7 @@ export function discoverProduct(
 			surfaces: scripts["doctor"]
 				? ["pnpm run doctor"]
 				: ["pnpm exec hobo --help", "pnpm run doctor"].filter(Boolean),
-			source: ["packages/core/commands", "apps/cli", "package.json"],
+			source: ["packages/internal/core/commands", "apps/cli", "package.json"],
 			personaExperiences: ["dx", "ax"],
 			projects: ["cli", "hobo", "root"].filter(
 				(id) => selection.allProjects || selectedIds.has(id) || id === "root",

@@ -1,0 +1,48 @@
+{
+  "supported": 7,
+  "total": 7,
+  "definitions": [
+    {
+      "name": "BindleModuleLookup",
+      "file": "bindle_module_lookup.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ProjectRoot",
+      "file": "project_import.cue",
+      "line": 3,
+      "supported": true
+    },
+    {
+      "name": "ProjectKind",
+      "file": "project_import.cue",
+      "line": 4,
+      "supported": true
+    },
+    {
+      "name": "ImageReference",
+      "file": "project_import.cue",
+      "line": 5,
+      "supported": true
+    },
+    {
+      "name": "ImportSettings",
+      "file": "project_import.cue",
+      "line": 6,
+      "supported": true
+    },
+    {
+      "name": "ProjectImport",
+      "file": "project_import.cue",
+      "line": 12,
+      "supported": true
+    },
+    {
+      "name": "InspectionRequest",
+      "file": "project_import.cue",
+      "line": 20,
+      "supported": true
+    }
+  ]
+}

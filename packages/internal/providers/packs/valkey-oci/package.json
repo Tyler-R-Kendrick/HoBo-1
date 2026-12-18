@@ -1,0 +1,40 @@
+{
+	"name": "@hobo/packs-valkey-oci",
+	"version": "0.0.1",
+	"license": "MIT",
+	"description": "Valkey as a HoBo implementation pack: a digest-pinned upstream Valkey image that satisfies kv.redis-compatible/v1 and kv.valkey/v1 on generic compute, with persistence, eviction, and durability stated per deployment, a requirepass credential minted inside secret custody, and a binding.redis-protocol/v1 output. Claims no queue or topic profile.",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@hobo/core": "workspace:*",
+		"@hobo/manifest-bindings": "workspace:*",
+		"@hobo/manifest-profiles": "workspace:*",
+		"@hobo/packs-framework": "workspace:*",
+		"@hobo/secrets-locators": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.29",
+		"vitest": "^5.1.2"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"typecheck:test": "tsc -p tsconfig.test.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts",
+		"test": "vitest run --config ../../../../../vitest.config.ts test/",
+		"test:unit": "vitest run --config ../../../../../vitest.config.ts test/"
+	}
+}

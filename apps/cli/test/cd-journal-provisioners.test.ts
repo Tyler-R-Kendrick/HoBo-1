@@ -1,12 +1,27 @@
 import type { OpenedSecretStore } from "@hobo/ci";
 import { createMemorySecretsPort } from "@hobo/identity-core";
 import {
+	createOnePasswordSecretsPort,
+	onePasswordBinding,
+} from "@hobo/secrets-1password";
+import {
+	type BitwardenSdkClient,
+	type BitwardenSecret,
+	bitwardenBinding,
+	createBitwardenSecretsPort,
+} from "@hobo/secrets-bitwarden";
+import {
 	createInfisicalClient,
 	createInfisicalSecretsPort,
 	oidcAuth,
 	parseInfisicalBinding,
 } from "@hobo/secrets-infisical";
 import { describe, expect, it, vi } from "vitest";
+import { createFake1Password } from "../../../packages/internal/providers/secrets/1password/test/support/fake-1password.js";
+import {
+	createFakeInfisical,
+	fakeJwt,
+} from "../../../packages/internal/providers/secrets/infisical/test/support/fake-infisical.js";
 
 import { neonJournalProvisioner } from "../src/cd-journal-provisioners.js";
 import { secretStoreClaims } from "../src/secret-store-claims.js";
@@ -35,11 +50,98 @@ const created = {
 	updated_at: "2026-08-08T12:00:00.000Z",
 };
 
+function secretsManager() {
+	const secrets = new Map<string, BitwardenSecret>();
+	let clock = Date.parse("2026-12-07T00:00:00Z");
+	let ids = 0;
+	const client: BitwardenSdkClient = {
+		secrets: () => ({
+			list: async (organizationId) => ({
+				data: [...secrets.values()].map(({ id, key }) => ({
+					id,
+					key,
+					organizationId,
+				})),
+			}),
+			get: async (id) => {
+				const secret = secrets.get(id);
+				if (secret === undefined) throw new Error("secret not found");
+				return secret;
+			},
+			create: async (organizationId, key, value, note, projectIds) => {
+				clock += 1000;
+				ids += 1;
+				const at = new Date(clock).toISOString();
+				const secret: BitwardenSecret = {
+					id: `00000000-0000-4000-8000-${String(ids).padStart(12, "0")}`,
+					key,
+					value,
+					note,
+					organizationId,
+					projectId: projectIds[0] ?? null,
+					revisionDate: at,
+					creationDate: at,
+				};
+				secrets.set(secret.id, secret);
+				return secret;
+			},
+			update: async (organizationId, id, key, value, note, projectIds) => {
+				clock += 1000;
+				const secret: BitwardenSecret = {
+					id,
+					key,
+					value,
+					note,
+					organizationId,
+					projectId: projectIds[0] ?? null,
+					revisionDate: new Date(clock).toISOString(),
+					creationDate: secrets.get(id)?.creationDate ?? null,
+				};
+				secrets.set(id, secret);
+				return secret;
+			},
+			delete: async (deleted) => {
+				for (const id of deleted) secrets.delete(id);
+				return { data: deleted.map((id) => ({ id, error: null })) };
+			},
+		}),
+	};
+	return { client, secrets };
+}
+
 const fixtureClaims = (store: OpenedSecretStore) =>
 	secretStoreClaims(store, {
 		prefix: "HOBO_CD_JOURNAL_CLAIM_",
 		allowFixture: true,
 	});
+
+async function expectOneDatabase(machine: () => OpenedSecretStore) {
+	const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+		String(input).endsWith("/database")
+			? Response.json(created, { status: 201 })
+			: Response.json(created),
+	);
+	const provisioner = neonJournalProvisioner(fetch);
+	const input = {
+		member: "journal-1",
+		idempotencyKey: "hobo-cd-journal:journal-1",
+	};
+	const attempts = await Promise.allSettled([
+		provisioner.create({ ...input, store: machine() }),
+		provisioner.create({ ...input, store: machine() }),
+	]);
+	for (const result of attempts)
+		if (result.status === "rejected")
+			expect(result.reason).not.toMatchObject({
+				name: "ClaimStoreUnavailableError",
+			});
+	expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1);
+	expect(
+		fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+	).toHaveLength(1);
+	const again = await provisioner.create({ ...input, store: machine() });
+	expect(again.connectionString).toBe(created.connection_string);
+}
 
 describe("the CD journal provisioner", () => {
 	it("does not create an anonymous database without a durable atomic claim", async () => {
@@ -72,25 +174,69 @@ describe("the CD journal provisioner", () => {
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
-	it("refuses concurrent Neon creates when the Infisical adapter has no verified atomic claim", async () => {
-		const fetch = vi.fn<typeof globalThis.fetch>();
-		const port = createInfisicalSecretsPort({
-			client: createInfisicalClient({
-				binding: parseInfisicalBinding({
-					siteUrl: "https://self-hosted.example",
-					projectId: "fixture-project",
-					environment: "prod",
-				}),
-				auth: oidcAuth({ identityId: "fixture", jwt: async () => "fixture" }),
-				fetch,
-			}),
+	it("guards journal creates with an Infisical store", async () => {
+		const jwt = fakeJwt("deploy");
+		const infisical = createFakeInfisical();
+		infisical.identities.push({
+			kind: "oidc",
+			identityId: "deploy-id",
+			jwt,
+			access: "write",
 		});
-		const provisioner = neonJournalProvisioner(fetch);
+		const server = await infisical.listen();
+		try {
+			const machine = (): OpenedSecretStore => ({
+				id: "infisical",
+				port: createInfisicalSecretsPort({
+					client: createInfisicalClient({
+						binding: parseInfisicalBinding({
+							siteUrl: server.url,
+							projectId: "proj-1",
+							environment: "prod",
+							secretPath: "/hobo-cd",
+						}),
+						auth: oidcAuth({ identityId: "deploy-id", jwt: async () => jwt }),
+						sleep: async () => {},
+					}),
+				}),
+				reference: (name) => `infisical://proj-1/prod/hobo-cd/${name}`,
+			});
+			await expectOneDatabase(machine);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("guards journal creates with a 1Password store", async () => {
+		const binding = onePasswordBinding({
+			vaultId: "abcdefghijklmnopqrstuvwxyz",
+			authMode: "service-account",
+		});
+		const vault = createFake1Password(binding.vaultId);
+		await expectOneDatabase(() => ({
+			id: "1password",
+			port: createOnePasswordSecretsPort({ client: vault.client, binding }),
+			reference: (name) => `op://fixture/${name}`,
+		}));
+	});
+
+	it("guards journal creates with a Bitwarden Secrets Manager store", async () => {
+		const manager = secretsManager();
+		const binding = bitwardenBinding({
+			organizationId: "11111111-1111-4111-8111-111111111111",
+			projectId: "22222222-2222-4222-8222-222222222222",
+		});
 		const store: OpenedSecretStore = {
-			id: "infisical",
-			port,
-			reference: () => "infisical://fixture",
+			id: "bitwarden",
+			port: createBitwardenSecretsPort({ client: manager.client, binding }),
+			reference: (name) => `bitwarden://fixture/${name}`,
 		};
+		const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+			String(input).endsWith("/database")
+				? Response.json(created, { status: 201 })
+				: Response.json(created),
+		);
+		const provisioner = neonJournalProvisioner(fetch);
 		const input = {
 			member: "journal-1",
 			idempotencyKey: "hobo-cd-journal:journal-1",
@@ -100,17 +246,17 @@ describe("the CD journal provisioner", () => {
 			provisioner.create(input),
 			provisioner.create(input),
 		]);
-		expect(attempts.map((result) => result.status)).toEqual([
-			"rejected",
-			"rejected",
-		]);
+		expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1);
 		for (const result of attempts)
 			if (result.status === "rejected")
-				expect(result.reason).toMatchObject({
+				expect(result.reason).not.toMatchObject({
 					name: "ClaimStoreUnavailableError",
-					message: expect.stringMatching(/durable.*atomic/u),
 				});
-		expect(fetch).not.toHaveBeenCalled();
+		expect(
+			fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+		).toHaveLength(1);
+		const again = await provisioner.create(input);
+		expect(again.connectionString).toBe(created.connection_string);
 	});
 
 	it("creates once under a claim in the owner's store, and adopts on a re-run", async () => {

@@ -1,13 +1,20 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { create, fromJson, toJson } from "@bufbuild/protobuf";
+import "@hobo-labs/platform-sdk/storage/sqlite/install";
 import {
+	type LocalDeploymentLaunch,
 	LocalDeploymentLaunchSchema,
 	type LocalDeploymentReceipt,
 	LocalDeploymentReceiptSchema,
 } from "./_generated/composition_pb.js";
 import { normalizeComponentHostKind } from "./bare-metal-yard.js";
-import { isJsonObject, isJsonString } from "./json.js";
+import {
+	isJsonObject,
+	isJsonString,
+	type JsonObject,
+	type JsonValue,
+} from "./json.js";
 import {
 	clearLocalDeployment,
 	LOCAL_DEPLOYMENT_SCHEMA,
@@ -17,6 +24,7 @@ import {
 	isLocalDeploymentFingerprint,
 	localDeploymentSnapshotDirectory,
 } from "./local-deployment-fingerprint.js";
+import { staticSiteBindle } from "./static-site-bindle.js";
 import { serveProjectOnLocalYard } from "./wasm-host.js";
 
 const token = process.env.HOBO_LOCAL_CONTROL_TOKEN;
@@ -45,6 +53,43 @@ function authorize(value: string | undefined): boolean {
 	const expected = Buffer.from(`Bearer ${token}`);
 	const actual = Buffer.from(value);
 	return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+function isSecretMap(
+	value: JsonValue | undefined,
+): value is Record<string, string> {
+	return isJsonObject(value) && Object.values(value).every(isJsonString);
+}
+
+function approvedLocalContainers(
+	message: JsonObject,
+	launch: LocalDeploymentLaunch,
+) {
+	const digest = message.localContainerDigest;
+	const secrets = message.localContainerSecrets;
+	if (digest === undefined && secrets === undefined) return undefined;
+	if (
+		launch.componentHost !== "oci" ||
+		!isJsonString(digest) ||
+		!isLocalDeploymentFingerprint(digest) ||
+		!isSecretMap(secrets)
+	)
+		throw new Error("Invalid local container deployment approval");
+	return {
+		digest,
+		projectDir: launch.projectDir,
+		workloadDigest: launch.contentFingerprint,
+		secrets,
+	};
+}
+
+async function checkServing(check?: () => Promise<boolean>): Promise<boolean> {
+	if (!check) return true;
+	try {
+		return await check();
+	} catch {
+		return false;
+	}
 }
 
 process.on("message", (message) => {
@@ -91,13 +136,38 @@ process.on("message", (message) => {
 			)) !== launch.contentFingerprint
 		)
 			throw new Error("Approved local deployment snapshot is unavailable");
+		const localContainers = approvedLocalContainers(message, launch);
+		const localContainerDigest = localContainers?.digest;
+		const site =
+			message.staticSite === true
+				? await staticSiteBindle(
+						launch.projectDir,
+						executionProjectDir,
+						launch.hoboHome,
+						launch.contentFingerprint,
+					)
+				: undefined;
+		if (
+			site &&
+			(localContainers ||
+				launch.componentHost !== "local" ||
+				launch.bindleName !== site.definition.name)
+		)
+			throw new Error("Static site does not match approved local placement.");
 		const served = await serveProjectOnLocalYard({
+			...(site && { definition: site.definition }),
 			projectDir: executionProjectDir,
+			...(localContainers && { localContainers }),
 			hoboHome: launch.hoboHome,
 			componentHost: normalizeComponentHostKind(launch.componentHost),
 			port: launch.port,
 		});
 		closeServe = served.close;
+		const check = site ? () => site.check(served.primaryUrl) : served.check;
+		if (site && (served.probe.status !== 200 || !(await checkServing(check))))
+			throw new Error("Static site did not serve the approved index.html.");
+		if (localContainers && !served.check)
+			throw new Error("Local container readiness check is missing");
 		if (served.probe.status < 100 || served.probe.status >= 500)
 			throw new Error(
 				`Local HTTP server failed its readiness probe (HTTP ${served.probe.status})`,
@@ -107,37 +177,38 @@ process.on("message", (message) => {
 				response.writeHead(401).end();
 				return;
 			}
-			const path = `/lease/${launch.leaseId}`;
-			if (
-				request.method === "GET" &&
-				request.url === path &&
-				receipt &&
-				!closing
-			) {
-				response.writeHead(200, { "content-type": "application/json" }).end(
-					JSON.stringify({
-						leaseId: receipt.leaseId,
-						pid: receipt.pid,
-						primaryUrl: receipt.primaryUrl,
-						projectDir: receipt.projectDir,
-					}),
-				);
-				return;
-			}
-			if (
-				request.method !== "POST" ||
-				request.url !== `${path}/shutdown` ||
-				!receipt
-			) {
+			if (!receipt) {
 				response.writeHead(404).end();
 				return;
 			}
+			const path = `/lease/${launch.leaseId}`;
 			const identity = {
 				leaseId: receipt.leaseId,
 				pid: receipt.pid,
 				primaryUrl: receipt.primaryUrl,
 				projectDir: receipt.projectDir,
 			};
+			if (request.method === "GET" && request.url === path && !closing) {
+				const expected = request.headers["x-hobo-local-container-digest"];
+				if (expected !== undefined && expected !== localContainerDigest) {
+					response.writeHead(409).end();
+					return;
+				}
+				void checkServing(check).then((healthy) => {
+					if (!healthy || closing) {
+						response.writeHead(503).end();
+						return;
+					}
+					response
+						.writeHead(200, { "content-type": "application/json" })
+						.end(JSON.stringify({ ...identity, localContainerDigest }));
+				});
+				return;
+			}
+			if (request.method !== "POST" || request.url !== `${path}/shutdown`) {
+				response.writeHead(404).end();
+				return;
+			}
 			void stop("down").then(
 				() => {
 					response
@@ -191,7 +262,12 @@ process.on("message", (message) => {
 	})().catch(async (error) => {
 		process.send?.({
 			type: "error",
-			message: error instanceof Error ? error.message : String(error),
+			message:
+				message.localContainerSecrets !== undefined
+					? "Local container deployment failed. Run hobo doctor to check local hosting."
+					: error instanceof Error
+						? error.message
+						: String(error),
 		});
 		await stop("startup-failed").catch(() => undefined);
 		process.exit(1);

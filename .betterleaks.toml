@@ -1,7 +1,57 @@
 title = "HoBo betterleaks"
 
-[allowlist]
-description = "Adversarial CI contract tests reference GitHub secret syntax without real credentials"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures, contract pacts and documented placeholder credentials contain no real secrets"
+regexTarget = "line"
 paths = [
   '''tools/ci-guard/test/''',
+  '''tools/redaction-test-harness/''',
+  '''(^|/)(test|tests|__tests__|fixtures|testdata|acceptance)/''',
+  '''\.(test|spec)\.[cm]?[jt]sx?$''',
+  '''(^|/)contracts/.*\.pact\.(json|ya?ml)$''',
+]
+regexes = [
+  '''://user:(pass|token)@(host|127\.0\.0\.1)''',
+  '''postgresql://wasp:wasp@db:''',
+  '''-----BEGIN OPENSSH PRIVATE\x20KEY-----`''',
+  '''PASSWORD: "hobo-secret://''',
+  '''password=\|//\[''',
+  '''"@hobo/secrets-1password": "workspace:\*"''',
+  '''#Adapter1password: #OnePasswordBinding''',
+]
+
+[[allowlists]]
+description = "Reviewed placeholder and test credentials in earlier history"
+condition = "AND"
+commits = [
+  "02dbf7781ef888b970eea0631f9603e001544601",
+  "122b73b04b9bf2b4ae699d19849eb316717fe8a1",
+  "174450a6dcacb45c7d4c7af2fa58bb17ea6cd936",
+  "1b4c4a671513bd1dc82424514fd4565b0f137741",
+  "34f09fc32212905aced05d888f93df98d6a5f1fa",
+  "563baa27f6b392aacdfc5e0a7f39f88a2c8c2ee7",
+  "5f867d1c06506df2c0a67c99b5b66886ad7bc2e6",
+  "71199e3ced17368bd706faa96e99e39a27c31943",
+  "7e4edf415d94020dcf237f00416f2e3276bce2b7",
+  "80d340cacb5377d6729626327759685b4bfaa89b",
+  "a07ffdb842cc0b0543969902df402dc24b3fa1d3",
+  "a8f03d21a98c9185d7101fe57d0079e66be4bf33",
+  "af5b7bd994f5661e9e7a0590dab80415076f2157",
+  "b37379c5c8a550b5ff32da8640d84eb0a4184269",
+  "dcaf3a86144e5f1f229a3e53a8dad663e4929fd1",
+  "e66f48d061fd889ef35559c06420f6c33677c5cb",
+]
+paths = [
+  '''^README\.md$''',
+  '''^docs/design/adr/hosted\-relay\-stateless\.md$''',
+  '''^examples/hello\-bindle/src/signing\.ts$''',
+  '''^packages/hobo\-cd/src/prepare\.ts$''',
+  '''^packages/hobo\-ci/package\.json$''',
+  '''^packages/hobo\-ci/src/prepare\.ts$''',
+  '''^packages/hobo/CI\.md$''',
+  '''^packages/redaction\-test\-harness/src/redaction\-differential\.ts$''',
+  '''^src/draft/broker\-receipt\-integrity\-contract/src/broker\-receipt\-integrity\.ts$''',
 ]

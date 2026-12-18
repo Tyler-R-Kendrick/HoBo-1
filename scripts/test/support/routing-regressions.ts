@@ -1,8 +1,8 @@
 import fc from "fast-check";
-import {
-	type HealthEvidence,
-	type PoolHealthState,
-	type PoolObservation,
+import type {
+	HealthEvidence,
+	PoolHealthState,
+	PoolObservation,
 } from "../../ci/pool-routing.mts";
 import {
 	type ExternalCandidate,

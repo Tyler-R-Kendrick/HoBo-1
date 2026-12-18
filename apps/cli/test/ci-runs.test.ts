@@ -390,33 +390,33 @@ describe("HoBo CI GitHub Actions run boundary", () => {
 		{ attempt: 2, status: "completed" },
 		{ attempt: 3, status: "completed" },
 		{ attempt: 3, status: "queued" },
-	])("refuses ambiguous rerun attribution for $attempt / $status", async ({
-		attempt,
-		status,
-	}) => {
-		const fixture = harness([
-			runJson(),
-			runJson({ run_attempt: 1 }),
-			githubStatus(201),
-			runJson({ run_attempt: attempt }),
-			runJson({
-				run_attempt: attempt,
-				status,
-				conclusion: status === "completed" ? "success" : null,
-			}),
-		]);
-		const result = await fixture.run("rerun", ["123"], { wait: true });
-		expect(result).toMatchObject({
-			ok: false,
-			code: "HOBO_CI_RERUN_AMBIGUOUS",
-			status: "unconfirmed",
-		});
-		expect(result.data).toMatchObject({
-			expectedAttempt: 2,
-			observedAttempt: attempt,
-		});
-		expect(posts(fixture.calls)).toHaveLength(1);
-	});
+	])(
+		"refuses ambiguous rerun attribution for $attempt / $status",
+		async ({ attempt, status }) => {
+			const fixture = harness([
+				runJson(),
+				runJson({ run_attempt: 1 }),
+				githubStatus(201),
+				runJson({ run_attempt: attempt }),
+				runJson({
+					run_attempt: attempt,
+					status,
+					conclusion: status === "completed" ? "success" : null,
+				}),
+			]);
+			const result = await fixture.run("rerun", ["123"], { wait: true });
+			expect(result).toMatchObject({
+				ok: false,
+				code: "HOBO_CI_RERUN_AMBIGUOUS",
+				status: "unconfirmed",
+			});
+			expect(result.data).toMatchObject({
+				expectedAttempt: 2,
+				observedAttempt: attempt,
+			});
+			expect(posts(fixture.calls)).toHaveLength(1);
+		},
+	);
 
 	it("returns an explicit wait timeout while remote work continues", async () => {
 		let clock = 0;
@@ -509,33 +509,34 @@ describe("HoBo CI GitHub Actions run boundary", () => {
 		expect(pulled).toBeLessThan(64);
 	});
 
-	it.each([
-		401, 403, 429,
-	])("preserves HTTP %i from grep and task-log reads", async (status) => {
-		for (const command of ["grep", "logs"]) {
-			const fixture = harness(
-				[
-					command === "grep" ? listJson([record]) : runJson(),
-					githubStatus(status),
-				],
-				{ jobs: [restJob(1, "test")] },
-			);
-			const result = await fixture.run(
-				command,
-				command === "grep" ? ["error"] : ["123"],
-				command === "grep" ? { "all-branches": true } : {},
-			);
-			expect(result).toMatchObject({
-				ok: false,
-				code: "HOBO_CI_GITHUB_FAILED",
-				data: { httpStatus: status },
-			});
-			expect(result.message).toContain(
-				status === 429 ? "rate limited" : "denied",
-			);
-			expect(JSON.stringify(result)).not.toContain(FAKE_INSTALLATION_TOKEN);
-		}
-	});
+	it.each([401, 403, 429])(
+		"preserves HTTP %i from grep and task-log reads",
+		async (status) => {
+			for (const command of ["grep", "logs"]) {
+				const fixture = harness(
+					[
+						command === "grep" ? listJson([record]) : runJson(),
+						githubStatus(status),
+					],
+					{ jobs: [restJob(1, "test")] },
+				);
+				const result = await fixture.run(
+					command,
+					command === "grep" ? ["error"] : ["123"],
+					command === "grep" ? { "all-branches": true } : {},
+				);
+				expect(result).toMatchObject({
+					ok: false,
+					code: "HOBO_CI_GITHUB_FAILED",
+					data: { httpStatus: status },
+				});
+				expect(result.message).toContain(
+					status === 429 ? "rate limited" : "denied",
+				);
+				expect(JSON.stringify(result)).not.toContain(FAKE_INSTALLATION_TOKEN);
+			}
+		},
+	);
 
 	it("keeps available grep results when another run's logs have expired", async () => {
 		const fixture = harness(

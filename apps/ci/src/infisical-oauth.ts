@@ -95,8 +95,14 @@ export async function infisicalOAuthToken(
 			"The Infisical site must be an HTTPS origin, or an HTTP loopback origin.",
 		);
 	}
-	const redirect = new URL(options.redirectUri ?? INFISICAL_OAUTH_REDIRECT_URI);
-	if (redirect.protocol !== "http:" || redirect.hostname !== "127.0.0.1")
+	const redirect = URL.parse(
+		options.redirectUri ?? INFISICAL_OAUTH_REDIRECT_URI,
+	);
+	if (
+		redirect?.protocol !== "http:" ||
+		redirect.hostname !== "127.0.0.1" ||
+		redirect.port === ""
+	)
 		throw new InfisicalOAuthError(
 			"HOBO_INFISICAL_OAUTH_FAILED",
 			"The OAuth redirect must be a 127.0.0.1 loopback URL with a port.",

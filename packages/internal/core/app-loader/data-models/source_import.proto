@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package hobo.apploader;
+
+message ImportSettings {
+  optional string kind = 1;
+  optional uint32 port = 2;
+  optional string output = 3;
+  optional string manager = 4;
+}
+
+message ProjectImport {
+  string schema = 1;
+  string root = 2;
+  ImportSettings defaults = 3;
+  ImportSettings staging = 4;
+  ImportSettings production = 5;
+  optional string source_digest = 6;
+}
+
+message InspectionRequest {
+  optional string root = 1;
+  optional string image = 2;
+  optional string environment = 3;
+  ImportSettings settings = 4;
+}

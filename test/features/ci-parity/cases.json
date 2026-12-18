@@ -333,7 +333,7 @@
 			"id": "I01",
 			"area": "Insights",
 			"capability": "Activity lists each job, where it ran and why, with filters, for 90 days",
-			"bar": "`hobo ci activity`, an MCP tool and the dashboard, from the journal, 90 days",
+			"bar": "`hobo ci activity` and an MCP tool, from the journal, 90 days",
 			"tiers": ["t2"],
 			"packages": ["05", "19"],
 			"today": { "state": "not-built", "note": "" }
@@ -393,15 +393,6 @@
 			"tiers": ["t2"],
 			"packages": ["16"],
 			"today": { "state": "partial", "note": "relay spans only" }
-		},
-		{
-			"id": "S01",
-			"area": "Surfaces",
-			"capability": "A dashboard with Runners, Router, History, Performance and Signals",
-			"bar": "Five read-only views",
-			"tiers": ["t2"],
-			"packages": ["21"],
-			"today": { "state": "not-built", "note": "" }
 		},
 		{
 			"id": "S02",
@@ -474,16 +465,6 @@
 			"tiers": ["t1"],
 			"packages": ["13"],
 			"today": { "state": "not-built", "note": "" }
-		},
-		{
-			"id": "S10",
-			"area": "Surfaces",
-			"better": true,
-			"capability": "Routing changes are reviewed commits",
-			"bar": "A routing change is a reviewed commit; the dashboard's edit opens a pull request",
-			"tiers": ["t2"],
-			"packages": ["21"],
-			"today": { "state": "partial", "note": "the order is committed" }
 		},
 		{
 			"id": "X01",

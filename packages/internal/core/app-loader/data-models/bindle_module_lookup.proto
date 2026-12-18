@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+package hobo.apploader;
+
+message BindleModuleLookup {
+  string module_path = 1;
+  string export_name = 2;
+}

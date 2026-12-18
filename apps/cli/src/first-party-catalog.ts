@@ -19,7 +19,6 @@
  *    registration only makes a product visible to that judgement.
  */
 
-import { LOCAL_DEFINITIONS } from "@hobo/cloud-local";
 import {
 	NETLIFY_DEFINITIONS,
 	semanticsToSelectionCandidate,
@@ -34,6 +33,7 @@ import type {
 import { PRISMA_RESOURCE_DEFINITION } from "@hobo/data-prisma-postgres";
 import { UPSTASH_RESOURCE_DEFINITION } from "@hobo/data-upstash";
 import type { SelectionCandidate } from "@hobo/manifest-profiles";
+import { LOCAL_DEFINITIONS } from "@hobo-labs/platform-sdk/providers/local";
 
 export type CatalogGap = {
 	readonly providerId: string;

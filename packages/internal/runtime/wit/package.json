@@ -1,0 +1,95 @@
+{
+	"name": "@hobo/runtime-wit",
+	"version": "0.0.1",
+	"license": "MIT",
+	"type": "module",
+	"files": [
+		"LICENSE",
+		"dist",
+		"src/generated",
+		"wit",
+		"wit-lock.json"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./wasi-keyvalue-store": {
+			"types": "./src/generated/local-services/interfaces/wasi-keyvalue-store.d.ts"
+		},
+		"./keyvalue": {
+			"types": "./src/generated/keyvalue-guest/interfaces/hobo-keyvalue-store.d.ts"
+		},
+		"./blobstore": {
+			"types": "./src/generated/blobstore-guest/interfaces/hobo-blobstore-store.d.ts"
+		},
+		"./wasi-blobstore": {
+			"types": "./src/generated/local-services/interfaces/wasi-blobstore-blobstore.d.ts"
+		},
+		"./runtime-primitives": {
+			"types": "./src/generated/runtime-primitives/interfaces/hobo-runtime-types.d.ts"
+		},
+		"./durable-messaging": {
+			"types": "./src/generated/durable-messaging-guest/interfaces/hobo-durable-messaging-messaging.d.ts"
+		},
+		"./feature-flag": {
+			"types": "./src/generated/feature-flag-guest/interfaces/hobo-feature-flag-evaluation.d.ts"
+		},
+		"./queue": {
+			"types": "./src/generated/queue-guest/interfaces/hobo-queue-queue.d.ts"
+		},
+		"./scheduler": {
+			"types": "./src/generated/scheduler-guest/interfaces/hobo-scheduler-scheduler.d.ts"
+		},
+		"./named-bindings": {
+			"types": "./dist/named-bindings.d.ts",
+			"default": "./dist/named-bindings.js"
+		},
+		"./job": {
+			"types": "./src/generated/job-guest/interfaces/hobo-job-job.d.ts"
+		},
+		"./notification": {
+			"types": "./src/generated/notification-guest/interfaces/hobo-notification-notification.d.ts"
+		},
+		"./websocket": {
+			"types": "./src/generated/websocket-guest/interfaces/hobo-websocket-sockets.d.ts"
+		},
+		"./websocket-handler": {
+			"types": "./src/generated/websocket-guest/interfaces/hobo-websocket-handler.d.ts"
+		},
+		"./host/job": {
+			"types": "./dist/host/job.d.ts",
+			"default": "./dist/host/job.js"
+		},
+		"./host/notification": {
+			"types": "./dist/host/notification.d.ts",
+			"default": "./dist/host/notification.js"
+		},
+		"./host/scheduler": {
+			"types": "./dist/host/scheduler.d.ts",
+			"default": "./dist/host/scheduler.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "tsrs -p tsconfig.json",
+		"typecheck": "tsrs --noEmit -p tsconfig.json",
+		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
+		"codegen": "node --import ../../../../scripts/lib/ts-loader.mts scripts/generate-bindings.ts",
+		"wit:gen": "node --import ../../../../scripts/lib/ts-loader.mts scripts/generate-bindings.ts",
+		"wit:check": "node --import ../../../../scripts/lib/ts-loader.mts scripts/generate-bindings.ts --check",
+		"roundtrip": "node --import ../../../../scripts/lib/ts-loader.mts scripts/roundtrip-component.ts",
+		"test": "vitest run --config ../../../../vitest.config.ts"
+	},
+	"devDependencies": {
+		"@bytecodealliance/jco": "1.43.0",
+		"@bytecodealliance/jco-transpile": "0.25.0",
+		"@types/node": "^22.15.29",
+		"componentize-qjs": "0.6.2",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
+	}
+}

@@ -20,12 +20,12 @@
  */
 
 import type { CdStoreSelection } from "@hobo/cd-core/compose";
-import type { DurableEventStore } from "@hobo/core";
 import {
 	createMemoryNodeSqliteDriver,
 	createNodeSqliteDriver,
 	SqliteJournal,
 } from "@hobo/data-eventstore-sqlite";
+import type { DurableEventStore } from "@hobo-labs/core";
 
 export type CdFleetStatus = Readonly<{
 	writer: string | undefined;
@@ -97,7 +97,7 @@ async function openFleet(
 		{ cdJournalContinuity, journalMemberModels },
 	] = await Promise.all([
 		import("@hobo/data-eventstore-postgres"),
-		import("@hobo/economics-backend-routing"),
+		import("@hobo-labs/engine/matching/routing"),
 		import("@hobo/cd"),
 	]);
 	const plan = continuityFleetPlan(cdJournalContinuity());

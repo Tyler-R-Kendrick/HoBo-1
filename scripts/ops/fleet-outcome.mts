@@ -115,7 +115,7 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		checks: [
 			"pnpm run test:behavior -- test/features/fleet/enroll-and-run.feature",
 			vitest(
-				"packages/fleet/authority/acceptance/enroll-and-run.integration.test.ts",
+				"packages/internal/fleet/authority/acceptance/enroll-and-run.integration.test.ts",
 			),
 		],
 		threshold:
@@ -127,7 +127,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		id: "O3",
 		outcome: "Per-device isolation on the bus",
 		checks: [
-			vitest("packages/fleet/nats/test/permissions.integration.test.ts"),
+			vitest(
+				"packages/internal/fleet/nats/test/permissions.integration.test.ts",
+			),
 		],
 		threshold:
 			"For each template, 100% of probed subjects outside it are refused; a connection without TLS is refused",
@@ -139,7 +141,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O4",
 		outcome: "Claims are first-writer-wins at the server",
-		checks: [vitest("packages/fleet/nats/test/claims.integration.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/nats/test/claims.integration.test.ts"),
+		],
 		threshold:
 			"8 connections race 500 claims: exactly one holder each; a second publish, a delete, a purge and a rollup from an executor are refused",
 		fallbackThreshold:
@@ -152,8 +156,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Revocation meets its service level",
 		checks: [
 			vitest(
-				"packages/fleet/nats/test/revocation.integration.test.ts",
-				"packages/fleet/nats/test/registry-view.integration.test.ts",
+				"packages/internal/fleet/nats/test/revocation.integration.test.ts",
+				"packages/internal/fleet/nats/test/registry-view.integration.test.ts",
 			),
 		],
 		threshold:
@@ -166,7 +170,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O6",
 		outcome: "Clone detection without false locks",
-		checks: [vitest("packages/fleet/core/test/membership/generation.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/membership/generation.test.ts"),
+		],
 		threshold:
 			"Locked on the second divergent refresh; 1,000 randomised lost-response retries: zero locks",
 		assumptions: [],
@@ -175,7 +181,11 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O7",
 		outcome: "Nothing unsigned or altered is trusted",
-		checks: [vitest("packages/fleet/core/test/keys/envelope.property.test.ts")],
+		checks: [
+			vitest(
+				"packages/internal/fleet/core/test/keys/envelope.property.test.ts",
+			),
+		],
 		threshold:
 			"Any single-bit change, wrong context or unlisted key is rejected, 10,000 cases per envelope kind",
 		assumptions: [],
@@ -184,7 +194,7 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O8",
 		outcome: "A claim cannot be used against an innocent device",
-		checks: [vitest("packages/fleet/core/test/work/claims.test.ts")],
+		checks: [vitest("packages/internal/fleet/core/test/work/claims.test.ts")],
 		threshold:
 			"Forged, replayed and cross-fleet claims naming a victim: victim never reported; a signature-valid out-of-fleet claim: signer reported once",
 		assumptions: [],
@@ -193,7 +203,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O9",
 		outcome: "The trust class cannot be raised by a dispatcher",
-		checks: [vitest("packages/fleet/core/test/work/trust-class.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/work/trust-class.test.ts"),
+		],
 		threshold:
 			"Every cell of the sandbox-tier table for every device class; a mislabelled fork job is stopped by the fence before a step runs",
 		assumptions: [],
@@ -203,7 +215,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		id: "O10",
 		outcome: "Sandboxes hold",
 		checks: [
-			vitest("packages/fleet/agent/test/sandbox/isolation.integration.test.ts"),
+			vitest(
+				"packages/internal/fleet/agent/test/sandbox/isolation.integration.test.ts",
+			),
 		],
 		threshold:
 			"An S1 driver is present; for each driver every isolation property of the probe holds",
@@ -216,7 +230,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		id: "O11",
 		outcome: "The journal store is correct",
 		checks: [
-			vitest("packages/fleet/nats/test/journal/journal.integration.test.ts"),
+			vitest(
+				"packages/internal/fleet/nats/test/journal/journal.integration.test.ts",
+			),
 		],
 		threshold: "All assertions of both suites pass",
 		fallbackThreshold:
@@ -229,9 +245,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Transports work and are authorised",
 		checks: [
 			vitest(
-				"packages/fleet/p2p/test/p2p.integration.test.ts",
-				"packages/fleet/network/test/overlay-transport.test.ts",
-				"packages/fleet/nats/test/relay/relay.integration.test.ts",
+				"packages/internal/fleet/p2p/test/p2p.integration.test.ts",
+				"packages/internal/fleet/network/test/overlay-transport.test.ts",
+				"packages/internal/fleet/nats/test/relay/relay.integration.test.ts",
 			),
 		],
 		threshold:
@@ -246,8 +262,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Audit is tamper-evident",
 		checks: [
 			vitest(
-				"packages/fleet/core/test/audit/chain.test.ts",
-				"packages/fleet/core/test/audit/witness.test.ts",
+				"packages/internal/fleet/core/test/audit/chain.test.ts",
+				"packages/internal/fleet/core/test/audit/witness.test.ts",
 			),
 		],
 		threshold:
@@ -258,7 +274,7 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O14",
 		outcome: "The trust anchor cannot be replaced with one key",
-		checks: [vitest("packages/fleet/core/test/keys/trust.test.ts")],
+		checks: [vitest("packages/internal/fleet/core/test/keys/trust.test.ts")],
 		threshold:
 			"A record signed only by a pinned authority key, or only by a pinned witness key, or with a lower sequence, is rejected",
 		assumptions: [],
@@ -271,8 +287,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		checks: [
 			"pnpm run fleet:moved-tests -- O15",
 			vitest(
-				"packages/fleet/core/test/assignment",
-				"packages/data/postgres/test/fleet-replica.test.ts",
+				"packages/internal/fleet/core/test/assignment",
+				"packages/internal/data/postgres/test/fleet-replica.test.ts",
 			),
 		],
 		threshold:
@@ -298,8 +314,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		checks: [
 			"pnpm run fleet:moved-tests -- O17",
 			vitest(
-				"packages/economics/backend-routing/test/routing.test.ts",
-				"packages/data/postgres/test/fleet-policy.test.ts",
+				"packages/internal/economics/backend-routing/test/routing.test.ts",
+				"packages/internal/data/postgres/test/fleet-policy.test.ts",
 			),
 		],
 		threshold:
@@ -311,7 +327,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		id: "O18",
 		outcome: "Backup and restore work",
 		checks: [
-			vitest("packages/fleet/authority/test/ops/restore.integration.test.ts"),
+			vitest(
+				"packages/internal/fleet/authority/test/ops/restore.integration.test.ts",
+			),
 		],
 		threshold:
 			"After restore: every pre-backup member is ACTIVE, every pre-restore credential is refused, the audit chain verifies",
@@ -324,8 +342,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 			"Keys rotate without an outage; the ceremony splits the operator key",
 		checks: [
 			vitest(
-				"packages/fleet/authority/test/ops/rotation.integration.test.ts",
-				"packages/fleet/authority/test/ops/ceremony.test.ts",
+				"packages/internal/fleet/authority/test/ops/rotation.integration.test.ts",
+				"packages/internal/fleet/authority/test/ops/ceremony.test.ts",
 			),
 		],
 		threshold:
@@ -338,7 +356,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Service levels are measurable and the latency ones are met",
 		checks: [
 			"pnpm run fleet:soak",
-			vitest("packages/fleet/authority/test/status/status-feed.test.ts"),
+			vitest(
+				"packages/internal/fleet/authority/test/status/status-feed.test.ts",
+			),
 		],
 		threshold:
 			"duration_s >= 600; callout_p99_ms < 300; first_claim_p95_ms < 2000; events_recorded = events_expected; recovery_s < 60; new_connection_failures = 0; availability_recorded = availability_expected; the status-feed test passes",
@@ -369,12 +389,12 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		id: "O23",
 		outcome: "Delivery agents and Camp lifecycle come from the fleet package",
 		checks: [
-			"pnpm exec turbo run test --filter @hobo/cd-core --filter @hobo/cd-kube-fleet --filter @hobo/ui-yard-world",
-			"! git grep -nE 'function (mintDpopProof|verifyDpopProof|jwkThumbprint|importJwk)' -- packages/cd/core packages/providers/cd/kube-fleet",
-			"node --import tsx scripts/checks/fleet-vocabulary.mts --under=packages/cd/core --under=packages/ui/yard-world/ --under=packages/providers/ci/gh-actions/src/runner-",
+			"pnpm exec turbo run test --filter @hobo/cd-core --filter @hobo/cd-kube-fleet",
+			"! git grep -nE 'function (mintDpopProof|verifyDpopProof|jwkThumbprint|importJwk)' -- packages/internal/cd/core packages/internal/providers/cd/kube-fleet",
+			"node scripts/checks/fleet-vocabulary.mts --under=packages/internal/cd/core --under=packages/internal/providers/ci/gh-actions/src/runner-",
 		],
 		threshold:
-			"The existing agent and inventory tests pass on the adapter and mapper; neither package defines its own DPoP or JWK functions; fleet:vocabulary has no finding under packages/cd/core*, packages/ui/yard-world or the runner-host files",
+			"The existing agent and inventory tests pass on the adapter and mapper; neither package defines its own DPoP or JWK functions; fleet:vocabulary has no finding under packages/internal/cd/core* or the runner-host files",
 		assumptions: [],
 		owner: "L19",
 	},
@@ -383,8 +403,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "A GitHub job runs through the fleet end to end",
 		checks: [
 			vitest(
-				"packages/providers/ci/gh-actions/test/fleet-job.integration.test.ts",
-				"packages/providers/ci/gh-actions/test/fleet-fence.integration.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/fleet-job.integration.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/fleet-fence.integration.test.ts",
 			),
 		],
 		threshold:
@@ -423,7 +443,7 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O28",
 		outcome: "Every route admits exactly its auth modes",
-		checks: [vitest("packages/fleet/authority/test/routes.test.ts")],
+		checks: [vitest("packages/internal/fleet/authority/test/routes.test.ts")],
 		threshold:
 			"For every route and caller kind, 100% of cells answer as the Auth column allows; the device-code flow is refused for a DUAL fleet; the approval page renders every field",
 		fallbackThreshold:
@@ -434,7 +454,7 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O29",
 		outcome: "Sign-in is single use, loopback only and key-bound",
-		checks: [vitest("packages/fleet/core/test/signin/signin.test.ts")],
+		checks: [vitest("packages/internal/fleet/core/test/signin/signin.test.ts")],
 		threshold:
 			"Each sign-in state is used once across two instances; a non-loopback redirect is refused; polls answer pending then once; the person token is bound to the caller's DPoP key",
 		assumptions: [],
@@ -445,8 +465,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Recording, projection and metering are exact",
 		checks: [
 			vitest(
-				"packages/fleet/core/test/recorder/recorder.test.ts",
-				"packages/fleet/core/test/recorder/projection.test.ts",
+				"packages/internal/fleet/core/test/recorder/recorder.test.ts",
+				"packages/internal/fleet/core/test/recorder/projection.test.ts",
 			),
 		],
 		threshold:
@@ -459,8 +479,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Sessions are authorised and transports fall back in order",
 		checks: [
 			vitest(
-				"packages/fleet/core/test/transport/session.test.ts",
-				"packages/fleet/core/test/transport/selection.test.ts",
+				"packages/internal/fleet/core/test/transport/session.test.ts",
+				"packages/internal/fleet/core/test/transport/selection.test.ts",
 			),
 		],
 		threshold:
@@ -504,8 +524,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome:
 			"Observations are accepted only as designed and health eligibility is today's",
 		checks: [
-			vitest("packages/fleet/core/test/observation"),
-			"node --experimental-strip-types packages/fleet/core/src/verdict-wire.ts",
+			vitest("packages/internal/fleet/core/test/observation"),
+			"node --experimental-strip-types packages/internal/fleet/core/src/verdict-wire.ts",
 		],
 		threshold:
 			"Each acceptance rule has a refusing case; eligibleForActive equals today's decideFleet; the routing properties hold over 6,000 digests; verdict-wire.ts loads with nothing installed",
@@ -517,10 +537,10 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "The agent survives what F4, F7 and F19 describe",
 		checks: [
 			vitest(
-				"packages/fleet/core/test/agent/agent.test.ts",
-				"packages/fleet/core/test/client",
+				"packages/internal/fleet/core/test/agent/agent.test.ts",
+				"packages/internal/fleet/core/test/client",
 			),
-			"node --import tsx packages/fleet/core/examples/demo.ts",
+			"node --import ./scripts/lib/ts-loader.mts packages/internal/fleet/core/examples/demo.ts",
 		],
 		threshold:
 			"A lost refresh does not lock; trust changes only through acceptTrust; receipts survive a bus outage; the client's PACT tests write fleet-authority.pact.json; the demo prints one receipt per offer",
@@ -532,8 +552,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Device key stores and service definitions are correct",
 		checks: [
 			vitest(
-				"packages/fleet/agent/test/keystore",
-				"packages/fleet/agent/test/install",
+				"packages/internal/fleet/agent/test/keystore",
+				"packages/internal/fleet/agent/test/install",
 			),
 		],
 		threshold:
@@ -544,7 +564,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O37",
 		outcome: "The authority's token key is shared and rotates",
-		checks: [vitest("packages/identity/core/test/secret-store-kms.test.ts")],
+		checks: [
+			vitest("packages/internal/identity/core/test/secret-store-kms.test.ts"),
+		],
 		threshold:
 			"Two issuers over one secret store verify each other's tokens; the key is created once; the previous key stays until its tokens expire",
 		assumptions: [],
@@ -555,8 +577,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "Runner routing replaces the old fleet code in @hobo/ci-core",
 		checks: [
 			"pnpm exec turbo run test --filter @hobo/ci-core",
-			"test ! -d packages/ci/core/src/mesh",
-			"node --import tsx packages/ci/core/scripts/runner-routing-docs.ts && git diff --exit-code -- apps/site/src/pages/ci",
+			"test ! -d packages/internal/ci/core/src/mesh",
+			"node --import ./scripts/lib/ts-loader.mts packages/internal/ci/core/scripts/runner-routing-docs.ts && git diff --exit-code -- apps/site/src/pages/ci",
 		],
 		threshold: "All pass; regenerating the two site pages leaves no diff",
 		assumptions: [],
@@ -565,7 +587,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O39",
 		outcome: "The conformance suites catch broken adapters",
-		checks: [vitest("packages/fleet/core/test/testing/suites.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/testing/suites.test.ts"),
+		],
 		threshold:
 			"The in-memory doubles pass their suites; each deliberately broken double fails exactly its assertion",
 		assumptions: [],
@@ -574,7 +598,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O40",
 		outcome: "Fleet commands refuse what they must",
-		checks: [vitest("packages/fleet/core/test/fleets/commands.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/fleets/commands.test.ts"),
+		],
 		threshold:
 			"One case per refusal of defineFleet, grantSession, submitWork and fleetVerdict; a submission is published once under retry",
 		assumptions: [],
@@ -583,7 +609,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O41",
 		outcome: "Local mode needs nothing else",
-		checks: [vitest("packages/fleet/core/test/local/local-fleet.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/local/local-fleet.test.ts"),
+		],
 		threshold:
 			"Declared members and fleet are ACTIVE; stable member ids; nothing signed; no socket, fetch or file write outside the temporary directory",
 		assumptions: [],
@@ -594,8 +622,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 		outcome: "The box worker runs as a fleet member with hardened containers",
 		checks: [
 			vitest(
-				"packages/providers/ci/gh-actions/test/fleet-daemon.test.ts",
-				"packages/providers/ci/gh-actions/test/container-flags.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/fleet-daemon.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/container-flags.test.ts",
 			),
 			"pnpm exec turbo run test --filter @hobo/ci-gh-actions",
 		],
@@ -610,10 +638,10 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 			"The relay's fleet surfaces are read-only calls through the client",
 		checks: [
 			vitest(
-				"packages/providers/ci/gh-actions/test/hosted-control.test.ts",
-				"packages/providers/ci/gh-actions/test/relay-mcp.test.ts",
-				"packages/providers/ci/gh-actions/test/cloud-events.test.ts",
-				"packages/providers/ci/gh-actions/test/mesh-nodes-surfaces.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/hosted-control.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/relay-mcp.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/cloud-events.test.ts",
+				"packages/internal/providers/ci/gh-actions/test/mesh-nodes-surfaces.test.ts",
 			),
 		],
 		threshold:
@@ -624,7 +652,9 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 	{
 		id: "O44",
 		outcome: "An order runs only when every acceptance rule holds",
-		checks: [vitest("packages/fleet/core/test/work/order-acceptance.test.ts")],
+		checks: [
+			vitest("packages/internal/fleet/core/test/work/order-acceptance.test.ts"),
+		],
 		threshold:
 			"One refusing case per order acceptance rule, including disallowed repositories, refs, workflow digests and regions",
 		assumptions: [],
@@ -636,8 +666,8 @@ export const OUTCOMES: readonly OutcomeSpec[] = [
 			"Overlay join credentials are single use, short-lived and tag-scoped",
 		checks: [
 			vitest(
-				"packages/providers/runtime/connectivity/test/minters/minters.test.ts",
-				"packages/providers/runtime/connectivity/test/minters/minters.pact.test.ts",
+				"packages/internal/providers/runtime/connectivity/test/minters/minters.test.ts",
+				"packages/internal/providers/runtime/connectivity/test/minters/minters.pact.test.ts",
 			),
 		],
 		threshold:
