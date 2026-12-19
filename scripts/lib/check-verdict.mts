@@ -9,16 +9,20 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import {
+	asList,
+	asNumber,
+	asObject,
+	asText,
+	type JsonValue,
+	parseJson,
+} from "../ci/attestation.mts";
 import { defaultLintCacheDir, workingTreeSnapshot } from "./lint-cache.mts";
 
 export interface VerdictSchema<T> {
 	safeParse(
-		value: unknown,
+		value: JsonValue,
 	): { readonly success: true; readonly data: T } | { readonly success: false };
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function submoduleEnvironment(): NodeJS.ProcessEnv {
@@ -102,20 +106,19 @@ export type Rendered = {
 };
 
 export const Rendered: VerdictSchema<Rendered> = {
-	safeParse(value: unknown) {
+	safeParse(value: JsonValue) {
+		const obj = asObject(value);
+		const stdout = asText(obj?.stdout);
+		const stderr = asText(obj?.stderr);
+		const exitCode = asNumber(obj?.exitCode);
 		if (
-			isPlainRecord(value) &&
-			typeof value.stdout === "string" &&
-			typeof value.stderr === "string" &&
-			typeof value.exitCode === "number"
+			stdout !== undefined &&
+			stderr !== undefined &&
+			exitCode !== undefined
 		) {
 			return {
 				success: true,
-				data: {
-					stdout: value.stdout,
-					stderr: value.stderr,
-					exitCode: value.exitCode,
-				},
+				data: { stdout, stderr, exitCode },
 			};
 		}
 		return { success: false };
@@ -134,20 +137,29 @@ function storedVerdicts<T>(
 	} catch {
 		return [];
 	}
-	let raw: unknown;
+	let raw: JsonValue;
 	try {
-		raw = JSON.parse(text);
+		raw = parseJson(text);
 	} catch {
 		return [];
 	}
-	if (!isPlainRecord(raw) || !Array.isArray(raw.verdicts)) return [];
+	const verdicts = asList(asObject(raw)?.verdicts);
+	if (verdicts === undefined) return [];
 	const out: [string, T][] = [];
-	for (const entry of raw.verdicts) {
-		if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string")
+	for (const entry of verdicts) {
+		const pair = asList(entry);
+		const key = asText(pair?.[0]);
+		const payload = pair?.[1];
+		if (
+			pair === undefined ||
+			pair.length !== 2 ||
+			key === undefined ||
+			payload === undefined
+		)
 			return [];
-		const parsed = schema.safeParse(entry[1]);
+		const parsed = schema.safeParse(payload);
 		if (!parsed.success) return [];
-		out.push([entry[0], parsed.data]);
+		out.push([key, parsed.data]);
 	}
 	return out;
 }
@@ -178,7 +190,13 @@ export async function storedVerdict<T>(
 	tree: string | undefined,
 	scopePaths?: readonly string[],
 ): Promise<T | undefined> {
-	const digest = await verdictKey(root, extraInputs, keyParts, tree, scopePaths);
+	const digest = await verdictKey(
+		root,
+		extraInputs,
+		keyParts,
+		tree,
+		scopePaths,
+	);
 	return storedVerdicts(verdictFile(root, name), schema).find(
 		([key]) => key === digest,
 	)?.[1];

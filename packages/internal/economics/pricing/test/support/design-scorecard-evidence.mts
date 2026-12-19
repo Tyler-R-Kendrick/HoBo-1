@@ -29,8 +29,38 @@ function isWithin(parent: string, child: string): boolean {
 	);
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+type JsonValue =
+	| null
+	| boolean
+	| number
+	| string
+	| readonly JsonValue[]
+	| JsonObject;
+
+interface JsonObject {
+	readonly [key: string]: JsonValue;
+}
+
+const objectTag = Object.prototype.toString;
+
+function asJsonObject(value: JsonValue | undefined): JsonObject | undefined {
+	return objectTag.call(value) === "[object Object]"
+		? (value as JsonObject)
+		: undefined;
+}
+
+function asJsonString(value: JsonValue | undefined): string | undefined {
+	return objectTag.call(value) === "[object String]"
+		? (value as string)
+		: undefined;
+}
+
+function parseJsonValue(text: string): JsonValue | undefined {
+	try {
+		return JSON.parse(text) as JsonValue;
+	} catch {
+		return undefined;
+	}
 }
 
 function packageRunsVitest(manifestPath: string): boolean {
@@ -43,16 +73,11 @@ function packageRunsVitest(manifestPath: string): boolean {
 	const cached = manifestCache.get(rawText);
 	if (cached !== undefined) return cached;
 	let result = false;
-	try {
-		const raw: unknown = JSON.parse(rawText);
-		if (isPlainRecord(raw) && isPlainRecord(raw.scripts)) {
-			const test = raw.scripts.test;
-			result =
-				typeof test === "string" &&
-				/^vitest run(?: --config [\w./-]+)?$/u.test(test);
-		}
-	} catch {
-		result = false;
+	const raw = asJsonObject(parseJsonValue(rawText));
+	const scripts = asJsonObject(raw?.scripts);
+	const test = asJsonString(scripts?.test);
+	if (test !== undefined) {
+		result = /^vitest run(?: --config [\w./-]+)?$/u.test(test);
 	}
 	manifestCache.set(rawText, result);
 	return result;
@@ -104,7 +129,10 @@ function skipWhitespaceAndComments(source: string, start: number): number {
 			}
 			if (next === 42) {
 				i += 2;
-				while (i + 1 < n && !(source.charCodeAt(i) === 42 && source.charCodeAt(i + 1) === 47)) {
+				while (
+					i + 1 < n &&
+					!(source.charCodeAt(i) === 42 && source.charCodeAt(i + 1) === 47)
+				) {
 					i++;
 				}
 				i += 2;
@@ -116,7 +144,18 @@ function skipWhitespaceAndComments(source: string, start: number): number {
 	return i;
 }
 
-function readQuoted(source: string, start: number): { value: string; next: number } {
+interface QuotedScan {
+	readonly value: string;
+	readonly next: number;
+}
+
+interface TemplateScan {
+	readonly value: string;
+	readonly simple: boolean;
+	readonly next: number;
+}
+
+function readQuoted(source: string, start: number): QuotedScan {
 	const quote = source[start];
 	let i = start + 1;
 	let out = "";
@@ -139,7 +178,7 @@ function readQuoted(source: string, start: number): { value: string; next: numbe
 	return { value: out, next: n };
 }
 
-function readTemplateLiteral(source: string, start: number): { value: string; simple: boolean; next: number } {
+function readTemplateLiteral(source: string, start: number): TemplateScan {
 	let i = start + 1;
 	let out = "";
 	let simple = true;
@@ -177,7 +216,8 @@ function readTemplateLiteral(source: string, start: number): { value: string; si
 					while (i < n && source[i] !== "\n") i++;
 				} else if (inner === "/" && source[i + 1] === "*") {
 					i += 2;
-					while (i + 1 < n && !(source[i] === "*" && source[i + 1] === "/")) i++;
+					while (i + 1 < n && !(source[i] === "*" && source[i + 1] === "/"))
+						i++;
 					i += 2;
 				} else {
 					i++;
@@ -258,9 +298,16 @@ function parseTestEntries(evidencePath: string): readonly ParsedTestEntry[] {
 	if (cached !== undefined) return cached;
 	const tokens = tokenizeTests(source);
 	const tests: ParsedTestEntry[] = [];
-	const suites: { name: string; skipped: boolean; only: boolean; braceDepth: number }[] = [];
+	const suites: {
+		name: string;
+		skipped: boolean;
+		only: boolean;
+		braceDepth: number;
+	}[] = [];
 	let braceDepth = 0;
-	let pendingDescribe: { name: string; skipped: boolean; only: boolean; parenDepth: number } | undefined;
+	let pendingDescribe:
+		| { name: string; skipped: boolean; only: boolean; parenDepth: number }
+		| undefined;
 
 	for (let i = 0; i < tokens.length; i++) {
 		const token = tokens[i];
@@ -278,7 +325,10 @@ function parseTestEntries(evidencePath: string): readonly ParsedTestEntry[] {
 					pendingDescribe = undefined;
 				}
 			} else if (token.value === "}") {
-				while (suites.length > 0 && (suites[suites.length - 1]?.braceDepth ?? 0) >= braceDepth) {
+				while (
+					suites.length > 0 &&
+					(suites[suites.length - 1]?.braceDepth ?? 0) >= braceDepth
+				) {
 					suites.pop();
 				}
 				if (braceDepth > 0) braceDepth--;
@@ -287,7 +337,9 @@ function parseTestEntries(evidencePath: string): readonly ParsedTestEntry[] {
 		}
 		if (
 			token.kind === "ident" &&
-			(token.value === "describe" || token.value === "it" || token.value === "test")
+			(token.value === "describe" ||
+				token.value === "it" ||
+				token.value === "test")
 		) {
 			const prev = tokens[i - 1];
 			if (prev?.kind === "punct" && prev.value === ".") continue;
@@ -301,7 +353,10 @@ function parseTestEntries(evidencePath: string): readonly ParsedTestEntry[] {
 					if (mod?.kind === "ident") {
 						modifiers.push(mod.value);
 						cursor += 2;
-						if (tokens[cursor]?.kind === "punct" && tokens[cursor]?.value === "(") {
+						if (
+							tokens[cursor]?.kind === "punct" &&
+							tokens[cursor]?.value === "("
+						) {
 							let look = cursor + 1;
 							let depth = 1;
 							while (look < tokens.length && depth > 0) {
@@ -333,8 +388,7 @@ function parseTestEntries(evidencePath: string): readonly ParsedTestEntry[] {
 				const skipped =
 					suites.some((s) => s.skipped) ||
 					modifiers.some((m) => m === "skip" || m === "todo");
-				const only =
-					suites.some((s) => s.only) || modifiers.includes("only");
+				const only = suites.some((s) => s.only) || modifiers.includes("only");
 				if (declName === "describe") {
 					pendingDescribe = {
 						name: nameToken.value,

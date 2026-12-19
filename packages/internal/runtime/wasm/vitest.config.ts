@@ -27,10 +27,7 @@ export default defineConfig({
 		],
 		setupFiles: [
 			fileURLToPath(
-				new URL(
-					"../../../../test/setup/isolate-hobo-home.ts",
-					import.meta.url,
-				),
+				new URL("../../../../test/setup/isolate-hobo-home.ts", import.meta.url),
 			),
 		],
 		testTimeout: Number(process.env.HOBO_TEST_TIMEOUT ?? 10_000),

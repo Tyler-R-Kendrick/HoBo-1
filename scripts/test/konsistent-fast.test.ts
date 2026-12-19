@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { checkFilesystemConventions } from "../checks/konsistent-fast.mts";
+import type { JsonValue } from "../ci/attestation.mts";
 
 const scratch: string[] = [];
 after(() => {
 	for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
 });
 
-function fixture(config: unknown): string {
+function fixture(config: JsonValue): string {
 	const root = mkdtempSync(join(tmpdir(), "hobo-konsistent-fast-"));
 	scratch.push(root);
 	writeFileSync(join(root, "konsistent.json"), JSON.stringify(config));
@@ -53,7 +54,11 @@ describe("konsistent-fast", () => {
 		const result = checkFilesystemConventions(root);
 		assert.equal(result.delegated, false);
 		assert.equal(result.checked, 2);
-		assert.ok(result.violations.some((v) => v.includes('missing required "package.json"')));
+		assert.ok(
+			result.violations.some((v) =>
+				v.includes('missing required "package.json"'),
+			),
+		);
 		assert.ok(result.violations.some((v) => v.includes("expected directory")));
 	});
 

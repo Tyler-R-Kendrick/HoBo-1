@@ -1,3 +1,9 @@
+import {
+	asList,
+	asObject,
+	asText,
+	type JsonValue,
+} from "../ci/attestation.mts";
 import type { VerdictSchema } from "./check-verdict.mts";
 
 export type BoundaryEdge = {
@@ -18,50 +24,54 @@ export type BoundaryVerdict = {
 	readonly errors: readonly string[];
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export const BoundaryVerdict: VerdictSchema<BoundaryVerdict> = {
-	safeParse(value: unknown) {
+	safeParse(value: JsonValue) {
+		const obj = asObject(value);
+		if (obj === undefined) return { success: false };
+		const rawEdges = asList(obj.edges);
+		const rawViolations = asList(obj.violations);
+		const rawErrors = asList(obj.errors);
 		if (
-			!isRecord(value) ||
-			!Array.isArray(value.edges) ||
-			!Array.isArray(value.violations) ||
-			!Array.isArray(value.errors)
+			rawEdges === undefined ||
+			rawViolations === undefined ||
+			rawErrors === undefined
 		)
 			return { success: false };
 		const edges: BoundaryEdge[] = [];
-		for (const edge of value.edges) {
-			if (
-				!isRecord(edge) ||
-				typeof edge.from_path !== "string" ||
-				typeof edge.to_path !== "string"
-			)
+		for (const edge of rawEdges) {
+			const rec = asObject(edge);
+			const fromPath = asText(rec?.from_path);
+			const toPath = asText(rec?.to_path);
+			if (fromPath === undefined || toPath === undefined)
 				return { success: false };
-			edges.push({ from_path: edge.from_path, to_path: edge.to_path });
+			edges.push({ from_path: fromPath, to_path: toPath });
 		}
 		const violations: BoundaryViolation[] = [];
-		for (const violation of value.violations) {
+		for (const violation of rawViolations) {
+			const rec = asObject(violation);
+			const rule = asText(rec?.rule);
+			const fromPath = asText(rec?.from_path);
+			const toPath = asText(rec?.to_path);
+			const effect = asText(rec?.effect);
 			if (
-				!isRecord(violation) ||
-				typeof violation.rule !== "string" ||
-				typeof violation.from_path !== "string" ||
-				typeof violation.to_path !== "string" ||
-				violation.effect !== "deny"
+				rule === undefined ||
+				fromPath === undefined ||
+				toPath === undefined ||
+				effect !== "deny"
 			)
 				return { success: false };
 			violations.push({
-				rule: violation.rule,
-				from_path: violation.from_path,
-				to_path: violation.to_path,
+				rule,
+				from_path: fromPath,
+				to_path: toPath,
 				effect: "deny",
 			});
 		}
 		const errors: string[] = [];
-		for (const err of value.errors) {
-			if (typeof err !== "string") return { success: false };
-			errors.push(err);
+		for (const err of rawErrors) {
+			const text = asText(err);
+			if (text === undefined) return { success: false };
+			errors.push(text);
 		}
 		return { success: true, data: { edges, violations, errors } };
 	},

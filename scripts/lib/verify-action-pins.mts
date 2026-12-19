@@ -1,6 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	asList,
+	asObject,
+	asText,
+	type JsonValue,
+	parseJson,
+} from "../ci/attestation.mts";
 
 export type ActionPinAllowlist = Record<string, readonly string[]>;
 
@@ -13,25 +20,30 @@ const allowlistPath = join(
 
 const SHA40 = /^[0-9a-f]{40}$/;
 
-function parseAllowlist(raw: unknown): ActionPinAllowlist {
-	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+function parseAllowlist(raw: JsonValue): ActionPinAllowlist {
+	const obj = asObject(raw);
+	if (obj === undefined) {
 		throw new Error("action-pin-allowlist.json must be an object");
 	}
-	const out: Record<string, readonly string[]> = {};
-	for (const [key, value] of Object.entries(raw)) {
-		if (!Array.isArray(value)) {
+	const entries: [string, readonly string[]][] = [];
+	for (const [key, value] of Object.entries(obj)) {
+		const list = asList(value);
+		if (list === undefined) {
 			throw new Error(`action-pin-allowlist.json[${key}] must be an array`);
 		}
-		for (const item of value) {
-			if (typeof item !== "string" || !SHA40.test(item)) {
+		const shas: string[] = [];
+		for (const item of list) {
+			const sha = asText(item);
+			if (sha === undefined || !SHA40.test(sha)) {
 				throw new Error(
 					`action-pin-allowlist.json[${key}] entries must be 40-char hex SHAs`,
 				);
 			}
+			shas.push(sha);
 		}
-		out[key] = value;
+		entries.push([key, shas]);
 	}
-	return out;
+	return Object.fromEntries(entries);
 }
 
 let cachedAllowlist: ActionPinAllowlist | undefined;
@@ -39,7 +51,7 @@ let cachedAllowlist: ActionPinAllowlist | undefined;
 export function loadActionPinAllowlist(): ActionPinAllowlist {
 	if (cachedAllowlist) return cachedAllowlist;
 	cachedAllowlist = parseAllowlist(
-		JSON.parse(readFileSync(allowlistPath, "utf8")),
+		parseJson(readFileSync(allowlistPath, "utf8")),
 	);
 	return cachedAllowlist;
 }

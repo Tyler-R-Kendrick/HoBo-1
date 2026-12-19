@@ -1,12 +1,25 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+	type Dirent,
+	existsSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+} from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import {
+	asList,
+	asObject,
+	asText,
+	type JsonValue,
+	parseJson,
+} from "../ci/attestation.mts";
 
 interface ConventionMust {
-	readonly haveType?: string;
-	readonly haveFiles?: readonly string[];
+	readonly haveType?: string | undefined;
+	readonly haveFiles?: readonly string[] | undefined;
 }
 
 interface Convention {
@@ -15,36 +28,63 @@ interface Convention {
 	readonly must?: ConventionMust;
 }
 
-interface KonsistentConfig {
-	readonly conventions?: readonly Convention[];
+export interface FilesystemConventionResult {
+	readonly checked: number;
+	readonly violations: readonly string[];
+	readonly delegated: boolean;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFilesystemOnly(config: unknown): config is KonsistentConfig {
-	if (!isPlainObject(config)) return false;
-	if (!Array.isArray(config.conventions)) return false;
-	for (const convention of config.conventions) {
-		if (!isPlainObject(convention)) return false;
-		if (!Array.isArray(convention.paths)) return false;
-		const must = convention.must;
-		if (!isPlainObject(must)) return false;
+function parseFilesystemConfig(
+	config: JsonValue,
+): readonly Convention[] | undefined {
+	const root = asObject(config);
+	if (root === undefined) return undefined;
+	const rawConventions = asList(root.conventions);
+	if (rawConventions === undefined) return undefined;
+	const conventions: Convention[] = [];
+	for (const rawConvention of rawConventions) {
+		const convention = asObject(rawConvention);
+		if (convention === undefined) return undefined;
+		const name = asText(convention.name);
+		const rawPaths = asList(convention.paths);
+		const must = asObject(convention.must);
+		if (name === undefined || rawPaths === undefined || must === undefined)
+			return undefined;
+		const paths: string[] = [];
+		for (const rawPath of rawPaths) {
+			const entry = asText(rawPath);
+			if (entry === undefined) return undefined;
+			paths.push(entry);
+		}
 		for (const key of Object.keys(must)) {
-			if (key !== "haveType" && key !== "haveFiles") return false;
+			if (key !== "haveType" && key !== "haveFiles") return undefined;
 		}
-		if (must.haveType !== undefined && must.haveType !== "directory")
-			return false;
-		if (
-			must.haveFiles !== undefined &&
-			(!Array.isArray(must.haveFiles) ||
-				!must.haveFiles.every((entry) => typeof entry === "string"))
-		) {
-			return false;
+		const haveTypeRaw = must.haveType;
+		let haveType: string | undefined;
+		if (haveTypeRaw !== undefined) {
+			const parsed = asText(haveTypeRaw);
+			if (parsed !== "directory") return undefined;
+			haveType = parsed;
 		}
+		const haveFilesRaw = must.haveFiles;
+		let haveFiles: string[] | undefined;
+		if (haveFilesRaw !== undefined) {
+			const list = asList(haveFilesRaw);
+			if (list === undefined) return undefined;
+			haveFiles = [];
+			for (const entry of list) {
+				const text = asText(entry);
+				if (text === undefined) return undefined;
+				haveFiles.push(text);
+			}
+		}
+		conventions.push({
+			name,
+			paths,
+			must: { haveType, haveFiles },
+		});
 	}
-	return true;
+	return conventions;
 }
 
 function expandPattern(root: string, pattern: string): string[] {
@@ -64,7 +104,7 @@ function expandPattern(root: string, pattern: string): string[] {
 			}
 			const dir = base ? path.join(root, base) : root;
 			if (!existsSync(dir)) continue;
-			let entries;
+			let entries: readonly Dirent[];
 			try {
 				entries = readdirSync(dir, { withFileTypes: true });
 			} catch {
@@ -81,17 +121,16 @@ function expandPattern(root: string, pattern: string): string[] {
 	return current;
 }
 
-export function checkFilesystemConventions(root: string): {
-	readonly checked: number;
-	readonly violations: readonly string[];
-	readonly delegated: boolean;
-} {
+export function checkFilesystemConventions(
+	root: string,
+): FilesystemConventionResult {
 	const configPath = path.join(root, "konsistent.json");
-	const config: unknown = JSON.parse(readFileSync(configPath, "utf8"));
-	if (!isFilesystemOnly(config)) {
+	const conventions = parseFilesystemConfig(
+		parseJson(readFileSync(configPath, "utf8")),
+	);
+	if (conventions === undefined) {
 		return { checked: 0, violations: [], delegated: true };
 	}
-	const conventions = config.conventions ?? [];
 	const violations: string[] = [];
 	const checkedSet = new Set<string>();
 	for (const convention of conventions) {
@@ -118,9 +157,7 @@ export function checkFilesystemConventions(root: string): {
 		);
 		if (excluded.length > 0) {
 			for (const entry of [...matched.keys()]) {
-				if (
-					excluded.some((ex) => entry === ex || entry.startsWith(`${ex}/`))
-				) {
+				if (excluded.some((ex) => entry === ex || entry.startsWith(`${ex}/`))) {
 					matched.delete(entry);
 				}
 			}

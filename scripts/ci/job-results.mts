@@ -33,7 +33,9 @@ function conditionOf(value: JsonValue | undefined): string | undefined {
 	return (embedded?.[1] ?? text).trim();
 }
 
-export function needsGraphFromDocument(document: Readonly<Record<string, JsonValue>>): NeedsGraph {
+export function needsGraphFromDocument(
+	document: Readonly<Record<string, JsonValue>>,
+): NeedsGraph {
 	const jobs = asObject(document.jobs) ?? {};
 	return new Map(
 		Object.entries(jobs).map(([id, entry]) => {

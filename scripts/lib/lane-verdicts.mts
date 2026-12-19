@@ -1,12 +1,18 @@
 import {
+	asList,
+	asObject,
+	asText,
+	type JsonValue,
+} from "../ci/attestation.mts";
+import {
 	Rendered,
 	replayOrRun,
 	storedVerdict,
 	type VerdictSchema,
 } from "./check-verdict.mts";
 import type {
-	DomainBoundaryReport as ScannedDomainReport,
 	DomainBoundaryViolation,
+	DomainBoundaryReport as ScannedDomainReport,
 } from "./domain-boundaries-scan.mts";
 import { BoundaryVerdict } from "./package-boundaries-verdict.mts";
 
@@ -25,42 +31,43 @@ function narrowDomainRule(
 	}
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+function stringList(value: JsonValue | undefined): string[] | undefined {
+	const items = asList(value);
+	if (items === undefined) return undefined;
+	const out: string[] = [];
+	for (const item of items) {
+		const text = asText(item);
+		if (text === undefined) return undefined;
+		out.push(text);
+	}
+	return out;
 }
 
 export const DomainBoundaryReport: VerdictSchema<ScannedDomainReport> = {
-	safeParse(value: unknown) {
+	safeParse(value: JsonValue) {
+		const obj = asObject(value);
+		if (obj === undefined) return { success: false };
+		const checkedFiles = stringList(obj.checkedFiles);
+		const checkedModels = stringList(obj.checkedModels);
+		const rawViolations = asList(obj.violations);
 		if (
-			!isRecord(value) ||
-			!Array.isArray(value.checkedFiles) ||
-			!Array.isArray(value.checkedModels) ||
-			!Array.isArray(value.violations)
-		)
-			return { success: false };
-		const checkedFiles = value.checkedFiles;
-		const checkedModels = value.checkedModels;
-		if (
-			!checkedFiles.every((item): item is string => typeof item === "string") ||
-			!checkedModels.every((item): item is string => typeof item === "string")
+			checkedFiles === undefined ||
+			checkedModels === undefined ||
+			rawViolations === undefined
 		)
 			return { success: false };
 		const violations: DomainBoundaryViolation[] = [];
-		for (const item of value.violations) {
-			if (
-				!isRecord(item) ||
-				typeof item.file !== "string" ||
-				typeof item.rule !== "string" ||
-				typeof item.message !== "string"
-			)
+		for (const item of rawViolations) {
+			const rec = asObject(item);
+			if (rec === undefined) return { success: false };
+			const file = asText(rec.file);
+			const rawRule = asText(rec.rule);
+			const message = asText(rec.message);
+			if (file === undefined || rawRule === undefined || message === undefined)
 				return { success: false };
-			const rule = narrowDomainRule(item.rule);
+			const rule = narrowDomainRule(rawRule);
 			if (rule === undefined) return { success: false };
-			violations.push({
-				file: item.file,
-				rule,
-				message: item.message,
-			});
+			violations.push({ file, rule, message });
 		}
 		return {
 			success: true,

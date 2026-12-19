@@ -42,10 +42,10 @@ function fakeNode(script: string): ModelChecker {
 const echo = fake(
 	'node_args=""; sep=""; for a in "$@"; do esc=$(printf \'%s\' "$a" | sed \'s/\\\\/\\\\\\\\/g; s/"/\\\\"/g\'); node_args="${node_args}${sep}\\"${esc}\\""; sep=","; done; printf \'{"args":[%s],"tmp":"%s"}\' "$node_args" "$TMPDIR"',
 );
-const decline = fake(`printf '%s\\n' ${JSON.stringify(`${DECLINED}: liveness`)} >&2; exit 1`);
-const violate = fake(
-	'printf "Error: Invariant Safe is violated.\\n"; exit 12',
+const decline = fake(
+	`printf '%s\\n' ${JSON.stringify(`${DECLINED}: liveness`)} >&2; exit 1`,
 );
+const violate = fake('printf "Error: Invariant Safe is violated.\\n"; exit 12');
 
 describe("model checker helper", () => {
 	it("drops the flags a checker does not take and keeps the rest", () => {

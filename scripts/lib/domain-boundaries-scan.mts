@@ -6,6 +6,15 @@ import { moduleFactsCache } from "./module-facts-cache.mts";
 import { readModule } from "./test-import-specifiers.mts";
 import { listPackageDirs } from "./workspace-packages.mts";
 
+type OxcValue =
+	| null
+	| undefined
+	| boolean
+	| number
+	| string
+	| readonly OxcValue[]
+	| OxcNode;
+
 interface OxcNode {
 	readonly type?: string;
 	readonly name?: string;
@@ -20,7 +29,7 @@ interface OxcNode {
 	readonly argument?: OxcNode;
 	readonly start?: number;
 	readonly end?: number;
-	readonly [key: string]: unknown;
+	readonly [key: string]: OxcValue;
 }
 
 interface OxcParserModule {
@@ -44,19 +53,21 @@ function oxcParser(rootDir: string): OxcParserModule {
 	return loaded;
 }
 
-function isOxcNode(value: unknown): value is OxcNode {
-	return typeof value === "object" && value !== null && "type" in value;
+const tagOf = Object.prototype.toString;
+const hasOwn = Object.prototype.hasOwnProperty;
+
+function isOxcNode(value: OxcValue): value is OxcNode {
+	return tagOf.call(value) === "[object Object]" && hasOwn.call(value, "type");
 }
 
 function memberPath(node: OxcNode | undefined | null): string | undefined {
 	if (!node) return undefined;
-	if (node.type === "Identifier" && typeof node.name === "string")
-		return node.name;
+	if (node.type === "Identifier" && node.name !== undefined) return node.name;
 	if (
 		node.type === "MemberExpression" &&
 		!node.computed &&
 		node.property?.type === "Identifier" &&
-		typeof node.property.name === "string"
+		node.property.name !== undefined
 	) {
 		const obj = memberPath(node.object);
 		if (obj !== undefined) return `${obj}.${node.property.name}`;
@@ -284,21 +295,21 @@ function domainModels(rootDir: string, file: string, source: string): string[] {
 			if (
 				parent?.type === "VariableDeclarator" &&
 				parent.id?.type === "Identifier" &&
-				typeof parent.id.name === "string"
+				parent.id.name !== undefined
 			) {
 				names.push(parent.id.name);
 			} else if (
 				parent?.type === "ClassDeclaration" &&
 				parent.superClass === node &&
 				parent.id?.type === "Identifier" &&
-				typeof parent.id.name === "string"
+				parent.id.name !== undefined
 			) {
 				names.push(parent.id.name);
 			} else if (
 				parent?.type === "ClassExpression" &&
 				parent.superClass === node &&
 				parent.id?.type === "Identifier" &&
-				typeof parent.id.name === "string"
+				parent.id.name !== undefined
 			) {
 				names.push(parent.id.name);
 			} else {
@@ -323,7 +334,7 @@ function collectStoryCoverage(
 		if (
 			node.type === "VariableDeclarator" &&
 			node.id?.type === "Identifier" &&
-			typeof node.id.name === "string" &&
+			node.id.name !== undefined &&
 			node.init?.type === "CallExpression" &&
 			memberPath(node.init.callee) === "Story.make"
 		) {
