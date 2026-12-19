@@ -636,7 +636,6 @@ export async function bundleWorkspaceApp(
 		bundle: true,
 		splitting: true,
 		minify: true,
-		keepNames: true,
 		format: "esm",
 		platform: "node",
 		target: "node24",

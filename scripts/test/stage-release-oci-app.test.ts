@@ -182,6 +182,10 @@ describe("release OCI app staging", () => {
 			"@bytecodealliance/jco",
 			"@1password/sdk",
 			"@bitwarden/sdk-napi",
+			"@hobo/ci-agent",
+			"@hobo/ci-agent/*",
+			"@pulumi/pulumi",
+			"@pulumi/pulumi/*",
 		]);
 		expect(
 			RELEASE_OCI_STAGE_SPECS["hobo-wasm-toolchain"].plugins.map(
@@ -407,7 +411,7 @@ describe("release OCI app staging", () => {
 		});
 		expect(RELEASE_OCI_STAGE_SPECS["hobo-codegen"]).toMatchObject({
 			wrappers: [{ name: "hobo-codegen", entrypoint: "dist/cli.js" }],
-			stub: ["typescript", "@typescript/vfs"],
+			stub: ["typescript", "@typescript/vfs", "prettier"],
 		});
 	});
 

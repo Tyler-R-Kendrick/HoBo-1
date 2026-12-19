@@ -116,10 +116,15 @@ export const RELEASE_OCI_STAGE_SPECS = {
 				"@bytecodealliance/jco",
 				"@1password/sdk",
 				"@bitwarden/sdk-napi",
+				"@hobo/ci-agent",
+				"@hobo/ci-agent/*",
+				"@pulumi/pulumi",
+				"@pulumi/pulumi/*",
 			],
 		},
 		drop: [
 			"esbuild/bin/esbuild",
+			"oxc-transform/transform.wasm32-wasip1.wasm",
 			"typescript/lib/_tsc.js",
 			...TYPESCRIPT_LOCALES.map((locale) => `typescript/lib/${locale}`),
 		],
@@ -132,6 +137,7 @@ export const RELEASE_OCI_STAGE_SPECS = {
 		bundle: {
 			entries: ["dist/cli.js"],
 			runtime: ["@bufbuild/protoc-gen-es"],
+			exclude: ["prettier"],
 		},
 		wrappers: [
 			{
@@ -145,7 +151,7 @@ export const RELEASE_OCI_STAGE_SPECS = {
 			"@bufbuild/buf-linux-x64/bin/protoc-gen-buf-breaking",
 			"@bufbuild/buf-linux-x64/bin/protoc-gen-buf-lint",
 		],
-		stub: ["typescript", "@typescript/vfs"],
+		stub: ["typescript", "@typescript/vfs", "prettier"],
 	},
 	"hobo-ci-serve": {
 		kind: "deploy",
@@ -599,7 +605,38 @@ export function deployPackage(
 		installSdkTarballsIntoApp(appDir, sdkArtifactsDir);
 	}
 	if (spec.drop?.length) dropPackageFiles(appDir, spec.drop);
-	if (spec.stub?.length) stubPackages(appDir, spec.stub);
+	if (spec.stub?.length) {
+		const excluded = new Set(spec.bundle?.exclude ?? []);
+		const stagedStubs = spec.stub.filter((name) => !excluded.has(name));
+		if (stagedStubs.length) stubPackages(appDir, stagedStubs);
+		for (const name of spec.stub) {
+			if (!excluded.has(name)) continue;
+			const writeStubAt = (dir: string): void => {
+				rmSync(dir, { recursive: true, force: true });
+				mkdirSync(dir, { recursive: true });
+				writeFileSync(
+					join(dir, "package.json"),
+					`${JSON.stringify({ name, version: "0.0.0", main: "index.cjs" })}\n`,
+				);
+				writeFileSync(join(dir, "index.cjs"), stubPackageModule(name));
+			};
+			writeStubAt(nodeModulesPathForPackageName(appDir, name));
+			const pnpmStore = join(appDir, "node_modules", ".pnpm");
+			const prefix = `${name.replaceAll("/", "+")}@`;
+			if (existsSync(pnpmStore)) {
+				for (const entry of readdirSync(pnpmStore)) {
+					if (!entry.startsWith(prefix)) continue;
+					const nested = join(
+						pnpmStore,
+						entry,
+						"node_modules",
+						...name.split("/"),
+					);
+					if (existsSync(nested)) writeStubAt(nested);
+				}
+			}
+		}
+	}
 	if (spec.toolBinaries?.length)
 		stageToolBinaries(root, appDir, spec.toolBinaries);
 	if (spec.wrappers?.length) {

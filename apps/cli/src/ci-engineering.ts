@@ -1,16 +1,15 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import {
-	createEvidenceScheduler,
-	type EvidenceScheduler,
-	githubEvidenceRead,
-	type RelayConnection,
+import type {
+	createEvidenceScheduler as CreateEvidenceSchedulerFn,
+	EvidenceScheduler,
+	RelayConnection,
 } from "@hobo/ci-agent/relay";
 import { verifyIngressForward } from "@hobo/ci-gh-actions";
 import type { GithubTransport } from "@hobo/ci-gh-actions/cli-serve";
 import { z } from "zod";
 
-type Schedules = Parameters<typeof createEvidenceScheduler>[0]["schedules"];
+type Schedules = Parameters<typeof CreateEvidenceSchedulerFn>[0]["schedules"];
 const roles = ["review", "stewardship", "analytics", "issues"] as const;
 type Role = (typeof roles)[number];
 
@@ -90,6 +89,9 @@ export async function prepareCiEngineering(input: {
 			},
 		};
 	}
+	const { createEvidenceScheduler, githubEvidenceRead } = await import(
+		"@hobo/ci-agent/relay"
+	);
 	const read = githubEvidenceRead(input.github);
 	const delivery = z.object({
 		installation: z.object({ id: z.literal(installationId) }),

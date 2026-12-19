@@ -322,7 +322,10 @@ export async function buildAgentPlugin(
 		name: "dedupe-bundle-packages",
 		setup(build) {
 			build.onResolve(
-				{ filter: /^(zod|@bufbuild\/protobuf|alchemy)(\/.*)?$/ },
+				{
+					filter:
+						/^(zod|@bufbuild\/protobuf|alchemy|@better-auth\/core|effect|undici)(\/.*)?$/,
+				},
 				async (args) => {
 					if (args.pluginData?.deduped === true) return undefined;
 					const resolved = await build.resolve(args.path, {
@@ -374,7 +377,9 @@ export async function buildAgentPlugin(
 			"typescript",
 			"@effect/platform-bun/*",
 			"react-devtools-core",
-			"@hobo/ci-agent/relay-main",
+			"@hobo/ci-agent",
+			"@hobo/ci-agent/*",
+			"esbuild",
 			"tsx",
 			"tsx/*",
 			"@pulumi/pulumi",
