@@ -64,11 +64,18 @@ function git(
 	});
 }
 
-export async function workingTreeContentIds(
+export interface WorkingTreeSnapshot {
+	readonly ids: Map<string, string>;
+	readonly staged: string;
+}
+
+export async function workingTreeSnapshot(
 	root: string,
-): Promise<Map<string, string>> {
+	paths?: readonly string[],
+): Promise<WorkingTreeSnapshot> {
+	const pathspec = paths && paths.length > 0 ? ["--", ...paths] : [];
 	const [staged, status] = await Promise.all([
-		git(root, ["ls-files", "-s", "-z"]),
+		git(root, ["ls-files", "-s", "-z", ...pathspec]),
 		git(root, [
 			"-c",
 			"core.untrackedCache=true",
@@ -78,6 +85,7 @@ export async function workingTreeContentIds(
 			"--untracked-files=normal",
 			"--no-renames",
 			"--ignore-submodules=all",
+			...pathspec,
 		]),
 	]);
 	const ids = new Map<string, string>();
@@ -136,7 +144,14 @@ export async function workingTreeContentIds(
 			if (hash !== undefined) ids.set(file, hash);
 		});
 	}
-	return ids;
+	return { ids, staged };
+}
+
+export async function workingTreeContentIds(
+	root: string,
+	paths?: readonly string[],
+): Promise<Map<string, string>> {
+	return (await workingTreeSnapshot(root, paths)).ids;
 }
 
 export function engineFingerprint(root: string, engine: LintEngine): string {

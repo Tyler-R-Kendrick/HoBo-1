@@ -33,8 +33,8 @@ function conditionOf(value: JsonValue | undefined): string | undefined {
 	return (embedded?.[1] ?? text).trim();
 }
 
-export function needsGraph(workflowText: string): NeedsGraph {
-	const jobs = asObject(workflowDocument(workflowText).jobs) ?? {};
+export function needsGraphFromDocument(document: Readonly<Record<string, JsonValue>>): NeedsGraph {
+	const jobs = asObject(document.jobs) ?? {};
 	return new Map(
 		Object.entries(jobs).map(([id, entry]) => {
 			const job = asObject(entry) ?? {};
@@ -44,6 +44,10 @@ export function needsGraph(workflowText: string): NeedsGraph {
 			];
 		}),
 	);
+}
+
+export function needsGraph(workflowText: string): NeedsGraph {
+	return needsGraphFromDocument(workflowDocument(workflowText));
 }
 
 export function ancestorsOf(

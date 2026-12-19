@@ -44,7 +44,7 @@
 		"generated:guard": "node scripts/checks/generated-files.mts",
 		"hobo": "node scripts/dev/cli.ts",
 		"install:check": "pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
-		"konsistent": "konsistent",
+		"konsistent": "node --experimental-strip-types --no-warnings scripts/checks/konsistent-fast.mts",
 		"licenses:check": "node --import ./scripts/lib/ts-loader.mts scripts/checks/licenses.ts",
 		"lint": "pnpm run lint:docs",
 		"lint:boundaries": "node --experimental-strip-types --no-warnings scripts/checks/package-boundaries.mts",

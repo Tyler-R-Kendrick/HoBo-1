@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "zod";
 
 export type ActionPinAllowlist = Record<string, readonly string[]>;
 
@@ -12,17 +11,36 @@ const allowlistPath = join(
 	"action-pin-allowlist.json",
 );
 
-const actionPinAllowlistSchema = z.record(
-	z.string(),
-	z.array(z.string().regex(/^[0-9a-f]{40}$/)),
-);
+const SHA40 = /^[0-9a-f]{40}$/;
+
+function parseAllowlist(raw: unknown): ActionPinAllowlist {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		throw new Error("action-pin-allowlist.json must be an object");
+	}
+	const out: Record<string, readonly string[]> = {};
+	for (const [key, value] of Object.entries(raw)) {
+		if (!Array.isArray(value)) {
+			throw new Error(`action-pin-allowlist.json[${key}] must be an array`);
+		}
+		for (const item of value) {
+			if (typeof item !== "string" || !SHA40.test(item)) {
+				throw new Error(
+					`action-pin-allowlist.json[${key}] entries must be 40-char hex SHAs`,
+				);
+			}
+		}
+		out[key] = value;
+	}
+	return out;
+}
 
 let cachedAllowlist: ActionPinAllowlist | undefined;
 
 export function loadActionPinAllowlist(): ActionPinAllowlist {
 	if (cachedAllowlist) return cachedAllowlist;
-	const raw: unknown = JSON.parse(readFileSync(allowlistPath, "utf8"));
-	cachedAllowlist = actionPinAllowlistSchema.parse(raw);
+	cachedAllowlist = parseAllowlist(
+		JSON.parse(readFileSync(allowlistPath, "utf8")),
+	);
 	return cachedAllowlist;
 }
 

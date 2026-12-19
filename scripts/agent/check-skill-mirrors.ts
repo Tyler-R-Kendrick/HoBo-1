@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
+import { existsSync, readdirSync, readlinkSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -11,20 +11,26 @@ export function linkTarget(skill: string): string {
 	return path.posix.join("..", "..", ".agents", "skills", skill);
 }
 
-function entries(root: string, tree: string): string[] {
+function readEntries(root: string, tree: string) {
 	const dir = path.join(root, tree, "skills");
-	return existsSync(dir) ? readdirSync(dir).sort() : [];
+	return existsSync(dir)
+		? readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+				a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+			)
+		: [];
 }
 
 export function checkSkillLinks(root = repoRoot): string[] {
 	const problems: string[] = [];
-	const agents = new Set(entries(root, ".agents"));
-	const claude = entries(root, ".claude");
-	for (const skill of claude) {
+	const agents = new Set(readEntries(root, ".agents").map((e) => e.name));
+	const claudeEntries = readEntries(root, ".claude");
+	const claudeNames = new Set(claudeEntries.map((e) => e.name));
+	for (const entry of claudeEntries) {
+		const skill = entry.name;
 		if (VENDORED_SKILLS.has(skill)) continue;
 		const link = path.join(root, ".claude/skills", skill);
 		const where = `.claude/skills/${skill}`;
-		if (!lstatSync(link).isSymbolicLink()) {
+		if (!entry.isSymbolicLink()) {
 			problems.push(
 				`${where} is a copy; replace it with a symlink to ${linkTarget(skill)}`,
 			);
@@ -39,7 +45,7 @@ export function checkSkillLinks(root = repoRoot): string[] {
 	for (const skill of REQUIRED_SKILLS) {
 		if (!agents.has(skill))
 			problems.push(`required skill "${skill}" is missing from .agents/skills`);
-		if (!claude.includes(skill))
+		if (!claudeNames.has(skill))
 			problems.push(`required skill "${skill}" is missing from .claude/skills`);
 	}
 	return problems;

@@ -42,21 +42,41 @@ function segmentsOf(path: string): string[] {
 		.filter((segment) => segment !== "" && segment !== ".");
 }
 
+const SEGMENT_REGEX_CACHE = new Map<string, RegExp>();
+const GLOB_PATTERN_CACHE = new Map<string, readonly string[]>();
+
+function patternOf(glob: string): readonly string[] {
+	let cached = GLOB_PATTERN_CACHE.get(glob);
+	if (cached === undefined) {
+		cached = segmentsOf(glob);
+		GLOB_PATTERN_CACHE.set(glob, cached);
+	}
+	return cached;
+}
+
 function segmentMatches(pattern: string, segment: string): boolean {
 	if (pattern === "*") return !segment.startsWith(".");
 	if (!pattern.includes("*")) return pattern === segment;
-	const source = pattern
-		.split("*")
-		.map((part) => part.replace(/[.+?^${}()|[\]\\]/gu, "\\$&"))
-		.join("[^/]*");
-	return new RegExp(`^${source}$`, "u").test(segment);
+	let regex = SEGMENT_REGEX_CACHE.get(pattern);
+	if (regex === undefined) {
+		const source = pattern
+			.split("*")
+			.map((part) => part.replace(/[.+?^${}()|[\]\\]/gu, "\\$&"))
+			.join("[^/]*");
+		regex = new RegExp(`^${source}$`, "u");
+		SEGMENT_REGEX_CACHE.set(pattern, regex);
+	}
+	return regex.test(segment);
 }
 
 function prefixMatches(pattern: readonly string[], dir: readonly string[]) {
-	return dir.every((segment, index) => {
+	for (let index = 0; index < dir.length; index++) {
 		const part = pattern[index];
-		return part !== undefined && segmentMatches(part, segment);
-	});
+		const segment = dir[index];
+		if (part === undefined || segment === undefined) return false;
+		if (!segmentMatches(part, segment)) return false;
+	}
+	return true;
 }
 
 export function matchesWorkspaceGlob(
@@ -64,12 +84,12 @@ export function matchesWorkspaceGlob(
 	globs: readonly string[],
 ): boolean {
 	const segments = segmentsOf(dir);
-	return globs.some((glob) => {
-		const pattern = segmentsOf(glob);
-		return (
-			pattern.length === segments.length && prefixMatches(pattern, segments)
-		);
-	});
+	for (const glob of globs) {
+		const pattern = patternOf(glob);
+		if (pattern.length === segments.length && prefixMatches(pattern, segments))
+			return true;
+	}
+	return false;
 }
 
 export function isWorkspaceContainer(
@@ -77,10 +97,12 @@ export function isWorkspaceContainer(
 	globs: readonly string[],
 ): boolean {
 	const segments = segmentsOf(dir);
-	return globs.some((glob) => {
-		const pattern = segmentsOf(glob);
-		return pattern.length > segments.length && prefixMatches(pattern, segments);
-	});
+	for (const glob of globs) {
+		const pattern = patternOf(glob);
+		if (pattern.length > segments.length && prefixMatches(pattern, segments))
+			return true;
+	}
+	return false;
 }
 
 export function isWorkspaceSlot(

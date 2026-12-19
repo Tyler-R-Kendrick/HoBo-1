@@ -9,18 +9,20 @@ import {
 	asObject,
 	asText,
 	COVERED_JOBS,
+	type JsonObject,
 	type JsonValue,
+	parseJson,
 } from "../ci/attestation.mts";
 import { evaluateExpression, loadPlan } from "../ci/attested-jobs.mts";
 import {
 	type NeedsGraph,
 	needsGraph,
+	needsGraphFromDocument,
 	optsOutOfPropagation,
 	skippableJobs,
 } from "../ci/job-results.mts";
 import { syncProviderPaths } from "../ci/provider-paths.mts";
 import { verifyPinnedActionSha } from "../lib/verify-action-pins.mts";
-import { workflowDocument } from "../lib/workflow-job-steps.mts";
 
 const lintActionsRepoRoot = join(import.meta.dirname, "..", "..");
 const requireFromRepo = createRequire(import.meta.url);
@@ -474,9 +476,13 @@ async function verifyPinnedActionShasExist(
 	errors: string[],
 	file: string,
 	text: string,
+	seen: Set<string>,
 ): Promise<void> {
 	for (const [repo, shas] of collectPinnedActionRefs(text)) {
 		for (const sha of shas) {
+			const key = `${repo}@${sha}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
 			const message = await verifyPinnedActionSha(repo, sha, file, process.env);
 			if (message) errors.push(message);
 		}
@@ -507,9 +513,8 @@ function lintPinnedActionRefs(
 function lintWorkflowYamlStrict(
 	errors: string[],
 	file: string,
-	text: string,
+	doc: ReturnType<typeof parseDocument>,
 ): void {
-	const doc = parseDocument(text, { uniqueKeys: true });
 	for (const error of doc.errors) {
 		errors.push(`${file}: invalid workflow YAML: ${error.message.trim()}`);
 	}
@@ -683,8 +688,8 @@ function lintPullRequestDraftPolicy(
 	errors: string[],
 	file: string,
 	text: string,
+	doc: ReturnType<typeof parseDocument>,
 ): void {
-	const doc = parseDocument(text);
 	if (!workflowHasPullRequestTrigger(doc, text)) return;
 
 	const pr = pullRequestOnNode(doc);
@@ -1024,8 +1029,12 @@ const recoveryJobs = new Map<string, string[]>([
 	],
 ]);
 
-function lintRelayRoutes(errors: string[], file: string, text: string): void {
-	const jobs = asObject(workflowDocument(text).jobs);
+function lintRelayRoutes(
+	errors: string[],
+	file: string,
+	document: JsonObject,
+): void {
+	const jobs = asObject(document.jobs);
 	if (jobs === undefined) return;
 	for (const [id, entry] of Object.entries(jobs)) {
 		const job = asObject(entry) ?? {};
@@ -1103,10 +1112,14 @@ export const REQUIRED_CHECK_GATES: ReadonlySet<string> = new Set([
 export function skipPropagationFindings(
 	file: string,
 	text: string,
+	document?: JsonObject,
 ): readonly string[] {
 	let graph: NeedsGraph;
 	try {
-		graph = needsGraph(text);
+		graph =
+			document === undefined
+				? needsGraph(text)
+				: needsGraphFromDocument(document);
 	} catch {
 		return [];
 	}
@@ -1143,17 +1156,30 @@ export function skipPropagationFindings(
 	return findings;
 }
 
+function parsedWorkflowJson(
+	doc: ReturnType<typeof parseDocument>,
+): JsonObject | undefined {
+	try {
+		return asObject(parseJson(JSON.stringify(doc.toJSON())));
+	} catch {
+		return undefined;
+	}
+}
+
 function lintWorkflowYaml(
 	errors: string[],
 	file: string,
 	text: string,
 	requireDisabledJobs: boolean,
 ) {
-	lintWorkflowYamlStrict(errors, file, text);
-	if (!requireDisabledJobs && file !== acceptanceFile)
-		lintRelayRoutes(errors, file, text);
-	if (!requireDisabledJobs) lintPullRequestDraftPolicy(errors, file, text);
-	if (!requireDisabledJobs) errors.push(...skipPropagationFindings(file, text));
+	const doc = parseDocument(text, { uniqueKeys: true });
+	lintWorkflowYamlStrict(errors, file, doc);
+	const parsed = !requireDisabledJobs ? parsedWorkflowJson(doc) : undefined;
+	if (!requireDisabledJobs && file !== acceptanceFile && parsed !== undefined)
+		lintRelayRoutes(errors, file, parsed);
+	if (!requireDisabledJobs) lintPullRequestDraftPolicy(errors, file, text, doc);
+	if (!requireDisabledJobs)
+		errors.push(...skipPropagationFindings(file, text, parsed));
 	lintRouting(errors, file, text);
 	if (file === providerLedgerFile && !requireDisabledJobs)
 		lintProviderLedgerWorkflow(errors, text);
@@ -1398,6 +1424,7 @@ export async function lintActionsRepository(
 	const skipRemotePinVerify =
 		process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY === "1";
 
+	const verifyTargets: { file: string; text: string }[] = [];
 	for (const file of recognizedFiles) {
 		if (!allowedEnabled.has(file)) {
 			errors.push(
@@ -1407,6 +1434,7 @@ export async function lintActionsRepository(
 		}
 		const path = join(workflowDir, file);
 		const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+		verifyTargets.push({ file, text });
 		if (file === acceptanceFile) {
 			if (
 				createHash("sha256").update(text).digest("hex") !== acceptanceDigest
@@ -1442,19 +1470,8 @@ export async function lintActionsRepository(
 	lintCompositeActions(errors, githubRoot);
 	lintTemplates(errors, repoRoot);
 
-	const verifyTargets: { file: string; text: string }[] = [];
-	for (const file of recognizedFiles) {
-		if (!allowedEnabled.has(file)) continue;
-		verifyTargets.push({
-			file,
-			text: readFileSync(join(workflowDir, file), "utf8").replaceAll(
-				"\r\n",
-				"\n",
-			),
-		});
-	}
 	const actionsRoot = join(githubRoot, "actions");
-	if (existsSync(actionsRoot)) {
+	if (!skipRemotePinVerify && existsSync(actionsRoot)) {
 		const walkVerify = (directory: string): void => {
 			for (const name of readdirSync(directory)) {
 				const path = join(directory, name);
@@ -1473,8 +1490,14 @@ export async function lintActionsRepository(
 		walkVerify(actionsRoot);
 	}
 	if (!skipRemotePinVerify) {
+		const seenPins = new Set<string>();
 		for (const target of verifyTargets) {
-			await verifyPinnedActionShasExist(errors, target.file, target.text);
+			await verifyPinnedActionShasExist(
+				errors,
+				target.file,
+				target.text,
+				seenPins,
+			);
 		}
 	}
 

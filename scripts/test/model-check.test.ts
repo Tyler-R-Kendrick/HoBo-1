@@ -23,6 +23,15 @@ afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
 function fake(script: string): ModelChecker {
 	return {
+		command: "/bin/sh",
+		prefix: ["-c", script, "fake"],
+		dropped: new Set(["-cleanup"]),
+		droppedWithValue: new Set(["-metadir"]),
+	};
+}
+
+function fakeNode(script: string): ModelChecker {
+	return {
 		command: process.execPath,
 		prefix: ["-e", script, "--"],
 		dropped: new Set(["-cleanup"]),
@@ -31,13 +40,11 @@ function fake(script: string): ModelChecker {
 }
 
 const echo = fake(
-	"process.stdout.write(JSON.stringify({ args: process.argv.slice(1), tmp: process.env.TMPDIR }))",
+	'node_args=""; sep=""; for a in "$@"; do esc=$(printf \'%s\' "$a" | sed \'s/\\\\/\\\\\\\\/g; s/"/\\\\"/g\'); node_args="${node_args}${sep}\\"${esc}\\""; sep=","; done; printf \'{"args":[%s],"tmp":"%s"}\' "$node_args" "$TMPDIR"',
 );
-const decline = fake(
-	`process.stderr.write(${JSON.stringify(`${DECLINED}: liveness\n`)}); process.exit(1)`,
-);
+const decline = fake(`printf '%s\\n' ${JSON.stringify(`${DECLINED}: liveness`)} >&2; exit 1`);
 const violate = fake(
-	'process.stdout.write("Error: Invariant Safe is violated.\\n"); process.exit(12)',
+	'printf "Error: Invariant Safe is violated.\\n"; exit 12',
 );
 
 describe("model checker helper", () => {
@@ -55,9 +62,9 @@ describe("model checker helper", () => {
 				"M.tla",
 			]),
 			[
-				"-e",
+				"-c",
 				echo.prefix[1],
-				"--",
+				"fake",
 				"-workers",
 				"1",
 				"-deadlock",
@@ -126,7 +133,7 @@ describe("model checker helper", () => {
 			cwd,
 			mode: "default",
 			timeoutMs: 100,
-			checkers: [fake("setInterval(() => {}, 1000)")],
+			checkers: [fake("exec sleep 5")],
 		});
 		assert.equal(result.signal, "SIGKILL");
 		assert.throws(
@@ -167,7 +174,7 @@ describe("model checker helper", () => {
 
 	it("fails a differential run when the checkers disagree", () => {
 		const pass = fake(
-			'process.stdout.write("No error has been found.\\n4 distinct states found\\n")',
+			'printf "No error has been found.\\n4 distinct states found\\n"',
 		);
 		assert.throws(
 			() =>
@@ -190,24 +197,21 @@ describe("model checker helper", () => {
 });
 
 describe("bounded model checks", () => {
-	function bounded(script: string, timeoutMs: number) {
+	function bounded(checker: ModelChecker, timeoutMs: number) {
 		return runBoundedModelCheck(["-workers", "1"], cwd, {
 			timeoutMs,
-			checkers: [fake(script)],
+			checkers: [checker],
 		});
 	}
 
 	it("passes the model arguments to each checker", () => {
-		const result = bounded(
-			"process.stdout.write(JSON.stringify(process.argv.slice(1)))",
-			5_000,
-		);
+		const result = bounded(echo, 5_000);
 		assert.equal(result.status, 0);
-		assert.deepEqual(JSON.parse(result.stdout), ["-workers", "1"]);
+		assert.deepEqual(JSON.parse(result.stdout).args, ["-workers", "1"]);
 	});
 
 	it("kills a checker that never finishes and reports a timeout", () => {
-		const result = bounded("setInterval(() => {}, 1000)", 100);
+		const result = bounded(fake("exec sleep 5"), 100);
 		const error: NodeJS.ErrnoException | undefined = result.error;
 		assert.equal(error?.code, "ETIMEDOUT");
 		assert.equal(result.signal, "SIGKILL");
@@ -215,7 +219,7 @@ describe("bounded model checks", () => {
 
 	it("fails instead of accepting output beyond its capture bound", () => {
 		const result = bounded(
-			"process.stdout.write(Buffer.alloc(17 * 1024 * 1024))",
+			fakeNode("process.stdout.write(Buffer.alloc(17 * 1024 * 1024))"),
 			5_000,
 		);
 		const error: NodeJS.ErrnoException | undefined = result.error;
@@ -224,7 +228,7 @@ describe("bounded model checks", () => {
 
 	it("rejects a signaled checker even if it printed a counterexample", () => {
 		const result = bounded(
-			'require("node:fs").writeSync(1, "Invariant Guard is violated"); process.kill(process.pid, "SIGKILL")',
+			fake('printf "Invariant Guard is violated"; kill -KILL $$'),
 			5_000,
 		);
 		assert.match(result.stdout, /Invariant Guard is violated/u);
@@ -236,8 +240,8 @@ describe("bounded model checks", () => {
 	});
 
 	it("does not allow callers to extend or remove the deadline", () => {
-		assert.throws(() => bounded("", 60_001), RangeError);
-		assert.throws(() => bounded("", 0), RangeError);
-		assert.throws(() => bounded("", 1.5), RangeError);
+		assert.throws(() => bounded(fake(""), 60_001), RangeError);
+		assert.throws(() => bounded(fake(""), 0), RangeError);
+		assert.throws(() => bounded(fake(""), 1.5), RangeError);
 	});
 });
