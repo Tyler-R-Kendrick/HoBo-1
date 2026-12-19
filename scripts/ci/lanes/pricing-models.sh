@@ -27,6 +27,7 @@ done
 processors="$(nproc)"
 workers="${HOBO_PRICING_MODEL_WORKERS:-$(( (processors + SHARD_TOTAL - 1) / SHARD_TOTAL ))}"
 if [[ ! "$workers" =~ ^[1-9][0-9]?$ ]]; then exit 2; fi
+# shellcheck disable=SC2317
 run_pricing_model() {
   set -euo pipefail
   local checker="$1"
