@@ -1,27 +1,21 @@
 name: Fleet integration
-
 on:
   push:
     branches:
       - "fleet/**"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
-
 env:
   HOBO_FLEET_PROBE_IMAGE: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
   IROH_RELAY_VERSION: "1.4.1"
-
 jobs:
   relay-fleet-verify:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   fleet-verify:
     name: Fleet outcomes (fleet:verify)
     needs: [relay-fleet-verify]
@@ -104,11 +98,9 @@ jobs:
           name: fleet-verification
           path: fleet-verification.json
           if-no-files-found: warn
-
   relay-fleet-integration-tests:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   fleet-integration-tests:
     name: Fleet integration tests
     needs: [relay-fleet-integration-tests]
@@ -190,3 +182,4 @@ jobs:
             exit 0
           fi
           pnpm exec vitest run "${tests[@]}"
+

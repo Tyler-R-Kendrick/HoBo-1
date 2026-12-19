@@ -1,15 +1,12 @@
 name: CI deps image publisher
-
 on:
   workflow_run:
     workflows: ["HoBo CI Fabric"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   relay-publish:
     needs: [runner-image]
@@ -24,7 +21,6 @@ jobs:
       contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   publish:
     name: Publish local deps image (non-blocking)
     needs: [relay-publish, runner-image]
@@ -49,7 +45,6 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash packages/internal/providers/ci/gh-actions/deploy/ci-runner/deps/publish-deps.sh
-
   relay-runner-image:
     if: >-
       github.repository == 'Hobo-Labs/HoBo' &&
@@ -60,7 +55,6 @@ jobs:
       contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)))
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   runner-image:
     name: Publish worker image if GHCR lacks it (non-blocking)
     needs: [relay-runner-image]
@@ -92,7 +86,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MISE_EXPERIMENTAL: "1"
           VERSION: ${{ steps.status.outputs.version }}
-          # ensure-ci-worker-image's default is 10 minutes; the push and checks need the last 5.
           HOBO_CI_WORKER_BUILD_BUDGET_SEC: "900"
         run: |
           set -euo pipefail
@@ -118,3 +111,4 @@ jobs:
             *"ghcr=true"*) ;;
             *) echo "::error title=Worker image not published::GHCR still has no image for this commit's content key; release jobs on ARC pods cannot pull it."; exit 1 ;;
           esac
+

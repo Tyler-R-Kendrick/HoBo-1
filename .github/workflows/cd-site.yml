@@ -1,5 +1,4 @@
 name: HoBo site release
-
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -9,14 +8,11 @@ on:
         description: Republish the selected main revision
         type: boolean
         default: false
-
 permissions:
   contents: read
-
 concurrency:
   group: hobo-release-pages
   cancel-in-progress: false
-
 env:
   HOBO_RELEASE_TURBO_BASE: ""
   HOBO_RELEASE_CHECKOUT_REF: ${{ github.sha }}
@@ -53,7 +49,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   freshness:
     name: Pages freshness gate
     needs: [relay-freshness]
@@ -106,9 +101,7 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: OIDC for build attestations.
       github: ubuntu-latest
-
   candidate:
     name: Build and verify the Pages candidate
     needs: [relay-candidate, freshness]
@@ -178,16 +171,13 @@ jobs:
         with:
           mode: save
           archive-platform: ${{ format('fabric-{0}-{1}', runner.os, runner.arch) }}
-
   relay-publish:
     needs: candidate
     if: ${{ !cancelled() && needs.candidate.result == 'success' }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: OIDC for GitHub Pages deployment.
       github: ubuntu-latest
-
   publish:
     name: Promote Pages candidate and stable
     needs: [relay-publish, candidate]

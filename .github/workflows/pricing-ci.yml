@@ -1,5 +1,4 @@
 name: HoBo Pricing CI
-
 on:
   push:
     branches: [main]
@@ -48,19 +47,14 @@ on:
       - "!packages/**/model/*.cfg"
       - "!packages/**/model/check-*.mts"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: hobo-pricing-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
-  # ci-runner-preflight replaces these from the job memory limit.
   HOBO_TURBO_CONCURRENCY: "1"
   HOBO_TEST_MAX_WORKERS: "1"
-
 jobs:
   relay-pricing-gate:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
@@ -69,7 +63,6 @@ jobs:
     with:
       os: linux
       cpus: 4
-
   pricing-gate:
     env:
       TURBO_RUN_SUMMARY: "true"
@@ -166,12 +159,10 @@ jobs:
         with:
           mode: save
           cache-name: pricing-${{ matrix.suite }}
-
   relay-pricing-models:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   pricing-models:
     name: Check bounded IaC budget, routing, grant and pricing models
     needs: [relay-pricing-models]
@@ -199,3 +190,4 @@ jobs:
           node --experimental-strip-types scripts/checks/iac-models.ts
           node --experimental-strip-types scripts/checks/durable-topic-model.ts
           node --experimental-strip-types scripts/checks/run-tla-suite.mts --concurrency "$(nproc)"
+

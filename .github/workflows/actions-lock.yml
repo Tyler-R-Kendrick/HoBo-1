@@ -1,19 +1,4 @@
 name: Actions lock
-
-# Keeps .github/workflows/actions.lock (gh actions-lock) true: every action a
-# workflow or in-repo composite action runs, direct or transitive, is locked to
-# a commit SHA that still verifies upstream, and same-repo actions use the
-# self-repository `$/` form so the lockfile can cover what they call.
-#
-# On a failed verify (or a dispatched relock) the job regenerates the lockfile
-# with the pinned extension and uploads the result as `actions-lock.patch`, so
-# the fix is `git apply` of a patch the real tool wrote; the job still fails
-# until that patch is committed.
-#
-# A required status check on main, so it runs on every pull request and merge
-# group with no path filter: a required check that never reports blocks the PR,
-# and one missing from the merge queue times the entry out. It also catches a
-# locked pin that stopped verifying upstream, which no file change in the PR shows.
 on:
   push:
     branches: [main]
@@ -26,24 +11,18 @@ on:
         description: Move floating refs to their current upstream commits (gh actions-lock --relock)
         type: boolean
         default: false
-
 permissions:
   contents: read
-
 concurrency:
   group: actions-lock-${{ github.ref }}
-  # Only a newer push to the same PR cancels; merge-queue runs always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   GH_ACTIONS_LOCK_VERSION: v0.4.1
-
 jobs:
   relay-actions-lock:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   actions-lock:
     name: actions lock
     needs: [relay-actions-lock]

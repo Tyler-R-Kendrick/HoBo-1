@@ -1,5 +1,4 @@
 name: HoBo relay deploy
-
 on:
   workflow_call:
     inputs:
@@ -14,14 +13,11 @@ on:
     secrets:
       manifest_code:
         required: true
-
 permissions:
   contents: read
-
 concurrency:
   group: relay-deploy-${{ github.repository }}
   cancel-in-progress: false
-
 jobs:
   relay-app-credentials:
     if: github.repository == 'Hobo-Labs/HoBo' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_call'
@@ -29,7 +25,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   app-credentials:
     name: Deposit the GitHub App's credentials
     needs: [relay-app-credentials]
@@ -94,3 +89,4 @@ jobs:
           status=$?
           node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log(`${r.code ?? "HOBO_OK"}: ${r.message ?? ""}`);' "$RUNNER_TEMP/app-deposit.json" | tee -a "$GITHUB_STEP_SUMMARY" || true
           exit "$status"
+

@@ -1,14 +1,11 @@
 name: ts-autocode release (HoBo pins cone)
-
 on:
   push:
     tags:
       - "ts-autocode-v*.*.*"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 env:
   TS_AUTOCODE_SPARSE_PATHS: |
     .github
@@ -28,7 +25,6 @@ env:
 concurrency:
   group: ts-autocode-release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   relay-ts-autocode-release-contract:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
@@ -36,7 +32,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   ts-autocode-release-contract:
     name: ts-autocode pin cone + npm dry-run
     needs: [relay-ts-autocode-release-contract]
@@ -69,3 +64,4 @@ jobs:
           set -euo pipefail
           cd external/ts-autocode/packages/grounding
           npm pack --dry-run --ignore-scripts
+
