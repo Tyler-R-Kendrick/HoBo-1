@@ -175,7 +175,7 @@
 		"build": "tsrs -p tsconfig.json",
 		"typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.bindle-queue-tests.json && tsrs -p tsconfig.type-tests.json",
 		"lint": "node --experimental-strip-types --no-warnings ../../../../scripts/checks/lint.mts --engine=biome --here",
-		"model:check": "node --experimental-strip-types model/check-scheduler-outcome.mts",
+		"model:check": "node --experimental-strip-types ../../../../scripts/checks/run-tla-suite.mts --spec scheduler-outcome",
 		"pretest": "node --experimental-strip-types ../../../../scripts/dev/ensure-built.mts",
 		"test": "tsrs --noEmit -p tsconfig.test.json && vitest run --config ../../../../vitest.config.ts",
 		"test:contract:consumer": "vitest run --config ../../../../vitest.config.ts contracts/consumer"
