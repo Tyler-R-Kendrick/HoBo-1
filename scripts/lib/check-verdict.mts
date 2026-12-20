@@ -9,9 +9,21 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { z } from "zod";
+import {
+	asList,
+	asNumber,
+	asObject,
+	asText,
+	type JsonValue,
+	parseJson,
+} from "./json-helpers.mts";
+import { defaultLintCacheDir, workingTreeSnapshot } from "./lint-cache.mts";
 
-import { defaultLintCacheDir, workingTreeContentIds } from "./lint-cache.mts";
+export interface VerdictSchema<T> {
+	safeParse(
+		value: JsonValue,
+	): { readonly success: true; readonly data: T } | { readonly success: false };
+}
 
 function submoduleEnvironment(): NodeJS.ProcessEnv {
 	return Object.fromEntries(
@@ -19,13 +31,13 @@ function submoduleEnvironment(): NodeJS.ProcessEnv {
 	);
 }
 
-function submoduleState(root: string, ids: Map<string, string>): string {
-	const listed = execFileSync("git", ["-C", root, "ls-files", "-s", "-z"], {
-		encoding: "utf8",
-		maxBuffer: 256 * 1024 * 1024,
-	});
+function submoduleState(
+	root: string,
+	ids: Map<string, string>,
+	staged: string,
+): string {
 	const parts: string[] = [];
-	for (const entry of listed.split("\0")) {
+	for (const entry of staged.split("\0")) {
 		if (!entry.startsWith("160000 ")) continue;
 		const submodule = entry.slice(entry.indexOf("\t") + 1);
 		parts.push(entry);
@@ -48,12 +60,15 @@ function submoduleState(root: string, ids: Map<string, string>): string {
 	return parts.join("\n");
 }
 
-export async function treeDigest(root: string): Promise<string> {
-	const ids = await workingTreeContentIds(root);
+export async function treeDigest(
+	root: string,
+	scopePaths?: readonly string[],
+): Promise<string> {
+	const { ids, staged } = await workingTreeSnapshot(root, scopePaths);
 	const hash = createHash("sha256");
 	hash.update(process.version);
 	hash.update("\0");
-	hash.update(submoduleState(root, ids));
+	hash.update(submoduleState(root, ids, staged));
 	for (const [file, id] of [...ids].sort(([a], [b]) => (a < b ? -1 : 1))) {
 		hash.update("\0");
 		hash.update(file);
@@ -67,9 +82,10 @@ export async function inputDigest(
 	root: string,
 	extraInputs: readonly string[],
 	tree?: string,
+	scopePaths?: readonly string[],
 ): Promise<string> {
 	const hash = createHash("sha256");
-	hash.update(tree ?? (await treeDigest(root)));
+	hash.update(tree ?? (await treeDigest(root, scopePaths)));
 	for (const input of extraInputs) {
 		hash.update("\0");
 		hash.update(input);
@@ -83,27 +99,69 @@ export async function inputDigest(
 	return hash.digest("hex");
 }
 
-export const Rendered = z.object({
-	stdout: z.string(),
-	stderr: z.string(),
-	exitCode: z.number(),
-});
+export type Rendered = {
+	readonly stdout: string;
+	readonly stderr: string;
+	readonly exitCode: number;
+};
 
-export type Rendered = z.infer<typeof Rendered>;
+export const Rendered: VerdictSchema<Rendered> = {
+	safeParse(value: JsonValue) {
+		const obj = asObject(value);
+		const stdout = asText(obj?.stdout);
+		const stderr = asText(obj?.stderr);
+		const exitCode = asNumber(obj?.exitCode);
+		if (
+			stdout !== undefined &&
+			stderr !== undefined &&
+			exitCode !== undefined
+		) {
+			return {
+				success: true,
+				data: { stdout, stderr, exitCode },
+			};
+		}
+		return { success: false };
+	},
+};
 
 const RETAINED_VERDICTS = 16;
 
-function storedVerdicts<T>(file: string, schema: z.ZodType<T>): [string, T][] {
+function storedVerdicts<T>(
+	file: string,
+	schema: VerdictSchema<T>,
+): [string, T][] {
 	let text: string;
 	try {
 		text = readFileSync(file, "utf8");
 	} catch {
 		return [];
 	}
-	const stored = z
-		.object({ verdicts: z.array(z.tuple([z.string(), schema])) })
-		.safeParse(JSON.parse(text));
-	return stored.success ? stored.data.verdicts : [];
+	let raw: JsonValue;
+	try {
+		raw = parseJson(text);
+	} catch {
+		return [];
+	}
+	const verdicts = asList(asObject(raw)?.verdicts);
+	if (verdicts === undefined) return [];
+	const out: [string, T][] = [];
+	for (const entry of verdicts) {
+		const pair = asList(entry);
+		const key = asText(pair?.[0]);
+		const payload = pair?.[1];
+		if (
+			pair === undefined ||
+			pair.length !== 2 ||
+			key === undefined ||
+			payload === undefined
+		)
+			return [];
+		const parsed = schema.safeParse(payload);
+		if (!parsed.success) return [];
+		out.push([key, parsed.data]);
+	}
+	return out;
 }
 
 async function verdictKey(
@@ -111,9 +169,10 @@ async function verdictKey(
 	extraInputs: readonly string[],
 	keyParts: readonly string[],
 	tree?: string,
+	scopePaths?: readonly string[],
 ): Promise<string> {
 	return createHash("sha256")
-		.update(await inputDigest(root, extraInputs, tree))
+		.update(await inputDigest(root, extraInputs, tree, scopePaths))
 		.update(JSON.stringify(keyParts))
 		.digest("hex");
 }
@@ -127,10 +186,17 @@ export async function storedVerdict<T>(
 	name: string,
 	extraInputs: readonly string[],
 	keyParts: readonly string[],
-	schema: z.ZodType<T>,
-	tree: string,
+	schema: VerdictSchema<T>,
+	tree: string | undefined,
+	scopePaths?: readonly string[],
 ): Promise<T | undefined> {
-	const digest = await verdictKey(root, extraInputs, keyParts, tree);
+	const digest = await verdictKey(
+		root,
+		extraInputs,
+		keyParts,
+		tree,
+		scopePaths,
+	);
 	return storedVerdicts(verdictFile(root, name), schema).find(
 		([key]) => key === digest,
 	)?.[1];
@@ -141,12 +207,19 @@ export async function replayOrRun<T>(
 	name: string,
 	extraInputs: readonly string[],
 	keyParts: readonly string[],
-	schema: z.ZodType<T>,
+	schema: VerdictSchema<T>,
 	run: () => Promise<T>,
+	scopePaths?: readonly string[],
 ): Promise<T> {
 	const directory = defaultLintCacheDir(root);
 	const file = verdictFile(root, name);
-	const digest = await verdictKey(root, extraInputs, keyParts);
+	const digest = await verdictKey(
+		root,
+		extraInputs,
+		keyParts,
+		undefined,
+		scopePaths,
+	);
 	const verdicts = storedVerdicts(file, schema);
 	const known = verdicts.find(([key]) => key === digest);
 	if (known !== undefined) return known[1];

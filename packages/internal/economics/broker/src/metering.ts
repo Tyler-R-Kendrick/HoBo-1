@@ -11,7 +11,7 @@ import {
 	type Decimal,
 	formatDecimal,
 	subtractDecimal,
-} from "@hobo/economics-pricing";
+} from "@hobo/economics-pricing/decimal";
 import {
 	billingBounds,
 	decimalFromNumber,

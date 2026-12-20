@@ -34,4 +34,13 @@ describe("job memory config turbo concurrency", () => {
 		assert.ok(config.turboConcurrency <= 4);
 		assert.ok(config.turboConcurrency >= 2);
 	});
+
+	it("unlocks parallel turbo slots on standard 16 GB 4-vCPU hosted runners", () => {
+		const config = computeJobMemoryConfig({
+			limitMb: 16_000,
+			cpuCount: 4,
+		});
+		assert.ok(config.turboConcurrency >= 3);
+		assert.ok(config.vitestMaxWorkers >= 2);
+	});
 });

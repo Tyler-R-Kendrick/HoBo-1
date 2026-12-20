@@ -111,6 +111,10 @@
 		"./provider-mapping": {
 			"types": "./dist/ports/provider-mapping.d.ts",
 			"default": "./dist/ports/provider-mapping.js"
+		},
+		"./budget-scope": {
+			"types": "./dist/budget-scope.d.ts",
+			"default": "./dist/budget-scope.js"
 		}
 	},
 	"publishConfig": {

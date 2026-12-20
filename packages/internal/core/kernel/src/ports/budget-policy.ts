@@ -6,14 +6,28 @@ import {
 	type BudgetPolicyMeasurementRecord,
 	type BudgetPolicyRecord,
 	BudgetPolicyRecordSchema,
-	type BudgetScopeIdentityRecord,
 } from "../_generated/budget_policy_pb.js";
+import {
+	BudgetPolicyError,
+	type BudgetScopeIdentity,
+	budgetScopeIdentityKey,
+	budgetThresholdSignalKey,
+	budgetThresholdUsd,
+} from "../budget-scope.js";
 import {
 	isJsonNumber,
 	isJsonObject,
 	isJsonString,
 	type JsonValue,
 } from "../json.js";
+
+export {
+	BudgetPolicyError,
+	type BudgetScopeIdentity,
+	budgetScopeIdentityKey,
+	budgetThresholdSignalKey,
+	budgetThresholdUsd,
+};
 
 // public-contract: shared authored budget policy discriminator across workload adapters.
 export const BUDGET_POLICY_SCHEMA = "hobo.budget-policy/v1";
@@ -33,9 +47,6 @@ export type BudgetPolicy = Readonly<
 		constraints: readonly BudgetPolicyConstraint[];
 	}
 >;
-export type BudgetScopeIdentity = Readonly<
-	Omit<BudgetScopeIdentityRecord, "$typeName">
->;
 export type BudgetPolicyEvaluation = Readonly<
 	Omit<BudgetPolicyEvaluationRecord, "$typeName">
 >;
@@ -54,10 +65,6 @@ export type BudgetPolicyEvaluationContext = Readonly<
 		>[];
 	}
 >;
-
-export class BudgetPolicyError extends Error {
-	readonly code = "budget.policy.invalid";
-}
 
 const IDENTIFIER = /^[^\p{Cc}\p{Cs}]{1,200}$/u;
 const TARGET = /^[^\p{Cc}\p{Cs}]{0,200}$/u;
@@ -290,56 +297,6 @@ export function canonicalBudgetPolicyJson(policy: BudgetPolicy): string {
 			}),
 		),
 	);
-}
-
-export function budgetScopeIdentityKey(identity: BudgetScopeIdentity): string {
-	if (!isJsonObject(identity))
-		invalid("complete budget scope identity required");
-	const values = [
-		identity.tenantId,
-		identity.budgetId,
-		identity.periodId,
-		identity.policyRevision,
-	];
-	if (values.some((value) => !isJsonString(value) || !IDENTIFIER.test(value)))
-		invalid("complete budget scope identity required");
-	return JSON.stringify(values);
-}
-
-export function budgetThresholdUsd(
-	budgetUsd: number,
-	fraction: number,
-): number {
-	if (
-		!Number.isFinite(budgetUsd) ||
-		budgetUsd < 0 ||
-		!Number.isFinite(fraction) ||
-		fraction <= 0 ||
-		fraction > 1
-	)
-		invalid("invalid budget signal threshold amount");
-	return budgetUsd === 0
-		? 0
-		: Math.max(1e-9, Number((budgetUsd * fraction).toFixed(9)));
-}
-
-export function budgetThresholdSignalKey(
-	identity: BudgetScopeIdentity,
-	fraction: number,
-	transition: "crossed" | "recovered" | "reset",
-	cycle: number,
-): string {
-	if (
-		!Number.isFinite(fraction) ||
-		fraction <= 0 ||
-		fraction > 1 ||
-		!Number.isInteger(cycle) ||
-		(transition === "reset" ? cycle !== 0 : cycle < 1) ||
-		cycle > 4294967295 ||
-		!["crossed", "recovered", "reset"].includes(transition)
-	)
-		invalid("invalid scoped budget threshold signal");
-	return `budget:v2:${encodeURIComponent(budgetScopeIdentityKey(identity))}:${fraction}:${transition}:${cycle}`;
 }
 
 export function evaluateBudgetPolicy(

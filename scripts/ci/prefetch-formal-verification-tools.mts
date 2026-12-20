@@ -10,6 +10,11 @@ const TLA_SHA256 =
 	"936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 
 function baseDir(): string {
+	const cached = process.env.HOBO_FORMAL_CACHE_DIR?.trim();
+	if (cached) {
+		mkdirSync(cached, { recursive: true, mode: 0o700 });
+		return resolve(cached);
+	}
 	const fromEnv = process.env.RUNNER_TEMP ?? process.env.TMPDIR;
 	const base = fromEnv ? resolve(fromEnv) : tmpdir();
 	const dir = join(base, "hobo-formal-verification");

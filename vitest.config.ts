@@ -2,9 +2,34 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { vitestWorkerLimit } from "./scripts/ci/vitest-max-workers.mts";
 
+function targetsOnlyNonWasmFiles(argv: readonly string[]): boolean {
+  const files = argv
+    .slice(2)
+    .filter((arg) => /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(arg));
+  return files.length > 0 && files.every((file) => !/wasm/iu.test(file));
+}
+
+function targetsOnlyPurePolicyFiles(argv: readonly string[]): boolean {
+  const files = argv
+    .slice(2)
+    .filter((arg) => /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(arg));
+  return (
+    files.length > 0 &&
+    files.every((file) =>
+      /(?:^|\/)test\/(?:relevant-check-policy|actions-policy)\.test\.ts$/u.test(
+        file,
+      ),
+    )
+  );
+}
+
+const skipPureRootSetup = targetsOnlyPurePolicyFiles(process.argv);
+
 const skipWasmtimeWarmup =
+  skipPureRootSetup ||
   process.env.HOBO_WASMTIME_BIN ||
-  process.env.HOBO_TEST_WASMTIME_WARMUP === "0";
+  process.env.HOBO_TEST_WASMTIME_WARMUP === "0" ||
+  targetsOnlyNonWasmFiles(process.argv);
 
 export default defineConfig({
   test: {
@@ -21,33 +46,37 @@ export default defineConfig({
     // throwaway HOBO_HOME dirs don't each re-download under parallel load.
     // Absolute: vitest resolves globalSetup against the project root (cwd),
     // which is a package dir when running filtered test commands.
-    globalSetup: [
-      // One root of throwaway HOBO_HOMEs for the run, removed when it ends
-      // (test/setup/hobo-test-homes.ts; see the setup file below).
-      fileURLToPath(
-        new URL("./test/setup/hobo-test-homes.ts", import.meta.url),
-      ),
-      ...(skipWasmtimeWarmup
-        ? []
-        : [
-            fileURLToPath(
-              new URL(
-                "./packages/internal/runtime/wasm/test/wasmtime-global-setup.ts",
-                import.meta.url,
-              ),
-            ),
-          ]),
-    ],
+    globalSetup: skipPureRootSetup
+      ? []
+      : [
+          // One root of throwaway HOBO_HOMEs for the run, removed when it ends
+          // (test/setup/hobo-test-homes.ts; see the setup file below).
+          fileURLToPath(
+            new URL("./test/setup/hobo-test-homes.ts", import.meta.url),
+          ),
+          ...(skipWasmtimeWarmup
+            ? []
+            : [
+                fileURLToPath(
+                  new URL(
+                    "./packages/internal/runtime/wasm/test/wasmtime-global-setup.ts",
+                    import.meta.url,
+                  ),
+                ),
+              ]),
+        ],
     // Every test file gets a throwaway HOBO_HOME, so a test that omits an
     // explicit one cannot write into the developer's real ~/.hobo.
-    setupFiles: [
-      fileURLToPath(
-        new URL("./test/setup/isolate-hobo-home.ts", import.meta.url),
-      ),
-      fileURLToPath(
-        new URL("./test/setup/install-sqlite-provider.ts", import.meta.url),
-      ),
-    ],
+    setupFiles: skipPureRootSetup
+      ? []
+      : [
+          fileURLToPath(
+            new URL("./test/setup/isolate-hobo-home.ts", import.meta.url),
+          ),
+          fileURLToPath(
+            new URL("./test/setup/install-sqlite-provider.ts", import.meta.url),
+          ),
+        ],
     // What a bare root run must not collect.
     //
     // Vitest's include glob is repo-wide, and without this the root config

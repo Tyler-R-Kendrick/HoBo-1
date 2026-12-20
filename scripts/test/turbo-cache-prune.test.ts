@@ -199,7 +199,7 @@ describe("turbo-cache-prune", () => {
 		assert.equal(readdirSync(join(root, ".turbo", "cache")).length, 6);
 	});
 
-	it("prunes a cache directory from the summaries beside it", () => {
+	it("saves only missed entries by default when no remote cache is configured", () => {
 		const root = workspace(
 			[...ENTRY("aa"), ...ENTRY("bb"), ...ENTRY("cc")],
 			new Map([
@@ -219,13 +219,35 @@ describe("turbo-cache-prune", () => {
 		}
 		assert.equal(prune(root), "save=true\n");
 		const cache = join(root, ".turbo", "cache");
-		assert.deepEqual(
-			readdirSync(cache).sort(),
-			[...ENTRY("aa"), ...ENTRY("bb")].sort(),
-		);
+		assert.deepEqual(readdirSync(cache).sort(), ENTRY("aa").sort());
 		for (const file of ENTRY("aa")) {
 			assert.ok(Date.now() - statSync(join(cache, file)).mtimeMs < DAY_MS);
 		}
+	});
+
+	it("keeps all used entries when HOBO_TURBO_CACHE_KEEP_DAYS is explicitly zero for main-build seeds", () => {
+		const root = workspace(
+			[...ENTRY("aa"), ...ENTRY("bb"), ...ENTRY("cc")],
+			new Map([
+				[
+					"run.json",
+					JSON.stringify({
+						tasks: [
+							{ taskId: "p#build", hash: "aa", cache: { status: "HIT" } },
+							{ taskId: "q#build", hash: "bb", cache: { status: "MISS" } },
+						],
+					}),
+				],
+			]),
+		);
+		assert.equal(
+			prune(root, { HOBO_TURBO_CACHE_KEEP_DAYS: "0" }),
+			"save=true\n",
+		);
+		assert.deepEqual(
+			readdirSync(join(root, ".turbo", "cache")).sort(),
+			[...ENTRY("aa"), ...ENTRY("bb")].sort(),
+		);
 	});
 
 	it("skips the save when every task hit the cache", () => {

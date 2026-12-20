@@ -441,16 +441,22 @@ export function mainGateScope(
  * base with `baseRef`, head contents from the working tree.
  */
 export function cliRootFileReader(baseRef: string): ReadRootFile {
-	let mergeBase = baseRef;
-	try {
-		mergeBase = execFileSync("git", ["merge-base", baseRef, "HEAD"], {
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
-	} catch {
-		// An unrelated or unavailable history falls back to the ref itself.
-	}
-	return diffRootFileReader(mergeBase || baseRef);
+	let cached: ReadRootFile | undefined;
+	return (path, side) => {
+		if (cached === undefined) {
+			let mergeBase = baseRef;
+			try {
+				mergeBase = execFileSync("git", ["merge-base", baseRef, "HEAD"], {
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "ignore"],
+				}).trim();
+			} catch {
+				mergeBase = baseRef;
+			}
+			cached = diffRootFileReader(mergeBase || baseRef);
+		}
+		return cached(path, side);
+	};
 }
 
 export function diffRootFileReader(base: string): ReadRootFile {

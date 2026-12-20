@@ -1,3 +1,18 @@
+export {
+	type ArtifactBackendStatus,
+	type ArtifactBearerVerifier,
+	type ArtifactCacheBackend,
+	type ArtifactCacheHandlerOptions,
+	type ArtifactCacheRouter,
+	type ArtifactCacheRouterOptions,
+	type ArtifactMetadata,
+	createArtifactCacheHandler,
+	createArtifactCacheRouter,
+	createHttpArtifactBackend,
+	createMemoryArtifactBackend,
+	type HttpArtifactBackendOptions,
+	type StoredArtifact,
+} from "./artifact-cache.js";
 export { createBitwardenProjection } from "./bitwarden-projection.js";
 export {
 	infisicalRelayConfigSource,

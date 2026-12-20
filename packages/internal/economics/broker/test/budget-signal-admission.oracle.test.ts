@@ -1,4 +1,4 @@
-import { budgetThresholdSignalKey } from "@hobo/core";
+import { budgetThresholdSignalKey } from "@hobo/core/budget-scope";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { scopedBudgetSignalUpdate } from "../src/budget-signal-admission.js";
 

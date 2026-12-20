@@ -2,7 +2,7 @@ import {
 	compareDecimal,
 	type Decimal,
 	formatDecimal,
-} from "@hobo/economics-pricing";
+} from "@hobo/economics-pricing/decimal";
 import type { BillingPolicy } from "./types.js";
 
 export function decimalFromNumber(value: number): Decimal | undefined {

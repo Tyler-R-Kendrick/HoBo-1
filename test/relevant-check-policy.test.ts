@@ -9,6 +9,7 @@ afterAll(() => {
 	vi.unstubAllEnvs();
 });
 
+import { existsSync } from "node:fs";
 import { findCaseCollisions } from "../scripts/checks/case-collisions.js";
 import {
 	type Check,
@@ -16,10 +17,21 @@ import {
 	selectRelevantChecks,
 } from "../scripts/dev/relevant-check-policy.js";
 
+const workspaceExistsCache = new Map<string, boolean>();
+
+function cachedWorkspacePackageExists(workspace: string): boolean {
+	const cached = workspaceExistsCache.get(workspace);
+	if (cached !== undefined) return cached;
+	const exists = existsSync(`${workspace}/package.json`);
+	workspaceExistsCache.set(workspace, exists);
+	return exists;
+}
+
 function plan(files: string[], overrides = {}) {
 	return selectRelevantChecks({
 		files,
 		base: "origin/main",
+		workspacePackageExists: cachedWorkspacePackageExists,
 		...overrides,
 	});
 }

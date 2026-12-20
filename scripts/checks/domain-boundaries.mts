@@ -2,7 +2,10 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { domainBoundariesVerdict, replayLane } from "../lib/lane-verdicts.mts";
+import {
+	createDomainBoundariesVerdict,
+	replayLane,
+} from "../lib/lane-verdicts.mts";
 
 const rootArg = process.argv
 	.slice(2)
@@ -13,12 +16,16 @@ const rootDir =
 		? join(dirname(fileURLToPath(import.meta.url)), "..", "..")
 		: resolve(rootArg);
 
-const report = await replayLane(rootDir, domainBoundariesVerdict, async () => {
-	const { checkDomainBoundaries } = await import(
-		"../lib/domain-boundaries-scan.mts"
-	);
-	return checkDomainBoundaries(rootDir);
-});
+const report = await replayLane(
+	rootDir,
+	createDomainBoundariesVerdict(rootDir),
+	async () => {
+		const { checkDomainBoundaries } = await import(
+			"../lib/domain-boundaries-scan.mts"
+		);
+		return checkDomainBoundaries(rootDir);
+	},
+);
 
 if (report.violations.length === 0) {
 	console.log(

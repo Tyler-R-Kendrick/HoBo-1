@@ -63,6 +63,10 @@ import {
 import type { OneActiveTick } from "@hobo/fleet-core";
 import { bootstrap, workflow } from "./_generated-assets/relay-assets.js";
 import {
+	type ArtifactCacheHandlerOptions,
+	createArtifactCacheHandler,
+} from "./artifact-cache.js";
+import {
 	cacheBindingEnv,
 	discoverCacheBackends,
 	monthlyCommandAllowance,
@@ -153,6 +157,8 @@ export type StatelessRelayOptions = Readonly<{
 		CacheFleetOptions,
 		"assignmentTtlMs" | "sealWaitMs" | "sleep" | "flushIntervalMs"
 	>;
+	artifactCache?: Omit<ArtifactCacheHandlerOptions, "verifyBearer"> &
+		Partial<Pick<ArtifactCacheHandlerOptions, "verifyBearer">>;
 	github?: GithubAppTransport;
 	identity?: IdentityVerifier;
 	sandboxDrivers?: SandboxDrivers;
@@ -749,6 +755,15 @@ export async function composeStatelessRelay(
 				{ retentionSeconds: 3600 },
 			),
 	});
+	const artifactCacheHandler = createArtifactCacheHandler({
+		...options.artifactCache,
+		verifyBearer:
+			options.artifactCache?.verifyBearer ??
+			(async (token) => {
+				await identity.verify(token);
+				return true;
+			}),
+	});
 	const sandboxQuota = sandbox
 		? createSandboxProxyQuotaHandler(store)
 		: undefined;
@@ -785,6 +800,8 @@ export async function composeStatelessRelay(
 				return sandboxQuota
 					? sandboxQuota(request)
 					: new Response(null, { status: 503 });
+			if (pathname === "/v8/artifacts" || pathname.startsWith("/v8/artifacts/"))
+				return artifactCacheHandler(request);
 			const deniedEgress = denyDirectSandboxEgress(request);
 			if (deniedEgress) return deniedEgress;
 			if (pathname === "/ci/internal/tick") return scheduledRepair(request);

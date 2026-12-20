@@ -1,9 +1,98 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, relative } from "node:path";
-import ts from "typescript";
 import { defaultLintCacheDir } from "./lint-cache.mts";
 import { moduleFactsCache } from "./module-facts-cache.mts";
 import { readModule } from "./test-import-specifiers.mts";
+import { listPackageDirs } from "./workspace-packages.mts";
+
+type OxcValue =
+	| null
+	| undefined
+	| boolean
+	| number
+	| string
+	| readonly OxcValue[]
+	| OxcNode;
+
+interface OxcNode {
+	readonly type?: string;
+	readonly name?: string;
+	readonly object?: OxcNode;
+	readonly property?: OxcNode;
+	readonly computed?: boolean;
+	readonly callee?: OxcNode;
+	readonly id?: OxcNode | null;
+	readonly init?: OxcNode | null;
+	readonly superClass?: OxcNode | null;
+	readonly arguments?: readonly OxcNode[];
+	readonly argument?: OxcNode;
+	readonly start?: number;
+	readonly end?: number;
+	readonly [key: string]: OxcValue;
+}
+
+interface OxcParserModule {
+	parseSync(filename: string, source: string): { readonly program: OxcNode };
+}
+
+let cachedOxc: OxcParserModule | undefined;
+
+function oxcParser(rootDir: string): OxcParserModule {
+	if (cachedOxc !== undefined) return cachedOxc;
+	const req = createRequire(import.meta.url);
+	const resolved = req.resolve("oxc-parser", {
+		paths: [
+			rootDir,
+			join(rootDir, "node_modules/.pnpm/node_modules"),
+			join(import.meta.dirname, "../../node_modules/.pnpm/node_modules"),
+		],
+	});
+	const loaded: OxcParserModule = req(resolved);
+	cachedOxc = loaded;
+	return loaded;
+}
+
+const tagOf = Object.prototype.toString;
+const hasOwn = Object.prototype.hasOwnProperty;
+
+function isOxcNode(value: OxcValue): value is OxcNode {
+	return tagOf.call(value) === "[object Object]" && hasOwn.call(value, "type");
+}
+
+function memberPath(node: OxcNode | undefined | null): string | undefined {
+	if (!node) return undefined;
+	if (node.type === "Identifier" && node.name !== undefined) return node.name;
+	if (
+		node.type === "MemberExpression" &&
+		!node.computed &&
+		node.property?.type === "Identifier" &&
+		node.property.name !== undefined
+	) {
+		const obj = memberPath(node.object);
+		if (obj !== undefined) return `${obj}.${node.property.name}`;
+	}
+	return undefined;
+}
+
+function walkOxc(
+	node: OxcNode,
+	visit: (current: OxcNode, parent: OxcNode | undefined) => void,
+	parent?: OxcNode,
+): void {
+	visit(node, parent);
+	for (const key of Object.keys(node)) {
+		if (key === "type" || key === "start" || key === "end") continue;
+		const child = node[key];
+		if (Array.isArray(child)) {
+			for (const entry of child) {
+				if (isOxcNode(entry)) walkOxc(entry, visit, node);
+			}
+		} else if (isOxcNode(child)) {
+			walkOxc(child, visit, node);
+		}
+	}
+}
 
 export type DomainBoundaryViolation = Readonly<{
 	file: string;
@@ -164,7 +253,16 @@ function listTsFiles(dir: string): string[] {
 	return out.sort();
 }
 
-function findPackagesWithDomainDir(packagesRoot: string): string[] {
+function findPackagesWithDomainDir(rootDir: string): string[] {
+	const workspaceDirs = listPackageDirs(rootDir);
+	if (workspaceDirs.length > 0) {
+		return workspaceDirs
+			.filter((rel) => rel.startsWith("packages/"))
+			.map((rel) => join(rootDir, rel))
+			.filter((dir) => existsSync(join(dir, "src", "domain")))
+			.sort();
+	}
+	const packagesRoot = join(rootDir, "packages");
 	if (!existsSync(packagesRoot)) return [];
 	const found: string[] = [];
 	const walk = (dir: string): void => {
@@ -186,71 +284,85 @@ function findPackagesWithDomainDir(packagesRoot: string): string[] {
 	return found.sort();
 }
 
-function domainModels(file: string, source: string): string[] {
-	const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+function domainModels(rootDir: string, file: string, source: string): string[] {
+	const { program } = oxcParser(rootDir).parseSync(file, source);
 	const names: string[] = [];
-	function visit(node: ts.Node): void {
+	walkOxc(program, (node, parent) => {
 		if (
-			ts.isCallExpression(node) &&
-			node.expression.getText(tree) === "Domain.Model"
+			node.type === "CallExpression" &&
+			memberPath(node.callee) === "Domain.Model"
 		) {
-			const parent = node.parent;
-			if (ts.isVariableDeclaration(parent))
-				names.push(parent.name.getText(tree));
-			else if (
-				ts.isExpressionWithTypeArguments(parent) &&
-				ts.isHeritageClause(parent.parent) &&
-				ts.isClassDeclaration(parent.parent.parent) &&
-				parent.parent.parent.name
-			)
-				names.push(parent.parent.parent.name.text);
-			else names.push(file);
+			if (
+				parent?.type === "VariableDeclarator" &&
+				parent.id?.type === "Identifier" &&
+				parent.id.name !== undefined
+			) {
+				names.push(parent.id.name);
+			} else if (
+				parent?.type === "ClassDeclaration" &&
+				parent.superClass === node &&
+				parent.id?.type === "Identifier" &&
+				parent.id.name !== undefined
+			) {
+				names.push(parent.id.name);
+			} else if (
+				parent?.type === "ClassExpression" &&
+				parent.superClass === node &&
+				parent.id?.type === "Identifier" &&
+				parent.id.name !== undefined
+			) {
+				names.push(parent.id.name);
+			} else {
+				names.push(file);
+			}
 		}
-		ts.forEachChild(node, visit);
-	}
-	visit(tree);
+	});
 	return names;
 }
 
 function collectStoryCoverage(
+	rootDir: string,
 	file: string,
 	verified: Set<string>,
 	exercised: Set<string>,
 ): void {
 	const source = readFileSync(file, "utf8");
 	if (!source.includes("Story.make")) return;
-	const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+	const { program } = oxcParser(rootDir).parseSync(file, source);
 	const runners = new Map<string, string>();
-	function visit(node: ts.Node): void {
+	walkOxc(program, (node) => {
 		if (
-			ts.isVariableDeclaration(node) &&
-			node.initializer &&
-			ts.isCallExpression(node.initializer) &&
-			node.initializer.expression.getText(tree) === "Story.make"
+			node.type === "VariableDeclarator" &&
+			node.id?.type === "Identifier" &&
+			node.id.name !== undefined &&
+			node.init?.type === "CallExpression" &&
+			memberPath(node.init.callee) === "Story.make"
 		) {
-			const model = node.initializer.arguments[0];
-			if (model) runners.set(node.name.getText(tree), model.getText(tree));
+			const model = node.init.arguments?.[0];
+			const modelName = memberPath(model);
+			if (modelName !== undefined) runners.set(node.id.name, modelName);
 		}
 		if (
-			ts.isAwaitExpression(node) &&
-			ts.isCallExpression(node.expression) &&
-			node.expression.expression.getText(tree) === "Effect.runPromise"
+			node.type === "AwaitExpression" &&
+			node.argument?.type === "CallExpression" &&
+			memberPath(node.argument.callee) === "Effect.runPromise"
 		) {
-			const call = node.expression.arguments[0];
-			if (call && ts.isCallExpression(call)) {
-				const model = runners.get(call.expression.getText(tree));
-				if (model)
-					(call.arguments.length === 0 ? verified : exercised).add(model);
+			const call = node.argument.arguments?.[0];
+			if (call?.type === "CallExpression") {
+				const callee = memberPath(call.callee);
+				const model = callee !== undefined ? runners.get(callee) : undefined;
+				if (model !== undefined) {
+					((call.arguments?.length ?? 0) === 0 ? verified : exercised).add(
+						model,
+					);
+				}
 			}
 		}
-		ts.forEachChild(node, visit);
-	}
-	visit(tree);
+	});
 }
 
 export function checkDomainBoundaries(rootDir: string): DomainBoundaryReport {
-	const packagesRoot = join(rootDir, "packages");
-	const packageDirs = findPackagesWithDomainDir(packagesRoot);
+	const packageDirs = findPackagesWithDomainDir(rootDir);
 	const facts = moduleFactsCache(rootDir, defaultLintCacheDir(rootDir));
 	const importsOf = (file: string, source: string) =>
 		facts.read(file, source, () => readModule(source, file)).imports;
@@ -309,7 +421,7 @@ export function checkDomainBoundaries(rootDir: string): DomainBoundaryReport {
 			}
 
 			if (source.includes("Domain.Model")) {
-				for (const model of domainModels(relFile, source))
+				for (const model of domainModels(rootDir, relFile, source))
 					models.set(model, relFile);
 			}
 		}
@@ -320,7 +432,7 @@ export function checkDomainBoundaries(rootDir: string): DomainBoundaryReport {
 		const exercised = new Set<string>();
 		for (const file of listTsFiles(join(pkgDir, "test"))) {
 			if (file.endsWith(".test.ts"))
-				collectStoryCoverage(file, verified, exercised);
+				collectStoryCoverage(rootDir, file, verified, exercised);
 		}
 		for (const [model, file] of models) {
 			if (!verified.has(model))

@@ -81,6 +81,8 @@ export function planPrune(
 	const missed = new Set(
 		tasks.filter((task) => task.missed).map((task) => task.hash),
 	);
+	const save = files.some((file) => missed.has(entryHash(file.name)));
+	if (incremental && !save) return { keep: [], drop: [], save: false };
 	const cutoff = nowMs - keepDays * DAY_MS;
 	const keep: string[] = [];
 	const drop: string[] = [];
@@ -95,7 +97,7 @@ export function planPrune(
 	return {
 		keep,
 		drop,
-		save: files.some((file) => missed.has(entryHash(file.name))),
+		save,
 	};
 }
 
@@ -179,9 +181,9 @@ function main(root: string): void {
 	}
 	const now = Date.now();
 	const incremental =
-		process.env.HOBO_TURBO_CACHE_RUN_SHARED === "1" &&
 		!shared &&
-		lacksRemoteTurboCacheTier(process.env);
+		lacksRemoteTurboCacheTier(process.env) &&
+		process.env.HOBO_TURBO_CACHE_KEEP_DAYS !== "0";
 	const plan = planPrune(files, tasks, now, keepDays(), incremental);
 	const stamp = new Date(now);
 	for (const file of plan.keep) {
