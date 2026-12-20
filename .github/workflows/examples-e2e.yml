@@ -1,17 +1,13 @@
 name: HoBo Examples E2E
-
 on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: examples-e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   relay-hello-bindle-fixture:
     if: >-
@@ -21,7 +17,6 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'hobo/e2e'))
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   hello-bindle-fixture:
     name: hello-bindle sandbox fixture (simulate)
     needs: [relay-hello-bindle-fixture]
@@ -59,7 +54,6 @@ jobs:
       - name: Sweep orphaned hello-bindle fixtures
         if: always()
         run: node --import ./scripts/lib/ts-loader.mts tools/ci-guard/bin/run-example-fixture.ts --fixture examples/hello-bindle --phase sweep-orphans --run-id "${{ github.run_id }}"
-
   relay-hello-bindle-fixture-quarantine:
     if: >-
       github.event_name == 'pull_request' &&
@@ -67,7 +61,6 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'hobo/e2e-quarantine')
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   hello-bindle-fixture-quarantine:
     name: hello-bindle fixture quarantine (simulate)
     needs: [relay-hello-bindle-fixture-quarantine]

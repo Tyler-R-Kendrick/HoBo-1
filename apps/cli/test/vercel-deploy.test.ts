@@ -14,13 +14,6 @@ import {
 } from "../src/index.js";
 import type { JsonObject } from "../src/json.js";
 
-// Request-formation + provider-selection + fallback tests for the REAL Vercel
-// deploy path. NO network: `fetch` is injected/mocked throughout. The live call
-// activates only when a real `VERCEL_TOKEN` reaches the client and is NOT
-// exercised here — this file proves the request SHAPE (grounded in Vercel's
-// Create Deployment API, POST /v13/deployments), the outputs mapping, and the
-// env-gated selection with the in-memory fallback intact.
-
 const ARTIFACT_DIR = join(
 	dirname(fileURLToPath(import.meta.url)),
 	"..",
@@ -36,8 +29,6 @@ interface RecordedCall {
 	body: string;
 }
 
-// A mocked `VercelFetch` that records the outbound request and returns a canned
-// Create-Deployment success body. No socket is opened.
 function mockFetch(responseBody: JsonObject, status = 200) {
 	const calls: RecordedCall[] = [];
 	const fetch: VercelFetch = async (url, init) => {
@@ -131,14 +122,11 @@ describe("createVercelClient.createDeployment (mocked fetch, no network)", () =>
 
 		expect(calls.length).toBe(1);
 		const call = first(calls);
-		// Correct endpoint + method (Vercel Create Deployment).
 		expect(call.url).toBe("https://api.vercel.com/v13/deployments");
 		expect(call.method).toBe("POST");
-		// Auth header shape.
 		expect(call.headers.Authorization).toBe("Bearer tok_secret");
 		expect(call.headers["Content-Type"]).toBe("application/json");
 
-		// SAFETY: assertion required at this I/O or test boundary.
 		const sent = JSON.parse(call.body) as {
 			name: string;
 			project: string;
@@ -150,7 +138,6 @@ describe("createVercelClient.createDeployment (mocked fetch, no network)", () =>
 		expect(sent.project).toBe("hobo-hello-bindle");
 		expect(sent.target).toBe("production");
 		expect(sent.projectSettings).toEqual({ framework: null });
-		// The files payload carries the exact artifact bytes, base64-encoded.
 		expect(sent.files).toHaveLength(1);
 		expect(first(sent.files).file).toBe("index.html");
 		expect(first(sent.files).encoding).toBe("base64");
@@ -158,7 +145,6 @@ describe("createVercelClient.createDeployment (mocked fetch, no network)", () =>
 			Buffer.from(first(sent.files).data, "base64").toString("utf-8"),
 		).toBe(indexHtml.toString("utf-8"));
 
-		// Response parsing: URL normalized to include the scheme; id surfaced.
 		expect(result.url).toBe("https://hobo-hello-bindle-abc.vercel.app");
 		expect(result.id).toBe("dpl_test123");
 		expect(result.readyState).toBe("QUEUED");
@@ -204,9 +190,6 @@ describe("createVercelDeployProvider (mocked fetch, no network)", () => {
 		expect(outputs.provider).toBe("vercel");
 		expect(outputs.target).toBe("production");
 
-		// The deploy payload is the committed artifact tree (the known-good source
-		// of truth): the three core files are present as base64 inline files.
-		// SAFETY: assertion required at this I/O or test boundary.
 		const sent = JSON.parse(first(calls).body) as {
 			files: Array<{ file: string; encoding: string }>;
 		};
@@ -229,7 +212,6 @@ describe("createVercelDeployProvider (mocked fetch, no network)", () => {
 		const b = await provider.apply(programFor("dep-2", "sessions"));
 		const c = await provider.apply(programFor("dep-2", "assets"));
 
-		// Executor drives the port once per resource; only ONE deployment is created.
 		expect(calls.length).toBe(1);
 		expect(a).toEqual(b);
 		expect(b).toEqual(c);
@@ -250,11 +232,7 @@ describe("createVercelDeployProvider (mocked fetch, no network)", () => {
 });
 
 describe("selectIacProvider env-gated selection (fallback intact)", () => {
-	// Construction of the Pulumi-backed provider does not touch the store/providers
-	// (it reads them lazily on apply), so a light stand-in suffices for a
-	// selection-only assertion.
 	const pulumiDeps = {
-		// SAFETY: assertion required at this I/O or test boundary.
 		store: {} as EventStore,
 		providers: [],
 	};

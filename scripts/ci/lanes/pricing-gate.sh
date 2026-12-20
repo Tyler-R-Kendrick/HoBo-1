@@ -50,7 +50,7 @@ case "$SHARD" in
     ;;
 esac
 node --experimental-strip-types --test test/iac-alchemy-core-boundary.test.ts
-node --experimental-strip-types packages/internal/providers/cloud/cloudflare-yard/model/check-notification-dispatch.mts
+node --experimental-strip-types scripts/checks/run-tla-suite.mts --spec notification-dispatch
 exclusions=()
 if [[ "${EVENT_NAME:-}" == pull_request ]]; then
   read -r -a exclusions <<< "${HOBO_PRICING_EXCLUSIONS:-}"

@@ -35,20 +35,10 @@ import {
 } from "./support/owner-store-stand-in.js";
 import { createRelayProject } from "./support/relay-project.js";
 
-// `hobo ci deploy` against the REAL relay declaration
-// (packages/ci-vercel/src/bindle.ts), through the CLI shell. The dry run is
-// compared with the committed plan fixtures the CUE gate vets, so the record
-// the schema constrains is the record the command prints. A real run goes to
-// the pact-backed transport (contracts/vercel-git-deploy.pact.json), through
-// @hobo/cd (Freight, the relay pipeline, the gate and the conductor) on a
-// temporary journal. NO network, and no live Vercel call: nothing here
-// reaches api.vercel.com, and the verification probes answer from a fake.
-
 const RELAY_DIR = fileURLToPath(
 	new URL("../../../apps/relay/", import.meta.url),
 );
 const TOKEN = "synthetic-token-0123";
-/** Pact corpus uses `team_hobo`; override the committed binding team in tests. */
 const TEAM = "team_hobo";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
@@ -129,7 +119,6 @@ const LIFECYCLE: PactLifecycle = {
 	transitions: { [CREATE_ENV]: "present" },
 };
 
-// A transport no dry run and no refused run may reach.
 function unreachable() {
 	const sent: string[] = [];
 	const fetch: VercelFetch = async (url, init) => {
@@ -230,8 +219,6 @@ async function deploy(
 	};
 }
 
-// A HOBO_HOME of its own for each run: the CD journal lives there. Removed
-// once the file's tests are done.
 const homes: string[] = [];
 function freshHome(): string {
 	const home = mkdtempSync(join(tmpdir(), "hobo-ci-deploy-"));
@@ -250,8 +237,6 @@ afterAll(() => {
 		rmSync(store, { recursive: true, force: true });
 });
 
-// The relay answering its probes, and the URLs it was asked for. Its
-// `/healthz` names the commit its build is of, as the relay's entry does.
 function healthyRelay(status = 200, commit: string = SHA) {
 	const probed: string[] = [];
 	const http: HttpTransport = async (request) => {
@@ -267,7 +252,6 @@ function healthyRelay(status = 200, commit: string = SHA) {
 	return { http, probed };
 }
 
-// A clock that moves only when the command sleeps.
 function steppingClock() {
 	let clock = Date.UTC(2026, 10, 12, 12);
 	return {
@@ -282,9 +266,6 @@ const ORIGINS = {
 	HOBO_CI_RELAY_PREVIEW_URL: "https://relay-preview.example.test",
 	HOBO_CI_RELAY_URL: "https://relay.example.test",
 };
-// deploy/delivery.ts reads its probe origins from the process environment
-// when it loads, as it does when the workflow runs the command. Stubbed for
-// this file only, and restored after it.
 beforeAll(() => {
 	for (const [name, value] of Object.entries(ORIGINS)) vi.stubEnv(name, value);
 });
@@ -408,7 +389,6 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 		expect(ran.stdout).toContain(
 			"kv.redis-compatible/v1 -> upstash.redis/v1 via vercel.marketplace/v1 (marketplace:upstash/upstash-kv)",
 		);
-		// The catalog's other cache backends are listed in the record, not chosen.
 		expect(ran.stdout).not.toContain("-> aiven.valkey/v1");
 		expect(sent).toEqual([]);
 	});
@@ -637,7 +617,6 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 		const ran = await deploy([...RELAY, ...SETTING, "--dry-run"], {
 			fetch,
 			json: false,
-			// A token in the environment is not read by a dry run, and not printed.
 			env: { VERCEL_TOKEN: TOKEN, VERCEL_TEAM_ID: TEAM },
 		});
 
@@ -754,8 +733,6 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 			const { fetch, sent } = unreachable();
 			const value = setting.slice(setting.indexOf("=") + 1);
 			for (const mode of [["--dry-run"], []]) {
-				// Production too: its config-service binding's inputs are allowed,
-				// and nothing else under the config service's prefix is.
 				const ran = await deploy(
 					[
 						...RELAY,
@@ -778,7 +755,6 @@ describe("hobo ci deploy --dry-run (the real relay declaration, no network)", ()
 					code: "HOBO_CI_DEPLOY_SETTING_REFUSED",
 				});
 				if (value.length > 2) expect(ran.stdout).not.toContain(value);
-				// A name the app never declared is not echoed either.
 				if (/^(?:MY_API_TOKEN|LOG_LEVEL)=/u.test(setting))
 					expect(ran.stdout).not.toContain(setting.split("=")[0]);
 				expect(ran.stdout).not.toContain(TOKEN);
@@ -936,7 +912,6 @@ describe("hobo ci deploy (pact-backed transport, no network)", () => {
 		});
 
 		expect(ran.exitCode).toBe(0);
-		// Five resources applied through the provider; one deployment.
 		expect(vercel.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
 			LIST,
 			CREATE_ENV,
@@ -975,7 +950,6 @@ describe("hobo ci deploy (pact-backed transport, no network)", () => {
 		expect(ran.data.plan).toEqual(fixture("relay-preview"));
 		expect(ran.stdout).not.toContain(TOKEN);
 
-		// The same command again: the setting is as asked, so it is not written.
 		const again = await deploy([...RELAY, ...SETTING], {
 			fetch: vercel.fetchImpl,
 			env,
@@ -1047,8 +1021,6 @@ describe("hobo ci deploy (pact-backed transport, no network)", () => {
 	});
 });
 
-// A Vercel that holds no settings, answers one deployment, and reports its
-// state from `states`, one per read. Records each request as "METHOD path".
 function scriptedVercel(
 	states: readonly string[],
 	deployment: {
@@ -1099,7 +1071,6 @@ function scriptedVercel(
 				meta: { githubCommitSha: deployment.commit ?? SHA },
 			});
 		}
-		// The project's settings: none held, and each one asked for is created.
 		if (path.startsWith("/v10/projects/hobo-ci/env"))
 			return init.method === "GET"
 				? answer(200, { envs: [] })
@@ -1109,8 +1080,6 @@ function scriptedVercel(
 	return { fetch, sent };
 }
 
-// A Vercel CLI whose `integration list` answers come from `listed` (project,
-// then team) and which records every command it is given.
 function fakeVercelCli(listed: { project: string; team: string }) {
 	const commands: string[] = [];
 	const run: VercelCliRunner = async (args) => {
@@ -1146,7 +1115,6 @@ describe("hobo ci deploy --provision and --wait (fakes, no network)", () => {
 			"integration list --all --integration upstash --json",
 			"integration add upstash/upstash-kv --name hobo-ci-cache --environment preview --no-env-pull --non-interactive --json",
 		]);
-		// One deployment, then readiness reads until READY.
 		expect(vercel.sent[0]).toBe(`POST /v13/deployments?teamId=${TEAM}`);
 		expect(vercel.sent.length).toBeGreaterThan(2);
 		expect(
@@ -1161,7 +1129,6 @@ describe("hobo ci deploy --provision and --wait (fakes, no network)", () => {
 			readyState: "READY",
 			camp: "hobo-ci-relay/preview",
 		});
-		// Verified by the relay's probes, then qualified: the promotion ended.
 		expect(relay.probed).toContain(
 			"https://relay-preview.example.test/healthz",
 		);
@@ -1242,7 +1209,6 @@ describe("hobo ci deploy --provision and --wait (fakes, no network)", () => {
 				outputs: {
 					readyState: expect.stringMatching(/^BUILDING after \d+ minutes$/),
 				},
-				// The rollout's deadline failed the promotion: nothing qualified.
 				delivery: { state: "FAILED" },
 			},
 		});

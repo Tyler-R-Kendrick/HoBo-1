@@ -1,8 +1,3 @@
-/**
- * Fixtures for the remote broker client tests: a discovery document and a
- * credential that satisfy their declared types, a discovery client, and a
- * fetch that answers from a script with real `Response` objects.
- */
 import {
 	BROKER_DISCOVERY_SCHEMA,
 	type BrokerDiscoveryClient,
@@ -34,7 +29,6 @@ export const CREDENTIAL: PresentedCredential = {
 	expiresAt: "2026-01-01T00:00:00.000Z",
 };
 
-/** A discovery client answering with a fixed document. */
 export function discoveryFor(document: BrokerDiscoveryDocument = DISCOVERY) {
 	let calls = 0;
 	const client: BrokerDiscoveryClient = {
@@ -51,16 +45,12 @@ export function discoveryFor(document: BrokerDiscoveryDocument = DISCOVERY) {
 	};
 }
 
-/** One scripted broker answer: its status (200) and its JSON body (`{}`). */
 export interface ScriptedAnswer {
 	readonly status?: number;
-	/** `undefined` is a body no wire can carry, handed to the parser as-is. */
 	readonly json?: JsonValue | undefined;
-	/** Answer with a body that is not JSON, as a gateway's error page is. */
 	readonly jsonThrows?: boolean;
 }
 
-/** A real `Response` whose `json()` yields the scripted value unchanged. */
 export class ScriptedResponse extends Response {
 	readonly #answer: ScriptedAnswer;
 
@@ -71,13 +61,10 @@ export class ScriptedResponse extends Response {
 
 	override async json(): Promise<JsonValue | undefined> {
 		if (this.#answer.jsonThrows) throw new SyntaxError("not json");
-		// `Object.hasOwn`, not `?? {}` — a deliberate `null` payload has to
-		// reach the parser as null so its own refusal is what fires.
 		return Object.hasOwn(this.#answer, "json") ? this.#answer.json : {};
 	}
 }
 
-/** A fetch stand-in recording requests and answering from a queue. */
 export function fetchStub(responses: readonly ScriptedAnswer[]) {
 	const seen: Array<{ url: string; init: RequestInit }> = [];
 	let index = 0;
@@ -90,14 +77,12 @@ export function fetchStub(responses: readonly ScriptedAnswer[]) {
 	return { impl, seen };
 }
 
-/** The payload with one field left out, as a broker that forgot it sends it. */
 export function without(payload: JsonObject, field: string): JsonObject {
 	return Object.fromEntries(
 		Object.entries(payload).filter(([key]) => key !== field),
 	);
 }
 
-/** The payload with one field replaced, or left out when the value is `undefined`. */
 export function withField(
 	payload: JsonObject,
 	field: string,
@@ -108,7 +93,6 @@ export function withField(
 		: { ...payload, [field]: value };
 }
 
-/** Whether a recorded request carried this header, in any casing. */
 export function sentHeader(
 	init: RequestInit | undefined,
 	name: string,
@@ -117,10 +101,6 @@ export function sentHeader(
 }
 
 export const SESSION_PAYLOAD = {
-	// `user`, not `ephemeral`: PrincipalKind is user|agent|service|system, and
-	// `principalFrom` refuses anything else, so an "ephemeral" kind makes every
-	// session in this file unparseable. The mock lane models anonymous sessions
-	// the same way -- a user principal whose id is `anonymous:<deploymentId>`.
 	ephemeralPrincipal: { id: "anon-1", kind: "user" },
 	accessToken: "at-1",
 	claimToken: "ct-1",

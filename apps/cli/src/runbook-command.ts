@@ -9,11 +9,7 @@ import {
 } from "./json.js";
 
 export interface RunbookCommandDeps {
-	// The shared Yard runtime the runbook's steps operate against — the same live
-	// deployment state `up`/`inspect`/`drift` use. Injected by the composed CLI.
 	readonly runtime?: YardRuntime;
-	// Factory for the CLI the steps are dispatched through, sharing `runtime`.
-	// Defaults to the composed HoBo CLI. Injectable for tests.
 	readonly cliFactory?: (runtime: YardRuntime) => HoboCli;
 }
 
@@ -28,17 +24,12 @@ interface StepResult {
 	readonly status: string;
 }
 
-// A runbook step must not re-enter `runbook` (no nesting) and should be a
-// read-only diagnostic — the safe, replayable surface for incident response.
 const NESTING_VERB = "runbook";
 
-// Parse a runbook document (parse-don't-validate): a named, ordered list of
-// steps, each a HoBo verb with optional args. Throws on a malformed shape.
 function parseRunbook(raw: JsonValue | undefined) {
 	if (!isJsonObject(raw) || raw === null) {
 		throw new Error("runbook must be a JSON object");
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
 	const doc = raw as { name?: unknown; steps?: unknown };
 	const name = isJsonString(doc.name) ? doc.name : "runbook";
 	if (!Array.isArray(doc.steps)) {
@@ -48,7 +39,6 @@ function parseRunbook(raw: JsonValue | undefined) {
 		if (!isJsonObject(entry) || entry === null) {
 			throw new Error(`runbook.steps[${i}] must be an object`);
 		}
-		// SAFETY: assertion required at this I/O or test boundary.
 		const step = entry as { verb?: unknown; args?: unknown };
 		if (!isJsonString(step.verb) || step.verb.length === 0) {
 			throw new Error(`runbook.steps[${i}].verb must be a non-empty string`);
@@ -61,9 +51,6 @@ function parseRunbook(raw: JsonValue | undefined) {
 	return { name, steps };
 }
 
-// The composed CLI, sharing this runtime, is how steps run against the live
-// deployment. A dynamic import defers the CLI module so the runbook <-> cli
-// import cycle resolves at call time, not load time.
 async function cliFor(
 	deps: RunbookCommandDeps,
 	runtime: YardRuntime,
@@ -73,7 +60,6 @@ async function cliFor(
 	return createComposedHoboCli({ yardRuntime: runtime });
 }
 
-// Run each step through the CLI in order; a nested `runbook` step is refused.
 async function runSteps(
 	cli: HoboCli,
 	steps: readonly RunbookStep[],
@@ -91,25 +77,16 @@ async function runSteps(
 		let ok = false;
 		let status = "error";
 		try {
-			// SAFETY: assertion required at this I/O or test boundary.
 			const env = JSON.parse(run.stdout) as { ok?: boolean; status?: string };
 			ok = env.ok === true;
 			status = env.status ?? "error";
-		} catch {
-			// Non-JSON output (e.g. a usage error) counts as a failed step.
-		}
+		} catch {}
 		results.push({ verb: step.verb, ok, status });
 		emitProgress(`${step.verb}: ${status}`);
 	}
 	return results;
 }
 
-// `hobo runbook <file>` — execute (or replay) an incident runbook: a named,
-// ordered sequence of HoBo diagnostic steps run in order against the live
-// deployment. Each step is dispatched through the composed CLI sharing the same
-// runtime, so a runbook of `inspect` -> `drift` -> `verify` reflects the real
-// deployment state. Read-only steps make replay idempotent. Nesting (`runbook`
-// as a step) is rejected. Reads/writes only the local runtime — no credential.
 export function createRunbookCommand(
 	deps: RunbookCommandDeps = {},
 ): CommandModule {
@@ -152,7 +129,6 @@ export function createRunbookCommand(
 					ok: false,
 					status: "invalid",
 					code: "HOBO_RUNBOOK_INVALID",
-					// SAFETY: assertion required at this I/O or test boundary.
 					message: `hobo runbook: could not load "${file}": ${(error as Error).message}`,
 					data: { command: "runbook", file },
 				};
@@ -190,7 +166,6 @@ export function createRunbookCommand(
 	};
 }
 
-// public-contract: refusal codes of the CD RunbookExecutor (RUNBOOK hooks).
 export const RUNBOOK_EXECUTOR_REASON = Object.freeze({
 	noRuntime: "runbook-no-runtime",
 	pathOutsideProject: "runbook-path-outside-project",
@@ -198,10 +173,6 @@ export const RUNBOOK_EXECUTOR_REASON = Object.freeze({
 	failed: "runbook-failed",
 } as const);
 
-/**
- * Structural mirror of `@hobo/cd` `ReasonRecord` (hobo.cd.v1.ReasonRecord):
- * `@hobo/hobo` composes `@hobo/cd` (WP18) without this module importing it.
- */
 export type RunbookReason = {
 	readonly $typeName: "hobo.cd.ReasonRecord";
 	readonly code: string;
@@ -215,14 +186,11 @@ export type RunbookOutcome =
 	| { readonly ok: false; readonly reasons: readonly RunbookReason[] };
 
 export interface RunbookExecutorDeps extends RunbookCommandDeps {
-	/** Project directory runbook paths resolve against; a path may not leave it. */
 	readonly projectDir: string;
 }
 
-/** The part of `@hobo/cd` `CdContext` a runbook hook receives. */
 export type RunbookContext = Readonly<{ tenant: string }>;
 
-/** The `RunbookExecutor` port `@hobo/cd` promotion hooks call (RUNBOOK hooks). */
 export interface CdRunbookExecutor {
 	run(
 		input: Readonly<{ path: string; args: JsonObject }>,
@@ -245,13 +213,6 @@ function runbookReason(
 	};
 }
 
-/**
- * `RunbookExecutor` for CD hooks (D4, R2): runs the same runbook documents
- * `hobo runbook <file>` runs, through the same composed CLI and runtime, with
- * no shell escape hatch. `hobo runbook` is unchanged. The hook's `args`
- * (promotion, Camp, Freight, point) are echoed into the result for the audit
- * trail; runbook steps take no templated input.
- */
 export function createRunbookExecutor(
 	deps: RunbookExecutorDeps,
 ): CdRunbookExecutor {

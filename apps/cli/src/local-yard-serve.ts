@@ -38,7 +38,6 @@ import { isJsonString } from "./json.js";
 import { listenOnLoopback } from "./loopback-server.js";
 
 export type LocalYardServeResult = BareMetalServeResult & {
-	/** Camp component-host backend used for this serve. */
 	readonly componentHost: "local";
 	readonly engine: {
 		readonly source: "cli" | "in-process";
@@ -73,7 +72,6 @@ export async function webRequestToHttp(request: Request): Promise<HttpRequest> {
 	return {
 		method: request.method,
 		path: `${url.pathname}${url.search}`,
-		// SAFETY: assertion required at this I/O or test boundary.
 		headers: [...request.headers.entries()] as [string, string][],
 		body,
 	};
@@ -96,11 +94,6 @@ function componentDescriptor(
 		imports: [],
 		exports: {
 			[HTTP_INCOMING_HANDLER]: {
-				// SAFETY: the export table is heterogeneous by design -- each
-				// interface has its own argument shape, and `ComponentExport`
-				// describes the table, not this entry. The host reads it back through
-				// the matching handler type (`HttpIncomingHandler` in runtime-local),
-				// than a claim that the signatures line up.
 				handle: (async (httpReq: HttpRequest): Promise<HttpResponse> => {
 					const req = httpReq;
 					const webReq = new Request(`http://component.local${req.path}`, {
@@ -113,7 +106,6 @@ function componentDescriptor(
 					const webRes = await handler(webReq);
 					return {
 						status: webRes.status,
-						// SAFETY: assertion required at this I/O or test boundary.
 						headers: [...webRes.headers.entries()] as [string, string][],
 						body: Buffer.from(await webRes.arrayBuffer()).toString("latin1"),
 					};
@@ -123,10 +115,6 @@ function componentDescriptor(
 	};
 }
 
-/**
- * Place a Bindle into a Camp on the local Yard and serve it.
- * Yard = control plane; Camp = placement; Component host = execution.
- */
 export async function serveBindleOnLocalYard(options: {
 	readonly projectDir: string;
 	readonly yard?: BareMetalYard;
@@ -182,7 +170,6 @@ export async function serveBindleOnLocalYard(options: {
 		);
 	}
 
-	// Component host is a Camp capability (glossary), not the Yard itself.
 	const componentHost = createRuntimeLocalComponentHost({
 		engine: engineInfo.engine,
 		appendEvent: () => {},
@@ -291,7 +278,6 @@ export async function serveBindleOnLocalYard(options: {
 			serviceDiscoveryKey: endpoint.serviceDiscoveryKey,
 		})),
 	});
-	// Overlay named discovery keys onto services__* (prefer named when portless).
 	for (const [key, value] of Object.entries(named.serviceDiscovery)) {
 		discoveryEntries.push([key, value]);
 		process.env[key] = value;
@@ -338,9 +324,7 @@ export async function serveBindleOnLocalYard(options: {
 		for (const entry of entrypoints) {
 			try {
 				await componentHost.teardownComponent(entry.name);
-			} catch {
-				// already torn down
-			}
+			} catch {}
 		}
 		uninstallMesh();
 		await named.close();

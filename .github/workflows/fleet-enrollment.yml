@@ -1,24 +1,18 @@
 name: Fleet enrollment
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 env:
   HOBO_TURBO_CONCURRENCY: "1"
-
 concurrency:
   group: fleet-enrollment-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   relay-scorecard:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   scorecard:
     name: Scorecard eval
     needs: [relay-scorecard]
@@ -39,12 +33,10 @@ jobs:
         run: git diff --exit-code -- docs/ci/fleet-enrollment-scorecard.md
       - name: Validate scorecard evidence and unresolved status
         run: node --experimental-strip-types --test test/fleet-enrollment-scorecard.eval.test.ts
-
   relay-strict-store:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   strict-store:
     name: Strict v2 store + start fence
     needs: [relay-strict-store]
@@ -81,3 +73,4 @@ jobs:
         run: |
           mise exec -- pnpm exec turbo run test --filter=@hobo/ci-gh-actions --continue --output-logs=new-only --concurrency=100% -- \
             test/fleet-start-fence-handler.test.ts
+

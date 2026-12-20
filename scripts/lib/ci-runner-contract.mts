@@ -55,7 +55,6 @@ export const CI_RUNNER_IMAGE_VERSION_INPUTS = [
 	CI_RUNNER_BUILD_SCRIPT,
 ] as const;
 
-/** Digest-pinned debian:bookworm-slim for the CI runner base layer (must match base/Dockerfile FROM). */
 export const CI_RUNNER_DEBIAN_BOOKWORM_SLIM =
 	"debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e";
 
@@ -85,10 +84,7 @@ export const CI_RUNNER_PREFLIGHT_NODE_ARGS = [
 	"scripts/ci/runner-preflight.mts",
 ] as const;
 
-/** Version tag derived from toolchain lock + base manifest (reproducible rebuild key). */
 export function ciRunnerImageVersion(root: string): string {
-	// build.sh skips the build when this version is already on the host, so
-	// how it assembles the image has to move the version too.
 	const parts = CI_RUNNER_IMAGE_VERSION_INPUTS.map((rel) =>
 		readFileSync(join(root, rel)),
 	);
@@ -103,7 +99,6 @@ export function readBaseDockerfileFrom(root: string): string {
 	return readFileSync(join(root, CI_RUNNER_BASE_DOCKERFILE), "utf8");
 }
 
-/** Ensures base/Dockerfile pins the canonical debian digest (single source of truth). */
 export function assertBaseDockerfileDigestPinned(root: string): void {
 	const dockerfile = readBaseDockerfileFrom(root);
 	if (!dockerfile.includes(CI_RUNNER_DEBIAN_BOOKWORM_SLIM)) {
@@ -115,7 +110,6 @@ export function assertBaseDockerfileDigestPinned(root: string): void {
 
 export type DockerHubDigestRef = { repository: string; digest: string };
 
-/** `debian:bookworm-slim@sha256:<hex>` → `{ repository: "library/debian", digest }`. */
 export function parseDockerHubDigestRef(imageRef: string): DockerHubDigestRef {
 	const match = imageRef.match(
 		/^([a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)?)(?::[\w][\w.-]*)?@(sha256:[a-f0-9]{64})$/,
@@ -130,9 +124,6 @@ export function parseDockerHubDigestRef(imageRef: string): DockerHubDigestRef {
 	};
 }
 
-// Index and manifest types alike. The Debian `docker.io` CLI in the runner
-// image rejects an OCI index whose children are OCI manifests (attestations),
-// so `docker manifest inspect` cannot be the check.
 const MANIFEST_ACCEPT = [
 	"application/vnd.oci.image.index.v1+json",
 	"application/vnd.docker.distribution.manifest.list.v2+json",
@@ -140,7 +131,6 @@ const MANIFEST_ACCEPT = [
 	"application/vnd.docker.distribution.manifest.v2+json",
 ].join(", ");
 
-/** Verifies Docker Hub serves the pinned base image digest (anonymous registry API). */
 export async function verifyBaseImageDigestResolves(
 	imageRef: string = CI_RUNNER_DEBIAN_BOOKWORM_SLIM,
 	fetchImpl: typeof fetch = fetch,
@@ -479,10 +469,6 @@ export function syncMissingMiseTools(
 			);
 		}
 	}
-	// Export bin dirs only for tools PATH cannot already see: prepending
-	// every tool's real bin dir would shadow shims and system installs on
-	// healthy images, and a `mise which` failure for a visible tool would
-	// fail preflight fleet-wide for no benefit.
 	const invisibleTools = configuredTools.filter((tool) => {
 		const which = run("sh", ["-c", `command -v ${tool} || true`]);
 		return !(which.out.split("\n")[0]?.trim() ?? "");
@@ -526,7 +512,6 @@ const SYSTEM_COMMANDS = {
 
 const PINNED_BINARY_COMMANDS = new Set<string>(["sjq"]);
 
-/** Minimum invocations the repo relies on beyond mise.toml (wasmtime tar extract, etc.). */
 export const REQUIRED_COMMANDS = [
 	"xz",
 	"git",
@@ -538,12 +523,6 @@ export const REQUIRED_COMMANDS = [
 
 export const IMAGE_CONTRACT_COMMANDS = ["skopeo", "tmux"] as const;
 
-/**
- * Renders a page rather than asking for `--version`: the dynamic loader resolves
- * linked libraries for either, but only a render reaches the ones Chromium
- * opens at runtime. Live-only, so jobs on an image built before the browser was
- * baked in are not refused; the browser test names the missing path instead.
- */
 function checkHeadlessShell(run: CommandRunner): ContractCheck {
 	const shellRoot = `${PLAYWRIGHT_BROWSERS_PATH}/chromium_headless_shell-*`;
 	const probe = run("sh", [
@@ -560,7 +539,6 @@ function checkHeadlessShell(run: CommandRunner): ContractCheck {
 	};
 }
 
-/** `run` defaults to spawning each probe; tests that only need check names pass a stub. */
 export function evaluateCiRunnerContract(
 	root: string,
 	options: {

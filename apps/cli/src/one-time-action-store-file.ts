@@ -30,18 +30,6 @@ import {
 
 import { CLAIM_ACTION_KEY, ownerKeys } from "./owner-key-vault.js";
 
-// A one-time action that only exists in memory is a claim ceremony that cannot
-// survive the process that started it — and the ceremony is, by definition,
-// the step a human performs later. This is the durable store: sealed at rest
-// under a local key, single-use enforced by an atomic rename, and audited
-// without ever recording the bearer value.
-//
-// The key is the owner's: kept in their secret store and read into this
-// process's trusted vault before the verb runs (`owner-keys.ts`), so it is on
-// no disk, and a destroyed machine loses no pending action's key. Without a
-// store, a key file in HOBO_HOME is the local fallback; a hosted control plane
-// uses the Camp secrets port instead.
-
 const ACTIONS_DIRECTORY = "claims/actions";
 const KEY_FILE = "claims/action-key";
 const REDEEMED_SUFFIX = ".redeemed";
@@ -66,14 +54,6 @@ function ensureDirectory(path: string): void {
 	}
 }
 
-/**
- * Load or create the local sealing key.
- *
- * A missing key is created rather than an error: the first anonymous
- * deployment on a machine should not have to run a setup verb first. A key
- * that exists is never regenerated, because doing so would silently orphan
- * every stored action.
- */
 function loadKey(home: string): Buffer {
 	const path = join(home, KEY_FILE);
 	ensureDirectory(join(home, "claims"));
@@ -91,13 +71,10 @@ function loadKey(home: string): Buffer {
 	const temporary = `${path}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
 	writeFileSync(temporary, key.toString("base64"), { mode: OWNER_ONLY });
 	try {
-		// linkSync is an atomic create-without-replace on the local filesystem.
-		// A concurrent process that wins the race leaves the canonical key intact.
 		linkSync(temporary, path);
 		chmodSync(path, OWNER_ONLY);
 		return key;
 	} catch (error) {
-		// SAFETY: assertion required at this I/O or test boundary.
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		const existing = Buffer.from(readFileSync(path, "utf8").trim(), "base64");
 		if (existing.length !== 32) {
@@ -110,9 +87,7 @@ function loadKey(home: string): Buffer {
 	} finally {
 		try {
 			unlinkSync(temporary);
-		} catch {
-			// The winning link does not require the temporary name to remain.
-		}
+		} catch {}
 	}
 }
 
@@ -134,13 +109,7 @@ function constantTimeEquals(left: string, right: string): boolean {
 }
 
 export interface FileOneTimeActionStoreOptions {
-	/** HOBO_HOME. Sealed actions live beneath it. */
 	readonly home: string;
-	/**
-	 * The sealing key (32 bytes, base64), from the owner's secret store
-	 * (`owner-keys.ts`, `HOBO_CLAIM_ACTION_KEY`). Without one, a key file under
-	 * HOBO_HOME is used: the local, store-less mode.
-	 */
 	readonly key?: string;
 }
 
@@ -212,9 +181,7 @@ export function createFileOneTimeActionStore(
 			} finally {
 				try {
 					unlinkSync(temporary);
-				} catch {
-					// renameSync already removed the temporary name.
-				}
+				} catch {}
 			}
 			auditLog.push({ id: input.id, outcome: "stored", at: input.expiresAt });
 			return {
@@ -228,8 +195,6 @@ export function createFileOneTimeActionStore(
 			input: RedeemOneTimeActionInput,
 		): Promise<RedeemedOneTimeAction> {
 			const path = pathFor(input.id);
-			// One denial for every failure mode. Distinguishing "never existed"
-			// from "belongs to another session" would turn this into an oracle.
 			const deny = () => {
 				auditLog.push({ id: input.id, outcome: "denied", at: input.now });
 				return new ClaimError(
@@ -255,7 +220,6 @@ export function createFileOneTimeActionStore(
 				}
 				throw deny();
 			}
-			// SAFETY: assertion required at this I/O or test boundary.
 			const record = JSON.parse(readFileSync(path, "utf8")) as SealedRecord;
 			if (!boundTo(record)) throw deny();
 			if (record.expiresAt <= input.now) {
@@ -267,7 +231,6 @@ export function createFileOneTimeActionStore(
 				);
 			}
 
-			// A missing or changed key must not consume a still-recoverable action.
 			let value: string;
 			try {
 				const decipher = createDecipheriv(
@@ -283,8 +246,6 @@ export function createFileOneTimeActionStore(
 			} catch {
 				throw deny();
 			}
-			// The rename is the atomic single-use gate. Decrypt first, but only
-			// return the value after winning the rename against other redeemers.
 			if (record.singleUse) {
 				try {
 					renameSync(path, `${path}${REDEEMED_SUFFIX}`);
@@ -312,7 +273,6 @@ export function createFileOneTimeActionStore(
 			for (const entry of readdirSync(directory)) {
 				if (!entry.endsWith(".json")) continue;
 				const path = join(directory, entry);
-				// SAFETY: assertion required at this I/O or test boundary.
 				const record = JSON.parse(readFileSync(path, "utf8")) as SealedRecord;
 				if (record.expiresAt <= now) {
 					rmSync(path, { force: true });

@@ -20,14 +20,6 @@ import {
 } from "../src/vercel-deploy-provider.js";
 import { slow } from "./support/slow.js";
 
-// The Vercel deploy path deploys first. Create Deployment names its project, and
-// on an account with no project by that name Vercel refuses it:
-//   404 {"error":{"code":"not_found","message":"Project not found"}}
-// Only then does the provider create the project (POST /v9/projects {name}; a 409
-// means someone made it meanwhile) and deploy once more. A deploy to an existing
-// project is one request, with no project call, and needs no project-read scope.
-// NO network: every request goes to a scripted transport.
-
 type SentInit = Parameters<VercelFetch>[1];
 
 interface Sent {
@@ -48,7 +40,6 @@ function reply(status: number, body: JsonObject): VercelFetchResponse {
 	};
 }
 
-// An answer whose body is not JSON, as a proxy in front of the API can give.
 function plainReply(status: number, text: string): VercelFetchResponse {
 	return {
 		ok: status >= 200 && status < 300,
@@ -77,11 +68,6 @@ const DEPLOYED = reply(200, {
 	url: "hobo-hello-bindle-1.vercel.app",
 });
 
-/**
- * A transport that answers each `METHOD /path` from a queue of scripted
- * answers, in order. It fails the test on a request nobody scripted, and on a
- * request that carries an empty body.
- */
 function scripted(
 	script: Readonly<Record<string, readonly VercelFetchResponse[]>>,
 ) {
@@ -102,8 +88,6 @@ function scripted(
 	return { fetch, sent, routes };
 }
 
-// The committed-fixture helper as these tests drive it: `fixtureArtifact: true`
-// (without it, `apply` refuses before any request).
 function fixtureProvider(
 	options: Omit<VercelDeployProviderOptions, "fixtureArtifact">,
 ) {
@@ -142,10 +126,6 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 		expect(deploy.project).toBe("hobo-hello-bindle");
 	});
 
-	// A 404 body nested thousands deep, as a proxy or a hostile peer could
-	// answer: too deep to walk recursively, or to write back out with
-	// `JSON.stringify` (plain node gives up near 3000 levels, a test worker
-	// further on). It is still Vercel's not_found, so the project is made.
 	it.each([5000, 100_000])(
 		"on a missing project whose 404 body nests %i deep: create, deploy again",
 		async (depth) => {
@@ -192,7 +172,6 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 			},
 			body: JSON.stringify({ name: "hobo-hello-bindle" }),
 		});
-		// The second deployment is the first one sent again.
 		expect(at(sent, 2).init).toEqual(at(sent, 0).init);
 	});
 
@@ -241,10 +220,6 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 		},
 	);
 
-	// The project lives in team_acme, but the provider was given no teamId, so
-	// Vercel looks for it in the token's own scope, answers "Project not found",
-	// and the create makes a second project of that name there. That does not
-	// fail; the outputs say it happened, and where.
 	it("with no teamId, creates the project in the token's default scope and says so", async () => {
 		const { fetch, sent, routes } = scripted({
 			[DEPLOY]: [PROJECT_NOT_FOUND, DEPLOYED],
@@ -429,11 +404,9 @@ describe("createVercelDeployProvider deploys first (scripted transport, no netwo
 		expect(routes()).toEqual([DEPLOY, CREATE, DEPLOY]);
 	});
 
-	// The note the refusal of the second deployment carries after a 409 conflict.
 	const CONFLICT_NOTE =
 		"(after create project was answered HTTP 409 conflict: A project with the same name already exists.)";
 
-	// A 500 whose refusal message, before any note, is `length` characters.
 	function refusalOfLength(length: number): VercelFetchResponse {
 		const head =
 			'vercel-client: create deployment failed (HTTP 500): {"error":{"code":"internal_server_error","message":"';
@@ -573,17 +546,9 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		throw new Error("expected the deploy to be refused");
 	}
 
-	// A refusal body in Vercel's error envelope.
 	const inErrorJson = (message: string) =>
 		JSON.stringify({ error: { code: "not_found", message } });
 
-	// The refusal path grows linearly in its body, raw and in the envelope:
-	// measured as growth from n to 4n in CPU time (`@hobo/redaction-test-harness/linear-time`),
-	// not as a wall-clock bound a loaded runner fails.
-	// And a budget beside the growth: refusing a megabyte, raw and in the
-	// envelope, takes under five seconds of CPU. Growth alone passes a linear
-	// path that is slow at every size; this is generous enough for a loaded
-	// single-CPU runner and still fails one that is.
 	const MEGABYTE = 1_000_000;
 	const CPU_BUDGET_MS = 5_000;
 	async function refusedWithinBudget(body: string): Promise<VercelApiError> {
@@ -611,8 +576,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 	}
 
 	it("carries neither the token nor credential-shaped text, however it is printed", async () => {
-		// A body that echoes the request: the Authorization header, the bare
-		// token, and another credential in the message.
 		const error = await refusedBy((init) =>
 			reply(404, {
 				error: {
@@ -643,15 +606,11 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expect(error).toMatchObject({ status: 404, code: "not_found" });
 	});
 
-	// The token as a body can carry it in another form: JSON's \u escape,
-	// URL-encoded (whole, or byte by byte), and inside base64 (alone, a Basic
-	// header's `:token`, or `Bearer token`).
 	const base64 = (text: string) => Buffer.from(text).toString("base64");
 	const escaped = TOKEN.replace("S", "\\u0053");
 	const percent = [...Buffer.from(TOKEN)]
 		.map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)
 		.join("");
-	// A token encodeURIComponent changes; Vercel's are letters and digits.
 	const ODD_TOKEN = "tok+SECRET/0123456789=abcdef";
 
 	it.each([
@@ -683,9 +642,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expectNoToken(error, token, forms);
 	});
 
-	// The same token broken up by whitespace between two of its characters, in a
-	// JSON body (escaped there, so a real newline once parsed) and in a body
-	// that is not JSON.
 	const split = (text: string, by: string, at = 10) =>
 		`${text.slice(0, at)}${by}${text.slice(at)}`;
 
@@ -721,8 +677,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expect(inJson.apiMessage).toBe("you sent [redacted]");
 	});
 
-	// The token broken up by a control or format character: invisible, or
-	// turned into a space on the way into the message, and so the token again.
 	const REPRO = "Zm9vYmFyQmF6UXV4MTIzNDU2";
 	it.each([
 		["NUL", "\u0000"],
@@ -735,8 +689,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		["a zero-width non-joiner (U+200C)", "\u200c"],
 		["a zero-width joiner (U+200D)", "\u200d"],
 		["a word joiner (U+2060)", "\u2060"],
-		// Default-ignorable code points that are neither control nor format
-		// characters: a renderer draws them as nothing at all.
 		["a variation selector (U+FE0F)", "\ufe0f"],
 		["a combining grapheme joiner (U+034F)", "\u034f"],
 		["a Hangul filler (U+3164)", "\u3164"],
@@ -766,9 +718,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 	it("stays linear on a long hostile body: 1 MB of breaks and near-misses", {
 		timeout: slow(60_000),
 	}, async () => {
-		// Every character of the token but the last, each followed by a run of
-		// whitespace, control and format characters, over and over: each try
-		// runs nearly to the end and fails.
 		const nearMiss = Array.from(TOKEN.slice(0, -1)).join(
 			" \r\n\t\u0000\u001b\u200b\u00ad ",
 		);
@@ -804,9 +753,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		},
 	);
 
-	// Writing a body back out costs the square of its depth (JSON.stringify
-	// checks each container against all it is inside), so past 64 levels the
-	// body is shown as sent, searched as text, and stays linear.
 	it.each([
 		[64, "written back out"],
 		[65, "shown as sent"],
@@ -835,9 +781,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		);
 	});
 
-	// Credential shapes are searched for in the first REDACTION_WINDOW
-	// characters only, each in linear time, so a hostile body cannot stall the
-	// deploy's error path.
 	const MB = 1_000_000;
 	it.each([
 		["-ey, over and over", "-ey"],
@@ -860,8 +803,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		},
 	);
 
-	// A body redaction shrinks to almost nothing, so the window's end reaches
-	// the message: what the window cuts through leaves nothing behind.
 	const shrinking = (length: number) =>
 		`Bearer ${"A".repeat(400)} `.repeat(Math.floor(length / 408));
 	const keyBody = Array.from(
@@ -874,15 +815,12 @@ describe("a refusal's text (scripted transport, no network)", () => {
 			"a private key",
 			`${shrinking(REDACTION_WINDOW - 200)}-----BEGIN PRIVATE KEY-----\n${keyBody}\n-----END PRIVATE KEY-----`,
 			["MIIK", "qqqq"],
-			// Searched to the end of the key line the cut falls in, and redacted
-			// from BEGIN to there: the rest is cut off.
 			true,
 		],
 		[
 			"a JWT",
 			`${shrinking(REDACTION_WINDOW - 200)}token eyJ${"h".repeat(40)}.eyJ${"p".repeat(4000)}.sigsigsig`,
 			["eyJ", "hhhh", "pppp"],
-			// Searched to the end of the JWT the cut falls in, so nothing is cut.
 			false,
 		],
 	])(
@@ -907,8 +845,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		},
 	);
 
-	// A JSON refusal body of many small values: each string and key is
-	// searched, so the walk must not pay a full search for every one of them.
 	it.each([
 		[
 			"175k nested objects",
@@ -927,7 +863,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 			(length: number) =>
 				`[${Array.from({ length: Math.ceil(length / 29) }, (_, i) => `"${String(i).padStart(26, "x")}"`).join(",")}]`,
 		],
-		// Each longer than the token, so each is searched.
 		[
 			"30k strings longer than the token",
 			(length: number) =>
@@ -956,10 +891,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expectNoToken(error, TOKEN, []);
 	});
 
-	// A token the credential shapes complete: its text ends in `[redacted]`,
-	// the marker `redactProviderText` writes, so a body holding the token's
-	// start followed by `Bearer …` holds no token until the shapes have run. The
-	// second search, after them, is what finds it.
 	it.each([
 		["after a hyphen, the `[` case", "tok-[redacted]", "tok-Bearer abc"],
 		["after a backslash", "tok\\[redacted]", "tok\\Bearer abc"],
@@ -1003,9 +934,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		expectNoToken(error, TOKEN, [escaped]);
 	});
 
-	// Nowhere the error is printed or kept (the executor persists
-	// `executor.apply_failed: <message>` as exec.Failed.reason) holds the token,
-	// a form of it, or base64 that decodes to text holding it.
 	function expectNoToken(
 		error: VercelApiError,
 		token: string,
@@ -1023,25 +951,17 @@ describe("a refusal's text (scripted transport, no network)", () => {
 			`executor.apply_failed: ${error.message}`,
 		];
 		for (const text of printed) {
-			// What a body can encode the token's characters in, decoded, and
-			// the breaks taken out: the token written any of those ways is
-			// still the token.
 			const plain = decoded(text);
 			for (const form of [token, ...forms]) {
 				expect(text).not.toContain(form);
 				expect(plain).not.toContain(form);
 			}
-			// Nor anything base64, or base64 of base64, decodes to.
 			for (const inner of base64Inside(text)) {
 				expect(decoded(inner)).not.toContain(token.slice(2, -2));
 			}
 		}
 	}
 
-	// `text` with JSON's `\uXXXX` escapes (after any number of backslashes),
-	// percent-encoding (once or twice) and HTML numeric references decoded,
-	// then its whitespace, control and format characters, and JSON's escapes
-	// for them, taken out.
 	function decoded(text: string): string {
 		const code = (digits: string, radix: number, match: string) => {
 			const point = Number.parseInt(digits, radix);
@@ -1066,7 +986,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 			);
 	}
 
-	// What the base64 runs in `text` decode to, and the base64 runs in those.
 	function base64Inside(text: string, depth = 2): string[] {
 		if (depth === 0) return [];
 		return (text.match(/[A-Za-z0-9+/]{16,}={0,2}/gu) ?? []).flatMap((run) => {
@@ -1075,7 +994,6 @@ describe("a refusal's text (scripted transport, no network)", () => {
 		});
 	}
 
-	// The token's characters written as a body can carry them.
 	const hex = (char: string, width: number) =>
 		(char.codePointAt(0) ?? 0).toString(16).padStart(width, "0");
 	const jsonEscaped = (char: string, upper = false) =>
@@ -1290,8 +1208,6 @@ describe("a transport failure (scripted transport, no network)", () => {
 	const OTHER_KEY = "sk_live_0123456789abcdef";
 	const base64 = (text: string) => Buffer.from(text).toString("base64");
 
-	// The deploy's error when the transport throws `thrown` (or answers 2xx
-	// with a body `json()` cannot read, when `answered` is set).
 	async function failedBy(fetch: VercelFetch): Promise<VercelTransportError> {
 		const provider = fixtureProvider({ token: TOKEN, fetch });
 		try {
@@ -1309,8 +1225,6 @@ describe("a transport failure (scripted transport, no network)", () => {
 			throw thrown;
 		};
 
-	// Nowhere the error is printed or kept holds the token, a form of it, or
-	// another credential, and it keeps nothing that was thrown.
 	function expectNothingLeaks(
 		error: VercelTransportError,
 		forms: readonly string[] = [],
@@ -1454,9 +1368,6 @@ describe("a transport failure (scripted transport, no network)", () => {
 		);
 	});
 
-	// A runtime's JSON error quotes the start of the body, cut short: a part of
-	// the token no pattern of the whole token can find. The reason is fixed,
-	// and nothing of the body is quoted.
 	it.each([
 		["the token at its start", `${TOKEN} and the rest`],
 		["the token after a few characters", `<p>${TOKEN}</p>`],
@@ -1521,10 +1432,6 @@ describe("a transport failure (scripted transport, no network)", () => {
 	);
 });
 
-// The deployment read and delete main added (`getDeployment`,
-// `deleteDeployment`) follow the client's rules: a request with nothing to send
-// carries no body (`fetch` refuses a GET with one), the team id is trimmed, and
-// a transport that throws is a redacted VercelTransportError.
 describe("production promotion", () => {
 	it("does not promote when the project lookup lacks a valid project ID", async () => {
 		const transport = scripted({

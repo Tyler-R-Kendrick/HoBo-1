@@ -107,10 +107,6 @@ const requiredSurfaces = [
 	},
 ];
 
-// Values are the packages a symbol may legitimately be imported from in the
-// docs. Most symbols have one home; `trainable` has two by design — the
-// shipped @hobo/runtime stage-3 decorator (ADR-0125) and the bindles-DSL
-// registration factory the walkthrough designs.
 const importOwners = new Map<string, string | readonly string[]>([
 	["api", "@hobo/bindles"],
 	["auth", "@hobo/bindles"],

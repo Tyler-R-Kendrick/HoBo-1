@@ -217,7 +217,6 @@ async function load(
 		!isJsonString(raw.privateKey)
 	)
 		throw new Error("Invalid or mismatched auth.md credential record");
-	// SAFETY: this owner-only record is re-parsed through library binding/scope/time constructors before credential use.
 	const binding = parseBinding(raw.binding);
 	const state: StoredAuthMdState = {
 		schemaVersion: "hobo.cli-authmd/v1",
@@ -341,7 +340,6 @@ async function append(
 	});
 }
 
-/** Return a short-lived authenticated resource credential for a matching local registration. */
 export async function presentAuthMdCredential(input: {
 	readonly hoboHome: string;
 	readonly resource: string;
@@ -465,7 +463,6 @@ async function presentAuthMdCredentialUnlocked(
 	};
 }
 
-/** Keep human login and migration commands intact while exposing the agent plane. */
 export function createAuthMdIdentityCommand(
 	deps: AuthMdIdentityCommandDeps,
 ): CommandModule {
@@ -521,7 +518,6 @@ export function createAuthMdIdentityCommand(
 							"Auth.md registration config requires resource, binding, and requestedScopes",
 						);
 					const resource = parseHttpsUrl(config.resource);
-					// SAFETY: the domain constructor validates every persisted binding dimension at this configuration boundary.
 					const binding = parseSessionBinding(parseBinding(config.binding));
 					const discovery = await discoverAuthMdForLifecycle({
 						port,
@@ -760,7 +756,6 @@ export function createAuthMdIdentityCommand(
 						privateKey: discloseSensitive(outcome.keyMaterial),
 						principal: outcome.principal,
 					};
-					// Persist the server's replacement before verification so failures can be retried without resurrecting the superseded key.
 					await save(home, {
 						...updated,
 						principal: { ...outcome.principal, rotationSatisfied: false },
@@ -834,7 +829,6 @@ export function createAuthMdIdentityCommand(
 	};
 }
 
-/** Record the exact registration that authenticated a successful deployment. */
 export async function recordAuthMdDeployment(
 	home: string,
 	credential: PresentedCredential,
@@ -850,7 +844,6 @@ export async function recordAuthMdDeployment(
 		});
 	});
 }
-/** Actual infrastructure claim changes only the management gate, never the agent identity or scopes. */
 export async function markAuthMdInfrastructureClaim(
 	home: string,
 	brokerUri: string,

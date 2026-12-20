@@ -175,7 +175,7 @@
 		"build": "tsrs -p tsconfig.build.json && tsrs -p tsconfig.domain-build.json",
 		"typecheck": "tsrs --noEmit -p tsconfig.build.json && tsrs --noEmit -p tsconfig.domain-build.json && tsrs --noEmit -p tsconfig.domain-tests.json && tsrs --noEmit -p tsconfig.yard-tests.json",
 		"lint": "node --experimental-strip-types --no-warnings ../../../../../scripts/checks/lint.mts --engine=biome --here",
-		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsrs --noEmit -p tsconfig.secret-tests.json && tsrs --noEmit -p tsconfig.capability-tests.json && tsrs --noEmit -p tsconfig.domain-tests.json && tsrs --noEmit -p tsconfig.model-tests.json",
+		"pretest": "node --experimental-strip-types ../../../../../scripts/dev/ensure-built.mts && node --experimental-strip-types test/ensure-integration-built.mts && tsrs --noEmit -p tsconfig.secret-tests.json && tsrs --noEmit -p tsconfig.capability-tests.json && tsrs --noEmit -p tsconfig.domain-tests.json",
 		"test": "vitest run",
 		"test:contract:consumer": "vitest run contracts/consumer"
 	}

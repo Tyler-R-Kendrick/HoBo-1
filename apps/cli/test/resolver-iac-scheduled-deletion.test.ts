@@ -24,17 +24,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { JsonObject } from "../src/json.js";
 import { createResolverBackedIacProvider } from "../src/resolver-iac-provider.js";
 
-// A Secrets Manager secret scheduled for deletion, through the resolver-backed
-// IacProvider: what preview, drift and apply say about it (ADR-0175).
-//
-// DeleteSecret only schedules a deletion, and through the recovery window the
-// secret keeps its name; CreateSecret refuses it. So the resolver's read() reports it as
-// being deleted (action `delete`) and preview must not say "apply would create
-// it". Apply fails closed unless the plan declares `restoreScheduled: true`.
-//
-// NOT PROVEN: no AWS. The transport is a fake Secrets Manager holding one
-// scheduled secret, behind the real AWS transport guard and SigV4 signing.
-
 const DEPLOYMENT_ID = "dep-secret-1";
 const CREDENTIAL_REF = "secret://camp/aws-deploy";
 const NAME = "stripe-key";
@@ -103,17 +92,14 @@ function program(action: IacProgram["action"]): IacProgram {
 	};
 }
 
-/** The account's one secret: its DeletedDate in epoch seconds, unset once restored. */
 interface SecretState {
 	deletedDate: number | undefined;
 }
 
-/** One scheduled secret; RestoreSecret clears its DeletedDate. */
 function scheduledAccount() {
 	return accountWith(DELETED_DATE_SECONDS);
 }
 
-/** One live secret: nothing scheduled. */
 function liveAccount() {
 	return accountWith(undefined);
 }
@@ -251,9 +237,6 @@ describe("a secret scheduled for deletion, through the resolver-backed IacProvid
 	});
 });
 
-// restoreScheduled and forceDelete say how apply and delete act; they are not
-// facts about the secret, and no read reports them. A plan that keeps one must
-// still preview and refresh clean once the secret is live (ADR-0175).
 describe("a plan that keeps its directives, against a live secret", () => {
 	it("previews no change and refreshes clean, naming the directives it did not compare", async () => {
 		const account = liveAccount();

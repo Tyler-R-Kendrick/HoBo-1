@@ -1,14 +1,3 @@
-// A runner host as the runner-host realizer sees it, offline: the container
-// engine (`--rm` semantics: a stopped controller is gone), the worker's
-// leases, GitHub runner presence and the host's own mesh advert, derived from
-// whichever controller is running. Images listed in `unhealthy` start but
-// never advertise healthy, which is how a failed verify is reproduced.
-//
-// With `worker` set the fake plays the box worker across the process
-// boundary instead: it hands out only the container port, writes the advert
-// the running controller's worker would write into the worker's data
-// directory, and honours the admission marker the agent places there. The
-// agent's own job ports (`createWorkerHostJobs`) then read the host.
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import {
@@ -21,12 +10,10 @@ import {
 	DEPLOYMENT_PLAN_SCHEMA,
 } from "@hobo/control-plane";
 
-/** A resolved Set whose plan has the runner-host row for `image` (what a promotion would resolve). */
 export function runnerHostResolvedSet(
 	input: Readonly<{
 		campId: string;
 		image?: string;
-		/** The row's whole realization parameters (`runnerHostRealizationParameters`), in place of `image`. */
 		parameters?: Readonly<Record<string, string>>;
 		tenant?: string;
 	}>,
@@ -102,7 +89,6 @@ export class FakeRunnerHost {
 			unhealthy?: readonly string[];
 			labels?: readonly string[];
 			startMs?: number;
-			/** Play the worker through its data directory (see the file comment). */
 			worker?: WorkerHostFiles;
 		}> = {},
 	) {
@@ -126,7 +112,6 @@ export class FakeRunnerHost {
 		)?.image;
 	}
 
-	/** Whether the worker admits jobs: the agent's marker when `worker` is set. */
 	get admission(): boolean {
 		const worker = this.options.worker;
 		return worker ? !existsSync(worker.admissionPaused) : this.#admission;
@@ -136,7 +121,6 @@ export class FakeRunnerHost {
 		this.#admission = open;
 	}
 
-	/** The host's own advert, as the running controller's worker makes it. */
 	advert() {
 		const live = [...this.containers.values()].find(
 			(c) => c.state === "running" && c.name.startsWith(CONTROLLER),
@@ -154,7 +138,6 @@ export class FakeRunnerHost {
 		};
 	}
 
-	/** The worker's mesh beat: rewrite (or, with no controller, remove) its advert file. */
 	async beat(): Promise<void> {
 		const worker = this.options.worker;
 		if (!worker) return;
@@ -169,7 +152,6 @@ export class FakeRunnerHost {
 	}
 }
 
-/** The ports a FakeRunnerHost hands the realizer. */
 function portsOf(host: FakeRunnerHost): RunnerHostPorts {
 	return {
 		containers: {

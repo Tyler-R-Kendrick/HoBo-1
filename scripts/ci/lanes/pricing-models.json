@@ -46,7 +46,12 @@
     "scripts/test/model-check.test.ts",
     "scripts/test/pricing-workflow-model-trigger.test.ts",
     "docs/reference/provider-pricing-scorecard.md",
-    ".github/workflows/pricing-ci.yml"
+    ".github/workflows/pricing-ci.yml",
+    "scripts/checks/run-tla-suite.mts",
+    "scripts/checks/specs-drift.mts",
+    "scripts/lib/tla-model-runner.mts",
+    "scripts/test/tla-model-runner.test.ts",
+    "specs/specs.json"
   ],
   "turbo": false,
   "shards": 2,
@@ -61,5 +66,5 @@
   },
   "privileged": null,
   "timeout_minutes": 60,
-  "notes": "Installs dependencies (install true) so scripts/lib/model-check.mts can run the exact-pinned tla-next devDependency, with tla-ts as its decline fallback. The workflow adds the quote, D1 queue, document, topic and schedule, Rivet jobs, external connection, composition, binding financial coverage, rechecking, and ownership, manifest pricing snapshot, and AWS rollout strategy checks to the previously timed models. Both the workflow and the lane run check-queue-grant-mapping.mts and check-queue-actor-capacity.mts once. Shard LANE_SHARD runs every LANE_SHARDS-th model of the list from its own index, plus model-check.test.ts on shard 0. Timed one by one on a 4-CPU container, the previous 68 model scripts took 116 s on tla-next, against 1348 s of TLC CPU for the same invocations; TLC agreed on all 720 verdicts and state counts before the switch, so seconds is about one shard plus install. Old job was RelayRunner-routed; relay job dropped."
+  "notes": "Installs dependencies (install true) so scripts/lib/model-check.mts can run the exact-pinned tla-next devDependency, with tla-ts as its decline fallback. Declarative TLA+ specs live in specs/specs.json (version 2) and run through scripts/checks/run-tla-suite.mts with --shard and --concurrency alongside scripts/checks/iac-models.ts and scripts/checks/durable-topic-model.ts; shard 0 also runs scripts/test/model-check.test.ts, scripts/test/tla-model-runner.test.ts, and scripts/checks/specs-drift.mts. Old job was RelayRunner-routed; relay job dropped."
 }

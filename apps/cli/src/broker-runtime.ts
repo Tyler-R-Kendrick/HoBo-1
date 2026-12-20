@@ -65,9 +65,7 @@ import { isJsonObject, isJsonString, parseJsonValue } from "./json.js";
 import { approvedLocalContainers } from "./local-containers.js";
 import { RUNTIME_PROVIDER_IDS } from "./runtime-catalog.js";
 
-// public-contract: embedded broker-runtime document schema id.
 export const EMBEDDED_BROKER_SCHEMA = "hobo.broker-runtime/v1" as const;
-// public-contract: provider id the wasm-sandbox yard registers under.
 
 const EMBEDDED_LOCAL_FEE_POLICY_HASH = contentHashOf({
 	schema: "hobo.embedded-local-service-fee/v1",
@@ -555,7 +553,6 @@ async function resolvePlacement(
 					schemaVersion: "hobo.broker/v1",
 					requestId: "bindle-provider-check",
 					brokerId: "uninitialized",
-					// SAFETY: assertion required at this I/O or test boundary.
 					policyHash: "sha256:none" as never,
 					stationId: "uninitialized",
 					railHash: "sha256:none",
@@ -633,7 +630,6 @@ async function resolvePlacement(
 					schemaVersion: "hobo.broker/v1",
 					requestId: "runtime-check",
 					brokerId: "uninitialized",
-					// SAFETY: assertion required at this I/O or test boundary.
 					policyHash: "sha256:none" as never,
 					stationId: "uninitialized",
 					railHash: "sha256:none",
@@ -665,7 +661,6 @@ async function resolvePlacement(
 		(resource) => ({
 			resourceId: resource.name,
 			port: portForResourceKind(resource.kind),
-			// SAFETY: assertion required at this I/O or test boundary.
 			features: [] as string[],
 		}),
 	);
@@ -850,7 +845,6 @@ async function resolvePlacement(
 					stationId: pins.stationId,
 					railHash: pins.railHash,
 					reasons: rejectionReasons.map((r) => ({
-						// SAFETY: assertion required at this I/O or test boundary.
 						plane: r.plane as "placement",
 						code: r.code,
 						message: r.message,

@@ -79,7 +79,6 @@ export function verifyActionPinViaGitLsRemote(
 	return remoteSha === sha ? "ok" : "missing";
 }
 
-/** Returns an error message when the pin cannot be verified; undefined when ok. */
 export async function verifyPinnedActionSha(
 	repo: string,
 	sha: string,

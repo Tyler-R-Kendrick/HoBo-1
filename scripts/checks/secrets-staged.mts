@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * Pre-commit secret scan: runs Betterleaks (the gitleaks successor, pinned in
- * mise.toml) over the staged changes with the repo's `.betterleaks.toml`, so a
- * credential is refused before it reaches history rather than after CI's
- * main-gate scan finds it there.
- *
- * Betterleaks is found on PATH, else through `mise which`. A missing scanner
- * fails closed with one line saying how to install it.
- */
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { pathToFileURL } from "node:url";

@@ -1,5 +1,4 @@
 name: HoBo CI Fabric
-
 on:
   push:
     branches: [main]
@@ -8,14 +7,11 @@ on:
   merge_group:
     branches: [main]
     types: [checks_requested]
-
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
-
 jobs:
   stack-top:
     name: Stack position
@@ -53,7 +49,6 @@ jobs:
     with:
       os: linux
       github: ubuntu-latest
-
   validate:
     name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'Validate planned checks' || 'Main integration' }}
     needs: [relay-validate, stack-top]
@@ -364,7 +359,6 @@ jobs:
       os: linux
       cpus: 4
       github: ubuntu-latest
-
   validate-parts:
     name: Validate group ${{ matrix.part }}
     needs: [relay-validate-parts, validate]
@@ -382,14 +376,12 @@ jobs:
         part: ${{ fromJSON(needs.validate.outputs.indexes) }}
     env: *validation-env
     steps: *validation-steps
-
   relay-lint-cache-seed:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
     with:
       github: ubuntu-latest
-
   lint-cache-seed:
     name: Main build cache
     needs: [relay-lint-cache-seed]
@@ -428,7 +420,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --experimental-strip-types --no-warnings scripts/ci/lint-cache-seed.mts
-
   validation-probe:
     needs: [validate, validate-parts, relay-validate, relay-validate-parts]
     if: ${{ !cancelled() && (needs.validate.result == 'failure' || needs.validate-parts.result == 'failure' || needs.relay-validate.result == 'failure' || needs.relay-validate-parts.result == 'failure') }}
@@ -497,7 +488,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PUBLIC_REPOSITORY: ${{ github.event.repository.private == false }}
         run: timeout 30s node --experimental-strip-types scripts/ci/validation-fallback.mts "$RUNNER_TEMP/validation-jobs.json"
-
   validate-direct:
     name: Validate directly
     needs: [validation-probe, validate]
@@ -507,7 +497,6 @@ jobs:
     permissions: *validation-permissions
     env: *validation-env
     steps: *validation-steps
-
   direct-probe:
     needs: [validate-direct]
     if: ${{ !cancelled() && needs.validate-direct.result == 'failure' }}
@@ -523,7 +512,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: *classify-interruption
-
   validate-retry:
     name: Validate planned checks (retry)
     needs: [validation-probe, validate-direct, direct-probe, relay-validate, validate, stack-top]
@@ -533,7 +521,6 @@ jobs:
     permissions: *validation-permissions
     env: *validation-env
     steps: *validation-steps
-
   required-checks:
     name: PR impact gate
     needs: [validate, validate-direct, validate-retry, validate-parts, stack-top]

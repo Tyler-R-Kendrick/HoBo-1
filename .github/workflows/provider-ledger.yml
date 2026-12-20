@@ -1,13 +1,10 @@
 name: Provider ledger
-
 on:
   schedule:
     - cron: "23 * * * *"
     - cron: "41 5 * * *"
   workflow_dispatch:
-
 permissions: {}
-
 jobs:
   relay-ledger:
     if: github.repository == 'Hobo-Labs/HoBo'
@@ -15,7 +12,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       github: ubuntu-latest
-
   ledger:
     name: Count provider minutes
     needs: [relay-ledger]

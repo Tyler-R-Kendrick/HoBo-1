@@ -1,7 +1,1 @@
-{
-  "campId": "new-yard/release",
-  "logicalId": "old-yard/release",
-  "yardId": "new-yard",
-  "provider": "example",
-  "envType": "production"
-}
+{"campId":"new-yard/release","logicalId":"old-yard/release","yardId":"new-yard","provider":"example","envType":"production"}

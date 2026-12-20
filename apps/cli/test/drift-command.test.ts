@@ -31,15 +31,6 @@ import {
 import { isJsonObject } from "../src/json.js";
 import { ownerKeys, PULUMI_STATE_KEY } from "../src/owner-key-vault.js";
 
-// `hobo drift` — REAL drift detection: the declared bindle manifest's desired
-// resources are compared against the state the IaC backend actually holds.
-// On the Pulumi lanes the estate comes from the shared adapter's state backend
-// (seeded by a prior `hobo up`); per-resource verdicts are missing / orphaned /
-// diverged (the latter via a refresh through the engine seam). On the live
-// Cloudflare lane the recorded DeploymentView is the held state and the REAL
-// refresh (GET the Worker script) decides divergence. Every run appends
-// `drift.Checked` (+ per-finding `drift.Detected`) facts to the durable log.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -60,8 +51,6 @@ const CF_ENV = {
 	CLOUDFLARE_ACCOUNT_ID: "acct-1",
 };
 
-// A CloudflareFetch that answers a Worker-script GET with `scriptGetStatus`
-// (200 = present/in-sync, 404 = deleted/drifted) and everything else with 2xx.
 function cfFetch(scriptGetStatus: number): CloudflareFetch {
 	return async (url, init): Promise<CloudflareFetchResponse> => {
 		const isScriptGet =
@@ -150,11 +139,8 @@ async function withProject(
 
 function runInput(cwd: string, emit: (m: string) => void = () => {}) {
 	return {
-		// SAFETY: assertion required at this I/O or test boundary.
 		context: { cwd, projectDir: cwd } as CliContext,
-		// SAFETY: assertion required at this I/O or test boundary.
 		flags: { cwd } as never,
-		// SAFETY: assertion required at this I/O or test boundary.
 		args: [] as readonly string[],
 		verb: "drift",
 		emitProgress: emit,
@@ -175,12 +161,10 @@ describe("createDriftCommand", () => {
 	it("reports in-sync on the in-memory lane after `hobo up` (declared == held state)", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
 			await cli.run(["up", "--json"], { cwd });
-			// SAFETY: assertion required at this I/O or test boundary.
 			const drift = JSON.parse(
 				(await cli.run(["drift", "--json"], { cwd })).stdout,
 			) as {
@@ -196,14 +180,12 @@ describe("createDriftCommand", () => {
 			expect(drift.data.checked).toBe(2);
 			expect(drift.data.drifted).toEqual([]);
 
-			// The check is a durable fact on the deployment stream.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentIdFor(cwd)}`,
 			);
 			const checked = events.filter((e) => e.type === DRIFT_CHECKED_EVENT);
 			expect(checked.length).toBe(1);
-			// SAFETY: assertion required at this I/O or test boundary.
 			const checkedData = checked[0]?.data;
 			expect(isJsonObject(checkedData) && checkedData.checked === 2).toBe(true);
 		});
@@ -212,12 +194,10 @@ describe("createDriftCommand", () => {
 	it("reports a declared-but-absent resource as missing", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
-			// Declare one MORE resource than the estate holds.
 			await writeFile(
 				path.join(cwd, "hobo.bindle.json"),
 				`${JSON.stringify(
@@ -233,7 +213,6 @@ describe("createDriftCommand", () => {
 				)}\n`,
 			);
 
-			// SAFETY: assertion required at this I/O or test boundary.
 			const drift = JSON.parse(
 				(await cli.run(["drift", "--json"], { cwd })).stdout,
 			) as { ok: boolean; status: string; data: DriftData };
@@ -247,12 +226,10 @@ describe("createDriftCommand", () => {
 	it("reports a held-but-undeclared resource as orphaned", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
-			// Remove `sessions` from the declaration; the estate still holds it.
 			await writeFile(
 				path.join(cwd, "hobo.bindle.json"),
 				`${JSON.stringify(
@@ -270,7 +247,6 @@ describe("createDriftCommand", () => {
 				)}\n`,
 			);
 
-			// SAFETY: assertion required at this I/O or test boundary.
 			const drift = JSON.parse(
 				(await cli.run(["drift", "--json"], { cwd })).stdout,
 			) as { ok: boolean; status: string; data: DriftData };
@@ -278,17 +254,14 @@ describe("createDriftCommand", () => {
 			expect(drift.data.orphaned).toEqual(["sessions"]);
 			expect(drift.data.missing).toEqual([]);
 
-			// The finding is recorded as a drift.Detected fact.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentIdFor(cwd)}`,
 			);
 			const detected = events.filter((e) => e.type === DRIFT_DETECTED_EVENT);
 			expect(
-				// SAFETY: assertion required at this I/O or test boundary.
 				detected.map((e) => (e.data as { resource: string }).resource),
 			).toContain("sessions");
-			// SAFETY: assertion required at this I/O or test boundary.
 			expect(detected.map((e) => (e.data as { kind: string }).kind)).toContain(
 				"orphaned",
 			);
@@ -298,21 +271,16 @@ describe("createDriftCommand", () => {
 	it("reports diverged when the held state no longer matches the stored plan", async () => {
 		await withProject(async (cwd) => {
 			const stateBackend = createInMemoryStateBackend();
-			// SAFETY: assertion required at this I/O or test boundary.
 			const adapter = createPulumiAutomationAdapter({
 				stateBackend,
 			}) as PulumiAutomationAdapter;
 			const runtime = createDefaultYardRuntime({ iacAdapter: adapter });
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
 
-			// Tamper with the held state OUT OF BAND (the drift story): the stack
-			// still exists but its record no longer matches the realized spec.
 			const deploymentId = deploymentIdFor(cwd);
 			const stackKey = `${deploymentId}/service`;
-			// SAFETY: assertion required at this I/O or test boundary.
 			const held = stateBackend.read(stackKey) as {
 				resources: Record<string, { specHash?: string }>;
 			};
@@ -323,7 +291,6 @@ describe("createDriftCommand", () => {
 
 			const command = createDriftCommand({ runtime, adapter });
 			const result = await command.run(runInput(cwd));
-			// SAFETY: assertion required at this I/O or test boundary.
 			const data = result.data as DriftData;
 			expect(result.ok).toBe(true);
 			expect(result.status).toBe("drifted");
@@ -336,7 +303,6 @@ describe("createDriftCommand", () => {
 	it("refuses to infer a native product from an old plan even when a Worker exists", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
@@ -362,7 +328,6 @@ describe("createDriftCommand", () => {
 	it("does not turn an unrelated Worker 404 into retirement evidence for an unbound old plan", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 			await cli.run(["up", "--json"], { cwd });
@@ -390,7 +355,6 @@ describe("createDriftCommand", () => {
 	it("reports no deployment when nothing has been deployed on the live lane", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const command = createDriftCommand({
 				runtime,
@@ -400,7 +364,6 @@ describe("createDriftCommand", () => {
 			const result = await command.run(runInput(cwd));
 			expect(result.ok).toBe(true);
 			expect(result.status).toBe("no_deployment");
-			// SAFETY: assertion required at this I/O or test boundary.
 			expect((result.data as DriftData).checked).toBe(0);
 		});
 	});
@@ -414,7 +377,6 @@ describe("createDriftCommand", () => {
 		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "ambient-test-account");
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: this runtime's concrete event store is closed after the test.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const result = await createDriftCommand({ runtime }).run(runInput(cwd));
 			expect(result).toMatchObject({
@@ -428,7 +390,6 @@ describe("createDriftCommand", () => {
 	it("fails closed with a typed error when HOBO_PULUMI_LIVE=1 and the pulumi binary is missing", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const command = createDriftCommand({
 				runtime,
@@ -440,9 +401,7 @@ describe("createDriftCommand", () => {
 			const result = await command.run(runInput(cwd));
 			expect(result.ok).toBe(false);
 			expect(result.code).toBe("HOBO_PULUMI_UNAVAILABLE");
-			// SAFETY: assertion required at this I/O or test boundary.
 			expect((result.data as DriftData).backend).toBe("pulumi-live");
-			// SAFETY: assertion required at this I/O or test boundary.
 			expect((result.data as DriftData).engineCode).toBe("pulumi-cli-missing");
 		});
 	});
@@ -450,7 +409,6 @@ describe("createDriftCommand", () => {
 	it("refuses a retained Pulumi workspace when no recoverable state key was supplied", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: this runtime's concrete event store is closed after the test.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const env = {
 				HOBO_PULUMI_LIVE: "1",
@@ -475,7 +433,6 @@ describe("createDriftCommand", () => {
 	it("refuses a retained Pulumi workspace when only an injected environment passphrase is present", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: this runtime's concrete event store is closed after the test.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const env = {
 				HOBO_PULUMI_LIVE: "1",
@@ -506,7 +463,6 @@ describe("createDriftCommand", () => {
 				{ mode: 0o700 },
 			);
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: this runtime's concrete event store is closed after the test.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const env = {
 				HOBO_PULUMI_LIVE: "1",
@@ -531,7 +487,6 @@ describe("createDriftCommand", () => {
 	it("errors when there is no bindle to compare against", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const command = createDriftCommand({ runtime });
 			const result = await command.run(runInput(cwd));

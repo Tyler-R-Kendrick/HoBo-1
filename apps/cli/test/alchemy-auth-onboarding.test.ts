@@ -30,9 +30,7 @@ function makeLoginInput(
 	return {
 		verb,
 		args,
-		// SAFETY: test flags mirror parsed CLI flag entries consumed by login/doctor handlers.
 		flags: flags as CommandRunInput["flags"],
-		// SAFETY: login and doctor only read context.cwd at this unit boundary.
 		context: { cwd } as CommandRunInput["context"],
 		emitProgress: () => {},
 	};

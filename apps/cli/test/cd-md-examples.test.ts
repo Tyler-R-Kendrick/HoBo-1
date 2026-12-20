@@ -21,7 +21,6 @@ const CD_MD = readFileSync(join(PACKAGE, "CD.md"), "utf8");
 const SHELL_REFUSAL =
 	/Unknown option|HOBO_CLI_USAGE|HOBO_NO_BINDLE|No Bindle here/;
 
-/** `hobo …` lines of ```sh fences and `hobo …` inline code spans. */
 function examples(markdown: string): string[] {
 	const out: string[] = [];
 	for (const fence of markdown.matchAll(/```sh\n([\s\S]*?)```/g))
@@ -61,7 +60,6 @@ function runBinary(argv: readonly string[], home: string): Promise<Ran> {
 		let output = "";
 		const collect = (chunk: Buffer) => {
 			output += chunk.toString();
-			// `serve cd` runs until stopped: once it has bound, it was accepted.
 			if (serve && output.includes("hobo serve cd:")) child.kill("SIGTERM");
 		};
 		child.stdout.on("data", collect);

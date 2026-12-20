@@ -1,14 +1,3 @@
-/**
- * SSH signatures (the `sshsig` format git writes for `gpg.format = ssh`),
- * made and checked with node:crypto instead of `ssh-keygen`.
- *
- * The release runners carry no OpenSSH client: the runner image installs its
- * packages with --no-install-recommends, so git's `tag -s` had nothing to sign
- * with. Ed25519 is the only key type the release key uses, so it is the only
- * one handled here; anything else is refused by name.
- *
- * Format: https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig
- */
 import {
 	createHash,
 	createPrivateKey,
@@ -24,11 +13,8 @@ const KEY_TYPE = "ssh-ed25519";
 const HASH = "sha512";
 const ARMOR_WIDTH = 70;
 
-/** An Ed25519 key read from an unencrypted OpenSSH private key file. */
 export interface Ed25519Key {
-	/** The 32-byte public key. */
 	readonly publicKey: Buffer;
-	/** The 32-byte seed the private key is derived from. */
 	readonly seed: Buffer;
 }
 
@@ -45,9 +31,6 @@ function uint32(value: number): Buffer {
 	return out;
 }
 
-/** Reads SSH wire-format fields in order, failing on any short read. */
-// Plain fields, not constructor parameter properties: release-tag runs this file
-// with plain `node`, whose type stripping refuses anything that is not erasable.
 class Reader {
 	private offset = 0;
 	private readonly bytes: Buffer;
@@ -83,17 +66,14 @@ class Reader {
 	}
 }
 
-/** The SSH public key blob: string "ssh-ed25519", string key. */
 export function ed25519PublicBlob(publicKey: Buffer): Buffer {
 	return Buffer.concat([sshString(KEY_TYPE), sshString(publicKey)]);
 }
 
-/** `ssh-ed25519 AAAA…` for a public key, as in an allowed_signers file. */
 export function ed25519PublicLine(publicKey: Buffer): string {
 	return `${KEY_TYPE} ${ed25519PublicBlob(publicKey).toString("base64")}`;
 }
 
-/** Parses an unencrypted `-----BEGIN OPENSSH PRIVATE KEY-----` Ed25519 key. */
 export function parseOpenSshEd25519PrivateKey(pem: string): Ed25519Key {
 	const body = pem
 		.replace(/-----BEGIN OPENSSH PRIVATE KEY-----/u, "")
@@ -140,11 +120,6 @@ export function parseOpenSshEd25519PrivateKey(pem: string): Ed25519Key {
 	return { publicKey, seed: Buffer.from(secretKey.subarray(0, 32)) };
 }
 
-/**
- * What a value that is not an ssh-ed25519 public key looks like, without
- * repeating it: secrets are masked in logs, but a wrong value can still be
- * half a key.
- */
 const OTHER_SSH_KEY_TYPES: readonly string[] = [
 	"ssh-rsa",
 	"ssh-dss",
@@ -162,8 +137,6 @@ function unreadableSigningKeyHint(value: string): string {
 	if (value.startsWith("SHA256:")) {
 		return "it is a key fingerprint; use the public key line itself";
 	}
-	// Name the key type only when it is exactly a known one: a prefix match
-	// would echo the first word of any value, e.g. an `sk-...` API key.
 	const first = value.split(/\s+/u)[0] ?? "";
 	if (OTHER_SSH_KEY_TYPES.includes(first)) {
 		return `it is a ${first} key; release tags sign with ed25519`;
@@ -172,11 +145,6 @@ function unreadableSigningKeyHint(value: string): string {
 	return `it has ${fields} field(s) and none is ${KEY_TYPE}`;
 }
 
-/**
- * Reads the raw key from `ssh-ed25519 AAAA… [comment]`, optionally
- * `key::`-prefixed (git's user.signingkey form) or quoted, or from a git
- * allowed_signers line (`principal [options] ssh-ed25519 AAAA… [comment]`).
- */
 export function parseEd25519PublicLine(line: string): Buffer {
 	const value = line
 		.trim()
@@ -184,8 +152,6 @@ export function parseEd25519PublicLine(line: string): Buffer {
 		.trim()
 		.replace(/^key::/u, "");
 	const fields = value.split(/\s+/u);
-	// Each "ssh-ed25519" followed by a blob that holds an ed25519 key; an
-	// allowed_signers principal can itself be spelled "ssh-ed25519".
 	let blobs = 0;
 	for (let at = 0; at < fields.length - 1; at++) {
 		if (fields[at] !== KEY_TYPE) continue;
@@ -223,7 +189,6 @@ function base64Url(bytes: Buffer): string {
 	return bytes.toString("base64url");
 }
 
-/** An armored `-----BEGIN SSH SIGNATURE-----` block over `message`. */
 export function sshSign(
 	message: Buffer,
 	key: Ed25519Key,
@@ -256,13 +221,11 @@ export function sshSign(
 	return `${ARMOR_BEGIN}\n${lines.join("\n")}\n${ARMOR_END}\n`;
 }
 
-/** What an armored signature says, once its Ed25519 signature checks out. */
 export interface VerifiedSignature {
 	readonly publicKey: Buffer;
 	readonly namespace: string;
 }
 
-/** Checks an armored sshsig over `message`; throws unless it is a valid Ed25519 signature. */
 export function sshVerify(
 	message: Buffer,
 	armored: string,

@@ -120,7 +120,6 @@ function usage(message: string): CommandResult {
 	};
 }
 
-// public-contract: how long the connect command reuses one installation token before minting another.
 export const INSTALLATION_TOKEN_REUSE_MS = 45 * 60_000;
 
 export async function defaultInstallationToken(

@@ -1,22 +1,17 @@
 name: HoBo fuzz nightly
-
 on:
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: fuzz-nightly-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   relay-fuzz-nightly:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   fuzz-nightly:
     name: Control-plane properties and harnesses
     needs: [relay-fuzz-nightly]

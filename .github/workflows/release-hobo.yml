@@ -1,5 +1,4 @@
 name: HoBo release (npm + GHCR OCI)
-
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -17,14 +16,11 @@ on:
         description: "Release tag (e.g. v0.0.0-alpha.0, sdk-v0.0.0-alpha.0) when push_images is true"
         type: string
         required: false
-
 permissions:
   contents: read
-
 concurrency:
   group: hobo-release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
-
 env:
   RELEASE_SPARSE_PATHS: |
     .github
@@ -46,7 +42,6 @@ env:
     turbo.json
     tsconfig.base.json
   HOBO_RELEASE_TURBO_BASE: origin/main
-
 jobs:
   relay-route:
     if: github.event_name != 'schedule' || github.ref == 'refs/heads/main'
@@ -54,7 +49,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   route:
     name: Route runners
     needs: [relay-route]
@@ -65,8 +59,6 @@ jobs:
       actions: read
       contents: read
     outputs:
-      # A signed local run verified for this tree (scripts/ci/verify-attestation.mts):
-      # the jobs it covers are skipped. `false` and `[]` when there is none.
       attested: ${{ steps.route.outputs.attested }}
       attested-jobs: ${{ steps.route.outputs.attested-jobs }}
     steps:
@@ -118,7 +110,6 @@ jobs:
         uses: ./.ci-trusted/.github/actions/route-runner
         with:
           token: ${{ github.token }}
-
   relay-release-main-train-gate:
     needs: [route]
     if: >-
@@ -128,7 +119,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-main-train-gate:
     name: Main train release gate (nbgv)
     needs: [relay-release-main-train-gate, route]
@@ -153,9 +143,6 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/ci-runner-preflight
         if: github.event_name == 'schedule'
-      # Measured from the last release tag, not from head^: a commit whose own CI
-      # run was cancelled by the next push, or that landed behind another in one
-      # merge-queue batch, still ships with the next green run on main.
       - name: Skip when nothing on a release path changed since the last release
         id: scope
         if: github.event_name == 'schedule'
@@ -212,7 +199,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
     with:
       os: linux
-
   release-qualify:
     name: Qualify the scheduled production revision
     needs: [relay-release-qualify, route, release-main-train-gate]
@@ -254,15 +240,6 @@ jobs:
           fi
       - name: Qualify the scheduled production revision
         run: pnpm run test:unit
-
-  # HoBo releases itself through HoBo: every release job that publishes or
-  # promotes runs the `hobo deploy` composition of @hobo/cd from the built
-  # @hobo/hobo. Building it in each of them ran every one past the 20-minute
-  # job limit, so it is built here once per run, from the commit those jobs
-  # check out, with no release credential and no cache another run wrote, and
-  # handed to them as an artifact. Each restores it only when its sha256 is
-  # this job's `digest` output and its manifest names the commit that job
-  # checked out (scripts/ci/release-freight-cli.mts); anything else fails it.
   relay-release-hobo-cli:
     needs: [route, release-main-train-gate]
     if: >-
@@ -280,7 +257,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-hobo-cli:
     name: Build the hobo CLI once (release Freight)
     needs: [relay-release-hobo-cli, route, release-main-train-gate]
@@ -346,7 +322,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-
   relay-release-toolchain-image:
     needs: [route, release-main-train-gate]
     if: >-
@@ -363,7 +338,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-toolchain-image:
     name: Resolve the release toolchain OCI image once
     needs: [relay-release-toolchain-image, route, release-main-train-gate]
@@ -402,7 +376,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts --resolve-digest
-
   relay-release-oci-build-tag:
     needs: [route, release-main-train-gate, release-toolchain-image]
     if: >-
@@ -420,7 +393,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-oci-build-tag:
     name: Build all OCI images on tag (gate publish)
     needs: [relay-release-oci-build-tag, route, release-main-train-gate, release-toolchain-image]
@@ -520,7 +492,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-
   relay-release-oci-build-cli:
     needs: [route, release-main-train-gate, release-toolchain-image, release-oci-build-tag]
     if: >-
@@ -539,7 +510,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-oci-build-cli:
     name: Build all OCI images on tag (gate publish) (hobo-cli)
     needs: [relay-release-oci-build-cli, route, release-main-train-gate, release-toolchain-image, release-oci-build-tag]
@@ -672,7 +642,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-
   relay-release-publish:
     needs: [route, release-main-train-gate, release-toolchain-image, release-oci-build-tag, release-hobo-cli, release-qualify]
     if: >-
@@ -694,7 +663,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       github: ubuntu-latest
-
   release-publish:
     name: Publish GHCR OCI images (tagged release)
     needs: [relay-release-publish, route, release-main-train-gate, release-toolchain-image, release-oci-build-tag, release-hobo-cli, release-qualify]
@@ -804,7 +772,6 @@ jobs:
           image-id: ${{ matrix.image_id }}
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ secrets.GITHUB_TOKEN }}
-
   relay-release-publish-cli:
     needs: [route, release-main-train-gate, release-toolchain-image, release-oci-build-cli, release-hobo-cli, release-qualify]
     if: >-
@@ -825,9 +792,7 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: OIDC for GHCR image publish.
       github: ubuntu-latest
-
   release-publish-cli:
     name: Publish GHCR OCI images (tagged release)
     needs: [relay-release-publish-cli, route, release-main-train-gate, release-toolchain-image, release-oci-build-cli, release-hobo-cli, release-qualify]
@@ -879,8 +844,6 @@ jobs:
         run: node --no-warnings scripts/release/materialize-release-version.mts
       - name: Ensure digest-pinned content-keyed toolchain image
         timeout-minutes: 13
-        # Without a token the GHCR pull is never tried, and a runner that does not
-        # already hold the image refuses the release (run 43059319805).
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOBO_CI_WORKER_IMAGE_REF: ${{ needs.release-toolchain-image.outputs.image_ref }}
@@ -888,15 +851,11 @@ jobs:
         run: node --no-warnings scripts/ci/ensure-ci-worker-image.mts
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
@@ -907,7 +866,6 @@ jobs:
           name: hobo-release-oci-layout-${{ matrix.image_id }}
           path: ${{ runner.temp }}/hobo-release-oci-layout
       - name: Publish verified image through hobo deploy (release Freight)
-        # The token asks GHCR whether the tag is already published (finding 143).
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -944,7 +902,6 @@ jobs:
           image-id: ${{ matrix.image_id }}
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ secrets.GITHUB_TOKEN }}
-
   relay-release-service-images:
     needs: [release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify]
     if: >-
@@ -963,9 +920,7 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: OIDC for service image publish and attestations.
       github: ubuntu-latest
-
   release-service-images:
     name: Fleet service OCI images (build, provenance, bill of materials)
     needs: [relay-release-service-images, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify]
@@ -1079,7 +1034,6 @@ jobs:
           image-id: ${{ matrix.image_id }}
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ secrets.GITHUB_TOKEN }}
-
   relay-release-npm:
     needs: [route, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify]
     if: >-
@@ -1099,9 +1053,7 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: npm trusted publishing OIDC.
       github: ubuntu-latest
-
   release-npm:
     name: npm publish train (SDK allowlist)
     needs: [relay-release-npm, route, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify]
@@ -1140,15 +1092,11 @@ jobs:
         env:
           HOBO_RELEASE_VERSION_MODE: ${{ needs.release-main-train-gate.outputs.run == 'true' && 'nbgv' || 'tag-ref' }}
         run: node --no-warnings scripts/release/materialize-release-version.mts
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
@@ -1164,7 +1112,6 @@ jobs:
           name: hobo-release-freight-npm
           path: ${{ runner.temp }}/hobo-release-cd/npm
           include-hidden-files: true
-
   relay-release-npm-required:
     needs: [route, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify, release-npm]
     if: >-
@@ -1178,7 +1125,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-npm-required:
     name: SDK publication gate
     needs: [relay-release-npm-required, route, release-main-train-gate, release-oci-build-tag, release-oci-build-cli, release-hobo-cli, release-qualify, release-npm]
@@ -1231,9 +1177,7 @@ jobs:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
-      # GitHub-hosted: OIDC for Sigstore release attestations.
       github: ubuntu-latest
-
   release-tag:
     name: Promote OCI images, signed git tag + GitHub Release (main train)
     needs: [relay-release-tag, route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-publish-cli, release-hobo-cli]
@@ -1256,20 +1200,15 @@ jobs:
       - uses: $/.github/actions/deps-layer
         with:
           mode: release
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
         run: node --no-warnings scripts/release/release-freight-cli.mts restore "${RUNNER_TEMP}/hobo-release-cli/hobo-release-cli.tgz" --digest "$HOBO_RELEASE_CLI_DIGEST"
-      # One journal per published image (release-publish runs one image per leg).
       - name: Download the release Freight journals (oci)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1281,11 +1220,7 @@ jobs:
         with:
           name: hobo-release-freight-npm
           path: ${{ runner.temp }}/hobo-release-cd/npm
-      # Candidate -> stable with lineage, through hobo deploy promote. The tag
-      # and the GitHub Release are published only when this is not blocked.
       - name: Promote release Freight to the hobo-release stable Camps (hobo deploy)
-        # The stable Camps re-observe GHCR by digest and tag (a read) with the
-        # workflow token their topology names (env://GITHUB_TOKEN).
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CD_ROOT: ${{ runner.temp }}/hobo-release-cd
@@ -1316,7 +1251,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --no-warnings scripts/release/push-release-git-tag.mts --tag '${{ needs.release-main-train-gate.outputs.release_ref }}' --push
       - name: Create GitHub Release (prerelease)
-        # Through the REST API: the release runners have no gh CLI.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -1340,7 +1274,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   release-github:
     name: GitHub Release (independent train tag)
     needs: [relay-release-github, route, release-main-train-gate, release-publish, release-npm, release-npm-required, release-publish-cli, release-hobo-cli]
@@ -1360,20 +1293,15 @@ jobs:
       - uses: $/.github/actions/deps-layer
         with:
           mode: release
-      # HoBo releases itself through HoBo: the release Freight steps run the
-      # `hobo deploy` composition of @hobo/cd from the hobo package
-      # release-hobo-cli built for this commit.
       - name: Download the built hobo CLI
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: hobo-release-cli
           path: ${{ runner.temp }}/hobo-release-cli
-      # Refused unless it is the build job's archive (digest) of this commit.
       - name: Restore the hobo CLI (release Freight through hobo deploy)
         env:
           HOBO_RELEASE_CLI_DIGEST: ${{ needs.release-hobo-cli.outputs.digest }}
         run: node --no-warnings scripts/release/release-freight-cli.mts restore "${RUNNER_TEMP}/hobo-release-cli/hobo-release-cli.tgz" --digest "$HOBO_RELEASE_CLI_DIGEST"
-      # One journal per published image (release-publish runs one image per leg).
       - name: Download the release Freight journals (oci)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1385,11 +1313,7 @@ jobs:
         with:
           name: hobo-release-freight-npm
           path: ${{ runner.temp }}/hobo-release-cd/npm
-      # Candidate -> stable with lineage, through hobo deploy promote. The tag
-      # and the GitHub Release are published only when this is not blocked.
       - name: Promote release Freight to the hobo-release stable Camps (hobo deploy)
-        # The stable Camps re-observe GHCR by digest and tag (a read) with the
-        # workflow token their topology names (env://GITHUB_TOKEN).
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CD_ROOT: ${{ runner.temp }}/hobo-release-cd
@@ -1402,7 +1326,6 @@ jobs:
           if [ "$NPM_RESULT" = "success" ]; then homes+=(--freight-home "$CD_ROOT/npm"); fi
           node --no-warnings scripts/release/create-github-release.mts promote-stable "${homes[@]}"
       - name: Create or update GitHub Release
-        # Through the REST API: the release runners have no gh CLI.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -1411,3 +1334,4 @@ jobs:
           prerelease=()
           if [ "$dist_tag" != "latest" ]; then prerelease=(--prerelease); fi
           node --no-warnings scripts/release/create-github-release.mts --tag "${{ github.ref_name }}" "${prerelease[@]}"
+

@@ -1,16 +1,3 @@
-/**
- * Git pins: a submodule whose pin is its gitlink.
- *
- * The gitlink in the index is the whole pin, so there is no second copy of the
- * commit id to drift. This module initialises a submodule at exactly that
- * commit (shallow, optionally borrowing objects from a local clone), reports
- * whether the checkout still matches, and moves the gitlink on request.
- *
- * Every git call is an argument vector (no shell), paths and refs follow `--`
- * or are screened first, and nothing here ever prompts for a credential.
- *
- * Erasable TypeScript with node builtins only.
- */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type GitPin, PINS_FILE, PinsError } from "./pins.ts";
@@ -59,7 +46,6 @@ async function updateSubmodule(
 ): Promise<void> {
 	const refArgs =
 		options.reference === undefined ? [] : ["--reference", options.reference];
-	// A person at a terminal sees git's progress as it arrives.
 	const progress = progressArgs();
 	const update = (depth: boolean) =>
 		netGitWatched(
@@ -77,13 +63,9 @@ async function updateSubmodule(
 			options,
 		);
 	const sub = join(root, pin.path);
-	// A new clone, or one already shallow, takes only the pinned commit; a full
-	// clone a developer made stays full (a depth fetch would make it shallow).
 	const shallow = !existsSync(join(sub, ".git")) || isShallow(root, pin.path);
 	const first = await update(shallow);
 	if (first.status === 0) return;
-	// A server that refuses a fetch of an unadvertised commit leaves a shallow
-	// clone of the tip: take the full history, then check out the pin.
 	if (existsSync(join(sub, ".git"))) {
 		const unshallow = isShallow(root, pin.path) ? ["--unshallow"] : [];
 		const full = netGit(
@@ -113,7 +95,6 @@ async function updateSubmodule(
 	}
 }
 
-/** The submodule's sparse-checkout paths, or null when it is checked out in full. */
 function sparsePaths(sub: string): readonly string[] | null {
 	const enabled = git(sub, ["config", "--bool", "core.sparseCheckout"]);
 	if (enabled.status !== 0 || enabled.stdout.trim() !== "true") return null;
@@ -129,7 +110,6 @@ function sameSet(have: readonly string[], want: readonly string[]): boolean {
 	);
 }
 
-/** Cone-mode sparse checkout of exactly the pin's paths; false when already so. */
 function applySparse(root: string, pin: GitPin): boolean {
 	if (pin.sparse === null) return false;
 	const sub = join(root, pin.path);
@@ -149,13 +129,11 @@ function applySparse(root: string, pin: GitPin): boolean {
 export interface InitResult {
 	readonly kind: "initialised" | "updated" | "already pinned";
 	readonly head: string;
-	/** The commit HEAD was moved off, when it was moved. */
 	readonly was: string | null;
 	readonly shallow: boolean;
 	readonly sparseChanged: boolean;
 }
 
-/** Make the submodule's HEAD the gitlink, fetching only that commit when it can. */
 export async function initPin(
 	root: string,
 	pin: GitPin,
@@ -202,14 +180,11 @@ export interface GitStatus {
 	readonly commit: string;
 	readonly problems: readonly string[];
 	readonly fixes: readonly string[];
-	/** What works but is not what pins:fetch makes: reported, never a failure. */
 	readonly warnings: readonly string[];
 	readonly warningFixes: readonly string[];
-	/** Online only: the tip of the pin's branch. */
 	readonly tip: string | null;
 }
 
-/** Whether the submodule's HEAD commit has a directory at `path`. */
 function inHead(sub: string, path: string): boolean {
 	const listed = git(sub, ["ls-tree", "-d", "--name-only", "HEAD", "--", path]);
 	return listed.status === 0 && listed.stdout.trim() === path;
@@ -221,12 +196,6 @@ interface SparseReport {
 	readonly fix: string;
 }
 
-/**
- * The checkout against the pin's sparse cone. A full checkout has every
- * directory (a hosted CI checkout is full), and so has a cone wider than the
- * pin's: each is a warning. A directory of the pin's cone that is not checked
- * out is a failure, because the workspace links what is in it.
- */
 function sparseReport(
 	root: string,
 	name: string,
@@ -237,8 +206,6 @@ function sparseReport(
 	const want = pin.sparse.join(" ");
 	const fix = `pnpm run pins:fetch ${name}   (checks out the pin's sparse cone: ${want})`;
 	const missing = pin.sparse.filter((path) => !existsSync(join(sub, path)));
-	// Fetching again checks out the same commit: a directory it does not
-	// have is the cone's to drop, or the pin's to move.
 	const absent = missing.filter((path) => !inHead(sub, path));
 	if (absent.length > 0) {
 		return {
@@ -270,7 +237,6 @@ function sparseReport(
 	};
 }
 
-/** Offline: gitlink against HEAD, a clean tree, and the repository named the same everywhere. */
 export async function statusPin(
 	root: string,
 	name: string,

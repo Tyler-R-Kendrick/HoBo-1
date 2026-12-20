@@ -45,14 +45,11 @@ export type CredentialScheme =
 export interface PresentedCredential {
 	readonly scheme: CredentialScheme;
 	readonly principal: PrincipalRef;
-	/** Human principal when an agent acts on behalf of a user (never collapsed). */
 	readonly humanPrincipal?: PrincipalRef;
 	readonly tenant: string;
-	/** Audience-bound token (never log full value in production). */
 	readonly accessToken: string;
 	readonly audience: string;
 	readonly expiresAt: string;
-	/** DPoP proof JWT (ES256) when scheme is dpop-bound. */
 	readonly dpopProof?: string;
 	readonly proofKeyId?: string;
 	readonly metadata?: Readonly<Record<string, string>>;
@@ -64,7 +61,6 @@ export interface CredentialPresenter {
 		readonly hoboHome: string;
 		readonly env?: NodeJS.ProcessEnv;
 		readonly requirePrincipal?: boolean;
-		/** HTTP method for DPoP htm (default POST). */
 		readonly htm?: string;
 	}): Promise<PresentedCredential | null>;
 
@@ -84,7 +80,6 @@ export type DpopKeyPair = Readonly<{
 }>;
 
 const SVID_KEY_ID = "presenter-svid-1";
-// public-contract: the trust domain of locally minted SVIDs when HOBO_SVID_ISSUER is unset.
 export const LOCAL_SVID_ISSUER = "spiffe://hobo.local";
 
 export function createLocalSvidIssuer(
@@ -167,7 +162,6 @@ async function verifiedProof(
 export function createCredentialPresenter(options?: {
 	readonly agentPrincipal?: PrincipalRef;
 	readonly humanPrincipal?: PrincipalRef;
-	/** Inject DPoP key pair (tests). */
 	readonly dpopKeyPair?: DpopKeyPair;
 	readonly svidIssuer?: JwtSvidIssuer;
 }): CredentialPresenter {
@@ -298,7 +292,6 @@ export function createCredentialPresenter(options?: {
 				return null;
 			}
 
-			// Local/dev fixture path — offline capable, still DPoP-bound.
 			const principal: PrincipalRef = {
 				kind: "user",
 				id: "user:local-fixture",
@@ -428,9 +421,7 @@ export function loadOrCreateDpopKeyPair(
 	mkdirSync(keysDir, { recursive: true, mode: 0o700 });
 	try {
 		chmodSync(keysDir, 0o700);
-	} catch {
-		// best-effort on platforms without chmod
-	}
+	} catch {}
 	writeFileSync(
 		path,
 		`${JSON.stringify(privateKey.export({ format: "jwk" }), null, 2)}\n`,
@@ -438,9 +429,7 @@ export function loadOrCreateDpopKeyPair(
 	);
 	try {
 		chmodSync(path, 0o600);
-	} catch {
-		// best-effort
-	}
+	} catch {}
 	return keyPairOf(privateKey);
 }
 

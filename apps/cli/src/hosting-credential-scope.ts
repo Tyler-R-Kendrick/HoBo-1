@@ -41,7 +41,6 @@ export type HostingCredentialScopeIdentity = Pick<
 	"tenantId" | "providerId" | "providerAccountId" | "nativeAccountRef"
 >;
 
-/** The replay record contains metadata and hashes, never credential material. */
 export interface HostingCredentialScopeReplayStore {
 	readonly persistence: "durable-cas";
 	readonly tenantId: string;
@@ -106,7 +105,6 @@ function freeze<T>(value: T): T {
 	return value;
 }
 
-/** Hashes the actual JSON credential snapshot passed to provider IO. */
 export function hashHostingCredentialMaterial<T>(material: T): string {
 	const snapshot = structuredClone(material);
 	finiteJson(snapshot);
@@ -149,8 +147,6 @@ function validBinding(binding: HostingCredentialScopeBinding, nowMs: number) {
 		throw new Error("credential scope binding is stale or malformed");
 }
 
-/** A configured issuer enrolls account identities and material. It cannot sign
- * an arbitrary caller-supplied account binding or a public key from a proof. */
 export function createHostingCredentialScopeIssuer<T>(options: {
 	readonly issuerId: string;
 	readonly keyId: string;
@@ -369,8 +365,6 @@ export function createHostingCredentialScopeVerifier(options: {
 	};
 }
 
-/** A replay claim is never forgotten at expiry. Expired proofs are rejected by
- * the verifier; deleting claims could make an old proof usable after clock drift. */
 export function createDurableHostingCredentialScopeReplayStore(options: {
 	readonly store: DurableEventStore;
 	readonly tenantId: string;
@@ -484,9 +478,6 @@ export function createDurableHostingCredentialScopeReplayStore(options: {
 	};
 }
 
-/** Resolve once, attest the exact snapshot, and use only that captured material
- * across phase-scoped operations. Each operation gets its own challenged proof;
- * credential rotation cannot change IO after verification. */
 export async function createVerifiedHostingCredentialLease<T>(options: {
 	readonly request: HostingCredentialScopeRequestInput;
 	readonly resolveCredential: () => Promise<{

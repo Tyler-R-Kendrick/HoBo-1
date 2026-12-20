@@ -1,5 +1,4 @@
 name: PR supersession
-
 on:
   push:
     branches: [main]
@@ -11,21 +10,17 @@ on:
         description: Print the decisions; close nothing
         type: boolean
         default: true
-
 permissions:
   contents: read
   pull-requests: write
   issues: write
-
 concurrency:
   group: pr-supersession
   cancel-in-progress: false
-
 jobs:
   relay-supersession:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   supersession:
     name: Close superseded pull requests
     needs: [relay-supersession]

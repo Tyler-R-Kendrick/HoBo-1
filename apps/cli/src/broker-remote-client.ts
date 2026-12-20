@@ -1,11 +1,3 @@
-/**
- * Thin remote broker client over discovery + place/claim/anonymous-session.
- *
- * HONEST SCOPE: live multi-broker production transport is mock-capable. The
- * in-memory mock implements faithful shapes; HTTP path uses fetch against
- * discovery endpoints. Real hosted brokers plug in without changing CLI control flow.
- */
-
 import type { PrincipalRef } from "@hobo-labs/core";
 import { mustGet } from "@hobo-labs/core/total-access";
 import {
@@ -112,10 +104,6 @@ export function createRemoteBrokerClient(options: {
 	readonly brokerUri: string;
 	readonly discovery?: BrokerDiscoveryClient;
 	readonly fetchImpl?: typeof fetch;
-	/**
-	 * In-process mock store. When set, no network is used for place/claim/session.
-	 * HONEST SCOPE for live remote lane when mock is injected in tests.
-	 */
 	readonly mock?: MockRemoteBrokerState;
 }): RemoteBrokerClient {
 	const brokerUri = options.brokerUri.replace(/\/+$/, "");
@@ -217,7 +205,6 @@ export function createRemoteBrokerClient(options: {
 				}),
 			});
 			if (!res.ok) {
-				// SAFETY: assertion required at this I/O or test boundary.
 				const body = (await res.json().catch(() => ({}))) as JsonObject;
 				throw new RemoteBrokerClientError(
 					isJsonString(body.message)
@@ -251,7 +238,6 @@ export function createRemoteBrokerClient(options: {
 				}),
 			});
 			if (!res.ok) {
-				// SAFETY: assertion required at this I/O or test boundary.
 				const body = (await res.json().catch(() => ({}))) as JsonObject;
 				const code = isJsonString(body.code)
 					? body.code
@@ -281,9 +267,6 @@ export interface MockRemoteBrokerState {
 	claim(request: RemoteClaimRequest): RemoteClaimResult;
 }
 
-/**
- * Faithful in-process mock for control-flow tests (anonymous → claim preserves URL).
- */
 export function createMockRemoteBrokerState(options?: {
 	readonly brokerUri?: string;
 	readonly supportsAnonymous?: boolean;
@@ -307,7 +290,7 @@ export function createMockRemoteBrokerState(options?: {
 			bindleName: string;
 		}
 	>();
-	const tokens = new Map<string, string>(); // claimToken → deploymentId
+	const tokens = new Map<string, string>();
 
 	const discovery = defaultMockDiscovery(brokerUri, {
 		supportsAnonymous,
@@ -450,7 +433,6 @@ export function createMockRemoteBrokerState(options?: {
 			}
 			const previousOwner = dep.owner;
 			dep.owner = newOwner;
-			// Preserve URL and resources — rebind only.
 			return {
 				deploymentId: dep.deploymentId,
 				owner: newOwner,
@@ -589,5 +571,4 @@ function requireField(obj: JsonObject, field: string): string {
 	return value;
 }
 
-// re-export parse for tests
 export { parseBrokerDiscoveryDocument };

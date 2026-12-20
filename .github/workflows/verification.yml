@@ -1,5 +1,4 @@
 name: HoBo manual verification
-
 on:
   workflow_dispatch:
     inputs:
@@ -22,10 +21,8 @@ on:
           - release-pages-browser-wit-smoke
           - dev-cold-loop-gate
           - fleet-enrollment-scorecard
-
 permissions:
   contents: read
-
 jobs:
   relay-verify:
     if: github.ref == 'refs/heads/main'
@@ -33,7 +30,6 @@ jobs:
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   verify:
     name: Verify ${{ inputs.verification }}
     needs: [relay-verify]

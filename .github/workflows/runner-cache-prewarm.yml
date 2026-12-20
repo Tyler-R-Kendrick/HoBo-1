@@ -1,5 +1,4 @@
 name: Runner cache prewarm
-
 on:
   push:
     branches: [main]
@@ -9,17 +8,14 @@ on:
       - .github/actions/pnpm-store/action.yml
       - scripts/ci/prewarm-runner-store.mts
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   relay-pnpm-store:
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
     with:
       os: linux
-
   pnpm-store:
     name: Prewarm the runner's shared pnpm store
     needs: [relay-pnpm-store]
@@ -95,14 +91,12 @@ jobs:
         with:
           mode: save
           compact: "true"
-
   relay-hosted-store:
     if: github.ref == 'refs/heads/main'
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf
     with:
       github: ubuntu-latest
-
   hosted-store:
     name: Prewarm the GitHub-hosted compact pnpm store
     needs: [relay-hosted-store]

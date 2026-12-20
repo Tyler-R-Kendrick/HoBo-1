@@ -1,8 +1,3 @@
-/**
- * Shared Yard → Camp serve path for all component hosts
- * (local | wasm | oci | cloud-native).
- */
-
 import type { Server } from "node:http";
 import { loadBindleDefinition, NoBindleError } from "@hobo/commands";
 import {
@@ -105,11 +100,6 @@ function componentDescriptor(
 		imports: [],
 		exports: {
 			[HTTP_INCOMING_HANDLER]: {
-				// SAFETY: the export table is heterogeneous by design -- each
-				// interface has its own argument shape, and `ComponentExport`
-				// describes the table, not this entry. The host reads it back through
-				// the matching handler type (`HttpIncomingHandler` in runtime-local),
-				// than a claim that the signatures line up.
 				handle: (async (httpReq: HttpRequest): Promise<HttpResponse> => {
 					const req = httpReq;
 					const webReq = new Request(`http://component.local${req.path}`, {
@@ -122,7 +112,6 @@ function componentDescriptor(
 					const webRes = await handler(webReq);
 					return {
 						status: webRes.status,
-						// SAFETY: assertion required at this I/O or test boundary.
 						headers: [...webRes.headers.entries()] as [string, string][],
 						body: await webRes.text(),
 					};
@@ -145,9 +134,6 @@ export type MultiHostServeResult = BareMetalServeResult & {
 	};
 };
 
-/**
- * Place a Bindle into a Camp using the selected component host runtime package.
- */
 export async function serveProjectOnHost(options: {
 	readonly projectDir: string;
 	readonly componentHost: ComponentHostKind | string;
@@ -200,7 +186,6 @@ export async function serveProjectOnHost(options: {
 	}
 
 	const bindleEnv = collectBindleEnvInjections(definition);
-	// Aspire-style discovery for external / container / wasm-component deps.
 	for (const [name, record] of Object.entries(definition.resources)) {
 		const depConfig = readDependencyConfig(record.annotations);
 		if (depConfig === null && record.kind !== "external") continue;
@@ -215,11 +200,9 @@ export async function serveProjectOnHost(options: {
 			isJsonObject(config.endpoints) &&
 			config.endpoints !== null
 		) {
-			// SAFETY: assertion required at this I/O or test boundary.
 			const http = (config.endpoints as JsonObject).http;
 			if (isJsonString(http)) resolved.httpUrl = http;
 		}
-		// Mesh URL for dependency kinds served on the camp mesh.
 		if (
 			record.kind === "container" ||
 			record.kind === "wasm-component" ||
@@ -246,7 +229,6 @@ export async function serveProjectOnHost(options: {
 			emitProgress: emit,
 			privateEntries: privateEntries.map((entry) => {
 				const moduleOverride = modulePathFromAnnotations(
-					// SAFETY: bindle annotation config is a JSON object at the serve boundary.
 					definition.resources[entry.name]?.annotations as
 						| readonly {
 								readonly option: string;
@@ -391,9 +373,7 @@ export async function serveProjectOnHost(options: {
 		for (const entry of externalEntries) {
 			try {
 				await host.teardownComponent(entry.name);
-			} catch {
-				// already torn down
-			}
+			} catch {}
 		}
 		for (const key of Object.keys(serviceDiscovery)) {
 			if (process.env[key] === serviceDiscovery[key]) {

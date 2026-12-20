@@ -1,21 +1,16 @@
 name: Dev environment smoke
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: dev-env-smoke-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   relay-mise-bootstrap:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   mise-bootstrap:
     name: mise install + build smoke
     needs: [relay-mise-bootstrap]
@@ -37,12 +32,10 @@ jobs:
         run: bash scripts/dev/bootstrap.sh --project-only
       - run: pnpm run install:check
       - run: pnpm exec turbo run build --filter=@hobo/core --concurrency=100%
-
   relay-docker-bootstrap:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     permissions: {}
     uses: relayrunner/actions/.github/workflows/relay.yml@75ca5b9bd0fefa7ef9d4dcac71d8d25841d70edf # v1.4.0
-
   docker-bootstrap:
     name: Clean container bootstrap
     needs: [relay-docker-bootstrap]
@@ -76,3 +69,4 @@ jobs:
               pnpm run install:check
               pnpm exec turbo run build --filter=@hobo/core --concurrency=100%
             '
+

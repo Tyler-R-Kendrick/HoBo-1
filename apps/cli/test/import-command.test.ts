@@ -24,13 +24,6 @@ interface AdoptedResourceMap {
 	[name: string]: AdoptedResourceEntry;
 }
 
-// `hobo import` adopts an existing estate in place: it DISCOVERS the resources
-// the IaC state backend actually holds (per-resource stacks + outputs), merges
-// them with the project's declared Bindle into one adopted manifest, and
-// records the adoption as durable facts (`deployment.Imported` + one
-// `resource.Adopted` per discovered resource) — no provisioning runs. The
-// DeploymentView then reflects the adopted deployment as deployed/imported.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -78,19 +71,14 @@ function envelope(stdout: string): any {
 
 function runInput(cwd: string) {
 	return {
-		// SAFETY: assertion required at this I/O or test boundary.
 		context: { cwd, projectDir: cwd } as CliContext,
-		// SAFETY: assertion required at this I/O or test boundary.
 		flags: { cwd } as never,
-		// SAFETY: assertion required at this I/O or test boundary.
 		args: [] as readonly string[],
 		verb: "import",
 		emitProgress: () => {},
 	};
 }
 
-// Seed an in-memory state backend with an already-provisioned estate for the
-// given deployment, and hand back the adapter reading it.
 function seededAdapter(
 	deploymentId: string,
 	resources: Record<string, JsonObject>,
@@ -108,7 +96,6 @@ function seededAdapter(
 			},
 		});
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
 	return createPulumiAutomationAdapter({
 		stateBackend,
 	}) as PulumiAutomationAdapter;
@@ -118,7 +105,6 @@ describe("createImportCommand", () => {
 	it("adopts the declared estate without provisioning, and inspect sees it", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
@@ -136,7 +122,6 @@ describe("createImportCommand", () => {
 				"sessions",
 			]);
 
-			// inspect now operates on the adopted deployment.
 			const inspect = envelope(
 				(await cli.run(["inspect", "--json"], { cwd })).stdout,
 			);
@@ -159,7 +144,6 @@ describe("createImportCommand", () => {
 				"legacy-db": { endpoint: "fixture" },
 			});
 			const runtime = createDefaultYardRuntime({ iacAdapter: adapter });
-			// SAFETY: this runtime's concrete event store is closed after the test.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const result = await createImportCommand({ runtime }).run(runInput(cwd));
 			expect(result).toMatchObject({
@@ -177,7 +161,6 @@ describe("createImportCommand", () => {
 				"legacy-db": { endpoint: "postgres://legacy-db.internal:5432/shop" },
 			});
 			const runtime = createDefaultYardRuntime({ iacAdapter: adapter });
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 
 			const command = createImportCommand({ runtime, adapter });
@@ -185,7 +168,6 @@ describe("createImportCommand", () => {
 
 			expect(result.ok).toBe(true);
 			expect(result.status).toBe("imported");
-			// SAFETY: assertion required at this I/O or test boundary.
 			const data = result.data as {
 				discovered: string[];
 				declared: string[];
@@ -202,9 +184,6 @@ describe("createImportCommand", () => {
 				"sessions",
 			]);
 
-			// The adopted manifest merges declared entries (as-is) with an
-			// adopt-in-place entry per discovered resource, carrying its outputs.
-			// SAFETY: assertion required at this I/O or test boundary.
 			const adopted = data.adoptedManifest.resources[
 				"legacy-db"
 			] as AdoptedResourceEntry;
@@ -215,7 +194,6 @@ describe("createImportCommand", () => {
 				endpoint: "postgres://legacy-db.internal:5432/shop",
 			});
 
-			// The adoption is a durable per-resource fact.
 			const events = await collectStream(
 				runtime.store,
 				`deployment:${deploymentId}`,
@@ -243,7 +221,6 @@ describe("createImportCommand", () => {
 				"legacy-bucket": { bucketName: "legacy" },
 			});
 			const runtime = createDefaultYardRuntime({ iacAdapter: adapter });
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 
 			const command = createImportCommand({ runtime, adapter });
@@ -251,7 +228,6 @@ describe("createImportCommand", () => {
 
 			expect(result.ok).toBe(true);
 			expect(result.status).toBe("imported");
-			// SAFETY: assertion required at this I/O or test boundary.
 			const data = result.data as {
 				discovered: string[];
 				declared: string[];
@@ -259,7 +235,6 @@ describe("createImportCommand", () => {
 			};
 			expect(data.discovered.sort()).toEqual(["legacy-bucket", "legacy-db"]);
 			expect(data.declared).toEqual([]);
-			// The adopted manifest IS the estate — every entry came from discovery.
 			expect(Object.keys(data.adoptedManifest.resources).sort()).toEqual([
 				"legacy-bucket",
 				"legacy-db",
@@ -270,7 +245,6 @@ describe("createImportCommand", () => {
 	it("is idempotent: a second import of a managed deployment is a no-op", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
@@ -286,7 +260,6 @@ describe("createImportCommand", () => {
 	it("errors when there is no Bindle and the backend holds no estate", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
@@ -301,7 +274,6 @@ describe("createImportCommand", () => {
 	it("fails closed with a typed error when HOBO_PULUMI_LIVE=1 and the pulumi binary is missing", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime();
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const command = createImportCommand({
 				runtime,
@@ -313,7 +285,6 @@ describe("createImportCommand", () => {
 			const result = await command.run(runInput(cwd));
 			expect(result.ok).toBe(false);
 			expect(result.code).toBe("HOBO_PULUMI_UNAVAILABLE");
-			// SAFETY: assertion required at this I/O or test boundary.
 			expect((result.data as { engineCode: string }).engineCode).toBe(
 				"pulumi-cli-missing",
 			);

@@ -1,6 +1,5 @@
 name: Merge queue reaper
 run-name: ${{ github.event_name == 'workflow_run' && github.event.action == 'requested' && github.event.workflow_run.event != 'merge_group' && 'Fabric request without reroute sweep' || '' }}
-
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -13,11 +12,9 @@ on:
         description: Print the orphaned runs; cancel nothing
         type: boolean
         default: true
-
 permissions:
   actions: write
   contents: read
-
 concurrency:
   group: >-
     ${{ github.event_name == 'workflow_run' &&
@@ -26,7 +23,6 @@ concurrency:
           'ci-queue-recovery-orphans' || 'ci-queue-recovery-reroute') ||
         format('ci-queue-recovery-run-{0}', github.run_id) }}
   cancel-in-progress: false
-
 jobs:
   recovery:
     if: github.event_name != 'workflow_run' || github.event.action != 'requested' || github.event.workflow_run.event == 'merge_group'
