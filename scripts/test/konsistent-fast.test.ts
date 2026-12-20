@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { checkFilesystemConventions } from "../checks/konsistent-fast.mts";
-import type { JsonValue } from "../ci/attestation.mts";
+import type { JsonValue } from "../lib/json-helpers.mts";
 
 const scratch: string[] = [];
 after(() => {

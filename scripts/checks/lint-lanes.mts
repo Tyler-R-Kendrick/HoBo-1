@@ -8,8 +8,8 @@ import { z } from "zod";
 
 import { treeDigest } from "../lib/check-verdict.mts";
 import {
+	createDomainBoundariesVerdict,
 	docsVerdict,
-	domainBoundariesVerdict,
 	oraclesVerdict,
 	packageBoundariesVerdict,
 	passedFromCache,
@@ -79,7 +79,7 @@ const REPLAYED = {
 		passedFromCache(root, packageBoundariesVerdict, tree),
 	"lint:oracles": () => passedFromCache(root, oraclesVerdict([]), tree),
 	"lint:domain-boundaries": () =>
-		passedFromCache(root, domainBoundariesVerdict, tree),
+		passedFromCache(root, createDomainBoundariesVerdict(root), tree),
 	"lint:docs": () => passedFromCache(root, docsVerdict, tree),
 } satisfies Partial<Record<(typeof LANES)[number], () => Promise<boolean>>>;
 

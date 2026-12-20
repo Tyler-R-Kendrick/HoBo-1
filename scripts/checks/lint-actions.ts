@@ -1536,8 +1536,20 @@ export async function lintActionsRepository(
 
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
-	syncProviderPaths(process.cwd());
-	const result = await lintActionsRepository(process.cwd());
+	const { actionsLintVerdict, replayLane } = await import(
+		"../lib/lane-verdicts.mts"
+	);
+	const root = process.cwd();
+	const result = await replayLane(
+		root,
+		actionsLintVerdict(
+			process.env.HOBO_LINT_ACTIONS_SKIP_REMOTE_PIN_VERIFY ?? "",
+		),
+		async () => {
+			syncProviderPaths(root);
+			return lintActionsRepository(root);
+		},
+	);
 	if (result.stdout) process.stdout.write(`${result.stdout}\n`);
 	if (result.stderr) process.stderr.write(`${result.stderr}\n`);
 	process.exit(result.exitCode);

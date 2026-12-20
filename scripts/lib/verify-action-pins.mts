@@ -7,7 +7,7 @@ import {
 	asText,
 	type JsonValue,
 	parseJson,
-} from "../ci/attestation.mts";
+} from "./json-helpers.mts";
 
 export type ActionPinAllowlist = Record<string, readonly string[]>;
 

@@ -3,7 +3,7 @@ import {
 	type BudgetScopeIdentity,
 	budgetScopeIdentityKey,
 	budgetThresholdSignalKey,
-} from "@hobo/core";
+} from "@hobo/core/budget-scope";
 import {
 	isJsonNumber,
 	isJsonObject,
@@ -19,7 +19,7 @@ import {
 	formatDecimal,
 	multiplyDecimal,
 	subtractDecimal,
-} from "@hobo/economics-pricing";
+} from "@hobo/economics-pricing/decimal";
 import { decimalFromNumber } from "./billing-decimal.js";
 import { METER_USAGE_RECORDED_EVENT } from "./metering.js";
 

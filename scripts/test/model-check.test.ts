@@ -30,15 +30,6 @@ function fake(script: string): ModelChecker {
 	};
 }
 
-function fakeNode(script: string): ModelChecker {
-	return {
-		command: process.execPath,
-		prefix: ["-e", script, "--"],
-		dropped: new Set(["-cleanup"]),
-		droppedWithValue: new Set(["-metadir"]),
-	};
-}
-
 const echo = fake(
 	'node_args=""; sep=""; for a in "$@"; do esc=$(printf \'%s\' "$a" | sed \'s/\\\\/\\\\\\\\/g; s/"/\\\\"/g\'); node_args="${node_args}${sep}\\"${esc}\\""; sep=","; done; printf \'{"args":[%s],"tmp":"%s"}\' "$node_args" "$TMPDIR"',
 );
@@ -47,7 +38,7 @@ const decline = fake(
 );
 const violate = fake('printf "Error: Invariant Safe is violated.\\n"; exit 12');
 
-describe("model checker helper", () => {
+describe("model checker helper", { concurrency: true }, () => {
 	it("drops the flags a checker does not take and keeps the rest", () => {
 		assert.deepEqual(
 			checkerArgs(echo, [
@@ -132,7 +123,7 @@ describe("model checker helper", () => {
 		const result = runModelCheck([], {
 			cwd,
 			mode: "default",
-			timeoutMs: 100,
+			timeoutMs: 25,
 			checkers: [fake("exec sleep 5")],
 		});
 		assert.equal(result.signal, "SIGKILL");
@@ -196,7 +187,7 @@ describe("model checker helper", () => {
 	});
 });
 
-describe("bounded model checks", () => {
+describe("bounded model checks", { concurrency: true }, () => {
 	function bounded(checker: ModelChecker, timeoutMs: number) {
 		return runBoundedModelCheck(["-workers", "1"], cwd, {
 			timeoutMs,
@@ -211,7 +202,7 @@ describe("bounded model checks", () => {
 	});
 
 	it("kills a checker that never finishes and reports a timeout", () => {
-		const result = bounded(fake("exec sleep 5"), 100);
+		const result = bounded(fake("exec sleep 5"), 25);
 		const error: NodeJS.ErrnoException | undefined = result.error;
 		assert.equal(error?.code, "ETIMEDOUT");
 		assert.equal(result.signal, "SIGKILL");
@@ -219,7 +210,7 @@ describe("bounded model checks", () => {
 
 	it("fails instead of accepting output beyond its capture bound", () => {
 		const result = bounded(
-			fakeNode("process.stdout.write(Buffer.alloc(17 * 1024 * 1024))"),
+			fake("dd if=/dev/zero bs=1048576 count=17 2>/dev/null"),
 			5_000,
 		);
 		const error: NodeJS.ErrnoException | undefined = result.error;

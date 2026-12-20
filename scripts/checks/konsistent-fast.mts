@@ -15,7 +15,7 @@ import {
 	asText,
 	type JsonValue,
 	parseJson,
-} from "../ci/attestation.mts";
+} from "../lib/json-helpers.mts";
 
 interface ConventionMust {
 	readonly haveType?: string | undefined;

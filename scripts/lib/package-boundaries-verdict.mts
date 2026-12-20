@@ -1,10 +1,5 @@
-import {
-	asList,
-	asObject,
-	asText,
-	type JsonValue,
-} from "../ci/attestation.mts";
 import type { VerdictSchema } from "./check-verdict.mts";
+import { asList, asObject, asText, type JsonValue } from "./json-helpers.mts";
 
 export type BoundaryEdge = {
 	readonly from_path: string;

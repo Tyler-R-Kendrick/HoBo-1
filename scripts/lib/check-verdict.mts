@@ -16,7 +16,7 @@ import {
 	asText,
 	type JsonValue,
 	parseJson,
-} from "../ci/attestation.mts";
+} from "./json-helpers.mts";
 import { defaultLintCacheDir, workingTreeSnapshot } from "./lint-cache.mts";
 
 export interface VerdictSchema<T> {

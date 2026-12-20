@@ -1,9 +1,5 @@
-import {
-	asList,
-	asObject,
-	asText,
-	type JsonValue,
-} from "../ci/attestation.mts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
 	Rendered,
 	replayOrRun,
@@ -14,7 +10,9 @@ import type {
 	DomainBoundaryViolation,
 	DomainBoundaryReport as ScannedDomainReport,
 } from "./domain-boundaries-scan.mts";
+import { asList, asObject, asText, type JsonValue } from "./json-helpers.mts";
 import { BoundaryVerdict } from "./package-boundaries-verdict.mts";
+import { listPackageDirs } from "./workspace-packages.mts";
 
 function narrowDomainRule(
 	rule: string,
@@ -101,18 +99,32 @@ const ORACLES_SCOPE_PATHS = [
 	"packages/internal/economics/dispatcher/test",
 ] as const;
 
-const DOMAIN_BOUNDARIES_SCOPE_PATHS = [
+const DOMAIN_BOUNDARIES_BASE_PATHS = [
 	"pnpm-workspace.yaml",
 	"scripts/checks/domain-boundaries.mts",
 	"scripts/lib/domain-boundaries-scan.mts",
 	"scripts/lib/lane-verdicts.mts",
-	":(glob)packages/**/src/domain/**",
-	":(glob)packages/**/test/*.test.ts",
 	"packages/internal/providers/iac/alchemy/src/host/ci",
 	"packages/internal/providers/iac/alchemy-rivet/src/host",
 	"packages/internal/providers/ci/ado/src",
 	"packages/internal/providers/ci/cf/src",
 	"packages/internal/providers/ci/dagger/src",
+] as const;
+
+const ACTIONS_LINT_SCOPE_PATHS = [
+	".github/workflows",
+	".github/workflows-disabled",
+	".github/actions",
+	"packages/internal/providers/ci/gh-actions/templates",
+	"scripts/checks/lint-actions.ts",
+	"scripts/checks/action-pin-allowlist.json",
+	"scripts/ci/provider-paths.mts",
+	"scripts/ci/lanes",
+	"scripts/ci/attestation.mts",
+	"scripts/ci/attested-jobs.mts",
+	"scripts/ci/job-results.mts",
+	"scripts/lib/verify-action-pins.mts",
+	"scripts/lib/lane-verdicts.mts",
 ] as const;
 
 export function oraclesVerdict(args: readonly string[]): LaneVerdict<Rendered> {
@@ -127,6 +139,19 @@ export function oraclesVerdict(args: readonly string[]): LaneVerdict<Rendered> {
 		schema: Rendered,
 		passed: (verdict) => verdict.exitCode === 0,
 		scopePaths: ORACLES_SCOPE_PATHS,
+	};
+}
+
+export function actionsLintVerdict(
+	skipRemotePinVerify: string,
+): LaneVerdict<Rendered> {
+	return {
+		name: "actions-lint",
+		extraInputs: [],
+		keyParts: [skipRemotePinVerify],
+		schema: Rendered,
+		passed: (verdict) => verdict.exitCode === 0,
+		scopePaths: ACTIONS_LINT_SCOPE_PATHS,
 	};
 }
 
@@ -151,14 +176,29 @@ export const docsVerdict: LaneVerdict<Rendered> = {
 	passed: (verdict) => verdict.exitCode === 0,
 };
 
-export const domainBoundariesVerdict: LaneVerdict<ScannedDomainReport> = {
-	name: "domain-boundaries",
-	extraInputs: [],
-	keyParts: [],
-	schema: DomainBoundaryReport,
-	passed: (report) => report.violations.length === 0,
-	scopePaths: DOMAIN_BOUNDARIES_SCOPE_PATHS,
-};
+export function createDomainBoundariesVerdict(
+	root: string,
+): LaneVerdict<ScannedDomainReport> {
+	const domainPkgs = listPackageDirs(root)
+		.filter(
+			(rel) =>
+				rel.startsWith("packages/") &&
+				existsSync(join(root, rel, "src", "domain")),
+		)
+		.sort();
+	const dynamicPaths = domainPkgs.flatMap((rel) => [
+		`${rel}/src/domain`,
+		`${rel}/test`,
+	]);
+	return {
+		name: "domain-boundaries",
+		extraInputs: [],
+		keyParts: domainPkgs,
+		schema: DomainBoundaryReport,
+		passed: (report) => report.violations.length === 0,
+		scopePaths: [...DOMAIN_BOUNDARIES_BASE_PATHS, ...dynamicPaths],
+	};
+}
 
 export const packageBoundariesVerdict: LaneVerdict<BoundaryVerdict> = {
 	name: "package-boundaries",

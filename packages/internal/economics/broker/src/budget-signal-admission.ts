@@ -2,7 +2,7 @@ import {
 	type BudgetScopeIdentity,
 	budgetScopeIdentityKey,
 	budgetThresholdSignalKey,
-} from "@hobo/core";
+} from "@hobo/core/budget-scope";
 import {
 	isJsonBoolean,
 	isJsonNumber,
