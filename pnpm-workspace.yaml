@@ -49,4 +49,3 @@ packageExtensions:
   "@bytecodealliance/componentize-js@0.23.0":
     dependencies:
       "@bytecodealliance/preview2-shim": "^0.31.1"
-managePackageManagerVersions: false
