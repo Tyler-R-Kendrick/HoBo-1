@@ -186,6 +186,13 @@ describe("release OCI app staging", () => {
 			"@hobo/ci-agent/*",
 			"@pulumi/pulumi",
 			"@pulumi/pulumi/*",
+			"@number0/iroh",
+			"@number0/iroh/*",
+			"tsrs",
+			"oxc-transform",
+			"oxc-transform/*",
+			"@earendil-works/pi-coding-agent",
+			"@agentv/core",
 		]);
 		expect(
 			RELEASE_OCI_STAGE_SPECS["hobo-wasm-toolchain"].plugins.map(
@@ -566,6 +573,10 @@ stageReleaseOciApp("hobo-sdk", process.argv[1], { root: process.argv[2], skipBui
 				"app/**/DESIGN.md",
 				"app/node_modules/**/.github/**",
 				"app/node_modules/**/docs/**",
+				"app/node_modules/**/ajv/lib/**/*.ts",
+				"app/node_modules/**/lodash/core.js",
+				"app/node_modules/**/lodash/lodash.min.js",
+				"app/node_modules/**/js-yaml/dist/browser/**",
 				"app/node_modules/**/*.flow",
 				"app/node_modules/**/*.c",
 				"app/node_modules/**/*.h",

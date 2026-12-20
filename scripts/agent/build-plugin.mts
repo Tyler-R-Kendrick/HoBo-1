@@ -71,7 +71,17 @@ type EsbuildPluginData = {
 type EsbuildResolveArgs = {
 	readonly path: string;
 	readonly kind: string;
+	readonly resolveDir: string;
 	readonly pluginData?: EsbuildPluginData;
+};
+
+type EsbuildLoadArgs = {
+	readonly path: string;
+};
+
+type EsbuildLoadResult = {
+	readonly contents: string;
+	readonly loader: "js" | "ts";
 };
 
 type EsbuildResolvedPath = {
@@ -103,6 +113,12 @@ type EsbuildPluginBuild = {
 			| Promise<EsbuildResolvedPath | undefined>
 			| EsbuildResolvedPath
 			| undefined,
+	) => void;
+	onLoad: (
+		options: { readonly filter: RegExp },
+		callback: (
+			args: EsbuildLoadArgs,
+		) => Promise<EsbuildLoadResult | undefined> | EsbuildLoadResult | undefined,
 	) => void;
 };
 
@@ -318,6 +334,7 @@ export async function buildAgentPlugin(
 		return;
 	}
 	const cliResolveDir = path.join(repoRoot, "apps/cli");
+	const dedupeFallback = new Map<string, EsbuildResolvedPath>();
 	const dedupeBundlePackages: EsbuildPlugin = {
 		name: "dedupe-bundle-packages",
 		setup(build) {
@@ -328,23 +345,56 @@ export async function buildAgentPlugin(
 				},
 				async (args) => {
 					if (args.pluginData?.deduped === true) return undefined;
+					const cached = dedupeFallback.get(args.path);
+					if (cached !== undefined) return cached;
 					const resolved = await build.resolve(args.path, {
 						resolveDir: cliResolveDir,
 						kind: args.kind,
 						pluginData: { deduped: true },
 					});
-					if (resolved.errors.length > 0 || resolved.path === "") {
-						return undefined;
+					if (resolved.errors.length === 0 && resolved.path !== "") {
+						const result: EsbuildResolvedPath = {
+							path: resolved.path,
+							external: resolved.external,
+							sideEffects: resolved.sideEffects,
+							namespace: resolved.namespace,
+							suffix: resolved.suffix,
+						};
+						dedupeFallback.set(args.path, result);
+						return result;
 					}
-					return {
-						path: resolved.path,
-						external: resolved.external,
-						sideEffects: resolved.sideEffects,
-						namespace: resolved.namespace,
-						suffix: resolved.suffix,
-					};
+					const local = await build.resolve(args.path, {
+						resolveDir: args.resolveDir,
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (local.errors.length === 0 && local.path !== "") {
+						const result: EsbuildResolvedPath = {
+							path: local.path,
+							external: local.external,
+							sideEffects: local.sideEffects,
+							namespace: local.namespace,
+							suffix: local.suffix,
+						};
+						dedupeFallback.set(args.path, result);
+						return result;
+					}
+					return undefined;
 				},
 			);
+		},
+	};
+	const markCueParserPure: EsbuildPlugin = {
+		name: "mark-cue-parser-pure",
+		setup(build) {
+			build.onLoad({ filter: /_generated\/cue\/.*\/parse\.[jt]s$/ }, (args) => {
+				const source = readFileSync(args.path, "utf8");
+				if (!source.includes("cueParser(")) return undefined;
+				return {
+					contents: source.replaceAll("cueParser(", "/*#__PURE__*/ cueParser("),
+					loader: args.path.endsWith(".ts") ? "ts" : "js",
+				};
+			});
 		},
 	};
 	removeStaleOutputs(targetPluginRoot, targetOutfile, targetFixtures);
@@ -362,11 +412,35 @@ export async function buildAgentPlugin(
 		sourcemap: false,
 		legalComments: "none",
 		logLevel: "info",
-		plugins: [dedupeBundlePackages],
+		plugins: [dedupeBundlePackages, markCueParserPure],
 		alias: {
 			"@bitwarden/sdk-napi": path.join(
 				repoRoot,
 				"apps/agent-plugin/src/bitwarden-sdk-napi.mts",
+			),
+			"@alchemy.run/sigil": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/ansi": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/capabilities": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/terminal": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/react": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/jsx-runtime": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
 			),
 			"ts-autocode-training": path.join(
 				repoRoot,
