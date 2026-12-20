@@ -1,0 +1,19 @@
+name: Measure native capacity
+description: Check the host against the HoBo request and remove the scratch file.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        work="$RUNNER_TEMP/hobo-proof-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        mkdir -m 700 "$work"
+        trap 'rm -f "$work/receipt" && rmdir "$work"' EXIT
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        test "$RUNNER_OS" = Linux
+        test "$RUNNER_ARCH" = X64
+        cpu=$(nproc)
+        bytes=$(awk '/^MemTotal:/ {printf "%.0f", $2 * 1024}' /proc/meminfo)
+        jq -e --arg repo "$GITHUB_REPOSITORY" --argjson cpu "$cpu" --argjson bytes "$bytes" '.repository == $repo and .machine.arch == "x64" and .machine.os == "linux" and $cpu >= .machine.vcpus and $bytes >= .machine.memoryGb * 1000000000' request.json >/dev/null
+        printf 'sha=%s runner=%s cpus=%s bytes=%s manifest=%s\n' "$GITHUB_SHA" "$RUNNER_NAME" "$cpu" "$bytes" "$(jq -r '.manifest' request.json)" | tee "$work/receipt"
+        test -s "$work/receipt"

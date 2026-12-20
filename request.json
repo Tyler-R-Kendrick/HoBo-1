@@ -1,0 +1,27 @@
+{
+  "repository": "Tyler-R-Kendrick/HoBo-1",
+  "provider": "jog",
+  "label": "jog",
+  "visibility": "public",
+  "event": "push",
+  "machine": {
+    "vcpus": 2,
+    "memoryGb": 7,
+    "arch": "x64",
+    "os": "linux",
+    "unknown": "probe"
+  },
+  "manifest": "sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33",
+  "admission": "unknown",
+  "missing": [
+    "provider.installed",
+    "repository.selected",
+    "repository.enabled",
+    "provider.credits",
+    "provider.size",
+    "run.scope",
+    "run.actor",
+    "run.triggering-actor"
+  ],
+  "mode": "discovery-only"
+}

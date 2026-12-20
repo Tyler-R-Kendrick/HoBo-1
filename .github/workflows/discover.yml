@@ -1,0 +1,63 @@
+name: HoBo public runner discovery
+on:
+  push:
+    branches: [codex/hobo-jog-public-9c7db39]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: hobo-native-discovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    if: github.repository_id == '1470849809' && github.run_attempt == 1 && github.event.created
+    name: ${{ matrix.role }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - role: deadline
+            runner: ubuntu-latest
+          - role: native-probe
+            runner: jog
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 3
+    steps:
+      - name: Bound queue pickup and verify the original job
+        if: matrix.role == 'deadline'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          end=$((SECONDS + 125))
+          while (( SECONDS < end )); do
+            if jobs=$(curl --fail --silent --show-error --max-time 8 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"); then
+              job=$(jq -c '[.jobs[] | select(.name == "native-probe")] | if length == 1 then .[0] else null end' <<<"$jobs")
+              jq '{id,status,conclusion,runner_id,runner_name,labels}' <<<"$job"
+              if jq -e '.status == "completed"' <<<"$job" >/dev/null; then
+                jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .conclusion == "success" and (.runner_id > 0) and (.labels | index("jog") != null) and ([.steps[] | select(.name == "Verify cleanup" and .conclusion == "success")] | length == 1)' <<<"$job" >/dev/null
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::Provider deadline expired. Failing the matrix to cancel the pending job."
+          exit 1
+      - name: Check out the exact sample revision
+        if: matrix.role == 'native-probe'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Measure the assigned host
+        if: matrix.role == 'native-probe'
+        uses: ./.github/actions/measure
+      - name: Verify cleanup
+        if: matrix.role == 'native-probe'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$RUNNER_TEMP/hobo-proof-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf 'cleanup=ok sha=%s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
