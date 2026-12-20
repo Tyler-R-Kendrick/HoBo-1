@@ -61,7 +61,6 @@ function input(
 	projectDir = CI_PROJECT,
 ): CommandRunInput & { progress: string[] } {
 	const progress: string[] = [];
-	// SAFETY: the relay plan and up read only the project, the cwd flag and emitProgress.
 	const run = {
 		verb: "up",
 		args: [],
@@ -80,7 +79,6 @@ describe("hobo ci up through the relay's Yards", () => {
 
 	it("plans every relay resource on the relay's Yards, whatever this machine has registered", async () => {
 		const runtime = createDefaultYardRuntime({ env: {} });
-		// SAFETY: the default runtime's store is the runtime-local one.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cli = createComposedHoboCli({ yardRuntime: runtime });
 		const plan = envelope(
@@ -474,7 +472,6 @@ export default bindle("relay", (b) => {
 				},
 			},
 		);
-		// A directory with no relay project in or beside it.
 		await plan.run(input(mkdtempSync(join(tmpdir(), "hobo-no-relay-"))));
 		expect(fellBack).toBe(true);
 	});

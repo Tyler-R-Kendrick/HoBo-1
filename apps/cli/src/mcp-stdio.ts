@@ -34,17 +34,6 @@ import {
 import { toolAnnotations, toolTitle } from "./mcp-tool-annotations.js";
 import { OwnerWriteGuardUnavailableError } from "./owner-write-guard.js";
 
-// The MCP stdio protocol layer for the composed `hobo-mcp` binary.
-// Newline-delimited JSON-RPC 2.0 per the MCP
-// stdio transport; no SDK dependency — the protocol subset the surface needs
-// (initialize / tools/list / tools/call / resources/list / resources/read /
-// ping) is small enough for the standard library. All verb dispatch flows
-// through the injected HoboMcpServer, which routes every call through the
-// SAME @hobo/cli command registry the CLI uses (NFR-004 parity) with
-// deny-by-default auth ahead of dispatch. With an McpStdioSession the
-// secret-capture MCP App's tools and its `ui://` resource are served beside
-// the verbs, gated by the same SVID scope; their results never hold a value.
-
 export {
 	HOBO_MCP_PROTOCOL_VERSION,
 	HOBO_MCP_SERVER_NAME,
@@ -69,10 +58,6 @@ export interface JsonRpcResponse {
 	};
 }
 
-// The local operator context the stdio binary runs with: the invoking user's
-// authority, scoped to exactly the derived tool surface (or the subset named
-// in HOBO_MCP_TOOLS). Same trust model as running `hobo` directly — and the
-// server still audits every decision and denies unknown tools/scopes.
 export function localOperatorAuth(
 	env: Record<string, string | undefined> = process.env,
 ): AuthContext {
@@ -106,18 +91,12 @@ export function localOperatorAuth(
 	};
 }
 
-// The per-connection state of the secret-capture MCP App (ADR-0179
-// amendment "Deploy secrets captured by an MCP App into the secret store"):
-// the app, and what the client said it supports at `initialize` (MCP Apps,
-// URL-mode elicitation). Absent, the server is the CLI verb surface only.
 export interface McpStdioSession {
 	delegatedCd?: boolean;
 	readonly capture: SecretCaptureApp;
 	support: SecretCaptureHostSupport;
-	/** The secret-store choice: an elicitation, a widget or the host's picker. */
 	readonly storeChoice?: StoreChoiceApp;
 	storeSupport: StoreChoiceSupport;
-	/** Send a request to the client (set by the transport: elicitation). */
 	request?: ClientRequest;
 	notify?: (method: string, params: JsonObject) => void;
 }
@@ -373,8 +352,6 @@ function monitoringResources(server: HoboMcpServer, auth: AuthContext) {
 	}));
 }
 
-// Handle one JSON-RPC message. Returns the response to write, or null for
-// notifications (which get no response per JSON-RPC 2.0).
 export async function handleMcpMessage(
 	server: HoboMcpServer,
 	auth: AuthContext,
@@ -386,7 +363,6 @@ export async function handleMcpMessage(
 	if (delegated) session = undefined;
 	let request: JsonRpcRequest;
 	try {
-		// SAFETY: assertion required at this I/O or test boundary.
 		request = JSON.parse(raw) as JsonRpcRequest;
 	} catch {
 		return {
@@ -421,7 +397,6 @@ export async function handleMcpMessage(
 
 	switch (request.method) {
 		case "initialize": {
-			// SAFETY: assertion required at this I/O or test boundary.
 			const requested = (request.params as { protocolVersion?: string })
 				?.protocolVersion;
 			if (session !== undefined) {
@@ -545,7 +520,6 @@ export async function handleMcpMessage(
 			return { jsonrpc: "2.0", id, result: contents };
 		}
 		case "tools/call": {
-			// SAFETY: assertion required at this I/O or test boundary.
 			const params = (request.params ?? {}) as {
 				name?: unknown;
 				arguments?: unknown;
@@ -672,13 +646,10 @@ export async function handleMcpMessage(
 					isJsonObject(params.arguments) ? params.arguments : {},
 					session.support,
 				);
-				// A URL elicitation is a JSON-RPC error by design (-32042); every
-				// other outcome is a CallToolResult. Neither holds a secret value.
 				return outcome.kind === "error"
 					? { jsonrpc: "2.0", id, error: outcome.error }
 					: { jsonrpc: "2.0", id, result: outcome.result };
 			}
-			// SAFETY: assertion required at this I/O or test boundary.
 			const args = (params.arguments ?? {}) as {
 				cwd?: unknown;
 				camp?: unknown;
@@ -895,20 +866,13 @@ export async function handleMcpMessage(
 	}
 }
 
-/** A JSON-RPC request id (a string or a number), as the map key we keep. */
 const REQUEST_ID = z.union([z.string(), z.number()]).transform(String);
 
-// Serve newline-delimited JSON-RPC over the given streams until input ends.
-// Two-way: a tool call may send the client a request (an elicitation) and
-// wait for its answer, so each incoming request is handled without blocking
-// the reader, and a response to one of the server's requests is routed back.
-/** The owner's time to answer one form (HOBO_OWNER_FORM_WAIT_MS), 10 minutes by default. */
 export function ownerFormWaitMs(env: NodeJS.ProcessEnv): number {
 	const parsed = z.coerce
 		.number()
 		.int()
 		.positive()
-		// Node fires a longer timer at once.
 		.max(2_147_483_647)
 		.safeParse(env.HOBO_OWNER_FORM_WAIT_MS);
 	return parsed.success ? parsed.data : 600_000;
@@ -920,22 +884,12 @@ export async function serveMcpStdio(options: {
 	readonly input: NodeJS.ReadableStream;
 	readonly output: NodeJS.WritableStream;
 	readonly session?: McpStdioSession;
-	/**
-	 * How long a form this server asks the host for may stay unanswered.
-	 * A host can accept a form and never show it (the live run's form sat
-	 * open for 30 minutes); past this, the server withdraws it and the run
-	 * goes on with its refusal and the link. Default: HOBO_OWNER_FORM_WAIT_MS,
-	 * else 10 minutes (under the 30 minutes `.mcp.json` gives a call).
-	 */
 	readonly formDeadlineMs?: number;
 }): Promise<void> {
 	const formDeadlineMs = options.formDeadlineMs ?? ownerFormWaitMs(process.env);
 	const write = (message: JsonObject | JsonRpcResponse) =>
 		options.output.write(`${JSON.stringify(message)}\n`);
 	const waiting = new Map<string, (answer: JsonValue | undefined) => void>();
-	// Which of the client's requests each of ours was sent for, so a
-	// cancelled tool call withdraws exactly its own prompts (the host's
-	// cancel is the event; the form deadline above is the one timer).
 	const asking = new AsyncLocalStorage<Set<string>>();
 	const askedFor = new Map<string, Set<string>>();
 	const requests = new Map<string, AbortController>();
@@ -949,7 +903,6 @@ export async function serveMcpStdio(options: {
 			const id = `hobo-${next}`;
 			asking.getStore()?.add(id);
 			const answer = new Promise<JsonValue | undefined>((resolve) => {
-				// Unanswered past the deadline: withdrawn, as a cancel would.
 				const deadline = setTimeout(() => {
 					if (!waiting.has(id)) return;
 					waiting.delete(id);
@@ -973,7 +926,6 @@ export async function serveMcpStdio(options: {
 			return answer;
 		};
 	}
-	/** The client cancelled one of its requests: withdraw what it asked for. */
 	const cancelled = (requestId: string) => {
 		requests.get(requestId)?.abort();
 		for (const id of askedFor.get(requestId) ?? []) {
@@ -1008,7 +960,6 @@ export async function serveMcpStdio(options: {
 			} catch {
 				parsed = undefined;
 			}
-			// The client's answer to one of this server's requests.
 			if (
 				isJsonObject(parsed) &&
 				parsed.method === undefined &&
@@ -1020,9 +971,6 @@ export async function serveMcpStdio(options: {
 				resolve?.(parsed.error !== undefined ? undefined : parsed.result);
 				continue;
 			}
-			// A response to nothing open (a form withdrawn at its deadline or
-			// by a cancel, answered late): dropped. It is never handled as a
-			// request, which would send the host a reply to a reply.
 			if (
 				isJsonObject(parsed) &&
 				parsed.method === undefined &&
@@ -1093,7 +1041,6 @@ export async function serveMcpStdio(options: {
 			void handled.finally(() => inFlight.delete(handled));
 		}
 	}
-	// Input ended: an elicitation still open will never be answered.
 	for (const resolve of waiting.values()) resolve(undefined);
 	await Promise.all(inFlight);
 }

@@ -1,18 +1,3 @@
-/**
- * OAuth 2.0 Device Authorization Grant (RFC 8628) against a configurable OIDC
- * issuer for `hobo login`.
- *
- * The grant runs ONLY when an issuer is explicitly configured
- * (`HOBO_OIDC_ISSUER`); the offline fixture session stays the default lane.
- * All network I/O goes through the injected `fetchImpl` — this module never
- * reaches for global fetch, so tests drive the whole grant offline.
- *
- * Fail-closed: once an issuer is configured, every failure (discovery,
- * malformed metadata, device-auth rejection, `access_denied`, `expired_token`,
- * JWKS/token verification) surfaces as a typed {@link DeviceGrantError} with
- * remediation text — never a silent fixture fallback.
- */
-
 import { verifyJwtWithJwks } from "@hobo/identity-core";
 import type { HoboProfileSession } from "./hobo-profile.js";
 import {
@@ -24,21 +9,14 @@ import {
 	type JsonValue,
 } from "./json.js";
 
-// public-contract: env var holding the OIDC issuer URL that opts `hobo login` into the real device-code grant.
 export const HOBO_OIDC_ISSUER_ENV = "HOBO_OIDC_ISSUER";
-// public-contract: env var overriding the OAuth client id presented by the CLI during the device grant.
 export const HOBO_OIDC_CLIENT_ID_ENV = "HOBO_OIDC_CLIENT_ID";
-// public-contract: env var overriding the audience the minted token must carry (defaults to the client id).
 export const HOBO_OIDC_AUDIENCE_ENV = "HOBO_OIDC_AUDIENCE";
-// public-contract: default OAuth client id the composed CLI presents to the issuer.
 export const DEFAULT_OIDC_CLIENT_ID = "hobo-cli";
-// public-contract: RFC 8628 §3.4 device-code grant type identifier sent to the token endpoint.
 export const DEVICE_CODE_GRANT_TYPE =
 	"urn:ietf:params:oauth:grant-type:device_code";
 
-// RFC 8628 §3.2 — default polling interval (seconds) when the issuer omits one.
 const DEFAULT_POLL_INTERVAL_SECONDS = 5;
-// RFC 8628 §3.5 — `slow_down` means add 5 seconds to the current interval.
 const SLOW_DOWN_INCREMENT_SECONDS = 5;
 
 export type DeviceGrantErrorCode =
@@ -50,7 +28,6 @@ export type DeviceGrantErrorCode =
 	| "HOBO_OIDC_TOKEN_FAILED"
 	| "HOBO_OIDC_TOKEN_INVALID";
 
-/** Typed, remediable failure of the device-code grant. Never swallowed into a fixture fallback. */
 export class DeviceGrantError extends Error {
 	readonly code: DeviceGrantErrorCode;
 	readonly remediation: readonly string[];
@@ -73,10 +50,6 @@ export interface OidcIssuerConfig {
 	readonly audience: string;
 }
 
-/**
- * Read the device-grant configuration from the environment. `null` means no
- * issuer is configured and `hobo login` stays on the offline fixture lane.
- */
 export function resolveOidcIssuerConfig(
 	env: NodeJS.ProcessEnv,
 ): OidcIssuerConfig | null {
@@ -97,9 +70,7 @@ export function resolveOidcIssuerConfig(
 }
 
 export interface DeviceGrantResult {
-	/** The verified JWT minted by the issuer. */
 	readonly token: string;
-	/** Verified claims (issuer, audience, exp/nbf already checked). */
 	readonly claims: JsonObject;
 	readonly verificationUri: string;
 	readonly userCode: string;
@@ -107,11 +78,8 @@ export interface DeviceGrantResult {
 
 export interface DeviceGrantOptions {
 	readonly config: OidcIssuerConfig;
-	/** Injected fetch — the grant performs no network I/O outside this. */
 	readonly fetchImpl: typeof fetch;
-	/** Injected sleep seam so tests never run real timers. */
 	readonly sleep: (ms: number) => Promise<void>;
-	/** Injected clock (epoch ms). */
 	readonly now: () => number;
 	readonly emitProgress?: (message: string) => void;
 }
@@ -123,12 +91,6 @@ interface DiscoveryMetadata {
 	readonly jwksUri: string;
 }
 
-/**
- * Run the full RFC 8628 grant: OIDC discovery → device authorization →
- * token polling (honoring `interval`, `slow_down`, `authorization_pending`,
- * `expired_token`, `access_denied` per §3.5) → JWKS verification of the
- * minted token.
- */
 export async function runDeviceCodeGrant(
 	options: DeviceGrantOptions,
 ): Promise<DeviceGrantResult> {
@@ -193,7 +155,6 @@ async function discover(
 	if (!isJsonObject(body) || body === null) {
 		throw metadataInvalid("discovery document is not a JSON object");
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
 	const doc = body as JsonObject;
 	if (doc.issuer !== config.issuer) {
 		throw metadataInvalid(
@@ -272,7 +233,6 @@ async function requestDeviceAuthorization(
 			],
 		);
 	}
-	// SAFETY: assertion required at this I/O or test boundary.
 	const doc = (isJsonObject(body) && body !== null ? body : {}) as JsonObject;
 	const deviceCode = doc.device_code;
 	const userCode = doc.user_code;
@@ -342,7 +302,6 @@ async function pollForToken(input: {
 				["Check network reachability of the issuer's token_endpoint."],
 			);
 		}
-		// SAFETY: assertion required at this I/O or test boundary.
 		const doc = (isJsonObject(body) && body !== null ? body : {}) as JsonObject;
 
 		if (response.ok) {
@@ -359,7 +318,6 @@ async function pollForToken(input: {
 			return accessToken;
 		}
 
-		// RFC 8628 §3.5 error handling.
 		switch (doc.error) {
 			case "authorization_pending":
 				continue;

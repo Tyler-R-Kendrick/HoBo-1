@@ -51,22 +51,12 @@ export type LintActionsResult = Readonly<{
 }>;
 
 const acceptanceFile = "hobo-ci-acceptance.yml";
-/**
- * The CI health monitor (docs/ci/health-monitor.md): one GitHub-hosted job,
- * `ci-health`, that runs the monitor and nothing on the fleet it watches.
- */
 const healthFile = "ci-health.yml";
 const supersessionFile = "pr-supersession.yml";
 const queueReaperFile = "merge-queue-reaper.yml";
-/** A manually dispatched, read-only identity observation on a hosted runner. */
 const hostingEvidenceFile = "hosting-evidence.yml";
-/** A manually dispatched, scoped Vercel credential observation. */
 const vercelEvidenceFile = "vercel-credential-evidence.yml";
 const appCredentialsFile = "app-credentials.yml";
-/**
- * GitHub-hosted `gh actions-lock --verify` of .github/workflows/actions.lock;
- * it reads public action repositories only and runs no repository code.
- */
 const actionsLockFile = "actions-lock.yml";
 const providerLedgerFile = "provider-ledger.yml";
 const allowedEnabled = new Set([
@@ -151,13 +141,6 @@ function lintProviderLedgerWorkflow(errors: string[], text: string): void {
 	}
 }
 
-/**
- * No repository variable reaches a workflow, an action or a template as
- * `vars.HOBO_CI_*`, and no input, output or environment variable carries a
- * routing name (rule R2 and the routing list of ADR-0181).
- * Routing travels as the relay's routing slip, and routing policy is
- * `runnerRouting` in `.hobo/ci.json`.
- */
 const ROUTING_VARIABLE = /vars\.HOBO_CI_/;
 export const ROUTING_NAMES: readonly string[] = [
 	"HOBO_CI_ROUTE",
@@ -182,14 +165,8 @@ export const ROUTING_NAMES: readonly string[] = [
 	"HOBO_CI_MAIN_REUSE_MERGE_QUEUE",
 ];
 const ROUTING_NAME = new RegExp(`\\b(${ROUTING_NAMES.join("|")})\\b`);
-/** Inputs and outputs that once carried those values, or fleet state. */
 const ROUTING_KEY =
 	/^\s*-?\s*(fleet-(state|capacity|routes)|local-runner|trunk-runner|max-wait-seconds|max-queued|reuse-merge-queue|box-runner)[\w-]*\s*:/;
-/**
- * The one `vars.HOBO_CI_*` a template may hold: onboarding replaces the relay
- * origin placeholder with a literal before the workflow is installed, and it
- * names a relay, not a route (ADR-0181).
- */
 const TEMPLATE_PLACEHOLDER = "${{ vars.HOBO_CI_RELAY_URL }}";
 
 function lintRouting(
@@ -218,7 +195,6 @@ function lintRouting(
 	}
 }
 
-/** The installable templates: no routing variable, as in the workflows. */
 function lintTemplates(errors: string[], repoRoot: string): void {
 	const templates = join(
 		repoRoot,
@@ -280,23 +256,17 @@ function needsRoute(block: readonly string[]): boolean {
 	return needsJob(block, "route");
 }
 
-/** What the route job must check out to verify a signed local run. */
 const ATTESTATION_VERIFIER_FILES = [
 	"scripts/ci/attestation.mts",
 	"scripts/ci/verify-attestation.mts",
 ];
 
-/** How a gate reads the route job's answer: its own result first, then what it reported. */
 const ATTESTED_GATE_ENV = [
 	"ROUTE_RESULT: ${{ needs.route.result }}",
 	"ATTESTED: ${{ needs.route.outputs.attested }}",
 	"ATTESTED_JOBS: ${{ needs.route.outputs.attested-jobs }}",
 ];
 
-/**
- * The one shell helper a gate decides with. A skipped job counts only when the
- * route job succeeded, said exactly `true`, and listed that job's quoted id.
- */
 const ATTESTED_HELPER = [
 	"attested() {",
 	'[ "${ROUTE_RESULT:-}" = "success" ] || return 1',
@@ -308,7 +278,6 @@ const ATTESTED_HELPER = [
 	"}",
 ];
 
-/** The one condition that skips a job for a signed local run: by that job's own id. */
 function skipWhenAttested(jobId: string): string {
 	return `!(needs.route.result == 'success' && needs.route.outputs.attested == 'true' && contains(needs.route.outputs.attested-jobs, '"${jobId}"'))`;
 }
@@ -318,13 +287,6 @@ function attestationSkipPattern(jobId: string, file: string): string {
 	return skipWhenAttested(jobId);
 }
 
-/**
- * A signed local run (scripts/ci/local-attest.mts) may stand in for a covered
- * job and for nothing else. The route job verifies the signature, so a job
- * skipped for one must need the route job and name only itself, and the route
- * job must check the verifier out. A gate that accepts a skipped job must read
- * the route job's own result, so a route job that failed vouches for nothing.
- */
 function lintAttestedSkips(
 	errors: string[],
 	file: string,
@@ -361,7 +323,6 @@ function lintAttestedSkips(
 		? jobId.slice("relay-".length)
 		: jobId;
 	if (condition.includes("attested")) {
-		// SAFETY: widening the covered ids to plain strings to look one up.
 		const covered = (COVERED_JOBS as readonly string[]).includes(subject);
 		if (!covered)
 			errors.push(
@@ -384,9 +345,6 @@ function lintAttestedSkips(
 				`${file}:${line}: a job skipped for a signed local run must need the route job`,
 			);
 	}
-	// A gate adds up other jobs' results. One that waits on a covered job will
-	// see it skipped for a signed local run, so it must decide with the one
-	// shared helper: the route job succeeded, said `true`, and named the job.
 	const needed = header
 		.slice(
 			Math.max(
@@ -396,7 +354,6 @@ function lintAttestedSkips(
 		)
 		.filter((entry, index) => index === 0 || entry.startsWith("      - "))
 		.join(" ");
-	// A gate, as elsewhere in this file: it always runs and runs no action.
 	const relayCondition = relayBlock
 		.filter(
 			(entry) => entry.startsWith("    if:") || entry.startsWith("      "),
@@ -1379,7 +1336,6 @@ function lintCompositeActions(errors: string[], githubRoot: string): void {
 	walk(actionsRoot);
 }
 
-/** Lint workflow YAML under `repoRoot/.github` (same rules as the CLI). */
 export async function lintActionsRepository(
 	repoRoot: string,
 ): Promise<LintActionsResult> {

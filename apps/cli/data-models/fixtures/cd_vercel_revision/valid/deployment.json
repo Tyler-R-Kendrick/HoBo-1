@@ -1,7 +1,1 @@
-{
-	"teamId": "team_north",
-	"projectId": "prj_shop",
-	"deploymentId": "dpl_selected",
-	"sha": "0123456789abcdef0123456789abcdef01234567",
-	"previousDeploymentId": "dpl_live"
-}
+{"teamId":"team_north","projectId":"prj_shop","deploymentId":"dpl_selected","sha":"0123456789abcdef0123456789abcdef01234567","previousDeploymentId":"dpl_live"}

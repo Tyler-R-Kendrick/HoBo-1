@@ -1,6 +1,1 @@
-{
-  "service": "hello-bindle",
-  "digest": "sha256:2e49334eeccec30b532cdb80fc2aacd33a7ea16c8f8ef6e8ad7dfe9e1cb2574a",
-  "sourceDateEpoch": "2026-01-01T00:00:00.000Z",
-  "witWorld": "hobo:examples/hello-bindle@0.1.0/service"
-}
+{"service":"hello-bindle","digest":"sha256:2e49334eeccec30b532cdb80fc2aacd33a7ea16c8f8ef6e8ad7dfe9e1cb2574a","sourceDateEpoch":"2026-01-01T00:00:00.000Z","witWorld":"hobo:examples/hello-bindle@0.1.0/service"}

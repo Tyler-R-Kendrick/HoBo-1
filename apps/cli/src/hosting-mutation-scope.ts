@@ -29,9 +29,6 @@ export interface HostingMutationScope {
 	): Promise<T>;
 }
 
-/** Serializes read-modify-write of a native shared parent across deployments and
- * processes. An uncertain send keeps the scope occupied. No clock expiry can
- * prove a delayed native write has finished, so this lock never expires itself. */
 export function createDurableHostingMutationScope(options: {
 	readonly store: DurableEventStore;
 	readonly tenantId: string;
@@ -130,8 +127,6 @@ export function createDurableHostingMutationScope(options: {
 			scope.parentId,
 		]);
 		const digest = `sha256:${createHash("sha256").update(identity).digest("hex")}`;
-		// Tenant is in the record's authorization, not the lock key: two tenants
-		// cannot safely mutate the same provider account and native parent.
 		const streamId = `hosting-native-scope:${digest}`;
 		return { streamId, digest };
 	}
@@ -190,9 +185,6 @@ export function createDurableHostingMutationScope(options: {
 			try {
 				value = await action();
 			} catch (error) {
-				// A provider that proves nothing was sent releases the scope and
-				// surfaces its own refusal; any other failure may have reached the
-				// provider, so the scope stays occupied until reconciled.
 				if (error instanceof ResourceMutationNotSentError) {
 					await write(streamId, owner, digest, "acknowledged", current.seq + 1);
 					throw error.refusal;

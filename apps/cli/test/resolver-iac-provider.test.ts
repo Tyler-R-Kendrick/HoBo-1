@@ -41,29 +41,13 @@ import {
 	type ResolverIacRegistry,
 } from "../src/resolver-iac-provider.js";
 
-// What this test proves and what it does not.
-//
-// PROVEN: the composed deploy path recovers each resource's desired state from a
-// REAL `deployment.Planned` fact on a REAL durable event store, routes it to the
-// REAL `@hobo/provider-cloudflare` KV resolver through the REAL Cloudflare
-// transport guard, and converges — apply twice yields one namespace and one
-// physical id. Every request/response shape is the resolver's own.
-//
-// NOT PROVEN: nothing here touches api.cloudflare.com. The transport is an
-// injected fake modelling an account; there is no live deploy, no real
-// credential, and no network egress in this file.
-
 const ACCOUNT_ID = "acct-0123456789";
-// Long enough to trip the resolvers' token-shaped redaction, so the leak
-// assertions below are meaningful rather than vacuous.
 const FAKE_TOKEN = "cf-test-token-abcdefghijklmnop";
 const DEPLOYMENT_ID = "dep-resolver-1";
 const CREDENTIAL_REF = "hobo-token://cloudflare/api-token";
 const BLIND_PRODUCT_ID = "blind.thing/v1";
 const STEERED_PRODUCT_ID = "steered.thing/v1";
 
-// Every path that must not touch the network gets this: reaching it is the
-// failure, not an exception to be handled.
 const unreachableTransport: HttpTransport = async () => {
 	throw new Error("the transport must not be reached on this path");
 };
@@ -132,10 +116,6 @@ function program(
 	};
 }
 
-// ---------------------------------------------------------------------------
-// The injected fake: a Cloudflare account that only knows KV namespaces.
-// ---------------------------------------------------------------------------
-
 interface RecordedCall {
 	readonly method: string;
 	readonly path: string;
@@ -146,7 +126,6 @@ interface FakeAccount {
 	readonly transport: HttpTransport;
 	readonly calls: RecordedCall[];
 	readonly namespaces: Map<string, { id: string; title: string }>;
-	/** Error text the next call answers with, instead of the modelled state. */
 	failWith?: string;
 }
 
@@ -198,7 +177,6 @@ function createFakeCloudflareAccount(): FakeAccount {
 				};
 			}
 			if (request.method === "POST" && url.pathname === KV_PATH) {
-				// SAFETY: assertion required at this I/O or test boundary.
 				const title = (JSON.parse(request.body ?? "{}") as { title: string })
 					.title;
 				const record = { id: `ns-${nextId}`, title };
@@ -230,9 +208,6 @@ function notFoundBody(): string {
 	});
 }
 
-// The registry the driver routes on: the REAL Cloudflare resolvers, with this
-// test standing in for the host that resolves the locator to material. The
-// driver itself never sees the token.
 function cloudflareRegistry(): ResolverIacRegistry {
 	return cloudflareResolverRegistry({
 		accountId: ACCOUNT_ID,
@@ -300,8 +275,6 @@ describe("resolver-backed IacProvider: apply and convergence", () => {
 			first["hobo.resolver.physicalId"],
 		);
 		expect(first["hobo.resolver.action"]).toBe("create");
-		// This driver holds no state, so the second run honestly reports that it
-		// found a resource it did not create rather than claiming a verified noop.
 		expect(second["hobo.resolver.action"]).toBe("adopt");
 		expect(account.calls.filter((call) => call.method === "POST")).toHaveLength(
 			1,
@@ -355,14 +328,11 @@ describe("resolver-backed IacProvider: fail-closed refusals", () => {
 			.catch((cause: unknown) => cause);
 
 		expect(error).toBeInstanceOf(ResolverIacError);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const typed = error as ResolverIacError;
 		expect(typed.code).toBe("RESOLVER_IAC_PRODUCT_UNDECIDED");
 		expect(typed.message).toContain("productId");
 		expect(typed.remediation).toContain("Yard binding authority");
-		// The remediation must not suggest guessing a product from the port.
 		expect(typed.remediation).toContain("ADR-0144");
-		// Nothing was sent: an undecided product never reaches the provider.
 		expect(account.calls).toHaveLength(0);
 	});
 
@@ -383,7 +353,6 @@ describe("resolver-backed IacProvider: fail-closed refusals", () => {
 			.catch((cause: unknown) => cause);
 
 		expect(error).toBeInstanceOf(ResolverIacError);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const typed = error as ResolverIacError;
 		expect(typed.code).toBe("RESOLVER_IAC_PRODUCT_UNREGISTERED");
 		expect(typed.message).toContain("nowhere.thing/v1");
@@ -400,7 +369,6 @@ describe("resolver-backed IacProvider: fail-closed refusals", () => {
 			.catch((cause: unknown) => cause);
 
 		expect(error).toBeInstanceOf(ResolverIacError);
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect((error as ResolverIacError).code).toBe("RESOLVER_IAC_PLAN_MISSING");
 	});
 
@@ -421,7 +389,6 @@ describe("resolver-backed IacProvider: fail-closed refusals", () => {
 			.catch((cause: unknown) => cause);
 
 		expect(error).toBeInstanceOf(ResolverIacError);
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect((error as ResolverIacError).code).toBe(
 			"RESOLVER_IAC_SLOT_UNDECIDED",
 		);
@@ -463,7 +430,6 @@ describe("resolver-backed IacProvider: preview never mutates and never lies", ()
 		expect(diff.changes).toBe(RESOLVER_PREVIEW_UNDETERMINED);
 		expect(diff.changes).not.toBe(0);
 		expect(diff.summary).toContain("UNDETERMINED");
-		// Diagnostics reach the diff, not just the outputs.
 		expect(diff.summary).toContain("ttlSeconds is declared but not applied");
 	});
 
@@ -491,8 +457,6 @@ describe("resolver-backed IacProvider: preview never mutates and never lies", ()
 	});
 
 	it("preview reports zero only when every declared parameter was observed and matched", async () => {
-		// `title` is a declared parameter the KV resolver echoes back, so this is
-		// the one branch where a zero is an observation rather than an assumption.
 		const store = await storeWithPlan([
 			kvNode("sessions", { title: "sessions" }),
 		]);
@@ -535,7 +499,6 @@ describe("resolver-backed IacProvider: preview never mutates and never lies", ()
 		expect(report.observed["hobo.resolver.drift.reason"]).toContain(
 			"differ from what the provider reports: size",
 		);
-		// Compared, so not listed as left out.
 		expect(report.observed).not.toHaveProperty(
 			"hobo.resolver.drift.notCompared",
 		);
@@ -644,8 +607,6 @@ describe("resolver-backed IacProvider: refresh", () => {
 			const resolver = Object.assign(steeredResolver([]), { directives });
 			const driver = createResolverBackedIacProvider({
 				store,
-				// A structural registry, not createResolverRegistry, so nothing
-				// checked the resolver on the way in.
 				registry: { get: () => resolver, list: () => [resolver] },
 				transport: unreachableTransport,
 				credentialRef: CREDENTIAL_REF,
@@ -667,9 +628,6 @@ describe("resolver-backed IacProvider: refresh", () => {
 		},
 	);
 
-	// hobo.resolver.drift.notCompared lists the directives the comparison left
-	// out: only those declared AND unreported, never the resolver's whole list,
-	// and on every verdict that compared anything.
 	describe("hobo.resolver.drift.notCompared", () => {
 		const LISTED = ["purgeOnDelete", "retainOnDelete"];
 
@@ -760,16 +718,10 @@ describe("resolver-backed IacProvider: credential custody", () => {
 			.catch((cause: unknown) => cause);
 
 		expect(error).toBeInstanceOf(Error);
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect((error as Error).message).not.toContain(FAKE_TOKEN);
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect((error as Error).message).toContain("[redacted]");
 	});
 });
-
-// ---------------------------------------------------------------------------
-// selectIacProvider precedence
-// ---------------------------------------------------------------------------
 
 describe("selectIacProvider: exact artifacts for live providers", () => {
 	const deps = (env: Record<string, string | undefined>) => ({
@@ -834,8 +786,6 @@ describe("selectIacProvider: exact artifacts for live providers", () => {
 });
 
 describe("selectIacProvider: the Vercel resolver lane's team", () => {
-	// The lookup is scoped to the selected team even when an existing project
-	// is refused: this host has no independent proof of control to adopt it.
 	function fakeVercel() {
 		const urls: string[] = [];
 		const transport: HttpTransport = async (request) => {
@@ -1006,8 +956,6 @@ describe("selectIacProvider: the Vercel resolver lane's team", () => {
 		["empty", { VERCEL_TEAM_ID: "" }],
 		["blank", { VERCEL_TEAM_ID: "  " }],
 		["blank, VERCEL_ORG_ID too", { VERCEL_TEAM_ID: "", VERCEL_ORG_ID: " " }],
-		// A VERCEL_ORG_ID that is not a team_ id is a personal account's, as the
-		// Vercel CLI writes it: no team.
 		[
 			"unset, VERCEL_ORG_ID a user id",
 			{ VERCEL_ORG_ID: " 6Qn1jRzOd4H7mDmW5wB2kLpX " },
@@ -1059,9 +1007,7 @@ function blindResolver(): ResourceResolver {
 				diagnostics: [],
 			};
 		},
-		async delete() {
-			// nothing to do
-		},
+		async delete() {},
 	};
 }
 
@@ -1076,7 +1022,6 @@ function steeredNode(realizationParameters: JsonObject): ResourcePlan {
 	};
 }
 
-/** A driver over {@link steeredResolver}, registered through core's registry. */
 function steeredDriver(
 	store: RuntimeLocalEventStore,
 	directives: readonly string[],
@@ -1090,7 +1035,6 @@ function steeredDriver(
 	});
 }
 
-/** A resolver whose read() reports `outputs` (the title by default), and that reads `directives` as directives. */
 function steeredResolver(
 	directives: readonly string[],
 	outputs: JsonObject = { title: "sessions" },
@@ -1112,8 +1056,6 @@ function steeredResolver(
 		async read() {
 			return outcome;
 		},
-		async delete() {
-			// nothing to do
-		},
+		async delete() {},
 	};
 }

@@ -15,10 +15,6 @@ import {
 	serveMcpStdio,
 } from "../src/mcp-stdio.js";
 
-// Verification: the runnable MCP surface serves a
-// tool list with exact parity against CANONICAL_VERBS and dispatches calls
-// through the same composed command registry as the `hobo` binary.
-
 const cleanups: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
@@ -44,7 +40,6 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 			}),
 		);
 		expect(response).not.toBeNull();
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = response?.result as {
 			serverInfo: { name: string };
 			capabilities: { tools: object };
@@ -74,7 +69,6 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 			localOperatorAuth({}),
 			JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
 		);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = response?.result as { tools: Array<{ name: string }> };
 		expect(result.tools.map((tool) => tool.name)).toEqual(
 			CANONICAL_VERBS.map((verb) => verb.name),
@@ -140,13 +134,11 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 				params: { name: "collect", arguments: { cwd: projectDir } },
 			}),
 		);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = response?.result as {
 			isError: boolean;
 			content: Array<{ text: string }>;
 		};
 		expect(result.isError).toBe(false);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const envelope = parseJsonValue(first(result.content).text);
 		expect(isJsonObject(envelope)).toBe(true);
 		expect(isJsonObject(envelope) ? envelope.code : undefined).toBe("HOBO_OK");
@@ -165,7 +157,6 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 				params: { name: "up", arguments: {} },
 			}),
 		);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = response?.result as { isError: boolean };
 		expect(result.isError).toBe(true);
 	});
@@ -200,12 +191,10 @@ describe("hobo-mcp stdio surface (3-3)", () => {
 			.trim()
 			.split("\n")
 			.filter((line) => line.length > 0)
-			// SAFETY: assertion required at this I/O or test boundary.
 			.map((line: string) => {
 				const parsed = parseJsonValue(line);
 				return { id: isJsonObject(parsed) ? parsed.id : null };
 			});
-		// The notification produced no response: exactly two replies.
 		expect(lines.map((line) => line.id)).toEqual([1, 2]);
 	});
 });

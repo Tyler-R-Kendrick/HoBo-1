@@ -1,4 +1,1 @@
-{
-	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"rewrites": [{ "source": "/hello", "destination": "/api/hello" }]
-}
+{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"source":"/hello","destination":"/api/hello"}]}

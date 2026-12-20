@@ -28,11 +28,8 @@ function runInput(
 	home?: string,
 ) {
 	return {
-		// SAFETY: assertion required at this I/O or test boundary.
 		context: context as never,
-		// SAFETY: assertion required at this I/O or test boundary.
 		flags: { home } as never,
-		// SAFETY: assertion required at this I/O or test boundary.
 		args: [] as readonly string[],
 		verb: "doctor",
 		emitProgress: emit,
@@ -248,8 +245,6 @@ describe("createDoctorCommand", () => {
 	});
 
 	it("reports no code-harness section, since hobo-code is not part of main", async () => {
-		// `toMatchObject` above ignores extra keys, so it cannot see a
-		// section coming back. Assert the key is absent outright.
 		const result = await createDoctorCommand({ env: {} }).run(
 			runInput(() => {}),
 		);

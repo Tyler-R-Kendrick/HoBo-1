@@ -25,15 +25,6 @@ import {
 	type VercelDeployProviderOptions,
 } from "../src/vercel-deploy-provider.js";
 
-// Git-source deployments and non-secret project configuration, against a fake
-// transport only. The contract half replays `contracts/vercel-git-deploy.pact.json`
-// through `pactBackedTransport`, which sequences the pact's own recorded
-// answers (a variable absent, then present) so "a second run changes nothing"
-// is a claim about recorded states rather than about a hand-written fake. The
-// pact is a hand-authored consumer expectation, checked against Vercel's REST
-// documentation; it is not captured traffic and Vercel has not verified it.
-// NO network: nothing here reaches api.vercel.com.
-
 const TOKEN = "synthetic-token-0123";
 const TEAM = "team_hobo";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -54,8 +45,6 @@ const CREATE_ENV = `POST ${ENV}`;
 const EDIT_ENV = `PATCH /v9/projects/hobo-ci/env/env_public_url?teamId=${TEAM}`;
 const DEPLOY = `POST /v13/deployments?teamId=${TEAM}`;
 
-// Which recorded listing answers the read in each state. Every body served is
-// one the pact declares; only the order is added here.
 function lifecycle(initial: "absent" | "present" | "older"): PactLifecycle {
 	return {
 		initial,
@@ -82,8 +71,6 @@ function world(initial: "absent" | "present" | "older") {
 	return pactBackedTransport(pact, { lifecycle: lifecycle(initial) });
 }
 
-// The recorded request of one interaction, as the world records a call: the
-// header names lowercased.
 function recorded(description: string) {
 	const interaction = pact.interactions.find(
 		(candidate) => candidate.description === description,
@@ -215,7 +202,6 @@ describe("the Vercel git-deploy pact (pact-backed transport, no network)", () =>
 			configUnchanged: "",
 		});
 
-		// A new provider, as a second invocation makes: nothing is remembered.
 		const secondRun = await gitProvider(vercel.fetchImpl, {
 			configuration: SETTING,
 		}).apply(programFor("dep-second"));
@@ -359,10 +345,6 @@ function reply(status: number, body: JsonObject): VercelFetchResponse {
 	};
 }
 
-/**
- * A transport that answers each `METHOD /path` from a queue of scripted
- * answers, in order, and fails the test on a request nobody scripted.
- */
 function scripted(
 	script: Readonly<Record<string, readonly VercelFetchResponse[]>>,
 ) {
@@ -641,7 +623,6 @@ describe("createVercelClient.setProjectEnv (scripted transport, no network)", ()
 		"hobo_ci_session_key",
 		"not a name",
 		"1ST",
-		// The relay's cache backends write their own connection variables.
 		"UPSTASH_REDIS_REST_URL",
 		"UPSTASH_REDIS_REST_TOKEN",
 		"KV_REST_API_URL",
@@ -652,7 +633,6 @@ describe("createVercelClient.setProjectEnv (scripted transport, no network)", ()
 		"BLOB_READ_WRITE_TOKEN",
 		"VALKEY_URL",
 		"REDIS_HOST",
-		// The config service: its credentials, and any name past its coordinates.
 		"INFISICAL_TOKEN",
 		"INFISICAL_UNIVERSAL_AUTH_CLIENT_ID",
 		"INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET",
@@ -840,7 +820,6 @@ describe("createVercelClient.setProjectEnv (scripted transport, no network)", ()
 			expect(refusal).toBeInstanceOf(VercelEnvRefusal);
 			expect(refusal).toMatchObject({ message: expect.stringMatching(reason) });
 			expect(inspect(refusal)).not.toContain("synthetic-ciphertext");
-			// The other variable differs too, and is not edited: nothing was changed.
 			expect(routes()).toEqual([GET_ENV]);
 		},
 	);
@@ -939,7 +918,6 @@ describe("the token (scripted transport, no network)", () => {
 					[POST_ENV]: [ENV_CREATED],
 					[POST_DEPLOY]: [reply(403, echo)],
 				},
-				// Nothing scripted: the transport throws, naming the header it sent.
 				{},
 			]) {
 				const refused = scripted(script);
@@ -962,7 +940,6 @@ describe("the token (scripted transport, no network)", () => {
 
 		expect(seen).toHaveLength(11);
 		for (const text of [...seen, ...logged]) expect(text).not.toContain(TOKEN);
-		// Nothing on this path writes a log line at all.
 		expect(logged).toEqual([]);
 	});
 });

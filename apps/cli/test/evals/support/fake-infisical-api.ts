@@ -3,15 +3,6 @@ import { createServer, type IncomingMessage } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 
-/**
- * Infisical, as a real HTTP server on 127.0.0.1, with the API routes HoBo
- * uses and failure injection per route. It answers only sessions it issued
- * (`signIn`), and only while they are not expired. State persists across
- * runs the way Infisical's does: an identity created on a run that later
- * failed is still there on the next one.
- */
-
-/** What the fake answers: Infisical's JSON shapes, as test data. */
 type Answer = Parameters<typeof JSON.stringify>[0];
 
 export type InfisicalRoute =
@@ -32,7 +23,6 @@ interface Identity {
 const jwtFor = (organizationId: string, nonce: string) =>
 	`h.${Buffer.from(JSON.stringify({ organizationId, nonce })).toString("base64url")}.s`;
 
-/** What Infisical's "Copy to clipboard" copies after a sign-in. */
 export const copiedSession = (jwt: string) =>
 	Buffer.from(
 		JSON.stringify({
@@ -86,26 +76,21 @@ async function bodyOf(incoming: IncomingMessage): Promise<string> {
 
 export async function startFakeInfisical(
 	organizationId = "org-1",
-	/** Serve https with this key and certificate, as Infisical does. */
 	tls?: { readonly key: string; readonly cert: string },
 ) {
 	const sessions = new Set<string>();
 	const identities = new Map<string, Identity>();
 	const members = new Set<string>();
-	/** Secrets by environment, folder and key, as Infisical keeps them. */
 	const secrets = new Map<string, { value: string; version: number }>();
-	/** Folders by environment and path; each environment starts with its root. */
 	const folders = new Set(["dev:/", "staging:/", "prod:/"]);
 	const calls: string[] = [];
 	const tunnelled = new Set<number>();
-	/** Per route, the statuses to answer next, in order; 0 drops the connection. */
 	const faults = new Map<InfisicalRoute, number[]>();
 	let direct = 0;
 	const handle = async (
 		incoming: IncomingMessage,
 		outgoing: import("node:http").ServerResponse,
 	) => {
-		// Through the tunnel, the connection comes from the proxy, not the run.
 		if (!tunnelled.has(incoming.socket.remotePort ?? -1)) direct += 1;
 		const method = incoming.method ?? "GET";
 		const url = new URL(incoming.url ?? "/", "http://infisical.test");
@@ -170,7 +155,6 @@ export async function startFakeInfisical(
 		);
 		if (secretRoute !== null) {
 			const key = decodeURIComponent(secretRoute[1] ?? "");
-			// Where: the query on a read, the body on a write.
 			const where =
 				method === "GET"
 					? {
@@ -179,8 +163,6 @@ export async function startFakeInfisical(
 						}
 					: JSON.parse(body);
 			const folder = `${String(where.environment)}:${String(where.secretPath ?? "/")}`;
-			// As Infisical: nothing is read from or written to a folder that
-			// does not exist.
 			if (!folders.has(folder))
 				return send(404, {
 					message: `Folder with path '${String(where.secretPath)}' in environment '${String(where.environment)}' was not found`,
@@ -219,7 +201,6 @@ export async function startFakeInfisical(
 					return send(404, { message: `Secret with name '${key}' not found` });
 				secrets.set(at, { value, version: held.version + 1 });
 			} else {
-				// As Infisical: a key that exists is refused, the original kept.
 				if (held !== undefined)
 					return send(400, { message: `Secret '${key}' already exists` });
 				secrets.set(at, { value, version: 1 });
@@ -303,7 +284,6 @@ export async function startFakeInfisical(
 				return send(200, {});
 			}
 			case "create-token": {
-				// An identity token works like Infisical's: for the secrets API.
 				const accessToken = `identity-token-${randomUUID()}`;
 				sessions.add(accessToken);
 				return send(200, { accessToken });
@@ -315,20 +295,15 @@ export async function startFakeInfisical(
 			? createServer((i, o) => void handle(i, o))
 			: createTlsServer(tls, (i, o) => void handle(i, o));
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-	// SAFETY: a server listening on a TCP port reports an AddressInfo.
 	const { port } = server.address() as AddressInfo;
 	return {
-		/** The handler, for a TLS world that answers as app.infisical.com. */
 		handle,
 		origin: `${tls === undefined ? "http" : "https"}://127.0.0.1:${port}`,
-		/** Requests that did not come through a proxy tunnel. */
 		direct: () => direct,
-		/** The proxy tells the fake which of its sockets are tunnels. */
 		tunnelled,
 		calls,
 		identities,
 		faults,
-		/** The names held in the store (never the values). */
 		secretNames: () =>
 			[...secrets.keys()].map((at) => at.split(":").at(-1) ?? at),
 		seedJournalFleet() {
@@ -352,7 +327,6 @@ export async function startFakeInfisical(
 			for (const [name, value] of values)
 				secrets.set(`${folder}:${name}`, { value, version: 1 });
 		},
-		/** The owner signs in: a fresh session, as Infisical's web app issues. */
 		signIn() {
 			const jwt = jwtFor(organizationId, randomUUID());
 			sessions.add(jwt);

@@ -7,7 +7,6 @@ import {
 	parseUnknownJson,
 } from "./pins-json.ts";
 
-/** OCI image digest: lowercase `sha256:` + 64 hex (fail closed on anything else). */
 export const SHA256_IMAGE_DIGEST = /^sha256:[a-f0-9]{64}$/;
 
 export function assertSha256ImageDigest(
@@ -23,7 +22,6 @@ export function assertSha256ImageDigest(
 	return trimmed;
 }
 
-/** `ghcr.io/owner/hobo/image-id@sha256:…` line attest grep expects. */
 export function ghcrDigestRef(
 	imageNameWithoutTag: string,
 	digest: string,
@@ -135,12 +133,10 @@ function digestFromImagetoolsJson(parsed: Json): string | undefined {
 	return assertSha256ImageDigest(top, "imagetools digest");
 }
 
-/** argv for registry digest probe (default tabwriter output; no Go-template --format). */
 export function imagetoolsInspectArgv(tag: string): readonly string[] {
 	return ["buildx", "imagetools", "inspect", tag];
 }
 
-/** First top-level `Digest:` line from default `docker buildx imagetools inspect` output. */
 export function parseImagetoolsDefaultStdout(
 	stdout: string,
 ): string | undefined {
@@ -150,7 +146,6 @@ export function parseImagetoolsDefaultStdout(
 	return assertSha256ImageDigest(match[1], "imagetools default Digest line");
 }
 
-/** Test and production parser for `docker buildx imagetools inspect --format json`. */
 export function parseImagetoolsInspectStdout(
 	stdout: string,
 ): { digest?: string; labels?: Record<string, string> } | undefined {
@@ -197,7 +192,6 @@ function imagetoolsInspectFailureSuffix(
 	return `: ${tail}`;
 }
 
-/** Registry lookup via buildx (requires `docker login ghcr.io`). */
 export function imagetoolsInspectTag(
 	tag: string,
 	run: ImagetoolsCommandRunner = (command, args, options) =>
@@ -224,17 +218,6 @@ export function imagetoolsInspectTag(
 	return { digest };
 }
 
-/**
- * Asks the registry for a tag with one `HEAD /v2/<name>/manifests/<tag>`:
- * the top-level digest the tag names (`Docker-Content-Digest`), or `undefined`
- * on 404. Needs no buildx plugin; the release runners have none, and
- * `docker buildx imagetools inspect` there exits 125 (finding 143). Runs in a
- * child `node` so the release scripts stay synchronous.
- *
- * Credentials: `GITHUB_TOKEN` (or `GHCR_TOKEN`) from the environment, else the
- * `ghcr.io` entry `docker login` wrote to the Docker config. They go only to
- * the registry's own token endpoint and are never printed.
- */
 const REGISTRY_HEAD_SCRIPT = `
 const { readFileSync } = await import("node:fs");
 const { homedir } = await import("node:os");
@@ -310,14 +293,12 @@ function runRegistryHead(args: readonly string[]) {
 	);
 }
 
-/** A registry tag split for the Registry HTTP API. */
 export interface RegistryTagRef {
 	readonly host: string;
 	readonly name: string;
 	readonly reference: string;
 }
 
-/** `ghcr.io/owner/hobo/id:tag` into host, repository name and tag. */
 export function splitRegistryTag(tag: string): RegistryTagRef {
 	const slash = tag.indexOf("/");
 	const colon = tag.lastIndexOf(":");
@@ -365,7 +346,6 @@ export function registryInspectTag(
 	return { digest: assertSha256ImageDigest(digest, `registry inspect ${tag}`) };
 }
 
-/** Same bounded retry budget as `.github/actions/release-oci-attest` syft loop. */
 export const REGISTRY_DIGEST_RESOLVE_MAX_ATTEMPTS = 12;
 export const REGISTRY_DIGEST_RESOLVE_DELAY_MS = 10_000;
 
@@ -377,10 +357,6 @@ function sleepSyncMs(ms: number): void {
 	}
 }
 
-/**
- * Match only buildx/registry missing-tag responses (not generic "not found" text).
- * Example: `ERROR: ghcr.io/owner/repo:tag: not found`
- */
 export function isImagetoolsRegistryTagNotFound(stderr: string): boolean {
 	const trimmed = stderr.trim();
 	if (!trimmed) return false;
@@ -389,7 +365,6 @@ export function isImagetoolsRegistryTagNotFound(stderr: string): boolean {
 
 const TAG_REF_SUFFIX = /[a-zA-Z0-9_.-]/;
 
-/** Buildx missing-tag line must name the requested ref exactly (no substring match). */
 export function stderrDeclaresRequestedTagNotFound(
 	stderr: string,
 	tag: string,
@@ -401,7 +376,6 @@ export function stderrDeclaresRequestedTagNotFound(
 	return false;
 }
 
-/** Substring `tag` in stderr must not be a longer valid tag (`:v1` vs `:v1.1`). */
 export function stderrReferencesExactTag(stderr: string, tag: string): boolean {
 	let start = 0;
 	for (;;) {
@@ -490,7 +464,6 @@ export function assertReleaseImageMatchesBuild(options: {
 	}
 }
 
-/** Pull and read labels for an immutable `name@sha256:…` ref (not a mutable tag). */
 export function dockerConfigLabelsForDigestRef(
 	ref: string,
 	run = spawnSync,

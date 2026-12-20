@@ -44,13 +44,6 @@ import {
 } from "../src/credentials-opensesame.js";
 import { isJsonObject, isJsonString, parseJsonValue } from "../src/json.js";
 
-// HOBO_CREDENTIALS=opensesame (ADR-0170): the composed hobo relaunches itself
-// once under `opensesame dev --agent run` and exits as the run did, and
-// selectIacProvider refuses anything but a surrogate. OpenSesame is played by
-// @hobo/adapter-opensesame's stand-in, the one its real lane holds to the real
-// binary (scenario per FAKE_OPENSESAME_SCENARIO); the command it runs is
-// fixtures/opensesame-child.mts, which records the environment it was given.
-
 const FAKE_OPENSESAME = fileURLToPath(
 	new URL(
 		"../../../packages/internal/providers/secrets/opensesame/test/fixtures/fake-opensesame.mts",
@@ -61,8 +54,6 @@ const CHILD = fileURLToPath(
 	new URL("./fixtures/opensesame-child.mts", import.meta.url),
 );
 const SURROGATE = new RegExp(SURROGATE_PATTERN, "u");
-// Each relaunch starts the stand-in, its `--version` probe and the command: a few
-// processes, which the default 10 s does not always cover beside a full suite.
 const RUN_TIMEOUT_MS = 60_000;
 const CAN_TRUST_PATH =
 	process.platform !== "win32" &&
@@ -119,9 +110,7 @@ function fixturePath(): string {
 interface Relaunched {
 	readonly status: number;
 	readonly stderr: string;
-	/** What the stand-in recorded when it was started; absent when it was not. */
 	readonly started: boolean;
-	/** The environment the relaunched command was given. */
 	readonly childEnv: Record<string, string>;
 }
 
@@ -161,7 +150,6 @@ async function relaunch(
 		},
 		cwd: work,
 		bin: FAKE_OPENSESAME,
-		// What hobo's bin passes, and the stand-in's own knobs.
 		passEnv: [
 			...OPENSESAME_PASS_ENV,
 			"FAKE_OPENSESAME_RECORD",
@@ -179,9 +167,7 @@ async function relaunch(
 	};
 }
 
-// Selection-only: constructing a provider touches neither the store nor the network.
 const selectionDeps = {
-	// SAFETY: assertion required at this I/O or test boundary.
 	store: {} as EventStore,
 	providers: [],
 };
@@ -223,11 +209,9 @@ describe.runIf(CAN_TRUST_PATH)("HOBO_CREDENTIALS=opensesame relaunch", () => {
 			expect(child.HOBO_CREDENTIALS).toBe("opensesame");
 			expect(child.NODE_USE_ENV_PROXY).toBe("1");
 			expect(child.VERCEL_TOKEN).toMatch(SURROGATE);
-			// The child composes instead of relaunching, and its surrogate passes the guard.
 			expect(wantsOpenSesameRelaunch(child)).toBe(false);
 			expect(() => requireOpenSesameSurrogate(child)).not.toThrow();
 
-			// Asked to relaunch from inside the run, it refuses and starts nothing.
 			const second = await relaunch("surrogate-delivered", "0", {
 				HOBO_OPENSESAME_CHILD: "1",
 			});
@@ -244,11 +228,9 @@ describe.runIf(CAN_TRUST_PATH)("HOBO_CREDENTIALS=opensesame relaunch", () => {
 			expect(workingDirOf(["--cwd", work, "up"], "/elsewhere")).toBe(work);
 			expect(workingDirOf(["up", "--cwd", work], "/elsewhere")).toBe(work);
 			expect(workingDirOf(["up"], work)).toBe(work);
-			// What the CLI cannot parse runs no verb; it is not given a directory either.
 			expect(workingDirOf(["up", "--cwd"], work)).toBe(work);
 			expect(workingDirOf(["--no-such-flag"], work)).toBe(work);
 
-			// relaunchInputFor reads them from there, not from where the process started.
 			const elsewhere = mkdtempSync(
 				join(tmpdir(), "hobo-opensesame-elsewhere-"),
 			);
@@ -350,9 +332,7 @@ describe.runIf(CAN_TRUST_PATH)("HOBO_CREDENTIALS=opensesame relaunch", () => {
 			const record = parseJsonValue(
 				readFileSync(join(work, "opensesame-record.json"), "utf8"),
 			);
-			// OpenSesame was given the passphrase (the allowlist alone keeps it back)…
 			expect(isJsonObject(record) && record.sawStorePassword).toBe(true);
-			// …and strips it from the command, which still sees where the store is.
 			expect(run.childEnv.OPENSESAME_STORE_PASSWORD).toBeUndefined();
 			expect(run.childEnv.OPENSESAME_STORE_DIR).toBe("/dummy/store");
 			expect(run.childEnv.OPENSESAME_NOT_LISTED).toBeUndefined();
@@ -480,13 +460,13 @@ describe("selectIacProvider under HOBO_CREDENTIALS=opensesame", () => {
 	it("takes exactly osr_ and 32 lower-case hex digits: a near miss is refused", () => {
 		const hex = "0123456789abcdef".repeat(2);
 		const nearMisses = [
-			`osr_${hex.slice(1)}`, // 31 digits
-			`osr_${hex}0`, // 33 digits
-			`osr_${hex.toUpperCase()}`, // upper case
-			`osr_${hex.slice(1)}g`, // not hex
-			`osr_${hex}\n`, // a trailing newline
-			`\nosr_${hex}`, // a leading newline
-			`osr_${hex.slice(0, 16)}\n${hex.slice(16)}`, // two lines
+			`osr_${hex.slice(1)}`,
+			`osr_${hex}0`,
+			`osr_${hex.toUpperCase()}`,
+			`osr_${hex.slice(1)}g`,
+			`osr_${hex}\n`,
+			`\nosr_${hex}`,
+			`osr_${hex.slice(0, 16)}\n${hex.slice(16)}`,
 			`xosr_${hex}`,
 			`OSR_${hex}`,
 			`osr-${hex}`,
@@ -527,8 +507,6 @@ describe("selectIacProvider under HOBO_CREDENTIALS=opensesame", () => {
 
 	it("refuses another provider's credential beside the surrogate, naming it and never its value", () => {
 		const surrogate = `osr_${"0123456789abcdef".repeat(2)}`;
-		// What a command that re-read an .env file held (C-1 of the #1593 review):
-		// with these, the Cloudflare lane was picked, outside OpenSesame.
 		const stray = {
 			CLOUDFLARE_API_TOKEN: "cf_dummy_marker_not_a_secret",
 			CLOUDFLARE_ACCOUNT_ID: "acct_dummy",
@@ -590,7 +568,6 @@ describe("selectIacProvider under HOBO_CREDENTIALS=opensesame", () => {
 		const surrogate = `osr_${"0123456789abcdef".repeat(2)}`;
 		const live = {
 			HOBO_PULUMI_LIVE: "1",
-			// Kept inside this test's directory, and a pulumi that is not there: nothing is run.
 			HOBO_PULUMI_WORKDIR: join(work, "pulumi"),
 			HOBO_PULUMI_BIN: join(work, "no-pulumi"),
 		};
@@ -601,7 +578,6 @@ describe("selectIacProvider under HOBO_CREDENTIALS=opensesame", () => {
 			const env = { ...marker, VERCEL_TOKEN: surrogate, ...live };
 			for (const select of [
 				() => selectIacProvider({ ...selectionDeps, env }),
-				// drift and import reach the lane through the estate seam alone.
 				() => selectPulumiEstateAdapter({ store: selectionDeps.store, env }),
 			]) {
 				let refusal: unknown;
@@ -617,7 +593,6 @@ describe("selectIacProvider under HOBO_CREDENTIALS=opensesame", () => {
 				expect(refusal.message).not.toContain(live.HOBO_PULUMI_WORKDIR);
 			}
 		}
-		// Outside OpenSesame the live lane is chosen as before.
 		expect(selectIacProvider({ ...selectionDeps, env: live }).id).toMatch(
 			/^pulumi-backed:/u,
 		);
@@ -710,7 +685,6 @@ describe("the composed hobo under a placeholder", () => {
 });
 
 describe("an invocation that runs no verb, under HOBO_CREDENTIALS=opensesame", () => {
-	// [arguments, whether they run a verb]
 	const cases: ReadonlyArray<readonly [readonly string[], boolean]> = [
 		[[], false],
 		[["--help"], false],
@@ -729,7 +703,6 @@ describe("an invocation that runs no verb, under HOBO_CREDENTIALS=opensesame", (
 	it("is told apart by the CLI's own parser: the CLI dispatches exactly the ones that run a verb", async () => {
 		for (const [args, verb] of cases) {
 			expect(runsAVerb(args), args.join(" ")).toBe(verb);
-			// The CLI builds a verb's context just before it dispatches it, and never otherwise.
 			let dispatched = false;
 			const cli = createHoboCli({
 				contextFactory: async () => {
@@ -745,7 +718,6 @@ describe("an invocation that runs no verb, under HOBO_CREDENTIALS=opensesame", (
 	it("is composed with no credential and an IaC lane that refuses every call", async () => {
 		const options = withoutCredentials();
 		expect(options.env).toEqual({});
-		// Composing it does not meet the surrogate guard, which HOBO_CREDENTIALS alone would.
 		const runtime = createDefaultYardRuntime({
 			dataDir: join(work, "yard"),
 			...options,

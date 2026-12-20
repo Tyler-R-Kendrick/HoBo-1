@@ -9,7 +9,6 @@ import { type CdIssuerSigningKey, createIssuerKms } from "@hobo/cd";
 import { JwtSvidIssuer, type KmsLike } from "@hobo/identity-core";
 import type { CdSecretReader } from "./cd-store.js";
 
-// public-contract: the owner-store entry for the CD SVID signing key.
 export const CD_SVID_SIGNING_KEY = "HOBO_CD_SVID_SIGNING_KEY";
 
 export type OwnerCdSvidIssuer = Readonly<{

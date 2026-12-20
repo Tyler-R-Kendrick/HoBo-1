@@ -1,9 +1,3 @@
-/**
- * One job of a workflow file as the fields a local run cares about: its
- * condition, environment, outputs, matrix and ordered steps. Used to keep
- * `scripts/ci/attested-jobs.json` in step with the workflows; never used to
- * run anything.
- */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -24,7 +18,6 @@ const yamlPath = createRequire(import.meta.url).resolve("yaml", {
 });
 const { parse } = await import(yamlPath);
 
-/** A workflow document as plain JSON; YAML has nothing here JSON cannot hold. */
 export function workflowDocument(text: string): JsonObject {
 	const document = asObject(parseJson(JSON.stringify(parse(text))));
 	if (!document) throw new Error("a workflow must be a YAML mapping");
@@ -41,12 +34,10 @@ function textMap(value: JsonValue | undefined): Record<string, string> {
 	return Object.fromEntries(entries);
 }
 
-/** The workflow's own view of a step; what a local run does with it is not here. */
 export type WorkflowStep = Omit<PlannedStep, "local" | "reason">;
 export type WorkflowJob = Omit<PlannedJob, "id" | "workflow" | "steps"> &
 	Readonly<{ steps: readonly WorkflowStep[] }>;
 
-/** A step or job while its optional fields are being filled in. */
 type StepDraft = { -readonly [Key in keyof WorkflowStep]: WorkflowStep[Key] };
 type JobDraft = { -readonly [Key in keyof WorkflowJob]: WorkflowJob[Key] };
 

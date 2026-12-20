@@ -27,14 +27,6 @@ import { fakeNeon, stagedCdFixture } from "./support/fake-providers.js";
 import { ceremonyProcessEnv } from "./support/smoke-env.js";
 import { startTlsWorld } from "./support/tls-world.js";
 
-// SMOKE: the real `hobo-mcp` binary, as the owner's host runs it on a remote
-// box, driven exactly as that host does: its declared capabilities (taken
-// from the live host's initialize), one `cd up --hand-off`, and the owner's
-// answers to the forms it asks for. Nothing in this
-// test reaches past the process's stdio but a fake Infisical on 127.0.0.1.
-// Every step the owner sees is checked in the order they would see it.
-
-/** What the live host declared at initialize (Claude Code 2.1.325). */
 const LIVE_HOST = {
 	roots: { listChanged: true },
 	elicitation: { form: {}, url: {} },
@@ -78,7 +70,6 @@ function startServer(env: NodeJS.ProcessEnv) {
 		stdio: ["pipe", "pipe", "pipe"],
 	});
 	const inbox: Message[] = [];
-	// The whole exchange, both ways, for the spec model's properties.
 	const wire: WireMessage[] = [];
 	const waiters: (() => void)[] = [];
 	let buffer = "";
@@ -166,9 +157,6 @@ function startServer(env: NodeJS.ProcessEnv) {
 describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 	it("promotes a staged production deployment after the owner ceremony without building", async () => {
 		const config = mkdtempSync(path.join(tmpdir(), "hobo-smoke-config-"));
-		// The providers at their real hostnames, behind an inspecting proxy
-		// that trusts only its own CA: real-internet egress, or egress that
-		// bypasses the proxy, fails instead of passing silently.
 		const api = await startFakeInfisical("org-1");
 		api.seedJournalFleet();
 		const { vercel, args, cli } = stagedCdFixture(config);
@@ -213,9 +201,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 					capabilities: LIVE_HOST,
 				}),
 			);
-			// One cd up, start to end: every step the owner takes is a form in
-			// their host, its link inside it, asked in this call. Nothing is
-			// relayed through the agent.
 			const run = server.tool("cd", {
 				args,
 				cwd: REPO,
@@ -226,14 +211,12 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 					properties: z.record(z.string(), z.json()),
 				}),
 			});
-			// 1. The sign-in form: Infisical's link, then the paste field.
 			const signInForm = await server.expectEvent(
 				run,
 				(m) => m.method === "elicitation/create",
 			);
 			const signIn = formParams.parse(signInForm.params);
 			trail.push(`form 1: ${JSON.stringify(signIn.message)}`);
-			// The link is the form's own field: never only in its text.
 			const signInUrl = z
 				.object({ format: z.literal("uri"), default: z.string() })
 				.parse(signIn.requestedSchema.properties.link).default;
@@ -243,7 +226,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 				"link",
 				"value",
 			]);
-			// The owner signs in; Infisical gives them the session to copy.
 			const jwt = api.signIn();
 			const copied = Buffer.from(
 				JSON.stringify({
@@ -257,8 +239,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 				id: signInForm.id ?? null,
 				result: { action: "accept", content: { value: copied } },
 			});
-			// 2. The run provisions through Infisical's API, opens the store and
-			// starts Vercel's device grant: its link and code in the next form.
 			const vercelForm = await server.expectEvent(
 				run,
 				(m) => m.method === "elicitation/create",
@@ -271,8 +251,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 				.parse(approve.requestedSchema.properties.link).default;
 			expect(new URL(vercelUrl).hostname).toBe("vercel.com");
 			expect(vercelUrl).toBeDefined();
-			// The owner submits before Vercel has registered the approval: the
-			// run waits for the grant's own outcome, not the click.
 			server.send({
 				jsonrpc: "2.0",
 				id: vercelForm.id ?? null,
@@ -343,8 +321,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 					`spec ${verdict.holds ? "holds" : "FAILS"}: ${verdict.property}`,
 				);
 			expect(verdicts.filter((verdict) => !verdict.holds)).toEqual([]);
-			// Not vacuous: the run's own sign-in form is the capture the link
-			// property holds to.
 			expect(
 				events.some(
 					(event) =>
@@ -400,7 +376,6 @@ describe("SMOKE remote ceremony through the real hobo-mcp binary", () => {
 				run,
 				(m) => m.method === "elicitation/create",
 			);
-			// Never answered: withdrawn, and the call ends.
 			await server.expectEvent(
 				run,
 				(m) =>

@@ -16,7 +16,6 @@ import {
 	writeSessionDocument,
 } from "./profile-files.js";
 
-// public-contract: profile document schema under HOBO_HOME.
 export const HOBO_PROFILE_SCHEMA = "hobo.profile/v1" as const;
 
 export interface HoboProfileSession {

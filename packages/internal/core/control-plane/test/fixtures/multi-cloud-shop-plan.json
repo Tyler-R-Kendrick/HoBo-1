@@ -1,12 +1,1 @@
-{
-	"schema": "hobo.deployment-plan/v1",
-	"objective": "min-cost",
-	"dependencyOrder": ["network", "database", "cache", "api", "web"],
-	"resources": [
-		{ "name": "network", "port": "network", "provider": "@hobo/cloud-local", "deps": [] },
-		{ "name": "database", "port": "database", "provider": "@hobo/cloud-local", "deps": ["network"] },
-		{ "name": "cache", "port": "cache", "provider": "@hobo/cloud-local", "deps": ["network"] },
-		{ "name": "api", "port": "compute", "provider": "@hobo/cloud-local", "deps": ["database", "cache"] },
-		{ "name": "web", "port": "compute", "provider": "@hobo/cloud-local", "deps": ["api"] }
-	]
-}
+{"schema":"hobo.deployment-plan/v1","objective":"min-cost","dependencyOrder":["network","database","cache","api","web"],"resources":[{"name":"network","port":"network","provider":"@hobo/cloud-local","deps":[]},{"name":"database","port":"database","provider":"@hobo/cloud-local","deps":["network"]},{"name":"cache","port":"cache","provider":"@hobo/cloud-local","deps":["network"]},{"name":"api","port":"compute","provider":"@hobo/cloud-local","deps":["database","cache"]},{"name":"web","port":"compute","provider":"@hobo/cloud-local","deps":["api"]}]}

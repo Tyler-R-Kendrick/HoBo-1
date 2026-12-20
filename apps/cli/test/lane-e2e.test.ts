@@ -12,10 +12,6 @@ import {
 	type VercelFetchResponse,
 } from "../src/index.js";
 
-// Credential presence must not bypass production financial admission. These
-// composed CLI tests keep recording transports available and prove no provider
-// effect can run without the authoritative budget and execution supervisor.
-
 const HELLO_BINDLE = {
 	schema: "hobo.manifest/v1",
 	componentHost: { kind: "wasmtime", version: "1.0.0" },
@@ -66,8 +62,6 @@ async function withProject(
 	}
 }
 
-// Recording VercelFetch — captures each request and returns a Create-Deployment
-// success body. No socket is opened.
 function recordingVercelFetch() {
 	const calls: VercelCall[] = [];
 	const fetch: VercelFetch = async (url, init) => {
@@ -95,8 +89,6 @@ function recordingVercelFetch() {
 	return { fetch, calls };
 }
 
-// Recording CloudflareFetch — captures each request and returns a canned success
-// body per endpoint (script upload / subdomain lookup). No socket is opened.
 function recordingCloudflareFetch() {
 	const calls: CloudflareCall[] = [];
 	const fetch: CloudflareFetch = async (url, init) => {
@@ -127,12 +119,10 @@ describe("hobo up requires financial authority before live provider effects", ()
 				env: { VERCEL_TOKEN: "tok_e2e" },
 				vercelFetch: fetch,
 			});
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
 			const result = await cli.run(["up", "--json"], { cwd });
-			// SAFETY: assertion required at this I/O or test boundary.
 			const up = JSON.parse(result.stdout) as {
 				ok: boolean;
 				status: string;
@@ -156,12 +146,10 @@ describe("hobo up requires financial authority before live provider effects", ()
 				},
 				cloudflareFetch: fetch,
 			});
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
 			const result = await cli.run(["up", "--json"], { cwd });
-			// SAFETY: assertion required at this I/O or test boundary.
 			const up = JSON.parse(result.stdout) as {
 				ok: boolean;
 				status: string;
@@ -178,16 +166,12 @@ describe("hobo up requires financial authority before live provider effects", ()
 	it("still uses the in-memory lane when no deploy credential is present", async () => {
 		await withProject(async (cwd) => {
 			const runtime = createDefaultYardRuntime({ env: {} });
-			// SAFETY: assertion required at this I/O or test boundary.
 			openStores.push(runtime.store as RuntimeLocalEventStore);
 			const cli = createComposedHoboCli({ yardRuntime: runtime });
 
 			const result = await cli.run(["up", "--json"], { cwd });
-			// SAFETY: assertion required at this I/O or test boundary.
 			const up = JSON.parse(result.stdout) as { ok: boolean; status: string };
 
-			// No token, no injected transport: the deploy still converges, on the
-			// in-memory Pulumi-backed provider (no real HTTP call attempted).
 			expect(up.ok).toBe(true);
 			expect(up.status).toBe("deployed");
 		});

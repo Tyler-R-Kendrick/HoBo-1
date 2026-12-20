@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { JsonObject, JsonValue } from "./json.js";
 import type { OwnerStoreSessions } from "./owner-store-session.js";
 
-// public-contract: the MCP tool that asks the owner for the provider entries HoBo needs and writes them to their store.
 export const STORE_OWNER_ENTRIES_TOOL = "store_owner_entries";
 
 const KUBECONFIG_MARKER = /^\s*apiVersion:/mu;
@@ -65,11 +64,9 @@ export const OWNER_ENTRY_SPECS: readonly OwnerEntrySpec[] = Object.freeze([
 	},
 ]);
 
-// public-contract: the title hosts show for store_owner_entries.
 export const STORE_OWNER_ENTRIES_TITLE =
 	"Ask the owner for HoBo's Hostinger and relay entries";
 
-// public-contract: the description hosts and agents read for store_owner_entries.
 export const STORE_OWNER_ENTRIES_DESCRIPTION = `Ask the owner, in private host forms, for the Hostinger entries and HoBo CI relay credential HoBo needs (${OWNER_ENTRY_SPECS.map((s) => s.name).join(", ")}) and write each straight into their connected store. Needs an established store session (choose_secret_store). Returns entry names only.`;
 
 export const STORE_OWNER_ENTRIES_INPUT: JsonObject = {

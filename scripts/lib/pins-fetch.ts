@@ -1,15 +1,3 @@
-/**
- * The verified, content-addressed fetch behind every asset pin.
- *
- * Bytes are hashed while they stream to a private `*.partial` file and are
- * deleted on any mismatch before anything is extracted or made executable
- * (the discipline of `scripts/fetch-celld.mts`, generalised). The cache is
- * keyed by content: `<cache>/<sha256>/<entry>`, so two pins of the same bytes
- * share one directory and a cached file is trusted only after being re-hashed
- * (`pins-verify.ts`).
- *
- * Erasable TypeScript with node builtins only.
- */
 import { createHash } from "node:crypto";
 import {
 	closeSync,
@@ -39,7 +27,6 @@ export {
 	verifyCached,
 } from "./pins-verify.ts";
 
-/** The sha256 of the first `length` bytes of an open file, read through `fd`. */
 function sha256OfFd(fd: number, length: number): string {
 	const hash = createHash("sha256");
 	const buffer = Buffer.alloc(64 * 1024);
@@ -54,18 +41,13 @@ function sha256OfFd(fd: number, length: number): string {
 
 export interface FetchOptions {
 	readonly allowLocal?: boolean;
-	/** Abort once more than this many bytes arrive. */
 	readonly maxBytes?: number;
-	/** The finished file must be exactly this long. */
 	readonly expectedSize?: number;
-	/** The whole download, redirects and body; default the larger of its own default and `idleMs`. */
 	readonly timeoutMs?: number;
-	/** The longest wait for a response or for the next bytes (default HOBO_PINS_NET_TIMEOUT_MS). */
 	readonly idleMs?: number;
 	readonly fetch?: typeof fetch;
 }
 
-/** What may end a request early: silence, the total deadline, or `extra` (a signal). */
 interface Waits {
 	readonly signal: AbortSignal;
 	readonly watchdog: Watchdog;
@@ -86,7 +68,6 @@ function waitsFor(
 	return { signal: AbortSignal.any(signals), watchdog, total, totalMs };
 }
 
-/** The NET_TIMEOUT a request that was cut short by `waits` ends in, if it was. */
 function timedOut(waits: Waits, what: string): PinsError | null {
 	if (waits.watchdog.fired) return netTimeout(what, waits.watchdog.ms);
 	if (waits.total.aborted) {
@@ -155,19 +136,6 @@ async function getFollowing(
 	);
 }
 
-/**
- * Download `url` to `dest`, keeping it only if it hashes to `sha256`.
- *
- * The bytes go to a private `*.partial` file (0600), are hashed as they
- * arrive, and are deleted on any mismatch before anything is extracted or
- * made executable. Only a verified file is made executable and renamed to its
- * final name, so `dest` never holds unverified bytes.
- *
- * A signal guard is armed before the first directory or file is made and
- * released only once the file is in place (`pins-partial.ts`), and every
- * file operation is synchronous, so a signal is handled between network
- * reads, never in the middle of creating or publishing something.
- */
 export async function fetchVerified(
 	url: string,
 	sha256: string,
@@ -177,11 +145,9 @@ export async function fetchVerified(
 	const limit = options.maxBytes ?? DEFAULT_MAX_BYTES;
 	const partial = partialPath(dest);
 	const controller = new AbortController();
-	// Read (and validate) the bound first: a refusal must leave no handler armed.
 	const waits = waitsFor(options, 300_000, controller.signal);
 	const guard = armGuard(partial, () => controller.abort());
 	let created: string | undefined;
-	// Whatever fails, leave neither the partial file nor a directory we made.
 	const discard = (): void => {
 		rmSync(partial, { force: true });
 		removeEmptyDirs(dirname(dest), created);
@@ -197,7 +163,6 @@ export async function fetchVerified(
 		}
 		const hash = createHash("sha256");
 		let seen = 0;
-		// O_CREAT | O_EXCL: never an existing file, never through a link.
 		fd = openSync(partial, "wx+", 0o600);
 		for await (const chunk of response.body) {
 			seen += chunk.byteLength;
@@ -223,8 +188,6 @@ export async function fetchVerified(
 				`${url} is ${seen} bytes but the pin says ${options.expectedSize}`,
 			);
 		}
-		// The stream was verified; now verify what the open file holds, and
-		// make that file executable through the same descriptor.
 		const onDisk = sha256OfFd(fd, seen);
 		if (onDisk !== sha256 || fstatSync(fd).size !== seen) {
 			throw new PinsError(
@@ -235,8 +198,6 @@ export async function fetchVerified(
 		fchmodSync(fd, 0o755);
 		closeSync(fd);
 		fd = undefined;
-		// Residual: rename publishes by name. Only the cache's owner (0700) can
-		// swap the name between the check above and this rename.
 		renameSync(partial, dest);
 	} catch (error) {
 		if (fd !== undefined) closeSync(fd);
@@ -257,7 +218,6 @@ export async function fetchVerified(
 
 const MAX_TEXT_BYTES = 1024 ** 2;
 
-/** A small text document (a release's SHA256SUMS), under the same URL rules and waits. */
 export async function fetchText(
 	url: string,
 	options: FetchOptions = {},
@@ -293,13 +253,10 @@ export async function fetchText(
 
 export interface Cached {
 	readonly path: string;
-	/** The file (or, for an archive pin, the archive) was downloaded now. */
 	readonly downloaded: boolean;
-	/** An archive pin's entry was unpacked now, from the verified archive. */
 	readonly unpacked: boolean;
 }
 
-/** The cached path of `file`, downloading and verifying it first when needed. */
 export async function ensureCached(
 	cache: string,
 	file: AssetFile,
@@ -328,7 +285,6 @@ export async function ensureCached(
 		downloaded = true;
 	}
 	if (file.archive === undefined) return { path, downloaded, unpacked: false };
-	// Only now, with the archive verified, is anything unpacked from it.
 	await rm(path, { recursive: true, force: true });
 	await extractMember(downloadTo, file.archive.member, path, file.sha256);
 	return { path, downloaded, unpacked: true };

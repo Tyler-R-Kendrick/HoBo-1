@@ -1,7 +1,3 @@
-/**
- * Pure binding-delivery / 12-factor integrity section for `hobo doctor` (ADR-0141/0142).
- */
-
 import {
 	evaluateBindingDeliveryGate,
 	isForbiddenSecretEnvKey,
@@ -17,10 +13,6 @@ export type BindingDeliveryDoctorSection = Readonly<{
 	remediation: readonly string[];
 }>;
 
-/**
- * Inspect ambient process env for secret-shaped keys (diagnostic only;
- * does not print values).
- */
 export function buildBindingDeliveryDoctorSection(
 	env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
 ) {

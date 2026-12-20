@@ -73,15 +73,8 @@ export interface HoboAlchemyAuthCommandDeps {
 
 export interface BrokerAwareLoginCommandDeps extends LoginCommandDeps {
 	readonly env?: NodeJS.ProcessEnv;
-	/**
-	 * Injected fetch for the device-code grant. The composition root wires the
-	 * platform fetch; this module never reaches for the global itself, so tests
-	 * run the whole grant offline.
-	 */
 	readonly fetchImpl?: typeof fetch;
-	/** Injected sleep seam (poll interval waits). Tests inject a fake; default is a real timer. */
 	readonly sleep?: (ms: number) => Promise<void>;
-	/** Injected clock (epoch ms). */
 	readonly now?: () => number;
 	readonly relay?: RelayLoginCommandDeps;
 	readonly privateProgress?: (message: string) => void;
@@ -610,7 +603,6 @@ export function createBrokerAwareLoginCommand(
 					profilePath: `${hoboHome}/profile.json`,
 					...(sessionFile && !grant && { sessionFile }),
 					defaultBrokerUri: broker,
-					// Dual principal note: agent SVIDs are separate from human login.
 					principalPlane: "identity",
 					...(grant !== null
 						? {
@@ -640,8 +632,6 @@ async function runConfiguredGrant(
 ): Promise<ConfiguredGrantOutcome> {
 	const { fetchImpl } = deps;
 	if (fetchImpl === undefined) {
-		// Fail closed: an issuer was explicitly configured, so a missing network
-		// seam is an error — never a silent fixture fallback.
 		return {
 			ok: false,
 			failure: {
@@ -701,7 +691,6 @@ async function runConfiguredGrant(
 	}
 }
 
-/** Map verified grant claims onto the Yard session shape the CLI persists. */
 function sessionFromVerifiedGrant(
 	grant: DeviceGrantResult,
 	now: () => number,

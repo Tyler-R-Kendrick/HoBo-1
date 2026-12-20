@@ -1,17 +1,3 @@
-/**
- * Sibling pins: the manifest types and the parser.
- * What an asset pin means on a machine (target, cache path, override variable,
- * release sums) is `pins-assets.ts`; the verified fetch is `pins-fetch.ts`.
- *
- * `tools/pins/siblings.json` is the one place that says which exact artifact
- * of a sibling repository this repository consumes. This module is the only
- * reader of that file's text. Everything it returns is parsed and frozen: URLs
- * are https, digests are 64 lowercase hex characters, and every path stays
- * inside the repository, so callers never re-check them.
- *
- * Erasable TypeScript with node builtins only: `bootstrap-siblings.mts` runs
- * before `pnpm install`, under `node --experimental-strip-types`.
- */
 import { isAbsolute } from "node:path";
 
 import {
@@ -27,7 +13,6 @@ import {
 export { PinsError, type PinsErrorCode } from "./pins-error.ts";
 export type { Json, JsonObject } from "./pins-json.ts";
 
-/** Where the manifest lives, relative to the repository root. */
 export const PINS_FILE = "tools/pins/siblings.json";
 
 export interface GitPin {
@@ -37,15 +22,8 @@ export interface GitPin {
 	readonly sparse: readonly string[] | null;
 }
 
-/**
- * The release file is an archive, and what runs is one member of it. The pin's
- * `sha256` and `size` are the archive's: they are what is verified before the
- * member is unpacked (`pins-archive.ts`).
- */
 export interface AssetArchive {
-	/** Gzip-compressed ustar, what mirror.cloud publishes; the only one read. */
 	readonly format: "tar.gz";
-	/** The member to unpack: a relative path of plain segments. */
 	readonly member: string;
 }
 
@@ -53,9 +31,7 @@ export interface AssetFile {
 	readonly url: string;
 	readonly sha256: string;
 	readonly size: number;
-	/** File name the verified bytes are stored (and run) under in the cache. */
 	readonly entry: string;
-	/** Present when `url` is an archive; absent for a bare executable. */
 	readonly archive?: AssetArchive;
 }
 
@@ -74,13 +50,11 @@ export interface VendorPin {
 export interface Pins {
 	readonly schemaVersion: 1;
 	readonly git: Readonly<Record<string, GitPin>>;
-	/** `null` means "not published yet": the override environment variable is required. */
 	readonly assets: Readonly<Record<string, AssetPin | null>>;
 	readonly vendor: Readonly<Record<string, VendorPin>>;
 }
 
 export interface ParseOptions {
-	/** Tests only: loopback http URLs and local repository paths. */
 	readonly allowLocal?: boolean;
 }
 
@@ -88,34 +62,28 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/u;
 const TARGET = /^[a-z0-9]+-[a-z0-9_]+$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const SEGMENT = /^[A-Za-z0-9._@+-]+$/u;
-// ASCII only, so 200 characters are 200 bytes: room for the partial suffix under NAME_MAX.
 const FILE_NAME = /^[A-Za-z0-9._@+-]{1,200}$/u;
 const REF = /^[A-Za-z0-9][A-Za-z0-9._/+-]*$/u;
 const TAG = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/u;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const MAX_ASSET_BYTES = 2 * 1024 ** 3;
 
-// One archive member path: plain segments, none of them "." or "..".
 const MEMBER =
 	/^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/u;
 const ARCHIVE_SUFFIX = /\.(?:tar\.gz|tgz)$/u;
 
-/** A branch, tag or commit id that can never be read as a git option. */
 export function isSafeRef(value: string): boolean {
 	return REF.test(value) && !value.includes("..") && !value.includes("//");
 }
 
-/** A relative archive member path of plain segments, none of them `.` or `..`. */
 export function isArchiveMember(value: string): boolean {
 	return MEMBER.test(value);
 }
 
-/** A file name, not a path, of at most 200 bytes: what `entry` and a release asset are called. */
 export function isFileName(value: string): boolean {
 	return FILE_NAME.test(value) && value !== "." && value !== "..";
 }
 
-/** A path under the repository root: no escape, no option-looking segment. */
 export function isRepoPath(value: string): boolean {
 	return (
 		!value.startsWith("-") &&
@@ -133,14 +101,11 @@ function hasControlOrSpace(value: string): boolean {
 	return false;
 }
 
-/** https, or (tests only) http on loopback; never credentials in the URL. */
 export function assertAllowedUrl(
 	value: string,
 	allowLocal: boolean,
 	where: string,
 ): URL {
-	// `new URL` quietly strips or encodes some of these; the raw text is what
-	// ends up in a manifest, a log line and a git argument, so refuse it.
 	if (hasControlOrSpace(value)) {
 		return malformed(
 			where,
@@ -170,7 +135,6 @@ function readPath(value: Json | undefined, where: string): string {
 		? path
 		: malformed(where, `${path} must stay inside the repository`);
 }
-/** A repository URL a pin may name: https, or (tests only) loopback http or a local path. */
 export function checkRepoUrl(
 	repo: string,
 	where: string,
@@ -181,7 +145,6 @@ export function checkRepoUrl(
 	return repo;
 }
 
-/** The tag of a release a pin may name: what a release URL can safely carry. */
 export function isReleaseTag(value: string): boolean {
 	return TAG.test(value);
 }
@@ -271,7 +234,6 @@ function parseAssetFile(
 			`an archive pin's file must be a plain .tar.gz file name, got ${published}`,
 		);
 	}
-	// Both are kept in <cache>/<sha256>/, each under its own name.
 	if (entry === published) {
 		malformed(
 			`${where}.entry`,
@@ -352,7 +314,6 @@ function parseVendorPin(value: Json | undefined, where: string): VendorPin {
 	});
 }
 
-/** The only reader of `siblings.json` text: untrusted in, frozen and refined out. */
 export function parsePins(text: string, options: ParseOptions = {}): Pins {
 	let json: Json;
 	try {

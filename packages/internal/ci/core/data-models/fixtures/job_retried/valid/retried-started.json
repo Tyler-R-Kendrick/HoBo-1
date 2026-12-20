@@ -1,18 +1,1 @@
-{
-  "type": "job.retried",
-  "accountId": "acct-1",
-  "repository": "octo/app",
-  "runId": 9001,
-  "attempt": 1,
-  "relayJobId": 11,
-  "relayJob": "route",
-  "jobId": 12,
-  "jobName": "build",
-  "kind": "machine_lost",
-  "target": "same",
-  "failedStep": "machine",
-  "atMs": 1763355600000,
-  "rerun": "started",
-  "rerunStatus": 201,
-  "failedMachineId": "m-1"
-}
+{"type":"job.retried","accountId":"acct-1","repository":"octo/app","runId":9001,"attempt":1,"relayJobId":11,"relayJob":"route","jobId":12,"jobName":"build","kind":"machine_lost","target":"same","failedStep":"machine","atMs":1763355600000,"rerun":"started","rerunStatus":201,"failedMachineId":"m-1"}

@@ -873,4 +873,18 @@ describe("budget-aware cloud hosting planning", () => {
 			expect(result.reservedMicros).toBe(1);
 		}
 	});
+	it("rejects an explicitly empty product ID at the event boundary", () => {
+		expect(() =>
+			matchDecided({
+				objective: "min-cost",
+				productId: "",
+				financialRouting: {
+					budgetEvaluation: "not-evaluated",
+					budgetReservation: "not-created",
+					pricingSource: "catalog",
+					rankingOrder: ["specificity", "priority", "price", "definition-id"],
+				},
+			}),
+		).toThrow("Invalid match.Decided product ID");
+	});
 });

@@ -14,15 +14,6 @@ import {
 	selectIacProvider,
 } from "../src/index.js";
 
-// Request-formation + provider-selection + fallback tests for the REAL Cloudflare
-// Workers deploy path. NO network: `fetch` is injected/mocked throughout. The live
-// call activates only when a real `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`
-// reach the client and is NOT exercised here — this file proves the request SHAPE
-// (grounded in Cloudflare's Workers Script Upload API,
-// PUT /accounts/{account_id}/workers/scripts/{script_name}, multipart module
-// upload), the workers.dev URL derivation, and the env-gated selection with the
-// Vercel + in-memory fallbacks intact.
-
 const WORKER_MODULE = join(
 	dirname(fileURLToPath(import.meta.url)),
 	"..",
@@ -39,10 +30,6 @@ interface RecordedCall {
 	body?: FormData | string;
 }
 
-// A mocked `CloudflareFetch` that records each outbound request and returns a canned
-// success body per endpoint (upload / enable-subdomain / get-subdomain). No socket
-// is opened. `subdomain` is the account workers.dev subdomain surfaced by the
-// GET /workers/subdomain response.
 function mockFetch(subdomain = "acme", status = 200) {
 	const calls: RecordedCall[] = [];
 	const fetch: CloudflareFetch = async (url, init) => {
@@ -122,27 +109,20 @@ describe("createCloudflareClient.uploadWorker (mocked fetch, no network)", () =>
 				"export default { async fetch() { return new Response('ok'); } };",
 		});
 
-		// Three calls: PUT upload, POST enable-subdomain, GET account subdomain.
 		expect(calls.length).toBe(3);
 
-		// 1) Correct endpoint + method (Workers Script Upload).
 		const upload = first(calls);
 		expect(upload.url).toBe(
 			"https://api.cloudflare.com/client/v4/accounts/acct_123/workers/scripts/hobo-hello-bindle",
 		);
 		expect(upload.method).toBe("PUT");
 		expect(upload.headers.Authorization).toBe("Bearer cf_secret");
-		// The transport sets multipart Content-Type + boundary; the client must NOT.
 		expect(upload.headers["Content-Type"]).toBeUndefined();
 
-		// The multipart body: a metadata part naming the ESM main_module + the module
-		// file part typed application/javascript+module.
 		expect(upload.body).toBeInstanceOf(FormData);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const form = upload.body as FormData;
 		const metadataPart = form.get("metadata");
 		expect(metadataPart).toBeInstanceOf(Blob);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const metadata = JSON.parse(await (metadataPart as Blob).text()) as {
 			main_module: string;
 			compatibility_date: string;
@@ -151,29 +131,23 @@ describe("createCloudflareClient.uploadWorker (mocked fetch, no network)", () =>
 		expect(metadata.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 		const modulePart = form.get("worker.mjs");
 		expect(modulePart).toBeInstanceOf(Blob);
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect((modulePart as Blob).type).toBe("application/javascript+module");
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect(await (modulePart as Blob).text()).toContain("export default");
 
-		// 2) Enable workers.dev route for the script.
 		const enable = at(calls, 1);
 		expect(enable.url).toBe(
 			"https://api.cloudflare.com/client/v4/accounts/acct_123/workers/scripts/hobo-hello-bindle/subdomain",
 		);
 		expect(enable.method).toBe("POST");
 		expect(enable.headers.Authorization).toBe("Bearer cf_secret");
-		// SAFETY: assertion required at this I/O or test boundary.
 		expect(JSON.parse(enable.body as string)).toEqual({ enabled: true });
 
-		// 3) Derive the deployed URL from the account subdomain.
 		const sub = at(calls, 2);
 		expect(sub.url).toBe(
 			"https://api.cloudflare.com/client/v4/accounts/acct_123/workers/subdomain",
 		);
 		expect(sub.method).toBe("GET");
 
-		// The workers.dev URL is <script>.<subdomain>.workers.dev.
 		expect(result.url).toBe("https://hobo-hello-bindle.acme.workers.dev");
 		expect(result.scriptName).toBe("hobo-hello-bindle");
 	});
@@ -190,7 +164,6 @@ describe("createCloudflareClient.uploadWorker (mocked fetch, no network)", () =>
 			moduleContent: "export default {};",
 			enableSubdomain: false,
 		});
-		// Only the upload PUT happened; no subdomain calls.
 		expect(ok.calls.length).toBe(1);
 		expect(res.url).toBe("");
 
@@ -279,11 +252,8 @@ describe("createCloudflareDeployProvider (mocked fetch, no network)", () => {
 
 		const outputs = await provider.apply(programFor("dep-1", "service"));
 
-		// The upload carried the exact committed module bytes.
 		const upload = first(calls);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const form = upload.body as FormData;
-		// SAFETY: assertion required at this I/O or test boundary.
 		const uploaded = await (form.get("worker.mjs") as Blob).text();
 		expect(uploaded).toBe(readFileSync(WORKER_MODULE, "utf-8"));
 
@@ -306,8 +276,6 @@ describe("createCloudflareDeployProvider (mocked fetch, no network)", () => {
 		const b = await provider.apply(programFor("dep-2", "sessions"));
 		const c = await provider.apply(programFor("dep-2", "assets"));
 
-		// Executor drives the port once per resource; only ONE upload flow runs (the
-		// 3-call upload/enable/derive sequence for the first resource).
 		expect(calls.length).toBe(3);
 		expect(a).toEqual(b);
 		expect(b).toEqual(c);
@@ -329,11 +297,7 @@ describe("createCloudflareDeployProvider (mocked fetch, no network)", () => {
 });
 
 describe("selectIacProvider env-gated selection (Cloudflare + Vercel + fallback)", () => {
-	// Construction of the Pulumi-backed provider does not touch the store/providers
-	// (it reads them lazily on apply), so a light stand-in suffices for a
-	// selection-only assertion.
 	const pulumiDeps = {
-		// SAFETY: assertion required at this I/O or test boundary.
 		store: {} as EventStore,
 		providers: [],
 	};

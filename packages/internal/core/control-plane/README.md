@@ -127,7 +127,7 @@ and eligible classes; an empty class list covers primary usage only. Itemized
 component credits require explicit class eligibility. A component without a credit
 remains payable even when usage is promotional. The planning corpus under
 `contracts/hosting-budget-fixtures` is executed through both the generated runtime
-parser and real CUE (`hosting-budget-schema.test.ts`).
+parser and real CUE.
 
 Quotes require source, currency, account identity, freshness, and a liability end
 inside the funded period. Calendar-month rates require their exact billing duration.

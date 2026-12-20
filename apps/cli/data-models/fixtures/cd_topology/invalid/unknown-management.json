@@ -1,7 +1,1 @@
-{
-	"campId": "hobo-ci-runners/box",
-	"yardId": "hobo-ci-runners",
-	"provider": "self-hosted",
-	"envType": "ci",
-	"management": "SOMETIMES"
-}
+{"campId":"hobo-ci-runners/box","yardId":"hobo-ci-runners","provider":"self-hosted","envType":"ci","management":"SOMETIMES"}

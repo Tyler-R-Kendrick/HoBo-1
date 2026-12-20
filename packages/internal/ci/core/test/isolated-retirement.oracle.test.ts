@@ -39,6 +39,7 @@ const changes = [
 	"missing stop receipt",
 	"other worker session",
 	"rewrites reservation",
+	"rewrites runner",
 	"created stage",
 	"registering stage",
 	"starting stage",
@@ -160,6 +161,9 @@ oracleProperty({
 				break;
 			case "rewrites reservation":
 				after.reservedPaidMicros = 0;
+				break;
+			case "rewrites runner":
+				after.runnerId = 99;
 				break;
 		}
 		const eligible = isIsolatedRetirementTransition(

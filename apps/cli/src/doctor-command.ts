@@ -44,8 +44,6 @@ interface StationDoctorReport {
 export interface DoctorCommandDeps {
 	readonly doctorHost?: DoctorHost;
 	readonly direct?: { env: NodeJS.ProcessEnv; fetch: typeof fetch };
-	// Explicit environment snapshot for tests or an embedding host. Without one,
-	// use the same filtered process environment as the composed deploy path.
 	readonly env?: Record<string, string | undefined>;
 	readonly ownerSession?: (
 		cwd: string,
@@ -58,9 +56,6 @@ function ownerStoreSummary(family: "CI" | "CD", connected: boolean): string {
 	return `${family} owner store ${connected ? "connected" : "disconnected"}.`;
 }
 
-// Turn the deploy-target description into operator-facing remediation lines.
-// Plain ambient tokens are ignored by the composed deploy path; recommend an
-// approved credential source instead of claiming an environment token works.
 function remediationFor(target: DeployTargetDescription): string[] {
 	if (target.live) return [];
 	return target.activate.map((option) => {
@@ -172,8 +167,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Continuous identity migration dual fixtures (ADR-0070 extension) —
-			// offline dual-consistency oracle; fidelity remains simulated without real IdPs.
 			const dual = createContractAssertedDualFixtures({
 				tenant:
 					(isJsonString(env.HOBO_TENANT) && env.HOBO_TENANT) ||
@@ -213,7 +206,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Trails (continuous migration plane) — identity hands-off + local dual fixtures.
 			const trailTenant =
 				(isJsonString(env.HOBO_TENANT) && env.HOBO_TENANT) ||
 				profile?.session?.tenant ||
@@ -254,7 +246,6 @@ export function createDoctorCommand(
 				);
 			}
 
-			// Binding delivery + 12-factor integrity (ADR-0141/0142).
 			const bindingDelivery = buildBindingDeliveryDoctorSection(env);
 			remediation.push(...bindingDelivery.remediation);
 

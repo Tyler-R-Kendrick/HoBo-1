@@ -15,7 +15,6 @@ export type BrokerAuthMethod =
 	| "anonymous"
 	| "bearer";
 
-// public-contract: discovery document schema id.
 export const BROKER_DISCOVERY_SCHEMA = "hobo.broker-discovery/v1" as const;
 
 export interface BrokerDiscoveryDocument {

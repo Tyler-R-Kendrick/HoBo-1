@@ -16,10 +16,6 @@ import {
 import { createDefaultYardRuntime } from "../src/compose.js";
 import { createFileOneTimeActionStore } from "../src/one-time-action-store-file.js";
 
-// The ownership ceremony (ADR-0151): a provider redirect is an observation,
-// never proof; obligations gate completion; and a bundle with two providers
-// has two clocks that must both be visible.
-
 const stores: RuntimeLocalEventStore[] = [];
 const dirs: string[] = [];
 
@@ -82,7 +78,6 @@ function lease(): GuestLease {
 		id: "lease-1",
 		subjectRef: "deployment-1",
 		bootstrapStrategyRef: "bootstrap.neon.claimable/v1",
-		// SAFETY: assertion required at this I/O or test boundary.
 		bootstrapClass: "anonymous-claimable" as GuestLease["bootstrapClass"],
 		createdAt: 1_700_000_000_000,
 		expiresAt: 1_700_003_600_000,
@@ -117,12 +112,10 @@ describe("claim status view", () => {
 		const view = claimStatusView(state);
 		expect(view.items).toHaveLength(2);
 		expect(view.atomicity).toBe("best-effort-saga");
-		// Two providers, two clocks; the earliest is the one that bites first.
 		expect(view.earliestDeadline).toBe(1_900_000_000_000);
 	});
 
 	it("surfaces outstanding post-claim obligations", () => {
-		// SAFETY: assertion required at this I/O or test boundary.
 		const state = {
 			deploymentRef: "deployment-1",
 			lifecycle: "ClaimedNeedsVerification" as const,
@@ -146,7 +139,6 @@ describe("claim status view", () => {
 describe("durable claim plane", () => {
 	it("rebuilds coordinator state from the persisted command journal", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const fence = "deployment-1:0";
 
@@ -166,7 +158,6 @@ describe("durable claim plane", () => {
 
 	it("rehydrates a claim bundle from its durable attachment command", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const first = await rebuildClaimState(
 			runtime,
@@ -190,7 +181,6 @@ describe("durable claim plane", () => {
 
 	it("publishes the emitted facts alongside the command", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const fence = "deployment-1:0";
 		const snapshot = await rebuildClaimState(runtime, "deployment-1", fence);
@@ -213,7 +203,6 @@ describe("durable claim plane", () => {
 
 	it("refuses a command from a stale fence", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const snapshot = await rebuildClaimState(
 			runtime,
@@ -224,7 +213,6 @@ describe("durable claim plane", () => {
 			...snapshot,
 			state: { ...snapshot.state, fencingToken: "fence-a" },
 		};
-		// The reducer owns the fence check; the plane must not bypass it.
 		expect(() =>
 			applyClaimCommand(
 				runtime,
@@ -287,7 +275,6 @@ describe("durable one-time action store", () => {
 			expiresAt: 2_000_000_000_000,
 			singleUse: true,
 		});
-		// A second store instance is what a later CLI invocation gets.
 		const redeemed = await createFileOneTimeActionStore({ home }).redeem({
 			id: "action-db",
 			tenantId: "default",
@@ -394,15 +381,11 @@ describe("durable one-time action store", () => {
 describe("hobo claim ceremony verbs", () => {
 	it("says there is no bundle rather than inventing one", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cwd = await tempDir("hobo-claim-status-");
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = await createClaimCommand({ runtime }).run({
 			args: ["status"],
-			// SAFETY: assertion required at this I/O or test boundary.
 			flags: { home: cwd } as never,
-			// SAFETY: assertion required at this I/O or test boundary.
 			context: { cwd, projectDir: cwd, identity: null, clients: {} } as never,
 		} as never);
 		expect(result.ok).toBe(false);
@@ -411,7 +394,6 @@ describe("hobo claim ceremony verbs", () => {
 
 	it("requires an item id for open and finalize", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cwd = await tempDir("hobo-claim-open-");
 		const snapshot = await rebuildClaimState(
@@ -424,12 +406,9 @@ describe("hobo claim ceremony verbs", () => {
 			deploymentRef: snapshot.state.deploymentRef,
 			offerId: "offer-1",
 		});
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = await createClaimCommand({ runtime }).run({
 			args: ["open"],
-			// SAFETY: assertion required at this I/O or test boundary.
 			flags: { home: cwd } as never,
-			// SAFETY: assertion required at this I/O or test boundary.
 			context: { cwd, projectDir: cwd, identity: null, clients: {} } as never,
 		} as never);
 		expect(result.ok).toBe(false);
@@ -438,18 +417,13 @@ describe("hobo claim ceremony verbs", () => {
 
 	it("still binds an account when given one, unchanged", async () => {
 		const runtime = createDefaultYardRuntime();
-		// SAFETY: assertion required at this I/O or test boundary.
 		stores.push(runtime.store as RuntimeLocalEventStore);
 		const cwd = await tempDir("hobo-claim-account-");
-		// SAFETY: assertion required at this I/O or test boundary.
 		const result = await createClaimCommand({ runtime }).run({
 			args: ["acme"],
-			// SAFETY: assertion required at this I/O or test boundary.
 			flags: { home: cwd } as never,
-			// SAFETY: assertion required at this I/O or test boundary.
 			context: { cwd, projectDir: cwd, identity: null, clients: {} } as never,
 		} as never);
-		// No deployment in this temp project, but the account path is what ran.
 		expect(result.code).toBe("HOBO_CLAIM_NO_DEPLOYMENT");
 	});
 });

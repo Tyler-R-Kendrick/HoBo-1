@@ -11,13 +11,6 @@ import { createOfferCommand } from "../src/offer-command.js";
 import { EVIDENCE_DIRECTORY } from "../src/recipe-plane.js";
 import { TRUST_ROOTS_DIRECTORY } from "../src/trust-root.js";
 
-// The pre-provision path, whole: the products the binary ships with, evidence
-// signed by a key the Station was told to trust, and an offer a human could
-//
-// The negative cases matter as much as the positive one. An offer that
-// compiles without a trust root, or with a signature from a key nobody
-// registered, would mean the trust plumbing is decorative.
-
 const dirs: string[] = [];
 afterEach(async () => {
 	for (const dir of dirs) await rm(dir, { recursive: true, force: true });
@@ -31,7 +24,6 @@ const RECIPE_ID = "recipe.netlify.claimable-generated-report/v1";
 const keyPair = generateKeyPairSync("ed25519");
 
 function context(cwd: string) {
-	// SAFETY: assertion required at this I/O or test boundary.
 	return { cwd, projectDir: cwd, identity: null, clients: {} } as never;
 }
 
@@ -39,7 +31,6 @@ async function projectWithStaticSite(installRecipe = true): Promise<string> {
 	const dir = await mkdtemp(path.join(tmpdir(), "hobo-offer-accept-"));
 	dirs.push(dir);
 	await mkdir(path.join(dir, "src"), { recursive: true });
-	// A real Bindle module: the loader imports it, so it has to execute.
 	await writeFile(
 		path.join(dir, "src", "bindle.mjs"),
 		[
@@ -76,7 +67,6 @@ async function projectWithStaticSite(installRecipe = true): Promise<string> {
 	return dir;
 }
 
-/** Evidence for the real Netlify definition, signed by a real Ed25519 key. */
 async function publishNetlifyEvidence(
 	home: string,
 	options: { readonly signWith?: ReturnType<typeof generateKeyPairSync> } = {},
@@ -107,7 +97,6 @@ async function publishNetlifyEvidence(
 			},
 		],
 	} as const;
-	// SAFETY: assertion required at this I/O or test boundary.
 	const evidenceDigest = computeEvidenceDigest({
 		...body,
 		evidenceDigest: "",
@@ -149,16 +138,13 @@ async function tempHome(prefix: string): Promise<string> {
 }
 
 function runOffer(projectDir: string, home: string) {
-	// SAFETY: assertion required at this I/O or test boundary.
 	return createOfferCommand({ runtime: emptyRuntime, now: () => NOW }).run({
 		args: [RECIPE_ID],
-		// SAFETY: assertion required at this I/O or test boundary.
 		flags: { home, cwd: projectDir, at: NOW } as never,
 		context: context(projectDir),
 	} as never);
 }
 
-// SAFETY: assertion required at this I/O or test boundary.
 const emptyRuntime = {
 	registry: {
 		definitions: () => [],
@@ -191,23 +177,17 @@ describe("hobo offer against the shipped catalog", () => {
 
 		const result = await runOffer(projectDir, home);
 
-		// Report the rejections when there are any: "expected true to be false"
-		// tells whoever broke this nothing at all.
 		expect(result.remediation ?? []).toEqual([]);
 		expect(result.code).toBe("HOBO_OFFER_COMPILED");
-		// SAFETY: assertion required at this I/O or test boundary.
 		const offer = (result.data as { offer: JsonObject }).offer;
 		expect(offer.signature).toBeDefined();
 		expect(
-			// SAFETY: assertion required at this I/O or test boundary.
 			(offer.providers as readonly { providerId: string }[]).map(
 				(provider) => provider.providerId,
 			),
 		).toEqual(["netlify"]);
-		// SAFETY: assertion required at this I/O or test boundary.
 		const claimSummary = offer.claimSummary as { actionCount: number };
 		expect(claimSummary.actionCount).toBe(1);
-		// An offer reaches a browser and a terminal. No bearer material, ever.
 		expect(JSON.stringify(offer)).not.toMatch(/nfp_|Bearer\s+\S+/u);
 	});
 
@@ -270,7 +250,6 @@ describe("hobo offer against the shipped catalog", () => {
 			flags: { home, cwd: projectDir, at: NOW + 60 * DAY },
 			context: context(projectDir),
 		};
-		// SAFETY: test fixture matches the CLI command runner contract.
 		const result = await command.run(input as never);
 
 		expect(result.ok).toBe(false);

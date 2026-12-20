@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { typescriptLoaderFile } from "./typescript-loader-file.js";
 
-/** Options that take no value and read nothing: diagnostics, strictness, type stripping, which CA store. */
 const FLAGS: ReadonlySet<string> = new Set([
 	"--no-warnings",
 	"--no-deprecation",
@@ -22,7 +21,6 @@ const FLAGS: ReadonlySet<string> = new Set([
 	"--use-system-ca",
 ]);
 
-/** Options passed on only as `--name=value`: a size, a limit, a mode, a warning code. */
 const VALUED: ReadonlySet<string> = new Set([
 	"--max-old-space-size",
 	"--stack-size",
@@ -32,36 +30,24 @@ const VALUED: ReadonlySet<string> = new Set([
 ]);
 
 export type NodeOptionsInput = Readonly<{
-	/** This process's `process.execArgv`. */
 	execArgv: readonly string[];
-	/** This process's NODE_OPTIONS. */
 	nodeOptions: string | undefined;
-	/** Where a relative or bare `--import` is resolved from, as Node resolves it. */
 	cwd: string;
 	typeScriptLoader?: string | undefined;
 }>;
 
 export type NodeOptionsForRun = Readonly<{
-	/** The options from `execArgv` that are passed on, in order. */
 	execArgv: readonly string[];
-	/** NODE_OPTIONS as it is passed on; undefined when none of it is. */
 	nodeOptions: string | undefined;
-	/** What was left out, by option name (`--env-file`, `-r`) or `NODE_OPTIONS`, never a value. */
 	left: readonly string[];
 }>;
 
 interface NodeOption {
 	readonly name: string;
-	/** The text after `=`, when there is one. */
 	readonly inline: string | undefined;
-	/** The option as it was given: one token, or the option and its value. */
 	readonly tokens: readonly string[];
 }
 
-/**
- * The options in `tokens`. Node puts the script and its arguments after its own
- * options, so a token that does not start with `-` is the preceding option's value.
- */
 function optionsOf(tokens: readonly string[]): NodeOption[] {
 	const options: NodeOption[] = [];
 	for (let index = 0; index < tokens.length; index += 1) {
@@ -80,7 +66,6 @@ function optionsOf(tokens: readonly string[]): NodeOption[] {
 	return options;
 }
 
-/** Whether `specifier`, imported from `cwd`, is the file `target`. */
 function resolvesTo(specifier: string, cwd: string, target: string): boolean {
 	try {
 		const path = specifier.startsWith("file:")
@@ -123,7 +108,6 @@ function reduce(
 	return { kept, left };
 }
 
-/** The Node options a relaunch under OpenSesame is given, and what it is not. */
 export function nodeOptionsForRun(input: NodeOptionsInput): NodeOptionsForRun {
 	const loader =
 		"typeScriptLoader" in input
@@ -138,7 +122,6 @@ export function nodeOptionsForRun(input: NodeOptionsInput): NodeOptionsForRun {
 			left: fromArgv.left,
 		};
 	}
-	// Node reads quotes and escapes in NODE_OPTIONS; rather than parse them, such a value is left out whole.
 	if (/["'\\]/u.test(text)) {
 		return {
 			execArgv: fromArgv.kept,

@@ -18,11 +18,8 @@ import {
 } from "./json.js";
 import { BARE_METAL_PROVIDER_ID } from "./local-provider.js";
 
-// public-contract: yard document schema id persisted under HOBO_HOME.
 export const BARE_METAL_YARD_SCHEMA = "hobo.yard/v1" as const;
-// public-contract: yard kind discriminator for the bare-metal lane.
 export const BARE_METAL_YARD_KIND = "bare-metal" as const;
-// public-contract: default yard name when none is supplied.
 export const DEFAULT_BARE_METAL_YARD_NAME = "local";
 export const DEFAULT_DEV_PORT = 4000;
 

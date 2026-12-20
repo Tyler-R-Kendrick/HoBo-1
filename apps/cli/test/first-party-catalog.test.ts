@@ -229,7 +229,6 @@ describe("the evidence refs it expects published", () => {
 
 describe("products whose declaration has not landed", () => {
 	it("names them rather than omitting them", () => {
-		// than to a silent omission in an import list -- "no Neon coverage yet"
 		expect(CATALOG_GAPS.length).toBeGreaterThan(0);
 		for (const gap of CATALOG_GAPS) {
 			expect(gap.providerId).toBeTruthy();
