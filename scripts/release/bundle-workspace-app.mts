@@ -33,7 +33,6 @@ export const EXTERNAL = [
 	"@effect/platform-bun/*",
 	"react-devtools-core",
 	"@bitwarden/sdk-napi*",
-	"*.node",
 	"esbuild",
 	"oxc-transform",
 ];
@@ -588,13 +587,121 @@ export async function bundleWorkspaceApp(
 			return closure.has(packageOf(entry, root));
 		}),
 	];
+	const [{ createRequire: createNodeRequire }, { statSync: statPathSync }] =
+		await Promise.all([import("node:module"), import("node:fs")]);
 	const overlayPackages =
 		options.overlay === undefined ? [] : readOverlay(options.overlay, root);
 	const plugins = [workspaceUrls(root, packageDir)];
+	plugins.push({
+		name: "native-node-addons",
+		setup(pluginBuild) {
+			pluginBuild.onResolve({ filter: /\.node(?:[?#].*)?$/ }, (args) => {
+				const cleanPath = args.path.replace(/[?#].*$/u, "");
+				if (args.resolveDir) {
+					try {
+						const resolved = createNodeRequire(
+							args.importer || join(args.resolveDir, "__resolve__.cjs"),
+						).resolve(cleanPath);
+						if (!resolved.endsWith(".node")) return { path: resolved };
+					} catch {
+						if (
+							cleanPath.startsWith(".") &&
+							!statPathSync(join(args.resolveDir, cleanPath), {
+								throwIfNoEntry: false,
+							})?.isFile()
+						) {
+							for (const ext of [".mjs", ".cjs", ".js"]) {
+								const candidate = join(args.resolveDir, `${cleanPath}${ext}`);
+								if (
+									statPathSync(candidate, { throwIfNoEntry: false })?.isFile()
+								)
+									return { path: candidate };
+							}
+						}
+					}
+				}
+				return { path: args.path, external: true };
+			});
+		},
+	});
+	const dedupeFallback = new Map<string, string>();
+	plugins.push({
+		name: "dedupe-bundle-packages",
+		setup(pluginBuild) {
+			pluginBuild.onResolve(
+				{
+					filter:
+						/^(zod|@bufbuild\/protobuf|alchemy|@better-auth\/core|effect|undici)(\/.*)?$/,
+				},
+				async (args) => {
+					if (args.pluginData?.deduped === true) return undefined;
+					const cached = dedupeFallback.get(args.path);
+					if (cached !== undefined) return { path: cached };
+					const resolved = await pluginBuild.resolve(args.path, {
+						resolveDir: join(root, packageDir),
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (resolved.errors.length === 0 && resolved.path !== "") {
+						dedupeFallback.set(args.path, resolved.path);
+						return {
+							path: resolved.path,
+							external: resolved.external,
+							sideEffects: resolved.sideEffects,
+							namespace: resolved.namespace,
+							suffix: resolved.suffix,
+						};
+					}
+					const local = await pluginBuild.resolve(args.path, {
+						resolveDir: args.resolveDir,
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (local.errors.length === 0 && local.path !== "") {
+						dedupeFallback.set(args.path, local.path);
+						return {
+							path: local.path,
+							external: local.external,
+							sideEffects: local.sideEffects,
+							namespace: local.namespace,
+							suffix: local.suffix,
+						};
+					}
+					return undefined;
+				},
+			);
+		},
+	});
+	plugins.push({
+		name: "mark-cue-parser-pure",
+		setup(pluginBuild) {
+			pluginBuild.onLoad(
+				{ filter: /_generated\/cue\/.*\/parse\.[jt]s$/ },
+				(args) => {
+					const source = readFileSync(args.path, "utf8");
+					if (!source.includes("cueParser(")) return undefined;
+					return {
+						contents: source.replaceAll(
+							"cueParser(",
+							"/*#__PURE__*/ cueParser(",
+						),
+						loader: args.path.endsWith(".ts") ? "ts" : "js",
+					};
+				},
+			);
+		},
+	});
 	if (options.overlay !== undefined)
 		plugins.unshift(
 			sdkOverlay(root, packageDir, options.overlay, overlayPackages),
 		);
+	const tsAutocodeSource = join(
+		root,
+		"external/ts-autocode/packages/training/dist/source.js",
+	);
+	const alias: Record<string, string> = existsSync(tsAutocodeSource)
+		? { "ts-autocode-training": tsAutocodeSource }
+		: {};
 	const result = await build({
 		absWorkingDir: root,
 		entryPoints: [...new Set(entries)],
@@ -603,11 +710,11 @@ export async function bundleWorkspaceApp(
 		bundle: true,
 		splitting: true,
 		minify: true,
-		keepNames: true,
 		format: "esm",
 		platform: "node",
 		target: "node24",
 		legalComments: "none",
+		alias,
 		external: [...EXTERNAL, ...(options.exclude ?? [])],
 		metafile: true,
 		write: false,

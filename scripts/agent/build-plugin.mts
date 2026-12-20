@@ -64,6 +64,69 @@ async function withBuildLock(run: () => Promise<void>): Promise<void> {
 	process.exitCode = 1;
 }
 
+type EsbuildPluginData = {
+	readonly deduped?: boolean;
+};
+
+type EsbuildResolveArgs = {
+	readonly path: string;
+	readonly kind: string;
+	readonly resolveDir: string;
+	readonly pluginData?: EsbuildPluginData;
+};
+
+type EsbuildLoadArgs = {
+	readonly path: string;
+};
+
+type EsbuildLoadResult = {
+	readonly contents: string;
+	readonly loader: "js" | "ts";
+};
+
+type EsbuildResolvedPath = {
+	readonly path: string;
+	readonly external: boolean;
+	readonly sideEffects: boolean;
+	readonly namespace: string;
+	readonly suffix: string;
+};
+
+type EsbuildResolveResult = EsbuildResolvedPath & {
+	readonly errors: readonly { readonly text?: string }[];
+};
+
+type EsbuildPluginBuild = {
+	resolve: (
+		path: string,
+		options?: {
+			readonly resolveDir?: string;
+			readonly kind?: string;
+			readonly pluginData?: EsbuildPluginData;
+		},
+	) => Promise<EsbuildResolveResult>;
+	onResolve: (
+		options: { readonly filter: RegExp },
+		callback: (
+			args: EsbuildResolveArgs,
+		) =>
+			| Promise<EsbuildResolvedPath | undefined>
+			| EsbuildResolvedPath
+			| undefined,
+	) => void;
+	onLoad: (
+		options: { readonly filter: RegExp },
+		callback: (
+			args: EsbuildLoadArgs,
+		) => Promise<EsbuildLoadResult | undefined> | EsbuildLoadResult | undefined,
+	) => void;
+};
+
+type EsbuildPlugin = {
+	readonly name: string;
+	readonly setup: (build: EsbuildPluginBuild) => void;
+};
+
 type EsbuildBuildOptions = {
 	entryPoints: readonly string[];
 	bundle: boolean;
@@ -72,9 +135,12 @@ type EsbuildBuildOptions = {
 	target: string;
 	outfile: string;
 	allowOverwrite: boolean;
+	minify: boolean;
+	treeShaking: boolean;
 	sourcemap: boolean;
 	legalComments: "none";
 	logLevel: "info";
+	plugins?: readonly EsbuildPlugin[];
 	alias: Readonly<Record<string, string>>;
 	external: readonly string[];
 	banner: { readonly js: string };
@@ -267,6 +333,70 @@ export async function buildAgentPlugin(
 		process.exitCode = 1;
 		return;
 	}
+	const cliResolveDir = path.join(repoRoot, "apps/cli");
+	const dedupeFallback = new Map<string, EsbuildResolvedPath>();
+	const dedupeBundlePackages: EsbuildPlugin = {
+		name: "dedupe-bundle-packages",
+		setup(build) {
+			build.onResolve(
+				{
+					filter:
+						/^(zod|@bufbuild\/protobuf|alchemy|@better-auth\/core|effect|undici)(\/.*)?$/,
+				},
+				async (args) => {
+					if (args.pluginData?.deduped === true) return undefined;
+					const cached = dedupeFallback.get(args.path);
+					if (cached !== undefined) return cached;
+					const resolved = await build.resolve(args.path, {
+						resolveDir: cliResolveDir,
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (resolved.errors.length === 0 && resolved.path !== "") {
+						const result: EsbuildResolvedPath = {
+							path: resolved.path,
+							external: resolved.external,
+							sideEffects: resolved.sideEffects,
+							namespace: resolved.namespace,
+							suffix: resolved.suffix,
+						};
+						dedupeFallback.set(args.path, result);
+						return result;
+					}
+					const local = await build.resolve(args.path, {
+						resolveDir: args.resolveDir,
+						kind: args.kind,
+						pluginData: { deduped: true },
+					});
+					if (local.errors.length === 0 && local.path !== "") {
+						const result: EsbuildResolvedPath = {
+							path: local.path,
+							external: local.external,
+							sideEffects: local.sideEffects,
+							namespace: local.namespace,
+							suffix: local.suffix,
+						};
+						dedupeFallback.set(args.path, result);
+						return result;
+					}
+					return undefined;
+				},
+			);
+		},
+	};
+	const markCueParserPure: EsbuildPlugin = {
+		name: "mark-cue-parser-pure",
+		setup(build) {
+			build.onLoad({ filter: /_generated\/cue\/.*\/parse\.[jt]s$/ }, (args) => {
+				const source = readFileSync(args.path, "utf8");
+				if (!source.includes("cueParser(")) return undefined;
+				return {
+					contents: source.replaceAll("cueParser(", "/*#__PURE__*/ cueParser("),
+					loader: args.path.endsWith(".ts") ? "ts" : "js",
+				};
+			});
+		},
+	};
 	removeStaleOutputs(targetPluginRoot, targetOutfile, targetFixtures);
 	mkdirSync(targetOutdir, { recursive: true });
 	const result = await esbuild.build({
@@ -277,19 +407,57 @@ export async function buildAgentPlugin(
 		target: "node22",
 		outfile: targetOutfile,
 		allowOverwrite: true,
+		minify: true,
+		treeShaking: true,
 		sourcemap: false,
 		legalComments: "none",
 		logLevel: "info",
+		plugins: [dedupeBundlePackages, markCueParserPure],
 		alias: {
 			"@bitwarden/sdk-napi": path.join(
 				repoRoot,
 				"apps/agent-plugin/src/bitwarden-sdk-napi.mts",
+			),
+			"@alchemy.run/sigil": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/ansi": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/capabilities": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/terminal": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/react": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"@alchemy.run/sigil/jsx-runtime": path.join(
+				repoRoot,
+				"apps/agent-plugin/src/sigil-stub.mts",
+			),
+			"ts-autocode-training": path.join(
+				repoRoot,
+				"external/ts-autocode/packages/training/dist/source.js",
 			),
 		},
 		external: [
 			"typescript",
 			"@effect/platform-bun/*",
 			"react-devtools-core",
+			"@hobo/ci-agent",
+			"@hobo/ci-agent/*",
+			"esbuild",
+			"tsx",
+			"tsx/*",
+			"@pulumi/pulumi",
+			"@pulumi/pulumi/*",
 			"@earendil-works/pi-coding-agent",
 		],
 		banner: {

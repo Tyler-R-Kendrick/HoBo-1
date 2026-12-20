@@ -325,3 +325,57 @@ it("resolves aggregate SDK imports only from their verified source workspaces", 
 		await rm(parent, { recursive: true, force: true });
 	}
 });
+
+it("bundles relative .node imports backed by JS modules while keeping native .node binaries external", async () => {
+	const parent = await mkdtemp(join(tmpdir(), "hobo-node-addon-"));
+	const root = join(parent, "workspace");
+	const app = join(root, "apps/codegen");
+	const outdir = join(parent, "out");
+	try {
+		await mkdir(join(app, "node_modules/@jsdevtools/ono/cjs"), {
+			recursive: true,
+		});
+		await writeFile(
+			join(app, "package.json"),
+			JSON.stringify({ name: "@hobo/test-codegen", type: "module" }),
+		);
+		await writeFile(
+			join(app, "node_modules/@jsdevtools/ono/package.json"),
+			JSON.stringify({ name: "@jsdevtools/ono", main: "cjs/index.js" }),
+		);
+		await writeFile(
+			join(app, "node_modules/@jsdevtools/ono/cjs/index.js"),
+			'const iso = require("./isomorphic.node"); exports.tag = () => iso.label;',
+		);
+		await writeFile(
+			join(app, "node_modules/@jsdevtools/ono/cjs/isomorphic.node.js"),
+			'exports.label = "bundled-node-js";',
+		);
+		await writeFile(join(app, "native.node"), "ELF_BINARY_STUB");
+		await writeFile(
+			join(app, "index.js"),
+			[
+				'import { createRequire } from "node:module";',
+				'import ono from "@jsdevtools/ono";',
+				"const require = createRequire(import.meta.url);",
+				"export const tag = ono.tag;",
+				'export const loadNative = () => require("./native.node");',
+			].join("\n"),
+		);
+		const manifest = await bundleWorkspaceApp({
+			root,
+			packageDir: "apps/codegen",
+			outdir,
+			entries: ["index.js"],
+		});
+		const bundled = await import(pathToFileURL(join(outdir, "index.js")).href);
+		assert.equal(bundled.tag(), "bundled-node-js");
+		assert.equal(
+			Object.hasOwn(manifest.dependencies, "@jsdevtools/ono"),
+			false,
+		);
+		assert.throws(() => bundled.loadNative());
+	} finally {
+		await rm(parent, { recursive: true, force: true });
+	}
+});

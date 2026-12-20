@@ -107,6 +107,7 @@ export type CueParser<Definition extends string, T> = Readonly<{
 	parse(value: unknown): Parsed<Definition, T>;
 }>;
 
+/* @__NO_SIDE_EFFECTS__ */
 export function cueParser<Definition extends string, T>(
 	definition: Definition,
 	validate: GeneratedValidator,

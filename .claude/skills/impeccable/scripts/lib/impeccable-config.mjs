@@ -1,1 +1,0 @@
-../../../../../.agents/skills/impeccable/scripts/lib/impeccable-config.mjs

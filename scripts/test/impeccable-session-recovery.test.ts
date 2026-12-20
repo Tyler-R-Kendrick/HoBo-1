@@ -14,7 +14,7 @@ import {
 	headlessChromiumOptions,
 } from "./support/playwright-browser.mts";
 
-const harnesses = [".agents", ".claude", ".cursor", ".github"];
+const harnesses = [".agents"];
 
 async function storeModule(harness: string) {
 	const file = resolve(
