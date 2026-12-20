@@ -1,16 +1,55 @@
-name: HoBo public runner discovery
+name: HoBo public pipeline proof
 on:
   push:
-    branches: [codex/hobo-jog-public-9c7db39]
+    branches: [codex/hobo-jog-sdk-2a31deb]
 permissions:
   actions: read
   contents: read
 concurrency:
-  group: hobo-native-discovery-${{ github.ref }}
+  group: hobo-sdk-proof-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  probe:
-    if: github.repository_id == '1470849809' && github.run_attempt == 1 && github.event.created
+  plan:
+    if: github.repository_id == '1470849809' && github.actor_id == '145080887' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      runner: ${{ steps.choose.outputs.runner }}
+      digest: ${{ steps.choose.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Hobo-Labs/HoBo
+          ref: 2a31deb2348706c6b5fbb687ec0f8469f81bc4ec
+          path: .sdk
+          persist-credentials: false
+          sparse-checkout: |
+            packages/internal/ci/core/src
+            packages/internal/providers/ci/runner-catalog/src
+            packages/internal/core/kernel/src
+            packages/internal/providers/data/node-sqlite/src
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Compile pinned HoBo SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-fund --no-audit
+          node build.ts
+      - name: Resolve hobo source to a native machine
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .proof.mjs plan
+  execute:
+    needs: plan
+    if: needs.plan.outputs.runner == 'jog' && needs.plan.outputs.digest != ''
     name: ${{ matrix.role }}
     strategy:
       fail-fast: true
@@ -18,46 +57,89 @@ jobs:
         include:
           - role: deadline
             runner: ubuntu-latest
-          - role: native-probe
-            runner: jog
+          - role: native-payload
+            runner: ${{ needs.plan.outputs.runner }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 3
+    env:
+      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
     steps:
-      - name: Bound queue pickup and verify the original job
+      - name: Bound provider wait and verify the terminal job
         if: matrix.role == 'deadline'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          end=$((SECONDS + 125))
+          end=$((SECONDS + 145))
           while (( SECONDS < end )); do
-            if jobs=$(curl --fail --silent --show-error --max-time 8 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"); then
-              job=$(jq -c '[.jobs[] | select(.name == "native-probe")] | if length == 1 then .[0] else null end' <<<"$jobs")
-              jq '{id,status,conclusion,runner_id,runner_name,labels}' <<<"$job"
-              if jq -e '.status == "completed"' <<<"$job" >/dev/null; then
-                jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .conclusion == "success" and (.runner_id > 0) and (.labels | index("jog") != null) and ([.steps[] | select(.name == "Verify cleanup" and .conclusion == "success")] | length == 1)' <<<"$job" >/dev/null
+            if rows=$(curl --fail --silent --show-error --max-time 7 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"); then
+              row=$(jq -ce '[.jobs[] | select(.name=="native-payload")] | if length>1 then error("duplicate") elif length==1 then .[0] else {} end' <<<"$rows")
+              jq '{id,status,conclusion,runner_id,runner_name,labels}' <<<"$row"
+              if jq -e '.status=="completed"' <<<"$row" >/dev/null; then
+                jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '
+                  .head_sha==$sha and (.run_id|tostring)==$run and .run_attempt==1
+                  and .conclusion=="success" and .runner_id>0 and (.runner_name|startswith("jog-")) and .labels==["jog"]
+                  and ([.steps[]|select(.conclusion=="success")|.name] as $s |
+                  (["Claim payload","Run measured action","Check cleanup and settle"] - $s |length)==0)' <<<"$row" >/dev/null
                 exit 0
               fi
             fi
-            sleep 5
+            sleep 4
           done
-          echo "::error::Provider deadline expired. Failing the matrix to cancel the pending job."
+          echo "::error::Jog deadline expired. Cancel the pending matrix job."
           exit 1
-      - name: Check out the exact sample revision
-        if: matrix.role == 'native-probe'
+      - if: matrix.role == 'native-payload'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 1
-      - name: Measure the assigned host
-        if: matrix.role == 'native-probe'
-        uses: ./.github/actions/measure
-      - name: Verify cleanup
-        if: matrix.role == 'native-probe'
+      - if: matrix.role == 'native-payload'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Hobo-Labs/HoBo
+          ref: 2a31deb2348706c6b5fbb687ec0f8469f81bc4ec
+          path: .sdk
+          persist-credentials: false
+          sparse-checkout: |
+            packages/internal/ci/core/src
+            packages/internal/providers/ci/runner-catalog/src
+            packages/internal/core/kernel/src
+            packages/internal/providers/data/node-sqlite/src
+      - if: matrix.role == 'native-payload'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Compile pinned HoBo SDK
+        if: matrix.role == 'native-payload'
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e "$RUNNER_TEMP/hobo-proof-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          printf 'cleanup=ok sha=%s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          npm ci --ignore-scripts --no-fund --no-audit
+          node build.ts
+      - name: Claim payload
+        if: matrix.role == 'native-payload'
+        id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .proof.mjs claim
+      - name: Run measured action
+        id: payload
+        if: matrix.role == 'native-payload' && steps.claim.outcome == 'success'
+        uses: ./.github/actions/measure
+      - name: Check cleanup and settle
+        if: always() && matrix.role == 'native-payload' && steps.claim.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAYLOAD_OUTCOME: ${{ steps.payload.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .proof.mjs settle
+          db="$RUNNER_TEMP/fleet-$GITHUB_REPOSITORY_ID-$GITHUB_RUN_ID-1.sqlite"
+          for file in "$db" "$db-wal" "$db-shm" "$db-journal"; do
+            if test -f "$file"; then unlink "$file"; fi
+            test ! -e "$file"
+          done
+          echo "Ledger closed and scratch removed"

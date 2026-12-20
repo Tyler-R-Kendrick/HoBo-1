@@ -1,0 +1,11 @@
+{
+  "name": "hobo-public-runner-proof",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "esbuild": "0.28.2",
+    "yaml": "2.9.0",
+    "zod": "4.6.7"
+  }
+}

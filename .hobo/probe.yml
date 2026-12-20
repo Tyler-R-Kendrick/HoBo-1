@@ -1,0 +1,7 @@
+name: Public Jog delivery
+jobs:
+  payload:
+    runs-on: hobo
+    timeout-minutes: 3
+    steps:
+      - uses: ./.github/actions/measure
