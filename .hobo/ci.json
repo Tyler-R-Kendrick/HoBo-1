@@ -1,10 +1,20 @@
 {
   "machine": {
-    "os": "linux",
-    "arch": "x64",
-    "vcpus": 2,
-    "memoryGb": 7,
+    "requirements": {
+      "labels": {
+        "os": "linux",
+        "arch": "x64",
+        "vcpus": "2",
+        "memoryGb": "7"
+      }
+    },
     "unknown": "probe"
   },
-  "runnerOrder": { "steps": [{ "key": "jog" }] }
+  "runnerOrder": {
+    "steps": [
+      {
+        "key": "jog"
+      }
+    ]
+  }
 }

@@ -8,7 +8,7 @@ assert.equal(
 	execFileSync("git", ["-C", sdk, "rev-parse", "HEAD"], {
 		encoding: "utf8",
 	}).trim(),
-	"2a31deb2348706c6b5fbb687ec0f8469f81bc4ec",
+	"a20af56b72be51dcf48b8bf20a587ae5eaa9b255",
 );
 assert.equal(
 	execFileSync("git", ["-C", sdk, "status", "--porcelain"], {
@@ -31,6 +31,12 @@ await build({
 	format: "esm",
 	outfile: ".proof.mjs",
 	alias: {
+		"@hobo/bindles": resolve(
+			sdk,
+			"packages/internal/core/bindles/src/requirements.ts",
+		),
+		"@hobo/core/json": resolve(kernel, "json.ts"),
+		"@hobo/core": resolve("kernel.ts"),
 		"@hobo/core/order": resolve(kernel, "order.ts"),
 		"@hobo/core/sqlite": resolve(kernel, "ports/sqlite.ts"),
 	},

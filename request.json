@@ -18,10 +18,7 @@
     "repository.selected",
     "repository.enabled",
     "provider.credits",
-    "provider.size",
-    "run.scope",
-    "run.actor",
-    "run.triggering-actor"
+    "provider.size"
   ],
   "mode": "discovery-only"
 }

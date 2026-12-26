@@ -1,7 +1,7 @@
 name: HoBo public pipeline proof
 on:
   push:
-    branches: [codex/hobo-jog-sdk-2a31deb]
+    branches: [codex/hobo-jog-sdk-a20af56]
 permissions:
   actions: read
   contents: read
@@ -24,13 +24,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: 2a31deb2348706c6b5fbb687ec0f8469f81bc4ec
+          ref: a20af56b72be51dcf48b8bf20a587ae5eaa9b255
           path: .sdk
           persist-credentials: false
           sparse-checkout: |
             packages/internal/ci/core/src
             packages/internal/providers/ci/runner-catalog/src
             packages/internal/core/kernel/src
+            packages/internal/core/bindles/src
             packages/internal/providers/data/node-sqlite/src
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -98,13 +99,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: 2a31deb2348706c6b5fbb687ec0f8469f81bc4ec
+          ref: a20af56b72be51dcf48b8bf20a587ae5eaa9b255
           path: .sdk
           persist-credentials: false
           sparse-checkout: |
             packages/internal/ci/core/src
             packages/internal/providers/ci/runner-catalog/src
             packages/internal/core/kernel/src
+            packages/internal/core/bindles/src
             packages/internal/providers/data/node-sqlite/src
       - if: matrix.role == 'native-payload'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce

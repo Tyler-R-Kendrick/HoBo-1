@@ -2,10 +2,13 @@ import { installNodeSqlite } from "./.sdk/packages/internal/providers/data/node-
 import { SqliteStrictFleetStore } from "./.sdk/packages/internal/ci/core/src/fleet/sqlite-strict-store.ts";
 import * as fleet from "./.sdk/packages/internal/ci/core/src/fleet/parse.ts";
 import {
-	MachineRequirementSchema,
 	nativeMachineLabel,
 	machineFit,
 } from "./.sdk/packages/internal/ci/core/src/runner-order/machine-spec.ts";
+import {
+	machineManifest,
+	resolveMachineDeclaration,
+} from "./.sdk/packages/internal/ci/core/src/runner-order/machine-declaration.ts";
 import { githubMachineTypes } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/machine-catalog.ts";
 import { runnerAccessPolicies } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/access-policies.ts";
 import { evaluateRunnerAccess } from "./.sdk/packages/internal/ci/core/src/runner-access.ts";
@@ -82,7 +85,7 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-sdk-2a31deb");
+	assert.equal(run.head_branch, "codex/hobo-jog-sdk-a20af56");
 	assert.equal(run.status, "in_progress");
 }
 
@@ -94,7 +97,14 @@ function route() {
 	assert.equal(policy.repository, repository);
 	assert.equal(policy.mode, "discovery-only");
 	assert.deepEqual(config.runnerOrder.steps, [{ key: "jog" }]);
-	const spec = MachineRequirementSchema.parse(config.machine);
+	const spec = resolveMachineDeclaration(config.machine);
+	const manifest = machineManifest(spec);
+	assert.equal(manifest.hash, policy.manifest);
+	assert.deepEqual(
+		manifest.requirements.labels,
+		config.machine.requirements.labels,
+	);
+	assert.equal(manifest.unknown, "probe");
 	assert.deepEqual(spec, policy.machine);
 	assert.equal(spec.unknown, "probe");
 	const provider = config.runnerOrder.steps[0].key;
@@ -126,6 +136,12 @@ function route() {
 		],
 	});
 	assert.equal(admission.outcome, "unknown");
+	assert.deepEqual([...admission.reasons].sort(), [...policy.missing].sort());
+	assert.equal(policy.admission, admission.outcome);
+	assert.equal(policy.provider, provider);
+	assert.equal(policy.label, label);
+	assert.equal(policy.visibility, target.visibility);
+	assert.equal(policy.event, request.event);
 	assert(
 		admission.reasons.every((c) =>
 			[
@@ -143,7 +159,8 @@ function route() {
 		label,
 		admission: admission.outcome,
 		unknown: admission.reasons,
-		manifest: policy.manifest,
+		manifest: manifest.hash,
+		requirements: manifest.requirements,
 		pipelineDigest,
 	};
 }
