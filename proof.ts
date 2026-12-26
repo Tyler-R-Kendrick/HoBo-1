@@ -85,7 +85,7 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-sdk-a20af56");
+	assert.equal(run.head_branch, "codex/hobo-jog-sdk-8c6b19b");
 	assert.equal(run.status, "in_progress");
 }
 

@@ -1,7 +1,7 @@
 name: HoBo public pipeline proof
 on:
   push:
-    branches: [codex/hobo-jog-sdk-a20af56]
+    branches: [codex/hobo-jog-sdk-8c6b19b]
 permissions:
   actions: read
   contents: read
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: a20af56b72be51dcf48b8bf20a587ae5eaa9b255
+          ref: 8c6b19b492282df029e6f9e0e803934ee9c56c0d
           path: .sdk
           persist-credentials: false
           sparse-checkout: |
@@ -99,7 +99,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: a20af56b72be51dcf48b8bf20a587ae5eaa9b255
+          ref: 8c6b19b492282df029e6f9e0e803934ee9c56c0d
           path: .sdk
           persist-credentials: false
           sparse-checkout: |
