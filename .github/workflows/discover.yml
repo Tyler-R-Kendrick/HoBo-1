@@ -1,7 +1,7 @@
 name: HoBo public pipeline proof
 on:
   push:
-    branches: [codex/hobo-jog-sdk-8c6b19b]
+    branches: [codex/hobo-jog-sdk-8c6b19b-job]
 permissions:
   actions: read
   contents: read

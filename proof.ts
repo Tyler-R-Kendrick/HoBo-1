@@ -85,8 +85,11 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-sdk-8c6b19b");
-	assert.equal(run.status, "in_progress");
+	assert.equal(run.head_branch, "codex/hobo-jog-sdk-8c6b19b-job");
+	assert.equal(run.conclusion, null);
+	// GitHub may still report queued while a sibling is awaiting a runner.
+	// Only claim and settle can use that snapshot, after verifying the live job.
+	assert(run.status === "in_progress" || run.status === "queued");
 }
 
 function route() {
@@ -170,6 +173,7 @@ function verifiedJob(jobs: any[]) {
 	assert.equal(rows.length, 1);
 	const job = rows[0];
 	assert.equal(job.status, "in_progress");
+	assert.equal(job.conclusion, null);
 	assert.equal(job.run_attempt, 1);
 	assert.equal(String(job.run_id), runId);
 	assert.equal(job.head_sha, env.GITHUB_SHA);
@@ -407,6 +411,7 @@ async function main() {
 	const plan = route();
 	const mode = process.argv[2];
 	if (mode === "plan") {
+		assert.equal(run.status, "in_progress");
 		appendFileSync(
 			env.GITHUB_OUTPUT!,
 			"runner=" + plan.label + "\ndigest=" + pipelineDigest + "\n",
