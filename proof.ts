@@ -1,6 +1,7 @@
-import { installNodeSqlite } from "./.sdk/packages/internal/providers/data/node-sqlite/src/index.ts";
-import { SqliteStrictFleetStore } from "./.sdk/packages/internal/ci/core/src/fleet/sqlite-strict-store.ts";
-import * as fleet from "./.sdk/packages/internal/ci/core/src/fleet/parse.ts";
+import { admit } from "./admit.ts";
+import { installNodeSqlite } from "./.current/packages/internal/providers/data/node-sqlite/src/index.ts";
+import { SqliteStrictFleetStore } from "./.current/packages/internal/ci/core/src/fleet/sqlite-strict-store.ts";
+import * as fleet from "./.current/packages/internal/ci/core/src/fleet/parse.ts";
 import {
 	nativeMachineLabel,
 	machineFit,
@@ -85,7 +86,7 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-sdk-8c6b19b-job");
+	assert.equal(run.head_branch, "codex/hobo-jog-main-e304e5c");
 	assert.equal(run.conclusion, null);
 	// GitHub may still report queued while a sibling is awaiting a runner.
 	// Only claim and settle can use that snapshot, after verifying the live job.
@@ -409,12 +410,14 @@ async function main() {
 	const run = await github("");
 	validateRun(run);
 	const plan = route();
+	const admission = admit(run, policy.machine, plan.label);
+	console.log("HOBO_ADMISSION " + JSON.stringify(admission));
 	const mode = process.argv[2];
 	if (mode === "plan") {
 		assert.equal(run.status, "in_progress");
 		appendFileSync(
 			env.GITHUB_OUTPUT!,
-			"runner=" + plan.label + "\ndigest=" + pipelineDigest + "\n",
+			"runner=" + admission.chosen.runner + "\ndigest=" + pipelineDigest + "\n",
 		);
 		console.log("HOBO_PLAN " + JSON.stringify(plan));
 		return;
