@@ -15,3 +15,21 @@ The claim covers the action inside the Jog job. GitHub assigns the native runner
 [Run 52179138268](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268) executed [commit 18517bb](https://github.com/Tyler-R-Kendrick/HoBo-1/commit/18517bbdc7c310464ecc07085c783d37685faa9b). The [planner](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352144242) resolved the source label to Jog. The [payload](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352281914) ran on runner 5918 with 2 CPUs and 8,336,297,984 bytes of RAM. The [Jog check](https://github.com/Tyler-R-Kendrick/HoBo-1/runs/161352755403) measured 7 seconds queued and 15 seconds running. The [deadline job](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352281955) confirmed terminal success.
 
 Run `node verify.mjs` with Node 24. It verifies the source digest, admission decisions, ordered claim, measurement, cleanup, released capacity and replay protection in [the receipt](receipt.json). It rejects 24 altered copies. These selected public API and log fields allow offline consistency checks. The linked GitHub and Jog records provide the independent evidence. The native claim ends on that runner. A hosted relay claim, whole-runner retirement and billing settlement remain unverified.
+
+## Reproduce the hosted routing checks offline
+
+[The later HoBo SDK](https://github.com/Hobo-Labs/HoBo/commit/e096eee480cd5c9a20c0c6d7b8e032964ae48b42) adds the workflow compiler and bounds the bare Jog aliases. The public job above ran before this SDK change. Use Node 24 and the verified checkout of this proof branch with its locked dependencies installed. In a separate trusted HoBo checkout at the linked revision, build `@hobo/ci-gh-actions` and its dependencies with `pnpm exec turbo run build --filter=@hobo/ci-gh-actions`. From this directory run the following commands.
+
+```sh
+node verify.mjs
+node verify-routing.mjs /path/to/built/HoBo
+```
+
+The second command executes the generated routing step from that checkout with local substitutes for identity verification, GitHub, provider status and the relay store. It uses the source, repository and run metadata of the public job. No credentials, provider dispatch or live HTTP requests are required for the checks.
+
+| Bounded model | Cases | Expected selection | Expected refusal |
+| --- | ---: | ---: | ---: |
+| 12 standard and Max Jog aliases, configuration, repository selection and visibility, owner type, CPU and RAM boundaries, platform and unknown policy | 57,600 | 576 | 57,024 |
+| Three source labels, two memory requests, both unknown policies and all combinations of ten faults | 12,288 | 4 | 12,284 |
+
+The ten faults cover a completed run, another head repository, mismatched repository, run, attempt or commit claims, failed identity verification, disabled public access, unhealthy provider and exhausted capacity. Only a healthy, authorized 7 GB request through `hobo` or `hobo@jog` may select this configured Jog offer. Every denial must leave the runner output unset and record no selection. These bounded checks establish behavior for the enumerated inputs. They cannot guarantee remote availability, job termination, or hosted settlement.
