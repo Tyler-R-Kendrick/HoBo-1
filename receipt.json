@@ -1,0 +1,165 @@
+{
+  "repository": {
+    "id": 1470849809,
+    "full_name": "Tyler-R-Kendrick/HoBo-1",
+    "private": false
+  },
+  "workflow_run": {
+    "id": 52179138268,
+    "name": "HoBo public pipeline proof",
+    "run_number": 5,
+    "run_attempt": 1,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-27T22:10:37Z",
+    "updated_at": "2026-12-27T22:11:25Z",
+    "run_started_at": "2026-12-27T22:10:37Z",
+    "head_branch": "codex/hobo-jog-main-e304e5c",
+    "head_sha": "18517bbdc7c310464ecc07085c783d37685faa9b",
+    "path": ".github/workflows/discover.yml",
+    "html_url": "https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268"
+  },
+  "jobs": [
+    {
+      "id": 161352144242,
+      "name": "plan",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 52179138268,
+      "run_attempt": 1,
+      "head_sha": "18517bbdc7c310464ecc07085c783d37685faa9b",
+      "runner_id": 1000260088,
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "created_at": "2026-12-27T22:10:37Z",
+      "started_at": "2026-12-27T22:10:45Z",
+      "completed_at": "2026-12-27T22:10:58Z",
+      "html_url": "https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352144242",
+      "steps": [
+        {
+          "number": 7,
+          "name": "Resolve hobo source to a native machine",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161352281955,
+      "name": "deadline",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 52179138268,
+      "run_attempt": 1,
+      "head_sha": "18517bbdc7c310464ecc07085c783d37685faa9b",
+      "runner_id": 1000260089,
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "created_at": "2026-12-27T22:10:58Z",
+      "started_at": "2026-12-27T22:11:04Z",
+      "completed_at": "2026-12-27T22:11:25Z",
+      "html_url": "https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352281955",
+      "steps": [
+        {
+          "number": 2,
+          "name": "Bound provider wait and verify the terminal job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161352281914,
+      "name": "native-payload",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 52179138268,
+      "run_attempt": 1,
+      "head_sha": "18517bbdc7c310464ecc07085c783d37685faa9b",
+      "runner_id": 5918,
+      "labels": [
+        "jog"
+      ],
+      "created_at": "2026-12-27T22:10:58Z",
+      "started_at": "2026-12-27T22:11:05Z",
+      "completed_at": "2026-12-27T22:11:20Z",
+      "html_url": "https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52179138268/job/161352281914",
+      "runner_name": "jog-7af21689-f2af628eefdd",
+      "steps": [
+        {
+          "number": 9,
+          "name": "Claim payload",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 10,
+          "name": "Run measured action",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 11,
+          "name": "Check cleanup and settle",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 20,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 21,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 22,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 23,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "jog": {
+    "id": 161352755403,
+    "head_sha": "18517bbdc7c310464ecc07085c783d37685faa9b",
+    "status": "completed",
+    "conclusion": "neutral",
+    "html_url": "https://github.com/Tyler-R-Kendrick/HoBo-1/runs/161352755403",
+    "app": {
+      "slug": "jog-personal",
+      "id": 5255169
+    },
+    "summary": "1. `native-payload` (`HoBo public pipeline proof`): 22s (queued 7s, ran 15s)"
+  },
+  "plan": [
+    "2026-12-27T22:10:54.5653525Z HOBO_PLAN {\"source\":\"hobo\",\"provider\":\"jog\",\"label\":\"jog\",\"admission\":\"unknown\",\"unknown\":[\"provider.installed\",\"repository.selected\",\"repository.enabled\",\"provider.credits\",\"provider.size\"],\"manifest\":\"sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33\",\"requirements\":{\"require\":[],\"prefer\":[],\"runtimes\":[],\"labels\":{\"arch\":\"x64\",\"memoryGb\":\"7\",\"os\":\"linux\",\"vcpus\":\"2\"}},\"pipelineDigest\":\"dc4f9aafb37c65dd4133037bbc9959c75c441e650d34b74e660f6259bbaebb01\"}"
+  ],
+  "admission": [
+    "2026-12-27T22:10:54.5630674Z HOBO_ADMISSION {\"chosen\":{\"provider\":\"jog\",\"runner\":\"jog\",\"platform\":\"linux-x64\"},\"capacity\":{\"vcpus\":2,\"memoryGb\":8,\"arch\":\"x64\",\"os\":\"linux\"},\"hostedClassKnown\":false,\"revokedDenied\":true,\"otherRepoDenied\":true,\"oversizeDenied\":true}",
+    "2026-12-27T22:11:14.2124775Z HOBO_ADMISSION {\"chosen\":{\"provider\":\"jog\",\"runner\":\"jog\",\"platform\":\"linux-x64\"},\"capacity\":{\"vcpus\":2,\"memoryGb\":8,\"arch\":\"x64\",\"os\":\"linux\"},\"hostedClassKnown\":false,\"revokedDenied\":true,\"otherRepoDenied\":true,\"oversizeDenied\":true}",
+    "2026-12-27T22:11:15.0193455Z HOBO_ADMISSION {\"chosen\":{\"provider\":\"jog\",\"runner\":\"jog\",\"platform\":\"linux-x64\"},\"capacity\":{\"vcpus\":2,\"memoryGb\":8,\"arch\":\"x64\",\"os\":\"linux\"},\"hostedClassKnown\":false,\"revokedDenied\":true,\"otherRepoDenied\":true,\"oversizeDenied\":true}"
+  ],
+  "receipt": [
+    "2026-12-27T22:11:06.2097420Z Runner name: 'jog-7af21689-f2af628eefdd'",
+    "2026-12-27T22:11:14.5704556Z HOBO_CLAIM {\"claimId\":\"claim-1470849809-52179138268-1\",\"pipelineWorker\":\"hobo-payload-161352281914\",\"runner\":\"jog-7af21689-f2af628eefdd\",\"runnerId\":5918,\"jobId\":161352281914,\"held\":1,\"state\":\"start-authorized\",\"pipelineDigest\":\"dc4f9aafb37c65dd4133037bbc9959c75c441e650d34b74e660f6259bbaebb01\"}",
+    "2026-12-27T22:11:14.6004772Z sha=18517bbdc7c310464ecc07085c783d37685faa9b runner=jog-7af21689-f2af628eefdd cpus=2 bytes=8336297984 manifest=sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33",
+    "2026-12-27T22:11:15.3611378Z HOBO_SETTLEMENT {\"claimId\":\"claim-1470849809-52179138268-1\",\"jobId\":161352281914,\"runnerId\":5918,\"scope\":\"payload\",\"state\":\"completed\",\"cleanup\":true,\"held\":0,\"replayedRelease\":false,\"providerBillingConfirmed\":false}",
+    "2026-12-27T22:11:15.3656032Z Ledger closed and scratch removed",
+    "2026-12-27T22:11:15.7300531Z Cleaning up orphan processes"
+  ]
+}
