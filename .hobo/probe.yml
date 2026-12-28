@@ -3,5 +3,10 @@ jobs:
   payload:
     runs-on: hobo
     timeout-minutes: 3
+    hobo:
+      machine:
+        requirements:
+          labels: {os: linux, arch: x64, vcpus: "2", memoryGb: "7"}
+        unknown: skip
     steps:
       - uses: ./.github/actions/measure

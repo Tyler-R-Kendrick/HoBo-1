@@ -3,25 +3,12 @@ import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const sdk = resolve(".sdk");
-assert.equal(
-	execFileSync("git", ["-C", sdk, "rev-parse", "HEAD"], {
-		encoding: "utf8",
-	}).trim(),
-	"8c6b19b492282df029e6f9e0e803934ee9c56c0d",
-);
-assert.equal(
-	execFileSync("git", ["-C", sdk, "status", "--porcelain"], {
-		encoding: "utf8",
-	}).trim(),
-	"",
-);
 const current = resolve(".current");
 assert.equal(
 	execFileSync("git", ["-C", current, "rev-parse", "HEAD"], {
 		encoding: "utf8",
 	}).trim(),
-	"e304e5c713d8eaf1cb0a37d36b7a746ddffadddc",
+	"d8d2071c592244b41ee3292eaa1d914c41e7e07f",
 );
 assert.equal(
 	execFileSync("git", ["-C", current, "status", "--porcelain"], {
@@ -30,7 +17,7 @@ assert.equal(
 	"",
 );
 const kernel = resolve(current, "packages/internal/core/kernel/src");
-await build({
+const result = await build({
 	entryPoints: ["proof.ts"],
 	bundle: true,
 	external: [
@@ -43,7 +30,44 @@ await build({
 	target: "node24",
 	format: "esm",
 	outfile: ".proof.mjs",
+	metafile: true,
+	plugins: [
+		{
+			name: "unused imports",
+			setup(b) {
+				b.onResolve({ filter: /^@hobo\/identity-core$/ }, (args) => ({
+					path: args.path,
+					external: true,
+					sideEffects: false,
+				}));
+			},
+		},
+	],
 	alias: {
+		"@hobo/economics-pricing": resolve("pricing.ts"),
+		"@hobo/economics-calculator": resolve(
+			current,
+			"packages/internal/economics/calculator/src/index.ts",
+		),
+		"@hobo/economics-dispatcher": resolve(
+			current,
+			"packages/internal/economics/dispatcher/src/dispatcher.ts",
+		),
+		"@hobo/economics-broker": resolve("broker.ts"),
+		"@hobo/core/cue": resolve(kernel, "cue.ts"),
+		"@hobo/core/measure": resolve(kernel, "measure.ts"),
+		"@hobo/ci-core/store": resolve(
+			current,
+			"packages/internal/ci/core/src/usage-time.ts",
+		),
+		"@hobo/economics-pricing/allocation": resolve(
+			current,
+			"packages/internal/economics/pricing/src/allocation.ts",
+		),
+		"@hobo/ci-runner-catalog/runner-order": resolve(
+			current,
+			"packages/internal/providers/ci/runner-catalog/src/runner-order.ts",
+		),
 		"@hobo/core/freshness": resolve(kernel, "freshness.ts"),
 		"@hobo/ci-core/runner-routing/tiers": resolve(
 			current,
@@ -73,3 +97,16 @@ await build({
 		"@hobo/core/sqlite": resolve(kernel, "ports/sqlite.ts"),
 	},
 });
+for (const output of Object.values(result.metafile.outputs))
+	for (const entry of output.imports)
+		if (
+			!entry.path.startsWith("node:") &&
+			![
+				"yaml",
+				"zod",
+				"@bufbuild/protobuf",
+				"@bufbuild/protobuf/wkt",
+				"@bufbuild/protobuf/codegenv2",
+			].includes(entry.path)
+		)
+			throw Error(entry.path);

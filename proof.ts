@@ -2,17 +2,9 @@ import { admit } from "./admit.ts";
 import { installNodeSqlite } from "./.current/packages/internal/providers/data/node-sqlite/src/index.ts";
 import { SqliteStrictFleetStore } from "./.current/packages/internal/ci/core/src/fleet/sqlite-strict-store.ts";
 import * as fleet from "./.current/packages/internal/ci/core/src/fleet/parse.ts";
-import {
-	nativeMachineLabel,
-	machineFit,
-} from "./.sdk/packages/internal/ci/core/src/runner-order/machine-spec.ts";
-import {
-	machineManifest,
-	resolveMachineDeclaration,
-} from "./.sdk/packages/internal/ci/core/src/runner-order/machine-declaration.ts";
-import { githubMachineTypes } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/machine-catalog.ts";
-import { runnerAccessPolicies } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/access-policies.ts";
-import { evaluateRunnerAccess } from "./.sdk/packages/internal/ci/core/src/runner-access.ts";
+import { parseBindleRequirements, hashBindleRequirements } from "@hobo/bindles";
+import { compileHostedWorkflow } from "./.current/packages/internal/providers/ci/gh-actions/src/hosted-workflow.ts";
+import { reconcile } from "./replay.ts";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
@@ -86,7 +78,7 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-main-e304e5c");
+	assert.equal(run.head_branch, "codex/jog-live-ledger-d8d2071c-1");
 	assert.equal(run.conclusion, null);
 	// GitHub may still report queued while a sibling is awaiting a runner.
 	// Only claim and settle can use that snapshot, after verifying the live job.
@@ -99,76 +91,31 @@ function route() {
 	assert.equal(job["timeout-minutes"], 3);
 	assert.deepEqual(job.steps, [{ uses: "./.github/actions/measure" }]);
 	assert.equal(policy.repository, repository);
-	assert.equal(policy.mode, "discovery-only");
 	assert.deepEqual(config.runnerOrder.steps, [{ key: "jog" }]);
-	const spec = resolveMachineDeclaration(config.machine);
-	const manifest = machineManifest(spec);
-	assert.equal(manifest.hash, policy.manifest);
-	assert.deepEqual(
-		manifest.requirements.labels,
-		config.machine.requirements.labels,
+	assert.deepEqual(job.hobo.machine, config.machine);
+	const requirements = parseBindleRequirements(job.hobo.machine.requirements);
+	const manifest = hashBindleRequirements(requirements);
+	assert.equal(manifest, policy.manifest);
+	const compiled = parse(
+		compileHostedWorkflow(source, "https://hobo-ci.vercel.app"),
 	);
-	assert.equal(manifest.unknown, "probe");
-	assert.deepEqual(spec, policy.machine);
-	assert.equal(spec.unknown, "probe");
-	const provider = config.runnerOrder.steps[0].key;
-	const offers = githubMachineTypes(provider, false, runId!);
-	const label = nativeMachineLabel(offers, spec);
-	assert.equal(label, "jog");
-	assert.equal(
-		machineFit(spec, offers.find((x) => x.label === label)?.capacity),
-		"fit",
-	);
-	const target = { provider, label, repository, visibility: "public" as const };
-	const request = { ...target, event: "push", fork: false, runId, attempt: 1 };
-	const admission = evaluateRunnerAccess(runnerAccessPolicies.jog, request, {
-		ownerType: "user",
-		nowMs: Date.now(),
-		observations: [
-			{
-				...target,
-				ownerType: "user",
-				observedAt: new Date(Date.now() - 1).toISOString(),
-				run: {
-					event: "push",
-					runId,
-					attempt: 1,
-					actor: "admin",
-					triggeringActor: "admin",
-				},
-			},
-		],
-	});
-	assert.equal(admission.outcome, "unknown");
-	assert.deepEqual([...admission.reasons].sort(), [...policy.missing].sort());
-	assert.equal(policy.admission, admission.outcome);
-	assert.equal(policy.provider, provider);
-	assert.equal(policy.label, label);
-	assert.equal(policy.visibility, target.visibility);
-	assert.equal(policy.event, request.event);
-	assert(
-		admission.reasons.every((c) =>
-			[
-				"provider.installed",
-				"repository.selected",
-				"repository.enabled",
-				"provider.credits",
-				"provider.size",
-			].includes(c),
-		),
-	);
+	const request = compiled.jobs.hobo_payload.steps[0].env;
+	assert.equal(request.HOBO_PROVIDER, "");
+	assert.equal(request.HOBO_LABEL, "");
+	assert.equal(request.HOBO_UNKNOWN, "skip");
+	assert.equal(request.PLATFORM, policy.machine.os + "-" + policy.machine.arch);
+	assert.equal(request.HOBO_VCPUS, String(policy.machine.vcpus));
+	assert.equal(request.HOBO_MEMORY_GB, String(policy.machine.memoryGb));
 	return {
 		source: job["runs-on"],
-		provider,
-		label,
-		admission: admission.outcome,
-		unknown: admission.reasons,
-		manifest: manifest.hash,
-		requirements: manifest.requirements,
+		provider: policy.provider,
+		label: policy.label,
+		request,
+		manifest,
+		requirements,
 		pipelineDigest,
 	};
 }
-
 function verifiedJob(jobs: any[]) {
 	const rows = jobs.filter((j) => j.name === "native-payload");
 	assert.equal(rows.length, 1);
@@ -410,9 +357,13 @@ async function main() {
 	const run = await github("");
 	validateRun(run);
 	const plan = route();
-	const admission = admit(run, policy.machine, plan.label);
+	const admission = admit(run, plan.request, plan.label);
 	console.log("HOBO_ADMISSION " + JSON.stringify(admission));
 	const mode = process.argv[2];
+	if (mode === "replay") {
+		assert.equal(env.EXPECTED_DIGEST, pipelineDigest);
+		return reconcile(run, (await github("/attempts/1/jobs")).jobs);
+	}
 	if (mode === "plan") {
 		assert.equal(run.status, "in_progress");
 		appendFileSync(

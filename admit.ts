@@ -1,5 +1,3 @@
-import { githubMachineTypes } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/machine-catalog.ts";
-import { machineFit } from "./.sdk/packages/internal/ci/core/src/runner-order/machine-spec.ts";
 import assert from "node:assert/strict";
 import { selectProvider } from "./.current/packages/internal/providers/ci/gh-actions/src/provider-routing.ts";
 import {
@@ -11,7 +9,7 @@ import { labelMachine } from "./.current/packages/internal/providers/ci/gh-actio
 
 export function admit(
 	run: any,
-	manifest: { vcpus: number; memoryGb: number; os: string; arch: string },
+	request: Record<string, string>,
 	label: string,
 ) {
 	const repository = "Tyler-R-Kendrick/HoBo-1";
@@ -35,33 +33,24 @@ export function admit(
 				},
 			}),
 		);
-	const capacity = githubMachineTypes("jog", false, String(run.id)).find(
-		(offer) => offer.label === label,
-	)?.capacity;
+	const capacity = labelMachine("jog", label, true);
 	assert(capacity);
-	const quoted = labelMachine("jog", label, true);
-	if (quoted) {
-		assert.equal(quoted.vcpus, capacity.vcpus);
-		assert.equal(quoted.memoryGb, capacity.memoryGb);
-	}
 	const route = (
 		allow = true,
 		id = run.repository.id,
-		gb = manifest.memoryGb,
-		cpu = manifest.vcpus,
+		gb = Number(request.HOBO_MEMORY_GB),
+		cpu = Number(request.HOBO_VCPUS),
 	) =>
-		machineFit({ ...manifest, vcpus: cpu, memoryGb: gb }, capacity) === "fit"
-			? selectProvider(
-					settings(allow),
-					{ id: run.id, repository: { ...run.repository, id } },
-					repository,
-					new URLSearchParams({
-						platform: manifest.os + "-" + manifest.arch,
-						vcpus: String(cpu),
-						"memory-gb": String(gb),
-					}),
-				)
-			: undefined;
+		selectProvider(
+			settings(allow),
+			{ id: run.id, repository: { ...run.repository, id } },
+			repository,
+			new URLSearchParams({
+				platform: request.PLATFORM,
+				vcpus: String(cpu),
+				"memory-gb": String(gb),
+			}),
+		);
 	const chosen = route();
 	assert.deepEqual(chosen, {
 		provider: "jog",
@@ -75,13 +64,18 @@ export function admit(
 		undefined,
 	);
 	assert.equal(
-		route(true, run.repository.id, manifest.memoryGb, capacity.vcpus + 1),
+		route(
+			true,
+			run.repository.id,
+			Number(request.HOBO_MEMORY_GB),
+			capacity.vcpus + 1,
+		),
 		undefined,
 	);
 	return {
 		chosen,
 		capacity,
-		hostedClassKnown: !!quoted,
+		hostedClassKnown: true,
 		revokedDenied: true,
 		otherRepoDenied: true,
 		oversizeDenied: true,

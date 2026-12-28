@@ -8,7 +8,7 @@
         "memoryGb": "7"
       }
     },
-    "unknown": "probe"
+    "unknown": "skip"
   },
   "runnerOrder": {
     "steps": [
