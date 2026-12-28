@@ -1,0 +1,13 @@
+{
+  "repository": "Tyler-R-Kendrick/HoBo-1",
+  "manifest": "sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33",
+  "provider": "jog",
+  "label": "jog",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "vcpus": 2,
+    "memoryGb": 7,
+    "unknown": "skip"
+  }
+}

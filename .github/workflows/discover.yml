@@ -1,7 +1,8 @@
-name: HoBo public pipeline proof
+name: HoBo public Jog hosted proof
 on:
   push:
-    branches: [codex/hobo-jog-main-e304e5c]
+    branches:
+      - codex/hosted-jog-32e1922a-1
 permissions:
   actions: read
   contents: read
@@ -9,76 +10,11 @@ concurrency:
   group: hobo-sdk-proof-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  plan:
-    if: github.repository_id == '1470849809' && github.actor_id == '145080887' && github.run_attempt == 1 && github.event.created
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    outputs:
-      runner: ${{ steps.choose.outputs.runner }}
-      digest: ${{ steps.choose.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: Hobo-Labs/HoBo
-          ref: 8c6b19b492282df029e6f9e0e803934ee9c56c0d
-          path: .sdk
-          persist-credentials: false
-          sparse-checkout: |
-            packages/internal/ci/core/src
-            packages/internal/providers/ci/runner-catalog/src
-            packages/internal/core/kernel/src
-            packages/internal/core/bindles/src
-            packages/internal/providers/data/node-sqlite/src
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: Hobo-Labs/HoBo
-          ref: e304e5c713d8eaf1cb0a37d36b7a746ddffadddc
-          path: .current
-          persist-credentials: false
-          sparse-checkout: |
-            packages/internal/ci/core/src
-            packages/internal/providers/ci/runner-catalog/src
-            packages/internal/core/kernel/src
-            packages/internal/core/bindles/src
-            packages/internal/providers/data/node-sqlite/src
-            packages/internal/providers/ci/gh-actions/src
-            packages/internal/core/redaction/src
-            packages/internal/providers/secrets/locators/src
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - name: Compile pinned HoBo SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts --no-fund --no-audit
-          node build.ts
-      - name: Resolve hobo source to a native machine
-        id: choose
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .proof.mjs plan
-  execute:
-    needs: plan
-    if: needs.plan.outputs.runner == 'jog' && needs.plan.outputs.digest != ''
+  payload:
     name: ${{ matrix.role }}
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - role: deadline
-            runner: ubuntu-latest
-          - role: native-payload
-            runner: ${{ needs.plan.outputs.runner }}
+    if: github.repository_id == '1470849809' && github.actor_id == '145080887' && github.run_attempt == 1 && github.event.created && github.ref == 'refs/heads/codex/hosted-jog-32e1922a-1' && needs.hobo_payload.outputs.runner == 'jog' && needs.hobo_payload.outputs.probe == 'false'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 3
-    env:
-      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
     steps:
       - name: Bound provider wait and verify the terminal job
         if: matrix.role == 'deadline'
@@ -105,29 +41,15 @@ jobs:
           done
           echo "::error::Jog deadline expired. Cancel the pending matrix job."
           exit 1
-      - if: matrix.role == 'native-payload'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - if: matrix.role == 'native-payload'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.role == 'native-payload'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: 8c6b19b492282df029e6f9e0e803934ee9c56c0d
-          path: .sdk
-          persist-credentials: false
-          sparse-checkout: |
-            packages/internal/ci/core/src
-            packages/internal/providers/ci/runner-catalog/src
-            packages/internal/core/kernel/src
-            packages/internal/core/bindles/src
-            packages/internal/providers/data/node-sqlite/src
-      - if: matrix.role == 'native-payload'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: Hobo-Labs/HoBo
-          ref: e304e5c713d8eaf1cb0a37d36b7a746ddffadddc
+          ref: 32e1922a43cc761bc72a12b5b1319665eab1d3aa
           path: .current
           persist-credentials: false
           sparse-checkout: |
@@ -139,24 +61,25 @@ jobs:
             packages/internal/providers/ci/gh-actions/src
             packages/internal/core/redaction/src
             packages/internal/providers/secrets/locators/src
-      - if: matrix.role == 'native-payload'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: matrix.role == 'native-payload'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
           package-manager-cache: false
-      - name: Compile pinned HoBo SDK
         if: matrix.role == 'native-payload'
+      - name: Compile pinned HoBo SDK
         shell: bash
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-fund --no-audit
           node build.ts
-      - name: Claim payload
         if: matrix.role == 'native-payload'
+      - name: Claim payload
         id: claim
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .proof.mjs claim
+        if: matrix.role == 'native-payload'
       - name: Run measured action
         id: payload
         if: matrix.role == 'native-payload' && steps.claim.outcome == 'success'
@@ -176,3 +99,70 @@ jobs:
             test ! -e "$file"
           done
           echo "Ledger closed and scratch removed"
+    needs:
+      - hobo_payload
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - role: deadline
+            runner: ubuntu-latest
+          - role: native-payload
+            runner: ${{ needs.hobo_payload.outputs.runner }}
+    env:
+      HOBO_NATIVE_RUNNER: ${{ needs.hobo_payload.outputs.runner }}
+      HOBO_PROBE: ${{ needs.hobo_payload.outputs.probe }}
+  hobo_payload:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    outputs:
+      runner: ${{ steps.hobo.outputs.runner }}
+      probe: ${{ steps.hobo.outputs.probe }}
+    steps:
+      - id: hobo
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        env:
+          PLATFORM: linux-x64
+          HOBO_VCPUS: "2"
+          HOBO_MEMORY_GB: "7"
+          HOBO_UNKNOWN: skip
+          HOBO_PROVIDER: ""
+          HOBO_INTEGRATION: ""
+          HOBO_LABEL: ""
+          HOBO_ROUTE: https://hobo-ci.vercel.app/ci/providers/route
+        with:
+          script: |
+            const url = new URL(process.env.HOBO_ROUTE)
+            const token = await core.getIDToken(url.href)
+            url.searchParams.set("platform", process.env.PLATFORM)
+            for (const key of ["provider", "label", "vcpus", "memory-gb", "integration", "unknown"]) {
+              const value = process.env["HOBO_" + key.toUpperCase().replace("-", "_")]
+              if (value) url.searchParams.set(key, value)
+            }
+            const response = await fetch(url, {
+              method: "POST",
+              redirect: "error",
+              headers: { authorization: "Bearer " + token },
+              signal: AbortSignal.timeout(30000)
+            })
+            if (!response.ok) throw Error("HoBo routing failed (" + response.status + "). Check /ci/providers.")
+            const { runner, probe } = await response.json()
+            if (process.env.HOBO_UNKNOWN) {
+              if (typeof probe !== "boolean" || (probe && process.env.HOBO_UNKNOWN !== "probe")) throw Error("HoBo machine request was not acknowledged")
+              core.setOutput("probe", String(probe))
+            }
+            if (typeof runner !== "string" || !/^[a-z0-9=./_-]+$/.test(runner)) throw Error("Invalid HoBo runner")
+            core.setOutput("runner", runner)
+      - name: Confirm the hosted route before queueing
+        env:
+          EXPECTED_RUNNER: ${{ steps.hobo.outputs.runner }}
+          DISCOVERY: ${{ steps.hobo.outputs.probe }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$EXPECTED_RUNNER" = jog
+          test "$DISCOVERY" = false
+          echo "HoBo selected a known Jog runner"
+    timeout-minutes: 3
+    if: github.repository_id == '1470849809' && github.actor_id == '145080887' && github.run_attempt == 1 && github.event.created && github.ref == 'refs/heads/codex/hosted-jog-32e1922a-1'

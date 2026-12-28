@@ -14,6 +14,6 @@ runs:
         test "$RUNNER_ARCH" = X64
         cpu=$(nproc)
         bytes=$(awk '/^MemTotal:/ {printf "%.0f", $2 * 1024}' /proc/meminfo)
-        jq -e --arg repo "$GITHUB_REPOSITORY" --argjson cpu "$cpu" --argjson bytes "$bytes" '.repository == $repo and .machine.arch == "x64" and .machine.os == "linux" and $cpu >= .machine.vcpus and $bytes >= .machine.memoryGb * 1000000000' request.json >/dev/null
-        printf 'sha=%s runner=%s cpus=%s bytes=%s manifest=%s\n' "$GITHUB_SHA" "$RUNNER_NAME" "$cpu" "$bytes" "$(jq -r '.manifest' request.json)" | tee "$work/receipt"
+        jq -e --arg repo "$GITHUB_REPOSITORY" --argjson cpu "$cpu" --argjson bytes "$bytes" '.repository == $repo and .machine.arch == "x64" and .machine.os == "linux" and $cpu >= .machine.vcpus and $bytes >= .machine.memoryGb * 1000000000' .hobo/hosted-request.json >/dev/null
+        printf 'sha=%s runner=%s cpus=%s bytes=%s manifest=%s\n' "$GITHUB_SHA" "$RUNNER_NAME" "$cpu" "$bytes" "$(jq -r '.manifest' .hobo/hosted-request.json)" | tee "$work/receipt"
         test -s "$work/receipt"

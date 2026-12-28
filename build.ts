@@ -3,25 +3,12 @@ import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const sdk = resolve(".sdk");
-assert.equal(
-	execFileSync("git", ["-C", sdk, "rev-parse", "HEAD"], {
-		encoding: "utf8",
-	}).trim(),
-	"8c6b19b492282df029e6f9e0e803934ee9c56c0d",
-);
-assert.equal(
-	execFileSync("git", ["-C", sdk, "status", "--porcelain"], {
-		encoding: "utf8",
-	}).trim(),
-	"",
-);
 const current = resolve(".current");
 assert.equal(
 	execFileSync("git", ["-C", current, "rev-parse", "HEAD"], {
 		encoding: "utf8",
 	}).trim(),
-	"e304e5c713d8eaf1cb0a37d36b7a746ddffadddc",
+	"32e1922a43cc761bc72a12b5b1319665eab1d3aa",
 );
 assert.equal(
 	execFileSync("git", ["-C", current, "status", "--porcelain"], {

@@ -1,19 +1,8 @@
-import { admit } from "./admit.ts";
+import { hashBindleRequirements, parseBindleRequirements } from "@hobo/bindles";
 import { installNodeSqlite } from "./.current/packages/internal/providers/data/node-sqlite/src/index.ts";
 import { SqliteStrictFleetStore } from "./.current/packages/internal/ci/core/src/fleet/sqlite-strict-store.ts";
 import * as fleet from "./.current/packages/internal/ci/core/src/fleet/parse.ts";
-import {
-	nativeMachineLabel,
-	machineFit,
-} from "./.sdk/packages/internal/ci/core/src/runner-order/machine-spec.ts";
-import {
-	machineManifest,
-	resolveMachineDeclaration,
-} from "./.sdk/packages/internal/ci/core/src/runner-order/machine-declaration.ts";
-import { githubMachineTypes } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/machine-catalog.ts";
-import { runnerAccessPolicies } from "./.sdk/packages/internal/providers/ci/runner-catalog/src/access-policies.ts";
-import { evaluateRunnerAccess } from "./.sdk/packages/internal/ci/core/src/runner-access.ts";
-import { readFileSync, appendFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { parse } from "yaml";
@@ -22,9 +11,9 @@ import assert from "node:assert/strict";
 const repository = "Tyler-R-Kendrick/HoBo-1";
 const repositoryId = 1470849809;
 const ownerId = 145080887;
-const source = readFileSync(".hobo/probe.yml", "utf8");
+const source = readFileSync(".hobo/hosted.yml", "utf8");
 const config = JSON.parse(readFileSync(".hobo/ci.json", "utf8"));
-const policy = JSON.parse(readFileSync("request.json", "utf8"));
+const policy = JSON.parse(readFileSync(".hobo/hosted-request.json", "utf8"));
 const now = () => new Date().toISOString();
 const hash = (data: unknown) =>
 	createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -86,7 +75,7 @@ function validateRun(run: any) {
 	assert.equal(String(run.id), runId);
 	assert.equal(run.run_attempt, 1);
 	assert.equal(run.head_sha, env.GITHUB_SHA);
-	assert.equal(run.head_branch, "codex/hobo-jog-main-e304e5c");
+	assert.equal(run.head_branch, "codex/hosted-jog-32e1922a-1");
 	assert.equal(run.conclusion, null);
 	// GitHub may still report queued while a sibling is awaiting a runner.
 	// Only claim and settle can use that snapshot, after verifying the live job.
@@ -97,78 +86,25 @@ function route() {
 	const job = parse(source).jobs.payload;
 	assert.equal(job["runs-on"], "hobo");
 	assert.equal(job["timeout-minutes"], 3);
-	assert.deepEqual(job.steps, [{ uses: "./.github/actions/measure" }]);
+	assert.equal(job.hobo.label, undefined);
+	assert.equal(job.hobo.machine.unknown, "skip");
+	assert.equal(env.HOBO_NATIVE_RUNNER, "jog");
+	assert.equal(env.HOBO_PROBE, "false");
 	assert.equal(policy.repository, repository);
-	assert.equal(policy.mode, "discovery-only");
+	const requirements = parseBindleRequirements(job.hobo.machine.requirements);
+	const manifest = hashBindleRequirements(requirements);
+	assert.equal(manifest, policy.manifest);
+	assert.deepEqual(requirements.labels, config.machine.requirements.labels);
 	assert.deepEqual(config.runnerOrder.steps, [{ key: "jog" }]);
-	const spec = resolveMachineDeclaration(config.machine);
-	const manifest = machineManifest(spec);
-	assert.equal(manifest.hash, policy.manifest);
-	assert.deepEqual(
-		manifest.requirements.labels,
-		config.machine.requirements.labels,
-	);
-	assert.equal(manifest.unknown, "probe");
-	assert.deepEqual(spec, policy.machine);
-	assert.equal(spec.unknown, "probe");
-	const provider = config.runnerOrder.steps[0].key;
-	const offers = githubMachineTypes(provider, false, runId!);
-	const label = nativeMachineLabel(offers, spec);
-	assert.equal(label, "jog");
-	assert.equal(
-		machineFit(spec, offers.find((x) => x.label === label)?.capacity),
-		"fit",
-	);
-	const target = { provider, label, repository, visibility: "public" as const };
-	const request = { ...target, event: "push", fork: false, runId, attempt: 1 };
-	const admission = evaluateRunnerAccess(runnerAccessPolicies.jog, request, {
-		ownerType: "user",
-		nowMs: Date.now(),
-		observations: [
-			{
-				...target,
-				ownerType: "user",
-				observedAt: new Date(Date.now() - 1).toISOString(),
-				run: {
-					event: "push",
-					runId,
-					attempt: 1,
-					actor: "admin",
-					triggeringActor: "admin",
-				},
-			},
-		],
-	});
-	assert.equal(admission.outcome, "unknown");
-	assert.deepEqual([...admission.reasons].sort(), [...policy.missing].sort());
-	assert.equal(policy.admission, admission.outcome);
-	assert.equal(policy.provider, provider);
-	assert.equal(policy.label, label);
-	assert.equal(policy.visibility, target.visibility);
-	assert.equal(policy.event, request.event);
-	assert(
-		admission.reasons.every((c) =>
-			[
-				"provider.installed",
-				"repository.selected",
-				"repository.enabled",
-				"provider.credits",
-				"provider.size",
-			].includes(c),
-		),
-	);
 	return {
 		source: job["runs-on"],
-		provider,
-		label,
-		admission: admission.outcome,
-		unknown: admission.reasons,
-		manifest: manifest.hash,
-		requirements: manifest.requirements,
+		label: env.HOBO_NATIVE_RUNNER,
+		provider: config.runnerOrder.steps[0].key,
+		manifest,
+		requirements,
 		pipelineDigest,
 	};
 }
-
 function verifiedJob(jobs: any[]) {
 	const rows = jobs.filter((j) => j.name === "native-payload");
 	assert.equal(rows.length, 1);
@@ -410,19 +346,9 @@ async function main() {
 	const run = await github("");
 	validateRun(run);
 	const plan = route();
-	const admission = admit(run, policy.machine, plan.label);
-	console.log("HOBO_ADMISSION " + JSON.stringify(admission));
+
 	const mode = process.argv[2];
-	if (mode === "plan") {
-		assert.equal(run.status, "in_progress");
-		appendFileSync(
-			env.GITHUB_OUTPUT!,
-			"runner=" + admission.chosen.runner + "\ndigest=" + pipelineDigest + "\n",
-		);
-		console.log("HOBO_PLAN " + JSON.stringify(plan));
-		return;
-	}
-	assert.equal(env.EXPECTED_DIGEST, pipelineDigest);
+	console.log("HOBO_PLAN " + JSON.stringify(plan));
 	const job = verifiedJob((await github("/attempts/1/jobs")).jobs);
 	if (mode === "claim") {
 		console.log("HOBO_CLAIM " + JSON.stringify(await claim(job, plan)));

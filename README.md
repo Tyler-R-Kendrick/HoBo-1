@@ -1,6 +1,14 @@
-# HoBo public pipeline proof
+# Hosted Jog canary
 
-The current [HoBo route and fleet implementation](https://github.com/Hobo-Labs/HoBo/commit/e304e5c713d8eaf1cb0a37d36b7a746ddffadddc) checks a one-repository public opt-in using GitHub run metadata. It also checks revocation and exclusion of a different repository. The pinned machine adapter supplies the capacity of the bare Jog label and rejects CPU and memory oversizing before dispatch. The hosted catalog at this revision lacks that alias. The policy is local to this canary.
+[The source](.hobo/hosted.yml) requests `runs-on: hobo` for Linux x64, 2 CPUs and 7 GB. The compiled workflow asks the production HoBo relay for a runner using GitHub OIDC. No local provider decision can supply that output. This one-repository check additionally requires a known bare Jog assignment before the payload is allowed to queue. Only a push creating the single named canary branch by the intended actor can start the job. Pushing to a review branch does not dispatch it.
+
+To reproduce the generated workflow, install the locked dependencies with `npm ci --ignore-scripts` and run `node compile.mjs /path/to/built/HoBo` using [the pinned SDK revision](https://github.com/Hobo-Labs/HoBo/commit/32e1922a43cc761bc72a12b5b1319665eab1d3aa). The compiler adds a route step. The canary adds a fail-fast matrix sibling with a bounded wait that checks the actual assignment and final job status. The payload pins that same revision for the Bindle and strict fleet implementation. Its composite action measures the machine and removes its scratch file. The final step reopens the ledger, verifies that a repeated completion releases nothing, and removes the database.
+
+Successful local execution cannot attest to hosted settlement. A live verification must separately match the production revision, route, repository ID, run attempt, job ID, hold removal and settlement record from the connected relay. Provider billing needs independent evidence. The historical receipt below predates this canary.
+
+## Historical public pipeline proof
+
+The earlier [HoBo route and fleet implementation](https://github.com/Hobo-Labs/HoBo/commit/e304e5c713d8eaf1cb0a37d36b7a746ddffadddc) checks a one-repository public opt-in using GitHub run metadata. It also checks revocation and exclusion of a different repository. The pinned machine adapter supplies the capacity of the bare Jog label and rejects CPU and memory oversizing before dispatch. The hosted catalog at this revision lacks that alias. The policy is local to this canary.
 
 The plan job resolves the `runs-on: hobo` request in [the source workflow](.hobo/probe.yml) against [the machine request](.hobo/ci.json). GitHub reads the planner's native runner output before queueing the payload. This one-shot test uses the [pinned HoBo SDK](https://github.com/Hobo-Labs/HoBo/commit/8c6b19b492282df029e6f9e0e803934ee9c56c0d) and permits only the smallest standard Jog machine on creation of a single owner branch. Unknown access is explicitly recorded for discovery. Other events, actors, attempts and labels fail closed.
 
