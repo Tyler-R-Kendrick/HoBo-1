@@ -8,7 +8,7 @@ assert.equal(
 	execFileSync("git", ["-C", current, "rev-parse", "HEAD"], {
 		encoding: "utf8",
 	}).trim(),
-	"95432ab979c85664db62450b9b00ea91f21b6828",
+	"8e3838883dfbdbfe27cffeda7c4088445699cfb0",
 );
 assert.equal(
 	execFileSync("git", ["-C", current, "status", "--porcelain"], {
