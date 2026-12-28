@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Hobo-Labs/HoBo
-          ref: 8e3838883dfbdbfe27cffeda7c4088445699cfb0
+          ref: a1fd49fd7899509c9005a23027b334c1a955d3bf
           path: .current
           persist-credentials: false
           sparse-checkout: |
