@@ -33,3 +33,11 @@ The second command executes the generated routing step from that checkout with l
 | Three source labels, two memory requests, both unknown policies and all combinations of ten faults | 12,288 | 4 | 12,284 |
 
 The ten faults cover a completed run, another head repository, mismatched repository, run, attempt or commit claims, failed identity verification, disabled public access, unhealthy provider and exhausted capacity. Only a healthy, authorized 7 GB request through `hobo` or `hobo@jog` may select this configured Jog offer. Every denial must leave the runner output unset and record no selection. These bounded checks establish behavior for the enumerated inputs. They cannot guarantee remote availability, job termination, or hosted settlement.
+
+## Replay settlement offline
+
+Run `node verify-settlement.mjs /path/to/built/HoBo` against [the merged SDK](https://github.com/Hobo-Labs/HoBo/commit/32e1922a43cc761bc72a12b5b1319665eab1d3aa) after running `node verify.mjs`. This invokes the relay's real label-job parser and placement ledger. The completed job's labels, runner, identifiers and timestamps come from the public receipt. Earlier observations, order, delivery times and payer terms are simulated.
+
+The check enumerates all 1,092 nonempty sequences of up to six queued, running and completed observations, once with a priced offer and once without one. It serializes the ledger between observations. In each configuration, 966 sequences include a completion. Those must close the job, release its hold and keep it closed after late or duplicate deliveries. With a simulated price they must record usage once. Without a configured payer they must never claim a charge. Sequences without completion retain one hold.
+
+These 2,184 cases check the in-process transition rules only. They do not prove live webhook delivery, hosted persistence, an actual charge or recovery from an indefinitely missing completion event.
