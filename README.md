@@ -7,3 +7,9 @@ The payload checks the repository, owner, commit, run, attempt and actual Jog ru
 Once GitHub reports success, the ledger job fetches the completed job for that attempt. The HoBo placement ledger replays its timing and identity with a test reservation and test price. A second case starts with a missing quote and a different payer. Both cases require exactly one receipt, one usage entry, no remaining hold and no change on duplicate completion. Each case has an independent ledger.
 
 The test uses the read-only GitHub job token. It has no production writer. It cannot attest to a hosted relay decision, hosted settlement, retirement of a provider machine or a charge to a Jog account.
+
+## Evidence
+
+[Run 52206759306](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52206759306) passed all four jobs at [c08f8fe](https://github.com/Tyler-R-Kendrick/HoBo-1/commit/c08f8fedd2e3df91303b31091064e91d8cabbe6b). The [payload](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52206759306/job/161441092595) measured two CPUs and 8,336,297,984 bytes of RAM. The [ledger job](https://github.com/Tyler-R-Kendrick/HoBo-1/actions/runs/52206759306/job/161441251818) checked both immediate and delayed pricing against this job ID.
+
+Run `node verify.mjs` on Node 24 to cross-check the selected public GitHub and action fields in [receipt.json](receipt.json) and reject 31 altered records. The script checks consistency. The GitHub job logs are the independent source.

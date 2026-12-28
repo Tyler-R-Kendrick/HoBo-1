@@ -1,0 +1,150 @@
+{
+	"repository": "Tyler-R-Kendrick/HoBo-1",
+	"id": 1470849809,
+	"private": false,
+	"actor": 145080887,
+	"run": 52206759306,
+	"attempt": 1,
+	"commit": "c08f8fedd2e3df91303b31091064e91d8cabbe6b",
+	"sdk": "d8d2071c592244b41ee3292eaa1d914c41e7e07f",
+	"jobs": [
+		{
+			"id": 161440952017,
+			"name": "plan",
+			"labels": ["ubuntu-latest"],
+			"conclusion": "success",
+			"start": "2026-12-28T02:04:47Z",
+			"end": "2026-12-28T02:05:00Z"
+		},
+		{
+			"id": 161441092595,
+			"name": "native-payload",
+			"labels": ["jog"],
+			"conclusion": "success",
+			"start": "2026-12-28T02:05:06Z",
+			"end": "2026-12-28T02:05:20Z"
+		},
+		{
+			"id": 161441092641,
+			"name": "deadline",
+			"labels": ["ubuntu-latest"],
+			"conclusion": "success",
+			"start": "2026-12-28T02:05:07Z",
+			"end": "2026-12-28T02:05:25Z"
+		},
+		{
+			"id": 161441251818,
+			"name": "ledger",
+			"labels": ["ubuntu-latest"],
+			"conclusion": "success",
+			"start": "2026-12-28T02:05:31Z",
+			"end": "2026-12-28T02:05:39Z"
+		}
+	],
+	"runner": "jog-7af21689-c7a6920add8c",
+	"runnerId": 5923,
+	"admission": {
+		"type": "ADMISSION",
+		"chosen": {
+			"provider": "jog",
+			"runner": "jog",
+			"platform": "linux-x64"
+		},
+		"capacity": {
+			"vcpus": 2,
+			"memoryGb": 8
+		},
+		"hostedClassKnown": true,
+		"revokedDenied": true,
+		"otherRepoDenied": true,
+		"oversizeDenied": true
+	},
+	"plan": {
+		"type": "PLAN",
+		"source": "hobo",
+		"provider": "jog",
+		"label": "jog",
+		"request": {
+			"PLATFORM": "linux-x64",
+			"HOBO_VCPUS": "2",
+			"HOBO_MEMORY_GB": "7",
+			"HOBO_UNKNOWN": "skip",
+			"HOBO_PROVIDER": "",
+			"HOBO_INTEGRATION": "",
+			"HOBO_LABEL": "",
+			"HOBO_ROUTE": "https://hobo-ci.vercel.app/ci/providers/route"
+		},
+		"manifest": "sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33",
+		"requirements": {
+			"require": [],
+			"prefer": [],
+			"runtimes": [],
+			"labels": {
+				"arch": "x64",
+				"memoryGb": "7",
+				"os": "linux",
+				"vcpus": "2"
+			}
+		},
+		"pipelineDigest": "289d196ec1b24859c72b616f1a4a879f839b818bfc035268cbade050f9d9af4c"
+	},
+	"claim": {
+		"type": "CLAIM",
+		"claimId": "claim-1470849809-52206759306-1",
+		"pipelineWorker": "hobo-payload-161441092595",
+		"runner": "jog-7af21689-c7a6920add8c",
+		"runnerId": 5923,
+		"jobId": 161441092595,
+		"held": 1,
+		"state": "start-authorized",
+		"pipelineDigest": "289d196ec1b24859c72b616f1a4a879f839b818bfc035268cbade050f9d9af4c"
+	},
+	"measurement": {
+		"sha": "c08f8fedd2e3df91303b31091064e91d8cabbe6b",
+		"runner": "jog-7af21689-c7a6920add8c",
+		"cpus": 2,
+		"bytes": 8336297984,
+		"manifest": "sha256:03edc929e413a956216f3dcb773090a470d49ea001699c11fc70e984898eea33"
+	},
+	"settlement": {
+		"type": "SETTLEMENT",
+		"claimId": "claim-1470849809-52206759306-1",
+		"jobId": 161441092595,
+		"runnerId": 5923,
+		"scope": "payload",
+		"state": "completed",
+		"cleanup": true,
+		"held": 0,
+		"replayedRelease": false,
+		"providerBillingConfirmed": false
+	},
+	"removed": true,
+	"replays": [
+		{
+			"type": "LEDGER_REPLAY",
+			"runId": 52206759306,
+			"jobId": 161441092595,
+			"runnerId": 5923,
+			"minutes": 1,
+			"held": 0,
+			"receipts": 1,
+			"charges": 1,
+			"delayed": false,
+			"fixturePricing": true,
+			"hostedSettlement": false
+		},
+		{
+			"type": "LEDGER_REPLAY",
+			"runId": 52206759306,
+			"jobId": 161441092595,
+			"runnerId": 5923,
+			"minutes": 1,
+			"held": 0,
+			"receipts": 1,
+			"charges": 1,
+			"delayed": true,
+			"fixturePricing": true,
+			"hostedSettlement": false
+		}
+	]
+}
